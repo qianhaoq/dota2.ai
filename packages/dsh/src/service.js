@@ -1816,6 +1816,7 @@ export function createDshService({
         yield {
           text: hit.text,
           cached: true,
+          ...(hit.guide_spec ? { guide_spec: hit.guide_spec } : {}),
           ...(hit.version != null ? { version: hit.version } : {}),
           ...(hit.generated_at ? { generated_at: hit.generated_at } : {}),
           ...(hit.turn_manifest ? { turn_manifest: hit.turn_manifest } : {}),
@@ -1857,6 +1858,7 @@ export function createDshService({
         if (out?.status === 'ok') {
           const metaFields = {
             ...(out.cached ? { cached: true } : {}),
+            ...(out.guide_spec ? { guide_spec: out.guide_spec } : {}),
             ...(out.version != null ? { version: out.version } : {}),
             ...(out.generated_at ? { generated_at: out.generated_at } : {}),
             ...(out.turn_manifest ? { turn_manifest: out.turn_manifest } : {}),

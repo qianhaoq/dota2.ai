@@ -752,6 +752,7 @@ export interface ChatEvents {
   onReplace?: (text: string, unverified: { kind: string; text: string }[]) => void;
   onManifest?: (manifest: string) => void;
   onEvidence?: (rows: AdvisorEvidence[]) => void;
+  onGuideSpec?: (spec: any) => void;
   onMeta?: (meta: { cached?: boolean; version?: number; generated_at?: string }) => void;
   onDone?: () => void;
   onError: (code: string) => void;
@@ -784,6 +785,9 @@ export async function readChatStream(res: Response, ev: ChatEvents): Promise<voi
           ...(typeof msg.version === 'number' ? { version: msg.version } : {}),
           ...(typeof msg.generated_at === 'string' ? { generated_at: msg.generated_at } : {}),
         });
+      }
+      if (msg.guide_spec && typeof msg.guide_spec === 'object') {
+        ev.onGuideSpec?.(msg.guide_spec);
       }
       if (Array.isArray(msg.evidence)) ev.onEvidence?.(msg.evidence);
       if (msg.step) ev.onStep(msg.step);

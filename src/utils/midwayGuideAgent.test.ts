@@ -7,8 +7,10 @@ import { createAdvisorChat } from '../../lib/agent/advisorHttp.js';
 import { createBucketStore, createFileStore, createJsonStore } from '../../lib/agent/stores.js';
 import {
   GUIDE_SECTION_TITLES,
+  SUBMIT_PVE_GUIDE_TOOL,
   createMidwayGuideAgent,
   guideCacheKey,
+  hydrateGuideSpec,
   midwayGuideSystem,
   parseMidwayGuideBody,
 } from '../../lib/agent/midway/guideAgent.js';
@@ -44,16 +46,56 @@ function makeScriptedGuideComplete(onCall?: () => void) {
     const guide = JSON.parse(toolMsgs[0].content);
     const meta = guide.n5_meta;
     const sv = meta.opening_souvenirs[0];
-    const item = meta.final_items[0];
+    const altSv = meta.opening_souvenirs[1];
+    const items = meta.final_items.slice(0, 4);
     const high = meta.high_socket_items[0];
     return {
-      text: [
-        `## ${GUIDE_SECTION_TITLES.overview.zh}\n- ${guide.hero} 纯 N5 排名 #${meta.rank}（${meta.win_rate_pct}% 胜率，${meta.runs} 局），开局优先 ${sv.name}（${sv.win_pct}% 胜率）。`,
-        `## ${GUIDE_SECTION_TITLES.items_sockets.zh}\n- ${item.name}（${item.sockets} 孔）配装备属性；${high.name}（${high.sockets} 孔）放核心强化配稀有/传说强化增幅（普通档为 0%）。`,
-        `## ${GUIDE_SECTION_TITLES.progression.zh}\n- 主加顺序：${meta.skills.max_order.map((a: any) => a.name).join(' → ')}。`,
-        `## ${GUIDE_SECTION_TITLES.finale.zh}\n- 个人保命装 ${guide.personal_defense.name}：${guide.personal_defense.tip}`,
-      ].join('\n\n'),
-      toolCalls: [],
+      text: '',
+      toolCalls: [{
+        id: 'submit_1',
+        name: SUBMIT_PVE_GUIDE_TOOL.name,
+        args: {
+          verdict: `${guide.hero} 纯 N5 排名 #${meta.rank}（${meta.win_rate_pct}% 胜率），开局首选 ${sv.name}。`,
+          openings: [
+            { key: sv.key, badge: 'best', note: `${sv.win_pct}% 胜率，本英雄最优开局` },
+            ...(altSv ? [{ key: altSv.key, badge: 'alt', note: `${altSv.win_pct}% 胜率备选` }] : []),
+          ],
+          avoid: [],
+          build: [
+            {
+              item_key: high.key,
+              role: '主容器',
+              augments: [{ label: '传说强化增幅 +35%', tier: 'legendary' }, { label: '普通档 0% 勿插', tier: 'warn' }],
+              tip: '高孔位放核心强化配稀有/传说增幅',
+            },
+            ...items.filter((x: any) => x.key !== high.key).slice(0, 3).map((it: any) => ({
+              item_key: it.key,
+              role: '属性锚',
+              augments: [{ label: '装备属性 +100%', tier: 'rare' }],
+              tip: '抬升核心属性与输出基数',
+            })),
+          ],
+          socket_tools: [
+            { tool: '升级器 1,500g', action: '优先升核心词条与强化增幅' },
+            { tool: '净化器 625g', action: '二幕前洗掉负面词条' },
+          ],
+          skills: {
+            early_buys: (meta.early_buys ?? []).slice(0, 2).map((x: any) => x.name),
+            shard_scepter: `魔晶 ${meta.shard?.pick_pct ?? ''}%`,
+            top_augments: (meta.top_augments ?? []).slice(0, 2).map((a: any) => ({ name: a.label, value: `${a.pick_pct}%` })),
+          },
+          exchange: {
+            budget_title: '40 点均衡',
+            tracks: ['相关资源 1-4', '强化 1-4'],
+            survival_alt: '掉命多补相关资源 5-8',
+          },
+          boss_rules: [
+            { cue: '木偶王保命', action: `${guide.personal_defense.name}：${guide.personal_defense.tip.slice(0, 36)}`, danger: 'high' },
+            { cue: '飞轮纯伤', action: '走缺口躲避，不硬吃', danger: 'high' },
+            { cue: '走位要点', action: guide.escape_tool.slice(0, 44), danger: 'med' },
+          ],
+        },
+      }],
     };
   };
 }
@@ -85,13 +127,13 @@ describe('Agent-Core PvE Guide (guideAgent + /api/pve/guide)', () => {
     const store = makeMemoryStore();
     let llmStarts = 0;
     const complete = makeScriptedGuideComplete(() => { llmStarts += 1; });
-    const agent = createMidwayGuideAgent({ store, version: 24, now: () => 1_797_800_000_000 });
+    const agent = createMidwayGuideAgent({ store, version: 25, now: () => 1_797_800_000_000 });
     const defBody = parseMidwayGuideBody({ hero: 'legion_commander', lang: 'zh' });
 
     // 1. Cold cache miss
     expect(await agent.readCached(defBody)).toBeNull();
 
-    // 2. Concurrent cold calls deduplicate to strictly 1 LLM run (single-flight)
+    // 2. Concurrent cold calls deduplicate to strictly 1 LLM run (single-flight) and return hydrated visual guide_spec
     const [r1, r2, r3] = await Promise.all([
       agent.generate({ body: defBody, complete, manifestSecret: 'test-secret' }),
       agent.generate({ body: defBody, complete, manifestSecret: 'test-secret' }),
@@ -101,15 +143,21 @@ describe('Agent-Core PvE Guide (guideAgent + /api/pve/guide)', () => {
     expect(r1.status).toBe('ok');
     expect(r2.status).toBe('ok');
     expect(r3.status).toBe('ok');
+    expect(r1.guide_spec?.openings[0].icon).toBe('s-stonehall_gauntlet');
+    expect(r1.guide_spec?.build[0].icon).toMatch(/^i-/);
+    expect(r1.guide_spec?.build[0].sockets).toBeGreaterThanOrEqual(5);
+    expect(r1.guide_spec?.skills.early_6).toHaveLength(6);
+    expect(r1.guide_spec?.skills.early_6[0].icon).toMatch(/^a-/);
     expect(r1.text).toContain(GUIDE_SECTION_TITLES.items_sockets.zh);
     expect(r1.evidence.length).toBeGreaterThan(0);
     expect(r1.turn_manifest).toBeTruthy();
-    expect(store.map.has(guideCacheKey(24, 'zh', 'legion_commander'))).toBe(true);
+    expect(store.map.has(guideCacheKey(25, 'zh', 'legion_commander'))).toBe(true);
 
-    // 3. New cold instance reads from durable store with 0 LLM calls and signs a fresh turn_manifest
-    const coldAgent = createMidwayGuideAgent({ store, version: 24 });
+    // 3. New cold instance reads guide_spec from durable store with 0 LLM calls and signs a fresh turn_manifest
+    const coldAgent = createMidwayGuideAgent({ store, version: 25 });
     const hit = await coldAgent.readCached(defBody, { manifestSecret: 'test-secret' });
     expect(hit?.cached).toBe(true);
+    expect(hit?.guide_spec?.verdict).toBe(r1.guide_spec?.verdict);
     expect(hit?.text).toBe(r1.text);
     expect(hit?.turn_manifest).toBeTruthy();
     expect(llmStarts).toBe(1);
@@ -228,14 +276,34 @@ describe('Agent-Core PvE Guide (guideAgent + /api/pve/guide)', () => {
     }
   });
 
-  it('parses structured 4-section Markdown guides cleanly into cards and includes 4-language headings in midwayGuideSystem', () => {
+  it('parses structured 4-section Markdown fallbacks cleanly and includes submit_pve_guide guidance in all 4 languages', () => {
     for (const lang of ['en', 'zh', 'ru', 'es'] as const) {
       const sys = midwayGuideSystem(lang);
-      expect(sys).toContain(`## ${GUIDE_SECTION_TITLES.overview[lang]}`);
-      expect(sys).toContain(`## ${GUIDE_SECTION_TITLES.items_sockets[lang]}`);
-      expect(sys).toContain(`## ${GUIDE_SECTION_TITLES.progression[lang]}`);
-      expect(sys).toContain(`## ${GUIDE_SECTION_TITLES.finale[lang]}`);
+      expect(sys).toContain('submit_pve_guide');
+      expect(sys).toContain('pve_hero_guide');
     }
+    const hydrated = hydrateGuideSpec({
+      verdict: '用勇气之霎持续打穿首领。',
+      openings: [{ key: '石堂城护手', badge: 'best', note: '全队普攻触发勇气之霎' }],
+      build: [
+        { item_key: '艾莫克之鞋', role: '主容器', augments: [{ label: '传说强化增幅 +35%', tier: 'legendary' }], tip: '满孔配增幅' },
+        { item_key: '代达罗斯之殇', role: '属性锚', augments: [{ label: '装备属性 +100%', tier: 'rare' }], tip: '堆面板' },
+        { item_key: 'satanic', role: '保命装', augments: [{ label: '传说额外充能 +1', tier: 'legendary' }], tip: '双充能' },
+      ],
+      socket_tools: [{ tool: '升级器 1,500g', action: '升增幅' }],
+      skills: { shard_scepter: '魔晶必买', top_augments: [{ name: '勇气之霎·吸血', value: '+21%' }] },
+      exchange: { budget_title: '40 点均衡', tracks: ['资源 1-4'], survival_alt: '多命补资源 5-8' },
+      boss_rules: [
+        { cue: '飞轮', action: '走缺口', danger: 'high' },
+        { cue: '连鞭', action: '提前开 BKB', danger: 'med' },
+      ],
+    }, { hero: 'legion_commander', lang: 'zh' });
+    expect(hydrated?.openings[0].key).toBe('stonehall_gauntlet');
+    expect(hydrated?.build[0].item_key).toBe('treads_of_ermacor');
+    expect(hydrated?.build[0].sockets).toBe(7);
+    expect(hydrated?.build[1].item_key).toBe('greater_crit');
+    expect(hydrated?.build[1].sockets).toBe(3);
+
     const parsed = parseGuideSections([
       '## 核心定调与开局决策\n- 优先石堂城护手',
       '## 终局出装与逐件词条强化思路\n- 代达罗斯之殇（3 孔）插装备属性',

@@ -81,31 +81,110 @@ async function complete({ messages }) {
   if (brief.mode === 'guide' && guide) {
     const meta = guide.n5_meta;
     const topSv = meta?.opening_souvenirs?.[0];
-    const topItem = meta?.final_items?.[0];
+    const altSv = meta?.opening_souvenirs?.[1];
+    const items = (meta?.final_items ?? []).slice(0, 5);
     const highContainer = meta?.high_socket_items?.[0];
     const augAmp = meta?.item_augments?.find(a => a.key === 'support_all');
     const augStat = meta?.item_augments?.find(a => a.key === 'item_stat_bonus');
     const augCharge = meta?.item_augments?.find(a => a.key === 'item_extra_charge');
     const fatalWarn = inrunOut?.anti_synergy_warnings?.[0];
-    if (brief.lang === 'zh') {
-      return {
-        text: [
-          `## 核心定调与开局决策\n- **${guide.hero}** 在纯 N5 实测排名 #${meta.rank}（${meta.win_rate_pct}% 胜率，${meta.runs} 局）。\n- 开局优先 **${topSv.name}**（${topSv.win_pct}% 胜率，${topSv.runs} 局）。${fatalWarn ? `\n- 注意：**${fatalWarn.title}** — ${fatalWarn.remedy}` : ''}`,
-          `## 终局出装与逐件词条强化思路\n- **${topItem.name}**（${topItem.sockets} 孔，${topItem.pick_pct}% 选取）：优先配 **${augStat?.name ?? '装备属性'}**（${augStat?.tiers_display ?? '25% / 50% / 75% / 100%'}）。\n${highContainer ? `- **${highContainer.name}**（${highContainer.sockets} 孔高孔容器）：集中放核心技能强化，并配稀有/传说 **${augAmp?.name ?? '强化增幅'}**（普通档为 0%）。\n` : ''}- **${augCharge?.name ?? '装备额外充能'}**（${augCharge?.tiers_display ?? '+0 / +0 / +0 / +1'}）仅传说生效，留给个人主动保命装 **${guide.personal_defense.name}**。`,
-          `## 前期过渡、加点与核心强化抓位\n- 实测主加顺序：${meta.skills.max_order.map(a => a.name).join(' → ')}。\n- 核心强化优先 **${meta.top_augments[0]?.label ?? ''}**（${meta.top_augments[0]?.pick_pct ?? ''}% 选取）。`,
-          `## 局外点数与木偶王/安可通关剧本\n- 个人保命装首选 **${guide.personal_defense.name}**：${guide.personal_defense.tip}\n- 木偶王走位要点：${guide.escape_tool}`,
-        ].join('\n\n'),
-        toolCalls: [],
-      };
+    const buildItems = [];
+    const seen = new Set();
+    const pushItem = (item_key, role, augments, tip) => {
+      if (!item_key || seen.has(item_key)) return;
+      seen.add(item_key);
+      buildItems.push({ item_key, role, augments, tip });
+    };
+    if (highContainer) {
+      pushItem(
+        highContainer.key,
+        brief.lang === 'zh' ? '主容器' : 'Container',
+        [
+          { label: brief.lang === 'zh' ? `传说${augAmp?.name ?? '强化增幅'} +35%` : `Legendary ${augAmp?.name ?? 'Augment amp'} +35%`, tier: 'legendary' },
+          { label: brief.lang === 'zh' ? '普通档 0% 勿插' : 'Common 0% trap', tier: 'warn' },
+        ],
+        brief.lang === 'zh' ? '满孔叠核心强化，配稀有/传说强化增幅' : 'Stack core augments + Rare/Legendary amp',
+      );
     }
+    for (const it of items) {
+      if (buildItems.length >= 5) break;
+      pushItem(
+        it.key,
+        brief.lang === 'zh' ? '属性锚' : 'Stat anchor',
+        [{ label: brief.lang === 'zh' ? `${augStat?.name ?? '装备属性'} +100%` : `${augStat?.name ?? 'Item stats'} +100%`, tier: 'rare' }],
+        brief.lang === 'zh' ? '堆核心属性与输出基数' : 'Scale core stats and DPS',
+      );
+    }
+    if (guide.personal_defense?.tool && buildItems.length < 6) {
+      pushItem(
+        guide.personal_defense.tool,
+        brief.lang === 'zh' ? '保命装' : 'Save',
+        [{ label: brief.lang === 'zh' ? `传说${augCharge?.name ?? '装备额外充能'} +1` : `Legendary ${augCharge?.name ?? 'Extra charge'} +1`, tier: 'legendary' }],
+        brief.lang === 'zh' ? '仅传说档 +1 充能，安可保命' : 'Legendary only (+1 charge) for Encore',
+      );
+    }
+    const spec = brief.lang === 'zh'
+      ? {
+          verdict: `${guide.hero} 纯 N5 排名 #${meta.rank}（${meta.win_rate_pct}% 胜率），开局拿 ${topSv.name} 稳过终场。`,
+          openings: [
+            { key: topSv.key, badge: 'best', note: `${topSv.win_pct}% 胜率，本英雄首选开局` },
+            ...(altSv ? [{ key: altSv.key, badge: 'alt', note: `${altSv.win_pct}% 胜率，优质备选` }] : []),
+          ],
+          avoid: fatalWarn ? [{ title: fatalWarn.title, reason: fatalWarn.remedy.slice(0, 60) }] : [],
+          build: buildItems.slice(0, 6),
+          socket_tools: [
+            { tool: '升级器 1,500g', action: '优先升核心词条与强化增幅' },
+            { tool: '复制器 3,125g', action: '复制高档输出/增幅词条' },
+            { tool: '净化器 625g', action: '二幕前洗掉致命负面词条' },
+          ],
+          skills: {
+            early_buys: (meta.early_buys ?? []).slice(0, 3).map(x => x.name),
+            shard_scepter: `魔晶 ${meta.shard?.pick_pct ?? ''}% · 神杖 ${meta.scepter?.pick_pct ?? ''}%`,
+            top_augments: (meta.top_augments ?? []).slice(0, 3).map(a => ({ name: a.label, value: `${a.pick_pct}%` })),
+          },
+          exchange: {
+            budget_title: `${brief.exchange_budget?.points ?? 40} 点均衡`,
+            tracks: ['相关资源 1-4', '强化 1-4', '商店 1-5'],
+            survival_alt: '掉命多时优先补相关资源 5-8',
+          },
+          boss_rules: [
+            { cue: '飞轮 · 纯伤', action: '走缺口躲避，不硬吃', danger: 'high' },
+            { cue: '木偶王个人保命', action: `${guide.personal_defense.name}：${guide.personal_defense.tip.slice(0, 40)}`, danger: 'high' },
+            { cue: '走位要点', action: guide.escape_tool.slice(0, 48), danger: 'med' },
+          ],
+        }
+      : {
+          verdict: `${guide.hero} sits at N5 #${meta.rank} (${meta.win_rate_pct}% win rate); open ${topSv.name} for clean clears.`,
+          openings: [
+            { key: topSv.key, badge: 'best', note: `${topSv.win_pct}% win rate top opener` },
+            ...(altSv ? [{ key: altSv.key, badge: 'alt', note: `${altSv.win_pct}% strong backup` }] : []),
+          ],
+          avoid: fatalWarn ? [{ title: fatalWarn.title, reason: fatalWarn.remedy.slice(0, 60) }] : [],
+          build: buildItems.slice(0, 6),
+          socket_tools: [
+            { tool: 'Upgrader 1,500g', action: 'Upgrade core augments & amp' },
+            { tool: 'Duplicator 3,125g', action: 'Duplicate top high-tier perk' },
+            { tool: 'Cleanser 625g', action: 'Purge lethal penalties pre-boss' },
+          ],
+          skills: {
+            early_buys: (meta.early_buys ?? []).slice(0, 3).map(x => x.name),
+            shard_scepter: `Shard ${meta.shard?.pick_pct ?? ''}% · Scepter ${meta.scepter?.pick_pct ?? ''}%`,
+            top_augments: (meta.top_augments ?? []).slice(0, 3).map(a => ({ name: a.label, value: `${a.pick_pct}%` })),
+          },
+          exchange: {
+            budget_title: `${brief.exchange_budget?.points ?? 40} pts balanced`,
+            tracks: ['Resources 1-4', 'Augments 1-4', 'Shop 1-5'],
+            survival_alt: 'Add Resources 5-8 for extra lives',
+          },
+          boss_rules: [
+            { cue: 'Wheels (pure)', action: 'Walk through gaps; never tank', danger: 'high' },
+            { cue: 'Personal save', action: `${guide.personal_defense.name}: ${guide.personal_defense.tip.slice(0, 50)}`, danger: 'high' },
+            { cue: 'Escape discipline', action: guide.escape_tool.slice(0, 56), danger: 'med' },
+          ],
+        };
     return {
-      text: [
-        `## Core Gameplan & Opening Souvenirs\n- **${guide.hero}** sits at N5 #${meta.rank} (${meta.win_rate_pct}% win rate, ${meta.runs} runs).\n- Prioritize opening **${topSv.name}** (${topSv.win_pct}% win rate, ${topSv.runs} runs).`,
-        `## Endgame Build & Per-Item Socket / Augment Plan\n- **${topItem.name}** (${topItem.sockets} sockets, ${topItem.pick_pct}% pick): pair with **${augStat?.name ?? 'Item stats'}**.\n${highContainer ? `- **${highContainer.name}** (${highContainer.sockets} sockets): stack core augments with Rare/Legendary **${augAmp?.name ?? 'Augment amplification'}** (Common is 0%).\n` : ''}- **${augCharge?.name ?? 'Extra item charge'}** (+1 Legendary only) belongs on active save **${guide.personal_defense.name}**.`,
-        `## Early Buys, Skill Order & Core Augments\n- Real max order: ${meta.skills.max_order.map(a => a.name).join(' -> ')}.`,
-        `## Strange Exchange & Cogliacci Finale / Encore Plan\n- Personal save: **${guide.personal_defense.name}** — ${guide.personal_defense.tip}\n- Escape: ${guide.escape_tool}`,
-      ].join('\n\n'),
-      toolCalls: [],
+      text: '',
+      toolCalls: [{ id: 'submit_1', name: 'submit_pve_guide', args: spec }],
     };
   }
 

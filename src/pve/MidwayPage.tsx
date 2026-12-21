@@ -314,7 +314,7 @@ export function MidwayPage() {
             onToggle={() => { setRosterOpen(v => !v); toggleBtn.current?.focus({ preventScroll: true }); }}
             onSelect={select} />
 
-          <div className={'mw-runbar' + (runbarOpen ? ' is-open' : '')}>
+          <div className={'mw-runbar' + (runbarOpen ? ' is-open' : '')} hidden={view === 'review'}>
             <div className="mw-runbar-group">
               <span className="mw-runbar-label">{L(C.points)}</span>
               <div className="mw-seg" role="group" aria-label={L(C.points)}>

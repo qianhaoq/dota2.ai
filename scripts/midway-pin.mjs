@@ -10,7 +10,7 @@
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { MIDWAY_TOOLS, buildMidwayRepairMessage, midwaySystem } from '../lib/agent/midway/advisor.js';
-import { midwayGuideSystem } from '../lib/agent/midway/guideAgent.js';
+import { SUBMIT_PVE_GUIDE_TOOL, midwayGuideSystem } from '../lib/agent/midway/guideAgent.js';
 import {
   catalog, priorities, tactics, drills, clears, exchange, rosterMeta, augments, battles, combat, counters, defense, encounters, inrunData, n5MetaData, plays, rooms, saves, tooltips, names,
 } from '../lib/agent/midway/data.js';
@@ -29,6 +29,7 @@ const ALL_REPAIR_PROBLEMS = [
 export const midwayPin = () => createHash('sha256').update(JSON.stringify({
   prompts: ['en', 'zh', 'ru', 'es'].map(midwaySystem),
   guidePrompts: ['en', 'zh', 'ru', 'es'].map(midwayGuideSystem),
+  submitGuideTool: stripTool(SUBMIT_PVE_GUIDE_TOOL),
   tools: MIDWAY_TOOLS.map(stripTool),
   repair: ['en', 'zh', 'ru', 'es'].map((lang) => buildMidwayRepairMessage(ALL_REPAIR_PROBLEMS, lang)),
   catalog, priorities, tactics, drills, clears, exchange, rosterMeta, augments, battles, combat, counters, defense, encounters, inrunData, n5MetaData, plays, rooms, saves, tooltips, names,

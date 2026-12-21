@@ -170,6 +170,7 @@ describe('Midway record boundary', () => {
     expect(result.players[3]).toEqual({
       hero: 'sniper', level: 27, deaths: 8, spent: 40637, souvenirs: null, boxDamage: null, clownDamage: null,
       items: ['艾莫克之鞋', '撒旦之邪力', '代达罗斯之殇', '弩炮', '雷神之锤', '力量腰带'],
+      itemKeys: ['treads_of_ermacor', 'satanic', 'greater_crit', 'dc_ballista', 'mjollnir', 'belt_of_strength'],
       skills: ['榴霰弹', null, '爆头', '瞄准', '暗杀'],
       fights: [{ boss: '帕格纳', dealt: 3481, taken: null, deaths: null },
         { boss: '科里奥克奇', dealt: 63873, taken: 17559, deaths: [2117] }],

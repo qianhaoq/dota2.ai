@@ -13,7 +13,7 @@ import { WEB_SEARCH_TOOL } from '../../lib/agent/webSearch.js';
 import { CHAT_PROMPT_VERSION, chatSystem } from '../../lib/agent/chat.js';
 import { ADVISOR_PROMPT_VERSION, advisorSystem } from '../../lib/patch/advisor.js';
 import { MIDWAY_ADVISOR_VERSION, MIDWAY_TOOLS, buildMidwayRepairMessage, midwaySystem } from '../../lib/agent/midway/advisor.js';
-import { midwayGuideSystem } from '../../lib/agent/midway/guideAgent.js';
+import { SUBMIT_PVE_GUIDE_TOOL, midwayGuideSystem } from '../../lib/agent/midway/guideAgent.js';
 import { midwayPin } from '../../scripts/midway-pin.mjs';
 import { catalog, priorities, tactics, drills, clears, exchange, rosterMeta, augments, battles, combat, counters, defense, encounters, inrunData, n5MetaData, plays, rooms, saves, tooltips, names } from '../../lib/agent/midway/data.js';
 import { PATCH_TOOLS } from '../../lib/patch/tools.js';
@@ -52,8 +52,8 @@ const SURFACE_PINS = {
   chat: '779e016921cb66b903fbeab5d9eeb8a0c1c30e44be9ab3580303e422edf7c28c',
   advisorVersion: 2,
   advisor: '8a826950a2ea80ac0ce17f567f61476bf302b3c157fb477c90c5724fca9b18ca',
-  midwayVersion: 24,
-  midway: 'b34c493f3638c4d87a1ae881ecb46309e380497e91608b198ef498009ebbabb0',
+  midwayVersion: 25,
+  midway: 'f725c1e4eac6827871acc4aeb2bf21f06635755bdc15a1fc23d97fcc9015bd0c',
   teamAuditVersion: 5,
   teamAudit: 'a1e4de052570f6cb765cf031a8d056b0d63ea01cce92b9b34bb4063db87fb234',
   playerCoachVersion: 5,
@@ -179,6 +179,7 @@ describe('decoupled surface prompt & tool-doc pins (independent of DEEP_REVIEW_P
     expect(sha256({
       prompts: ['en', 'zh', 'ru', 'es'].map(midwaySystem),
       guidePrompts: ['en', 'zh', 'ru', 'es'].map(midwayGuideSystem),
+      submitGuideTool: stripTool(SUBMIT_PVE_GUIDE_TOOL),
       tools: MIDWAY_TOOLS.map(stripTool),
       repair: ['en', 'zh', 'ru', 'es'].map((lang) => buildMidwayRepairMessage(repairProblems, lang)),
       catalog, priorities, tactics, drills, clears, exchange, rosterMeta, augments, battles, combat, counters, defense, encounters, inrunData, n5MetaData, plays, rooms, saves, tooltips, names,

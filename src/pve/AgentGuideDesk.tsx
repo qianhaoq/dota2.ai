@@ -4,7 +4,7 @@ import { CoachProse } from '../coach/CoachProse';
 import { AgentApiError, type AdvisorEvidence, type ToolStep } from '../agent/api';
 import { askOnSurface } from '../agent/advisorClient';
 import { ByokKeyBar } from '../coach/OwnModel';
-import { getCachedGuide, type Hero, type View } from './api';
+import { getCachedGuide, type GuideSpec, type Hero, type View } from './api';
 import { choicesFor, inrun, n5Meta, references } from './guide';
 import { N5HeroDesk } from './N5HeroDesk';
 import { GuideIcon, Icon, SourceLink, T, words } from './ui';
@@ -37,19 +37,13 @@ const DEFAULT_POINTS = 40;
 const DEFAULT_GOAL = 'balanced';
 const DEFAULT_QUEUE: QueueMode = 'solo';
 const DEFAULT_STUCK: StuckFocus = 'finale_encore';
+const SLOT_KEYS = ['Q', 'W', 'E', 'R'];
 
 const C = {
-  badge: words('Agent N5 Guide', 'Agent 实测攻略', 'Гайд ИИ-агента N5', 'Guía N5 por Agente'),
   cachedTag: words('Instant cache', '秒开缓存', 'Из кэша', 'Caché instantánea'),
-  customTag: words('Tailored to your run', '本局定制攻略', 'Под ваш забег', 'Adaptada a tu partida'),
-  liveTag: words('Synthesizing…', 'Agent 推演中…', 'Агент готовит…', 'Generando…'),
-  provenance: words(
-    'Synthesized by our PvE Agent from 25,790+ pure N5 runs, 13 verified clear replays & Valve game files.',
-    '由 PvE Agent 调用 25,790+ 场纯 N5 实测、13 场通关录像与 Valve 拆包数据推理核验生成。',
-    'Собрано PvE-агентом по 25 790+ забегам N5, 13 реплеям побед и файлам Valve.',
-    'Generada por el agente PvE con 25.790+ partidas N5, 13 victorias verificadas y archivos de Valve.',
-  ),
-  dropsToggle: words('Rolled 3 drops? Tick to tailor this guide', '刷到 3 选 1 纪念品？勾选按本局定制', 'Выпали 3 сувенира? Отметь под забег', '¿3 recuerdos? Márcalos para adaptar'),
+  customTag: words('Tailored to your run', '本局定制', 'Под забег', 'Adaptada'),
+  liveTag: words('Agent analyzing…', 'Agent 推演中…', 'Агент готовит…', 'Generando…'),
+  dropsToggle: words('Rolled 3 souvenirs? Tailor this sheet', '刷到 3 选 1？勾选按本局定制', 'Выпали 3 сувенира? Под забег', '¿3 recuerdos? Adapta la ficha'),
   poolOpening: words('Opening souvenirs', '开局纪念品', 'Стартовые сувениры', 'Recuerdos iniciales'),
   poolFlex: words('Later / flex souvenirs', '后续 / 进阶纪念品', 'Поздние сувениры', 'Recuerdos posteriores'),
   dropsCount: words('selected', '已选', 'выбрано', 'sel.'),
@@ -57,67 +51,83 @@ const C = {
   rewriteBtn: words('Rewrite guide for my run', '按本局条件让 Agent 重写攻略', 'Переписать гайд под забег', 'Reescribir guía para mi partida'),
   resetDefault: words('Back to default guide', '恢复默认攻略', 'К базовому гайду', 'Volver a la guía base'),
   retryBtn: words('Generate guide again', '重新生成攻略', 'Повторить генерацию', 'Reintentar generación'),
-  evidenceHead: words('Verified tool evidence behind this guide', 'Agent 本次核验的实测依据', 'Проверенные факты этого гайда', 'Evidencia verificada de esta guía'),
+  evidenceHead: words('Verified tool evidence', 'Agent 核验依据', 'Проверенные факты', 'Evidencia verificada'),
   dataDrawer: words(
-    'Raw N5 Telemetry & Reference Drawer (25,790+ runs · Souvenirs · Item Sockets · Lv 1–15 · Antique Recipes · 13 Clears)',
-    '展开原始实测数据依据与速查（25,790+ 场 N5 统计 · 纪念品 / 装备孔位 / 逐级加点 / 古董配方 / 13 场通关录像）',
+    'Raw N5 Telemetry & Reference Drawer (25,790+ runs · Souvenirs · Sockets · Lv 1–15 · Antiques · 13 Clears)',
+    '展开原始 N5 实测数据与速查（25,790+ 场统计 · 纪念品 / 孔位 / 逐级加点 / 古董配方 / 13 场录像）',
     'Исходная телеметрия N5 и справочник (25 790+ забегов · сувениры · гнёзда · прокачка · рецепты · 13 побед)',
     'Datos brutos de N5 y referencia (25.790+ partidas · recuerdos · ranuras · habilidades · recetas · 13 victorias)',
   ),
-  followHead: words('Follow up on this guide', '基于这份攻略继续追问', 'Уточнить по этому гайду', 'Preguntar sobre esta guía'),
+  secOpenings: words('Opening souvenirs', '开局纪念品', 'Стартовые сувениры', 'Recuerdos iniciales'),
+  secBuild: words('6-Slot Endgame Build & Socket Plan', '终局 6 格出装与词条孔位', '6 слотов и план гнёзд', 'Build de 6 objetos y ranuras'),
+  secTools: words('Socket tools gold priority', '强化工具花钱优先级', 'Приоритет инструментов гнёзд', 'Prioridad de herramientas'),
+  secSkills: words('Skill Order & Core Augments', '加点与核心强化', 'Прокачка и усиления', 'Habilidades y mejoras'),
+  secBoss: words('Exchange & Boss Rules', '局外点数与木偶王铁律', 'Обменник и правила боя', 'Intercambio y reglas de jefe'),
+  badgeBest: words('Best', '首选', 'Лучший', 'Mejor'),
+  badgePick: words('Pick', '本局必拿', 'Брать', 'Elegir'),
+  badgeAlt: words('Alt', '备选', 'Запас', 'Altern.'),
+  badgeAvoid: words('Skip', '避坑', 'Мимо', 'Evitar'),
+  socketsUnit: words('sockets', '孔', 'гн.', 'ran.'),
+  socketsUnknown: words('Sockets unknown', '孔数未记录', 'Гнёзда неизв.', 'Ranuras desc.'),
+  earlyBuys: words('Early buys', '前期散件', 'Ранняя покупка', 'Inicio'),
+  lv1to6: words('Lv 1–6', '前 6 级', 'Ур. 1–6', 'Nv 1–6'),
+  survivalAlt: words('Extra lives option', '多命保底线', 'Вариант на жизни', 'Opción vidas'),
+  survivorNote: words('Endgame items/augments reflect surviving runs', '终局装与词条含幸存者偏差', 'Итоговые предметы с ошибкой выжившего', 'Objetos finales con sesgo de supervivencia'),
+  followHead: words('Follow up on this guide', '针对这份攻略追问', 'Уточнить по гайду', 'Preguntar sobre esta guía'),
   followPlaceholder: words(
-    'Ask about a specific boss, item swap, or augment choice in this guide…',
-    '针对这份攻略继续细问（例如：二幕遇到斯温怎么调装？刷到破烂王和复印哥怎么花钱？）',
-    'Уточни по боссу, замене предмета или выбору усиления из этого гайда…',
-    'Pregunta sobre un jefe, cambio de objeto o mejora de esta guía…',
+    'Ask a quick follow-up (e.g. Act II Sven swap, Pogo vs Ditto gold?)…',
+    '有细节疑问直接问（如：二幕斯温怎么换装？破烂王和复印哥怎么花钱？）',
+    'Задай уточняющий вопрос (босс, замена предмета, NPC)…',
+    'Pregunta un detalle (jefe, cambio de objeto, NPC)…',
   ),
   followSend: words('Ask', '追问', 'Спросить', 'Enviar'),
-  followBusy: words('Checking tools…', '核验中…', 'Проверяю…', 'Comprobando…'),
+  followBusy: words('Checking…', '核验中…', 'Проверяю…', 'Consultando…'),
   unavailable: words(
-    'The live Agent guide service is temporarily unavailable. Open the measured N5 Telemetry Drawer below for full real data, or retry.',
-    'Agent 攻略服务暂时不可用，已为你展开下方的纯 N5 实测数据依据，也可点击重试或使用自己的密钥生成。',
+    'The live Agent guide service is temporarily unavailable. Open the N5 Telemetry Drawer below for full real data, or retry.',
+    'Agent 攻略服务暂时不可用，已为你展开下方的纯 N5 实测数据依据，也可点击重试或使用自有密钥。',
     'Сервис ИИ-гайда временно недоступен. Ниже открыта исходная телеметрия N5; можно также повторить запрос.',
     'El servicio de guía por agente no está disponible ahora. Abrimos abajo los datos reales de N5; también puedes reintentar.',
   ),
   rateLimited: words(
-    'Too many live guide requests right now — wait a moment, use your own DeepSeek key, or inspect the measured N5 Telemetry Drawer below.',
-    '当前实测攻略请求较频繁，请稍后再试；也可填写自有 DeepSeek Key 或直接展开下方的纯 N5 实测数据依据。',
+    'Too many live guide requests right now — wait a moment, use your own DeepSeek key, or inspect the N5 Telemetry Drawer below.',
+    '当前实测攻略请求较频繁，请稍后再试；也可填写自有 DeepSeek Key 或展开下方纯 N5 实测数据。',
     'Слишком много запросов к ИИ-гайду — подождите немного, укажите свой DeepSeek Key или откройте телеметрию N5 ниже.',
-    'Demasiadas solicitudes de guía ahora mismo: espera un momento, usa tu propia clave DeepSeek o revisa los datos N5 de abajo.',
+    'Demasiadas solicitudes ahora mismo: espera un momento, usa tu clave DeepSeek o revisa los datos N5 abajo.',
   ),
-  trapFatal: words('FATAL ANTI-SYNERGY', '致命负协同警报', 'ФАТАЛЬНАЯ АНТИ-СИНЕРГИЯ', 'ANTISINERGIA LETAL'),
-  trapWarn: words('ANTI-SYNERGY ALERT', '负协同提醒', 'АНТИ-СИНЕРГИЯ', 'AVISO DE ANTISINERGIA'),
+  trapFatal: words('FATAL ANTI-SYNERGY', '致命负协同', 'ФАТАЛЬНАЯ АНТИ-СИНЕРГИЯ', 'ANTISINERGIA LETAL'),
+  trapWarn: words('ANTI-SYNERGY', '负协同提醒', 'АНТИ-СИНЕРГИЯ', 'ANTISINERGIA'),
   noLifesteal: words(
     'Pool alert: Zero attack or spell lifesteal items in this hero’s shop/antique pool.',
     '物品池预警：该英雄商店与古董池中没有任何物理或法术吸血装，续航须靠保命装或队友。',
     'Пул героя: нет ни одного предмета на вампиризм — играй через сейвы и команду.',
-    'Tienda del héroe: no hay ningún objeto de robo de vida; depende de defensas o aliados.',
+    'Tienda del héroe: sin objetos de robo de vida; depende de defensas o aliados.',
   ),
   noSatanic: words(
     'Pool alert: No Satanic in pool. Available lifesteal:',
     '物品池预警：商店池没有撒旦之邪力，可用吸血装：',
     'Пул героя: нет Satanic. Доступный вампиризм:',
-    'Tienda del héroe: sin Satanic. Robo de vida disponible:',
+    'Tienda del héroe: sin Satanic. Robo de vida:',
   ),
-  openHub: words('Bosses, NPCs & Exchange →', '局内首领 / NPC / 交易所 →', 'Боссы, NPC и обменник →', 'Jefes, NPC e Intercambio →'),
-  openUpdates: words('Live feeds & patch notes', '攻略动态与更新', 'Новости и обновления', 'Novedades'),
-  codexFoot: words('Static encyclopedia:', '静态图鉴参考：', 'Энциклопедия:', 'Enciclopedia:'),
+  openHub: words('Bosses, NPCs & Exchange →', '首领 / NPC / 交易所 →', 'Боссы, NPC и обменник →', 'Jefes, NPC e Intercambio →'),
+  openUpdates: words('Live feeds & patch notes', '攻略动态', 'Новости', 'Novedades'),
+  codexFoot: words('Static encyclopedia:', '静态图鉴：', 'Энциклопедия:', 'Enciclopedia:'),
   codexName: words('Miluan Tujian', '迷乱奇境图鉴', 'Miluan Tujian', 'Miluan Tujian'),
   toolStep: words('Checking', '正在核验', 'Проверяю', 'Consultando'),
-  contextChanged: words('Run context changed — click to rewrite the guide for this setup.', '本局条件已变动，点击让 Agent 按当前条件重写整份攻略。', 'Параметры забега изменены — перепишите гайд под них.', 'Cambió el contexto: reescribe la guía para esta partida.'),
+  contextChanged: words('Run setup changed — click to rewrite the sheet for this run.', '本局条件已变动，点击让 Agent 按当前条件重写攻略。', 'Параметры изменены — перепишите гайд под забег.', 'Cambió el contexto: reescribe la ficha.'),
 };
 
 const TOOL_LABELS: Record<string, { en: string; zh: string; ru: string; es: string }> = {
-  pve_hero_guide: words('N5 hero telemetry & item sockets', 'N5 英雄实测与装备孔位', 'телеметрия N5 и гнёзда', 'datos N5 y ranuras'),
-  pve_inrun_decisions: words('socket tools, NPCs & anti-synergy traps', '强化工具、NPC 与负协同陷阱', 'инструменты гнёзд, NPC и ловушки', 'herramientas, NPC y trampas'),
-  pve_verified_clears: words('13 verified N5 clear replays', '13 场 N5 通关录像实录', '13 реплеев побед N5', '13 victorias N5 verificadas'),
-  pve_breakthrough_plan: words('Strange Exchange & Cogliacci drills', '局外点数与木偶王演练', 'Обмен диковин и Кольяччи', 'Intercambio y Cogliacci'),
-  pve_souvenir_compare: words('souvenir tooltips & anti-synergies', '纪念品原版说明与负协同', 'описания сувениров и ловушки', 'recuerdos y antisinergias'),
-  pve_items_and_augments: words('antique recipes & augment scaling', '古董配方与强化分档', 'рецепты и усиления', 'recetas y mejoras'),
-  pve_squad_analysis: words('squad roles & aura coverage', '阵容职能与光环协同', 'роли и ауры команды', 'roles y auras de equipo'),
+  pve_hero_guide: words('N5 telemetry & item sockets', 'N5 英雄实测与装备孔位', 'телеметрия N5 и гнёзда', 'datos N5 y ranuras'),
+  pve_inrun_decisions: words('socket tools, NPCs & traps', '强化工具、NPC 与陷阱', 'инструменты, NPC и ловушки', 'herramientas, NPC y trampas'),
+  pve_verified_clears: words('13 N5 clear replays', '13 场 N5 通关录像', '13 реплеев побед N5', '13 victorias N5'),
+  pve_breakthrough_plan: words('Exchange & Cogliacci drills', '局外点数与木偶王演练', 'Обменник и Кольяччи', 'Intercambio y Cogliacci'),
+  pve_souvenir_compare: words('souvenir tooltips & traps', '纪念品原版说明与负协同', 'описания сувениров', 'recuerdos y trampas'),
+  pve_items_and_augments: words('antiques & augment scaling', '古董配方与强化分档', 'рецепты и усиления', 'recetas y mejoras'),
+  pve_squad_analysis: words('squad roles & auras', '阵容职能与光环', 'роли и ауры команды', 'roles y auras'),
+  submit_pve_guide: words('formatting battle sheet', '生成作战一图流', 'сборка шпаргалки', 'generando ficha'),
 };
 
-/** Split an Agent-generated Markdown guide by `## ` headings into structured visual cards. */
+/** Split a Markdown guide fallback by `## ` headings into structured cards. */
 export function parseGuideSections(markdown: string): GuideSection[] {
   const src = String(markdown ?? '').trim();
   if (!src) return [];
@@ -159,6 +169,21 @@ function sectionBadge(index: number, title: string): { num: string; highlight: b
   return { num: String(index + 1).padStart(2, '0'), highlight: isItems };
 }
 
+function SocketPips({ count, unit, unknownLabel }: { count: number | null; unit: string; unknownLabel: string }) {
+  if (count == null || count <= 0) {
+    return <span className="mw-slot-sock-unknown">{unknownLabel}</span>;
+  }
+  const dots = Math.min(8, count);
+  return (
+    <span className="mw-pip-row" title={`${count} ${unit}`}>
+      <span className="mw-pips" aria-hidden="true">
+        {Array.from({ length: dots }, (_, i) => <i key={i} />)}
+      </span>
+      <b>{count}{unit}</b>
+    </span>
+  );
+}
+
 export function AgentGuideDesk({
   hero,
   roll,
@@ -195,6 +220,7 @@ export function AgentGuideDesk({
   const currentSignature = `${hero.key}|${lang}|${roll.join(',')}|${points}|${goal}|${queueMode}|${stuckFocus}`;
 
   const [status, setStatus] = useState<'loading' | 'streaming' | 'ready' | 'error'>('loading');
+  const [guideSpec, setGuideSpec] = useState<GuideSpec | null>(null);
   const [guideText, setGuideText] = useState('');
   const [evidence, setEvidence] = useState<AdvisorEvidence[]>([]);
   const [steps, setSteps] = useState<ToolStep[]>([]);
@@ -235,6 +261,7 @@ export function AgentGuideDesk({
   }) => {
     resetFollowUp();
     setStatus('streaming');
+    setGuideSpec(null);
     setGuideText('');
     setEvidence([]);
     setSteps([]);
@@ -244,11 +271,16 @@ export function AgentGuideDesk({
     setErrorCode(null);
 
     let receivedText = '';
+    let receivedSpec: GuideSpec | null = null;
     let gotError = false;
     try {
       await askOnSurface('/api/pve/guide', opts.payload, {
         onStep: (step) => {
           setSteps((prev) => [...prev, step]);
+        },
+        onGuideSpec: (spec) => {
+          receivedSpec = spec as GuideSpec;
+          setGuideSpec(receivedSpec);
         },
         onDelta: (delta) => {
           receivedText += delta;
@@ -278,7 +310,7 @@ export function AgentGuideDesk({
           setDrawerOpen(true);
         },
         onDone: () => {
-          if (!gotError && receivedText.trim()) {
+          if (!gotError && (receivedSpec || receivedText.trim())) {
             setStatus('ready');
             setLoadedSignature(opts.sig);
           } else if (!gotError) {
@@ -297,7 +329,6 @@ export function AgentGuideDesk({
     }
   };
 
-  // Load default cached guide immediately on hero/lang change (0ms cache hit via GET; settle 150ms before POST on miss).
   useEffect(() => {
     activeAbort.current?.abort();
     resetFollowUp();
@@ -314,7 +345,6 @@ export function AgentGuideDesk({
       stuck: stuckFocus,
     };
     const sig = currentSignature;
-
     let settleTimer: number | undefined;
 
     (async () => {
@@ -323,8 +353,9 @@ export function AgentGuideDesk({
       if (isDefaultContext) {
         const hit = await getCachedGuide(hero.key, lang, ac.signal);
         if (ac.signal.aborted) return;
-        if (hit && hit.text) {
-          setGuideText(hit.text);
+        if (hit && (hit.guide_spec || hit.text)) {
+          setGuideSpec(hit.guide_spec ?? null);
+          setGuideText(hit.text ?? '');
           setEvidence(hit.evidence ?? []);
           setManifest(hit.turn_manifest ?? null);
           setSteps([]);
@@ -346,7 +377,6 @@ export function AgentGuideDesk({
       window.clearTimeout(settleTimer);
       ac.abort();
     };
-    // Trigger automatic load only when hero or language changes (context edits use explicit Rewrite button to prevent token spam)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hero.key, lang]);
 
@@ -372,8 +402,9 @@ export function AgentGuideDesk({
     const defSig = `${hero.key}|${lang}||${DEFAULT_POINTS}|${DEFAULT_GOAL}|${DEFAULT_QUEUE}|${DEFAULT_STUCK}`;
     const hit = await getCachedGuide(hero.key, lang, ac.signal);
     if (ac.signal.aborted) return;
-    if (hit && hit.text) {
-      setGuideText(hit.text);
+    if (hit && (hit.guide_spec || hit.text)) {
+      setGuideSpec(hit.guide_spec ?? null);
+      setGuideText(hit.text ?? '');
       setEvidence(hit.evidence ?? []);
       setManifest(hit.turn_manifest ?? null);
       setSteps([]);
@@ -468,7 +499,7 @@ export function AgentGuideDesk({
   const noLifesteal = pc && !pc.has_any_lifesteal_in_pool;
   const noSatanicOnly = pc && pc.has_any_lifesteal_in_pool && !pc.has_satanic_in_pool && pc.pool_lifesteal.length > 0;
 
-  const sections = useMemo(() => parseGuideSections(guideText), [guideText]);
+  const fallbackSections = useMemo(() => (guideSpec ? [] : parseGuideSections(guideText)), [guideSpec, guideText]);
   const contextDirty = loadedSignature !== '' && loadedSignature !== currentSignature;
 
   const copyLink = async () => {
@@ -480,6 +511,13 @@ export function AgentGuideDesk({
     } catch {
       /* clipboard may be blocked in headless contexts */
     }
+  };
+
+  const badgeLabel = (b: 'best' | 'alt' | 'pick' | 'avoid') => {
+    if (b === 'best') return L(C.badgeBest);
+    if (b === 'pick') return L(C.badgePick);
+    if (b === 'avoid') return L(C.badgeAvoid);
+    return L(C.badgeAlt);
   };
 
   return (
@@ -506,7 +544,7 @@ export function AgentGuideDesk({
         </div>
       )}
 
-      {/* Compact In-Run Drop Picker & Rewrite Trigger */}
+      {/* Compact In-Run 3-Drop Picker */}
       <section className="mw-ag-customizer" aria-label={L(C.dropsToggle)}>
         <details className="mw-drop-arbiter" open={roll.length > 0}>
           <summary>
@@ -572,21 +610,18 @@ export function AgentGuideDesk({
         )}
       </section>
 
-      {/* Primary Stage: The Agent-Authored Structured N5 Guide */}
+      {/* PRIMARY STAGE: Agent-Authored 10-Second Visual N5 Battle Sheet */}
       <article className="mw-ag-stage" aria-live="polite">
-        <header className="mw-ag-head">
-          <div className="mw-ag-head-copy">
-            <div className="mw-ag-badges">
-              <span className="mw-ag-badge">{L(C.badge)}</span>
-              {status === 'streaming' || status === 'loading' ? (
-                <span className="mw-ag-tag is-live">{L(C.liveTag)}</span>
-              ) : isCustomGuide ? (
-                <span className="mw-ag-tag is-custom">{L(C.customTag)}</span>
-              ) : isCached ? (
-                <span className="mw-ag-tag is-cached">{L(C.cachedTag)}</span>
-              ) : null}
-            </div>
-            <p className="mw-ag-provenance">{L(C.provenance)}</p>
+        <header className="mw-ag-topbar">
+          <div className="mw-ag-status-row">
+            {status === 'loading' || status === 'streaming' ? (
+              <span className="mw-ag-tag is-live">{L(C.liveTag)}</span>
+            ) : isCustomGuide ? (
+              <span className="mw-ag-tag is-custom">{L(C.customTag)}</span>
+            ) : isCached ? (
+              <span className="mw-ag-tag is-cached">{L(C.cachedTag)}</span>
+            ) : null}
+            {guideSpec && <p className="mw-sheet-verdict">{guideSpec.verdict}</p>}
           </div>
           <div className="mw-ag-head-actions">
             {isCustomGuide && (
@@ -612,7 +647,7 @@ export function AgentGuideDesk({
           </ul>
         )}
 
-        {(status === 'loading' || (status === 'streaming' && !guideText)) && (
+        {(status === 'loading' || (status === 'streaming' && !guideSpec && !guideText)) && (
           <div className="mw-ag-skeleton" aria-busy="true">
             <div className="mw-skel-line is-wide" />
             <div className="mw-skel-line" />
@@ -620,7 +655,7 @@ export function AgentGuideDesk({
           </div>
         )}
 
-        {status === 'error' && !guideText && (
+        {status === 'error' && (
           <div className="mw-ag-error" role="alert">
             <p>{L(errorCode === 'rate_limited' || errorCode === 'daily_quota' ? C.rateLimited : C.unavailable)}</p>
             <div className="mw-ag-error-actions">
@@ -632,15 +667,172 @@ export function AgentGuideDesk({
           </div>
         )}
 
-        {sections.length > 0 && (
+        {/* VISUAL BATTLE SHEET (when structured guide_spec is ready) */}
+        {guideSpec && (
+          <div className="mw-sheet">
+            {/* 1. Opening Souvenirs + Traps */}
+            <section className="mw-ag-card mw-sheet-sec" data-section="openings">
+              <div className="mw-sheet-sec-head">
+                <h3>{L(C.secOpenings)}</h3>
+              </div>
+              <div className="mw-open-grid">
+                {guideSpec.openings.map((o) => (
+                  <div key={o.key} className="mw-open-card" data-badge={o.badge}>
+                    <GuideIcon id={o.icon} />
+                    <div className="mw-open-body">
+                      <div className="mw-open-top">
+                        <strong>{o.name}</strong>
+                        <span className="mw-open-badge" data-badge={o.badge}>{badgeLabel(o.badge)}</span>
+                        {o.win_pct != null && <b className="mw-open-wr">{o.win_pct}%</b>}
+                      </div>
+                      <p>{o.note}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {guideSpec.avoid.length > 0 && (
+                <div className="mw-avoid-strip">
+                  {guideSpec.avoid.map((a, idx) => (
+                    <div key={idx} className="mw-avoid-item">
+                      {a.icon && <GuideIcon id={a.icon} />}
+                      <strong>{a.title}</strong>
+                      <span>{a.reason}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {/* 2. 6-Slot Endgame Build & Per-Item Socket / Augment Blueprint (Hero Centerpiece) */}
+            <section className="mw-ag-card mw-sheet-sec" data-section="build" data-highlight="1">
+              <div className="mw-sheet-sec-head">
+                <h3>{L(C.secBuild)}</h3>
+                <span className="mw-sheet-note">{L(C.survivorNote)}</span>
+              </div>
+              <div className="mw-slot-grid">
+                {guideSpec.build.map((item) => (
+                  <div key={item.item_key} className="mw-slot-card" data-high-sock={item.sockets != null && item.sockets >= 5 ? '1' : '0'}>
+                    <div className="mw-slot-head">
+                      <GuideIcon id={item.icon} />
+                      <div className="mw-slot-title">
+                        <div className="mw-slot-name-row">
+                          <strong>{item.name}</strong>
+                          <span className="mw-slot-role">{item.role}</span>
+                        </div>
+                        <SocketPips count={item.sockets} unit={L(C.socketsUnit)} unknownLabel={L(C.socketsUnknown)} />
+                      </div>
+                    </div>
+                    {item.augments.length > 0 && (
+                      <div className="mw-slot-augs">
+                        {item.augments.map((ag, idx) => (
+                          <span key={idx} className="mw-aug-pill" data-tier={ag.tier}>{ag.label}</span>
+                        ))}
+                      </div>
+                    )}
+                    <p className="mw-slot-tip">{item.tip}</p>
+                  </div>
+                ))}
+              </div>
+              {guideSpec.socket_tools.length > 0 && (
+                <div className="mw-tools-strip" aria-label={L(C.secTools)}>
+                  {guideSpec.socket_tools.map((t, idx) => (
+                    <div key={idx} className="mw-tool-chip">
+                      <strong>{t.tool}</strong>
+                      <span>{t.action}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {/* 3. Lower 2-Column Split: Skills & Core Augments | Strange Exchange & Boss Rules */}
+            <div className="mw-sheet-split">
+              <section className="mw-ag-card mw-sheet-sec" data-section="skills">
+                <div className="mw-sheet-sec-head">
+                  <h3>{L(C.secSkills)}</h3>
+                </div>
+                {guideSpec.skills.max_order.length > 0 && (
+                  <div className="mw-skill-order">
+                    {guideSpec.skills.max_order.map((ab, idx) => (
+                      <React.Fragment key={ab.id}>
+                        {idx > 0 && <span className="mw-skill-sep" aria-hidden="true">›</span>}
+                        <span className="mw-skill-pill">
+                          <GuideIcon id={ab.icon} />
+                          <strong>{ab.name}</strong>
+                        </span>
+                      </React.Fragment>
+                    ))}
+                  </div>
+                )}
+                {guideSpec.skills.early_6.length > 0 && (
+                  <div className="mw-lv6-strip" aria-label={L(C.lv1to6)}>
+                    <span className="mw-lv6-label">{L(C.lv1to6)}</span>
+                    {guideSpec.skills.early_6.map((lv) => (
+                      <span key={lv.level} className="mw-lv6-cell" title={`Lv ${lv.level} · ${lv.name}`}>
+                        <small>{lv.level}</small>
+                        <GuideIcon id={lv.icon} />
+                        <b>{SLOT_KEYS[lv.slot] ?? ''}</b>
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {(guideSpec.skills.early_buys.length > 0 || guideSpec.skills.shard_scepter) && (
+                  <div className="mw-skill-meta">
+                    {guideSpec.skills.early_buys.length > 0 && (
+                      <p><span>{L(C.earlyBuys)}</span> {guideSpec.skills.early_buys.join(' · ')}</p>
+                    )}
+                    {guideSpec.skills.shard_scepter && <p>{guideSpec.skills.shard_scepter}</p>}
+                  </div>
+                )}
+                {guideSpec.skills.top_augments.length > 0 && (
+                  <ul className="mw-top-augs">
+                    {guideSpec.skills.top_augments.map((a, idx) => (
+                      <li key={idx}>
+                        <span>{a.name}</span>
+                        {a.value && <b>{a.value}</b>}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+
+              <section className="mw-ag-card mw-sheet-sec" data-section="boss">
+                <div className="mw-sheet-sec-head">
+                  <h3>{L(C.secBoss)}</h3>
+                  {guideSpec.exchange.budget_title && <span className="mw-sheet-note">{guideSpec.exchange.budget_title}</span>}
+                </div>
+                {guideSpec.exchange.tracks.length > 0 && (
+                  <div className="mw-ex-chips">
+                    {guideSpec.exchange.tracks.map((tr, idx) => (
+                      <span key={idx} className="mw-ex-chip">{tr}</span>
+                    ))}
+                  </div>
+                )}
+                {guideSpec.exchange.survival_alt && (
+                  <p className="mw-ex-alt"><b>{L(C.survivalAlt)}</b> · {guideSpec.exchange.survival_alt}</p>
+                )}
+                <ul className="mw-boss-rules">
+                  {guideSpec.boss_rules.map((r, idx) => (
+                    <li key={idx} data-danger={r.danger}>
+                      <strong>{r.cue}</strong>
+                      <span>{r.action}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </div>
+          </div>
+        )}
+
+        {/* Graceful Markdown fallback if a legacy cache or custom text response arrives without guide_spec */}
+        {!guideSpec && fallbackSections.length > 0 && (
           <div className="mw-ag-sections">
-            {sections.map((sec, idx) => {
+            {fallbackSections.map((sec, idx) => {
               const badge = sectionBadge(idx, sec.title);
               return (
                 <section key={sec.key} className="mw-ag-card" data-highlight={badge.highlight ? '1' : '0'}>
                   {sec.title && (
                     <div className="mw-ag-card-head">
-                      <span className="mw-ag-num">{badge.num}</span>
                       <h3>{sec.title}</h3>
                     </div>
                   )}
@@ -684,20 +876,20 @@ export function AgentGuideDesk({
               </div>
             )}
             {followBusy && followDraft && (
-              <div className="mw-ag-turn is-draft">
+              <div className="mw-ag-turn is-live">
                 <div className="mw-ag-prose"><CoachProse text={followDraft} /></div>
               </div>
             )}
-            {followError && <p className="mw-error" role="alert">{followError}</p>}
+            {followError && <p className="mw-error" role="alert">{L(followError === 'rate_limited' ? T.limited : T.failed)}</p>}
             <form className="mw-ag-follow-form" onSubmit={handleFollowUp}>
               <input
                 type="text"
                 value={followInput}
-                maxLength={600}
-                disabled={followBusy}
-                aria-label={L(C.followHead)}
-                placeholder={L(C.followPlaceholder)}
                 onChange={(e) => setFollowInput(e.target.value)}
+                placeholder={L(C.followPlaceholder)}
+                aria-label={L(C.followHead)}
+                maxLength={400}
+                disabled={followBusy}
               />
               <button type="submit" className="mw-secondary" disabled={followBusy || !followInput.trim()}>
                 {followBusy ? L(C.followBusy) : L(C.followSend)}
@@ -707,7 +899,7 @@ export function AgentGuideDesk({
         )}
       </article>
 
-      {/* Collapsible Raw N5 Telemetry & Reference Evidence Drawer */}
+      {/* Collapsible Raw N5 Telemetry & Reference Drawer */}
       <details
         className="mw-data-drawer"
         open={drawerOpen}
@@ -722,20 +914,21 @@ export function AgentGuideDesk({
         </div>
       </details>
 
-      <footer className="mw-desk-footer">
-        <div className="mw-desk-foot-actions">
-          <button type="button" className="mw-secondary" onClick={() => onView('points', 'bosses')}>
+      {/* Clean Footer Actions */}
+      <footer className="mw-ag-footer">
+        <div className="mw-ag-footer-links">
+          <button type="button" className="mw-secondary" onClick={() => onView('points', 'inrun')}>
             <Icon name="points" size={15} />{L(C.openHub)}
           </button>
           <button type="button" className="mw-text" onClick={() => onView('updates')}>
             <Icon name="updates" size={15} />{L(C.openUpdates)}
           </button>
         </div>
-        <div className="mw-desk-foot-links">
+        <div className="mw-ag-footer-sources">
           <span>{L(C.codexFoot)}</span>
           <SourceLink href={sources.codex}>{L(C.codexName)}</SourceLink>
           <SourceLink href={sources.stats}>Midway Stats</SourceLink>
-          <SourceLink href={sources.pool}>{L(T.sources)}</SourceLink>
+          <SourceLink href={sources.rules}>{L(T.sources)}</SourceLink>
         </div>
       </footer>
     </div>

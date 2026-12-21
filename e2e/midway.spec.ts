@@ -32,12 +32,16 @@ test('Midway real N5 hero desk, local N5 checklist, source links and evidence-ba
   await expect(page.locator('.mw-banner img')).toBeVisible();
   await expect(page.locator('.mw-banner a[href="https://miluantujian.com/#home"]')).toBeVisible();
   await expect(page.locator('.mw-progress progress')).toHaveAttribute('max', '31');
-  // Defaults to #2 Legion Commander with Agent-Core 4-section N5 Guide as primary stage
+  // Defaults to #2 Legion Commander with Agent-Core Visual 10-Second N5 Battle Sheet as primary stage
   await expect(page.locator('.mw-hero h2')).toHaveText('军团指挥官');
   await expect(page.locator('.mw-ag-card')).toHaveCount(4);
+  await expect(page.locator('.mw-open-card .mw-art').first()).toBeVisible();
   await expect(page.locator('.mw-ag-card').nth(0)).toContainText('石堂城护手');
+  await expect(page.locator('.mw-slot-card')).toHaveCount(6);
+  await expect(page.locator('.mw-slot-card .mw-pips').first()).toBeVisible();
   await expect(page.locator('.mw-ag-card').nth(1)).toContainText('代达罗斯之殇');
   await expect(page.locator('.mw-ag-card').nth(1)).toContainText('强化增幅');
+  await expect(page.locator('.mw-lv6-cell')).toHaveCount(6);
 
   const expand = page.locator('.mw-choose');
   if (await expand.isVisible()) await expand.click();

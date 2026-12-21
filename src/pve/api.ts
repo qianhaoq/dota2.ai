@@ -10,7 +10,7 @@ export interface Timed { time: number; name: string }
 export interface BossLog { boss: string; dealt: number | null; taken: number | null; deaths: number[] | null }
 export interface Player {
   hero: string; level: number | null; deaths: number | null; spent: number | null;
-  items: string[] | null; skills: (string | null)[] | null;
+  items: string[] | null; itemKeys?: (string | null)[] | null; skills: (string | null)[] | null;
   fights: BossLog[] | null; purchases: Timed[] | null; souvenirs: (Timed & { key: string })[] | null;
   boxDamage?: number | null; clownDamage?: number | null;
 }
@@ -57,12 +57,65 @@ export function getN5Heroes(signal: AbortSignal) {
   return request<{ n5: Source<N5Heroes> | null }>('/api/pve/n5/heroes', signal);
 }
 
+export interface GuideSpecOpening {
+  key: string;
+  icon: string;
+  name: string;
+  badge: 'best' | 'alt' | 'pick' | 'avoid';
+  win_pct: number | null;
+  runs: number | null;
+  note: string;
+}
+
+export interface GuideSpecAvoid {
+  key?: string;
+  icon?: string;
+  title: string;
+  reason: string;
+}
+
+export interface GuideSpecBuildItem {
+  item_key: string;
+  icon: string;
+  name: string;
+  sockets: number | null;
+  is_antique: boolean;
+  parts: string[] | null;
+  pick_pct: number | null;
+  win_pct: number | null;
+  role: string;
+  augments: { label: string; tier: 'legendary' | 'rare' | 'core' | 'warn' }[];
+  tip: string;
+}
+
+export interface GuideSpec {
+  verdict: string;
+  openings: GuideSpecOpening[];
+  avoid: GuideSpecAvoid[];
+  build: GuideSpecBuildItem[];
+  socket_tools: { tool: string; action: string }[];
+  skills: {
+    max_order: { id: number; slot: number; name: string; icon: string }[];
+    early_6: { level: number; id: number; slot: number; name: string; icon: string }[];
+    early_buys: string[];
+    shard_scepter: string;
+    top_augments: { name: string; value: string }[];
+  };
+  exchange: {
+    budget_title: string;
+    tracks: string[];
+    survival_alt: string;
+  };
+  boss_rules: { cue: string; action: string; danger: 'high' | 'med' }[];
+}
+
 export interface CachedGuidePayload {
   cached: true;
   version: number;
   hero: string;
   lang: Lang;
   text: string;
+  guide_spec?: GuideSpec | null;
   evidence: { kind: 'match' | 'community' | 'reported' | 'sample' | 'guide'; label: string; detail: string }[];
   generated_at: string | null;
   turn_manifest?: string;
