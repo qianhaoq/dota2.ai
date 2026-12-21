@@ -4,9 +4,9 @@ import { ByokKeyBar } from '../coach/OwnModel';
 import { AgentApiError, type AdvisorEvidence, type ToolStep } from '../agent/api';
 import { askOnSurface } from '../agent/advisorClient';
 import { CoachReply, CoachSource } from './CoachReply';
-import { combat, counters, defense, encounters, gem, rooms, type AttackTopic } from './combat';
-import { choicesFor, clearsFor, drillFor, drills, exchange, guideFor, heroes, labels, loadoutFor, moveKeys, plans, tactics, tierNames, timeOf, type Move } from './guide';
-import { DEFAULT_EXCHANGE_POINTS, POINT_PRESETS, type PointChoice } from './Playbook';
+import { combat, counters, defense, encounters, rooms, type AttackTopic } from './combat';
+import { choicesFor, clearsFor, drillFor, drills, exchange, heroDrillsFor, heroes, inrun, labels, moveKeys, n5Meta, tactics, timeOf, type Move } from './guide';
+import { DEFAULT_EXCHANGE_POINTS, POINT_PRESETS, type PointChoice } from './InRunHub';
 import { Icon, T, words } from './ui';
 import type { Hero, Run } from './api';
 import { useRunsAccount } from './runsStore';
@@ -65,8 +65,8 @@ const C = {
   ),
   chipBreakthrough: words('0→1 clear plan', '0→1 卡关突破路线', 'План первого прохождения', 'Plan 0→1 para pasar N5'),
   chipBreakthroughQ: words('I keep getting stuck in Midway of Madness. Give me a concrete 0-to-1 plan: easiest 4-hero starter squad, opening souvenirs, personal saves, and how to beat the boss that wipes me.', '我一直卡在迷乱奇境打不过，请给我一套最稳的 0 到 1 突破路线：最易上手的 4 人入门阵容、当前英雄开局纪念品与保命装、以及通关最关键的生存要点。', 'Я застрял в «Балагане безумия». Дай чёткий план с 0 до 1: самый простой отряд из 4 героев, стартовые сувениры, сейв-предметы и главные правила выживания.', 'Me quedo atascado en el Circo de la Locura. Dame un plan 0→1: escuadrón inicial más fácil de 4 héroes, recuerdos iniciales, objetos defensivos y claves de supervivencia.'),
-  chipPlaybook: words('N5 meta & 6-slot build', 'N5 通用公式与全程配装', 'Мета N5 и 6 слотов', 'Meta N5 y 6 objetos'),
-  chipPlaybookQ: words('Give me this hero’s full N5 lifecycle: carry vs team-aura role, Act I–III wave-clear bridge (and when to sell), boots, 6-slot endgame items from its shop pool, lifesteal options, socket anchor priority, and traps to avoid.', '结合 N5 通关总纲和这个英雄的物品池，给我完整全程出装节奏：定位是主C还是团队光环、一至三幕清怪过渡与卖装时机、毕业鞋与六神核心、吸血装情况、高阶强化镶嵌锚点和避坑要点。', 'Дай полный цикл сборки этого героя на N5: роль керри или аур, мост на зачистку в актах I–III и когда продавать, сапоги, 6 слотов из его лавки, вампиризм, приоритет гнёзд и главные ошибки.', 'Dame el ciclo completo de este héroe en N5: rol carry o auras, puente de limpieza en Actos I–III y cuándo venderlo, botas, 6 objetos de su tienda, robo de vida, prioridad de engarces y trampas.'),
+  chipPlaybook: words('Real N5 items & skills', 'N5 真实出装与加点', 'Предметы и прокачка N5', 'Objetos y habilidades N5'),
+  chipPlaybookQ: words('Using real N5 telemetry for this hero, break down the highest win-rate opening souvenirs, top endgame items (including Shard/Scepter), skill leveling order, socket augment priorities, and lifesteal pool traps.', '基于这个英雄的真实 N5 对局数据，帮我拆解高胜率开局纪念品、核心终局出装（含魔晶/神杖）、主加技能顺序、强化插孔重点和吸血装池子注意事项。', 'По реальным данным N5 этого героя разбери лучшие стартовые сувениры, итоговые предметы (включая Shard/Scepter), прокачку, усиления в гнёздах и ловушки пула вампиризма.', 'Con los datos reales de N5 de este héroe, detalla los mejores recuerdos iniciales, objetos finales (Fragmento/Cetro), orden de habilidades, mejoras de engarce y avisos de robo de vida.'),
   chipHeroPlan: words('Hero N5 build', '当前英雄 N5 路线', 'Билд героя на N5', 'Ruta N5 del héroe'),
   chipHeroPlanQ: words('How do I clear N5 with this hero? Give the opening souvenir, item order, antique recipe, personal save, and Finale role.', '用这个英雄打通 N5，开局纪念品、出装顺序、古董合成、保命装和终场分工怎么安排？', 'Как пройти N5 этим героем? Назови стартовый сувенир, порядок предметов, рецепт антиквариата, сейв и роль в финале.', '¿Cómo paso N5 con este héroe? Indica recuerdo inicial, orden de objetos, receta de reliquia, defensa personal y rol en el final.'),
   chipInRun: words('NPCs & socket tools', '局内 NPC 与强化工具', 'NPC и инструменты', 'NPC y herramientas'),
@@ -140,31 +140,33 @@ const TOOL_LABELS: Record<string, ReturnType<typeof words>> = {
   pve_replay_team_audit: words('4-hero replay audit', '4 人录像全队审计', 'Аудит всего отряда', 'Auditoría del equipo'),
   pve_breakthrough_plan: words('0→1 breakthrough plan', '0→1 突破方案', 'План прохождения', 'Plan 0→1'),
   pve_my_runs: words('Your runs', '你的对局记录', 'Ваши забеги', 'Tus partidas'),
-  pve_n5_playbook: words('N5 meta playbook', 'N5 实战总纲', 'Руководство N5', 'Manual N5'),
+  pve_n5_playbook: words('N5 meta telemetry', 'N5 实测大盘', 'Статистика N5', 'Datos meta N5'),
   pve_inrun_decisions: words('In-run NPCs & tools', '局内 NPC 与强化工具', 'NPC и инструменты', 'NPC y herramientas'),
 };
 
-function QuickAnswers({ hero, active }: { hero: Hero; active: number }) {
+function QuickAnswers({ hero }: { hero: Hero }) {
   const { lang, L } = useLang();
-  const g = guideFor(hero.key, lang, !!active)!;
-  const plan = plans[hero.key as keyof typeof plans];
+  const s = n5Meta.heroSummary(hero.key, lang)!;
+  const heroDrills = heroDrillsFor(hero.key, lang)!;
   const save = defense[hero.key as keyof typeof defense];
   const runs = clearsFor(hero.key, lang);
+  const topOpenings = s.opening_souvenirs.slice(0, 4).map(o => `${o.name} (${o.win_pct}%, n=${o.runs})`).join(' · ');
+  const topItems = s.final_items.slice(0, 6).map(it => `${it.name} (${it.pick_pct}% / ${it.win_pct}%)`).join(' · ');
+  const maxOrder = s.skills.max_order.map(ab => ab.name).join(' → ');
+  const topAugs = s.top_augments.slice(0, 5).map(a => `${a.label} (${a.pick_pct}%)`).join(' → ');
   const replies = [
-    [L(C.first), g.primary + ' · ' + g.opening],
-    [L(C.pivot), g.pivot + ' · ' + g.alternate],
-    [L(C.buy), g.items.join(' → ') + '. ' + g.items[2] + ' = ' + g.parts.join(' + ')],
-    [L(combat.augment) + ' · ' + (active ? g.pivot : g.primary), plan.augments[active].map(n => gem(n, lang).label).join(' → ')],
+    [L(C.first), topOpenings],
+    [L(C.buy), topItems],
+    [L(labels.skillPlan), maxOrder],
+    [L(combat.augment), topAugs],
     [L(words('Which save?', '保命装买什么？', 'Что купить для спасения?', '¿Qué defensa compro?')),
       L(counters[save.tool as keyof typeof counters].name) + ' · ' + L(save.tip)],
-    [L(C.final), g.boss + ' ' + L(tactics.encore)],
-    [L(C.tier), L(tierNames[hero.tier - 1]) + ' · ' + g.challenge],
-    [L(labels.skillPlan), g.skillPlan],
+    [L(C.final), heroDrills.escape + ' · ' + heroDrills.aid + ' · ' + L(tactics.encore)],
     ...(['luck', 'offers'] as const).map(key => {
       const item = exchange.lessons[key];
       return [L(item.title), L(item.body)];
     }),
-  ];
+  ].filter(([, a]) => Boolean(a));
   return <section className="mw-faq">
     <h3>{L(C.faq)} · {L(hero)}</h3>
     {replies.map(([q, a]) => (
@@ -256,7 +258,7 @@ export function Conversation({
     const boss = encounters[t.boss];
     return [L(boss.name), L(boss.attacks.find(m => m.key === t.attack)!.cue), L(C.vs)].join(' · ');
   };
-  const suggested = choice ? [choice.points + ' ' + L(labels.points), L(exchange.goals[choice.goal]), L(C.points)].join(' · ')
+  const suggested = choice ? [choice.points + ' ' + L(labels.points), L(exchange.goals[choice.goal as keyof typeof exchange.goals]), L(C.points)].join(' · ')
     : topic && typeof topic === 'object' ? threatQuestion(topic)
     : topic ? drills[topic][lang].title + ' · ' + L(C.apply)
     : options.length ? L(C.compare)
@@ -391,6 +393,9 @@ export function Conversation({
       ];
   const queueSummary = L(queueMode === 'solo' ? C.setupSolo : C.setupParty);
   const stuckSummary = L(stuckFocus === 'finale_encore' ? C.setupFinaleEncore : stuckFocus === 'second' ? C.setupSecond : C.setupRooms);
+  const rollAnti = !run && roll?.length
+    ? (inrun.checkAntiSynergies(roll, lang, { includePairWatchouts: false }) as { activeWarnings: Array<{ key: string; severity: string; title: string }> }).activeWarnings
+    : [];
   const runSetupPlan = () => {
     markTouched();
     void send(buildSetupQuestion(lang, L(hero), setupPoints, queueMode, stuckFocus), { includeSetup: true });
@@ -404,6 +409,9 @@ export function Conversation({
       {!run && docked && (
         <div className="mw-dock-brief">
           <p className="mw-note">{setupPoints} {L(labels.points)} · {queueSummary} · {stuckSummary}</p>
+          {rollAnti.length > 0 && (
+            <p className="mw-dock-anti" role="alert">⚠ {rollAnti[0].title}</p>
+          )}
           <button type="button" className="mw-primary mw-dock-cta" disabled={busy || !pointsValid || setupDraft !== null} onClick={runSetupPlan}>
             <Icon name="crown" size={15} /> {L(C.setupRunCta)}
           </button>
@@ -521,7 +529,7 @@ export function Conversation({
       {busy && !draftStream && <p role="status" className="mw-note">{L(C.thinking)}</p>}
       {error && <p role="alert" className="mw-error">{L(errorCopy(error))}</p>}
       <ByokKeyBar onSaved={() => setError('')} />
-      {!run && !docked && !options.length && !squad.length && !turns.length && !topic && !choice && <QuickAnswers hero={hero} active={loadoutFor(hero.key, roll ?? [], build).active} />}
+      {!run && !docked && !options.length && !squad.length && !turns.length && !topic && !choice && <QuickAnswers hero={hero} />}
     </div>
   );
 }

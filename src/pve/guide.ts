@@ -1,38 +1,39 @@
 import type { Lang } from '../coach/ui';
+import { createCombat } from '../../lib/agent/midway/combat.js';
 import { createGuide, fieldSlug, nameOf } from '../../lib/agent/midway/guide.js';
 import { createInRun } from '../../lib/agent/midway/inrun.js';
-import { ARCHETYPES, createPlaybook } from '../../lib/agent/midway/playbook.js';
+import { createN5Meta } from '../../lib/agent/midway/n5Meta.js';
 import { createSouvenirs } from '../../lib/agent/midway/souvenirs.js';
 import augments from '../../lib/data/midway/augments.json';
 import catalog from '../../lib/data/midway/catalog.json';
 import battles from '../../lib/data/midway/battles.json';
+import combat from '../../lib/data/midway/combat.json';
 import names from '../../lib/data/midway/names.json';
-import plans from '../../lib/data/midway/plans.json';
 import plays from '../../lib/data/midway/plays.json';
 import labels from '../../lib/data/midway/labels.json';
 import tactics from '../../lib/data/midway/tactics.json';
-import notes from '../../lib/data/midway/heroes.json';
+import rosterMeta from '../../lib/data/midway/roster_meta.json';
 import clears from '../../lib/data/midway/clears.json';
 import exchange from '../../lib/data/midway/exchange.json';
 import drills from '../../lib/data/midway/drills.json';
 import tooltips from '../../lib/data/midway/souvenirs.json';
-import playbookData from '../../lib/data/midway/playbook.json';
+import n5MetaData from '../../lib/data/midway/n5_meta.json';
 import inrunData from '../../lib/data/midway/inrun.json';
 
 export { CHECKED_ON, finalStage, nameOf, roles, stages, timeOf } from '../../lib/agent/midway/guide.js';
-export { ARCHETYPES };
-export type Archetype = 'solo_carry' | 'hybrid_carry' | 'team_enabler';
-export { catalog, plans, plays, labels, tactics, drills, exchange, playbookData, inrunData };
+export { COGLIACCI_VERIFIED_HP, COGLIACCI_HP_SAMPLE_N, VERIFIED_CLEARS_SAMPLE_N } from '../../lib/agent/midway/n5Meta.js';
+export { catalog, plays, labels, tactics, drills, exchange, rosterMeta, n5MetaData, inrunData };
 export type Move = keyof typeof drills;
 export const moveKeys = Object.keys(drills) as Move[];
 export const isMove = (key: string | null): key is Move => key !== null && Object.hasOwn(drills, key);
 export const tierNames = [labels.easy, labels.medium, labels.hard];
-export const { heroes, heroFor, choicesFor, rollFor, loadoutFor, recipesFor, guideFor, clearsFor, drillFor } =
-  createGuide(catalog, plans, plays, notes, clears, drills);
+export const { heroes, heroFor, choicesFor, rollFor, recipesFor, clearsFor, drillFor, heroDrillsFor } =
+  createGuide(catalog, rosterMeta, plays, clears, drills, n5MetaData);
 /** What the game says a souvenir does, its numbers and its augments. Null for a key the game tables do not hold. */
 export const { souvenirFor } = createSouvenirs(catalog, tooltips);
-/** Game-file-verified N5 meta playbook & per-hero full-run lifecycle shared with the AI coach. */
-export const playbook = createPlaybook(catalog, plans, notes, battles, clears, playbookData);
+const kit = createCombat(catalog, augments, combat);
+/** Measured pure-N5 player telemetry across 25,445+ runs shared identically with the AI PvE Coach. */
+export const n5Meta = createN5Meta(catalog, augments, kit, battles, clears, n5MetaData, rosterMeta);
 /** Valve-verified in-run socket tools, item augment scaling traps, 15 Event NPCs & deterministic souvenir anti-synergy checks. */
 export const inrun = createInRun(catalog, augments, names, inrunData);
 

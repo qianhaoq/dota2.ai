@@ -320,10 +320,7 @@ async function main() {
     if (text.split("const revision = '" + from + "';").length !== 2) throw Error('midway-data.mjs is not pinned to ' + from);
     return text.replace("const revision = '" + from + "';", "const revision = '" + target.sha + "';");
   });
-  const plans = await read('lib/data/midway/plans.json');
-  const recommended = new Set(Object.values(plans).flatMap(plan => [...plan.augments.flat(), ...plan.specials]));
-  const labels = relabelAugments(before.augments.options, await affixes(from), await affixes(target.sha), recommended);
-  if (labels.blocked.length) return stop('lib/data/midway/plans.json', labels.blocked.map(n => '有打法还在推荐 ' + n.augment + '，而' + n.why + '：先改 plans.json。').join('\n'));
+  const labels = relabelAugments(before.augments.options, await affixes(from), await affixes(target.sha), new Set());
   await edit('lib/data/midway/augments.json', text => writeAugments(text, labels));
 
   // 2. The generators. Either stopping leaves everything as it was.

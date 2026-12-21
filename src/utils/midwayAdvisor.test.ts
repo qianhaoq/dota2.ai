@@ -287,7 +287,7 @@ describe('event HTTP surface', () => {
     const url = new URL('/pve?lang=zh&hero=sniper&match=' + id + '&notes=private&roll=drum_magazine,constructor&internal=1', base);
     const html = await (await fetch(url)).text();
     expect(html).toContain('迷乱奇境 · 木偶王 N5 · 狙击手');
-    expect(html).toContain('训练瞄准镜');
+    expect(html).toContain('侧翼机枪');
     expect(html).toContain('https://dota2.ai/pve?hero=sniper&amp;lang=zh&amp;roll=drum_magazine');
     expect(html).not.toMatch(/old|private|9139904700|constructor|internal/);
     expect(complete).not.toHaveBeenCalled();

@@ -4,33 +4,31 @@ import { Shell } from '../coach/Shell';
 import { useLang } from '../coach/ui';
 import { toggleMidwayClear, useUserState } from '../user/userStore';
 import { heroByInput } from '../../packages/review-engine/src/staticHeroes.js';
-import { ARCHETYPES, guideFor, heroFor, heroes, isMove, labels, loadoutFor, playbook, playbookData, references, roles, rollFor, tierNames, type Archetype, type Move } from './guide';
+import { heroFor, heroes, isMove, n5Meta, references, roles, rollFor, type Move } from './guide';
 import { MIDWAY } from '../../lib/agent/midway/event.js';
 import { MidwayArt } from '../coach/MidwayArt';
-import { Icon, Portrait, SourceLink, T, Tier, words } from './ui';
+import { Icon, Portrait, SourceLink, T, words } from './ui';
 import type { Hero, View } from './api';
 import { encounters, isBoss, isRoom, type AttackTopic } from './combat';
-import { HeroGuide } from './HeroGuide';
+import { N5HeroDesk } from './N5HeroDesk';
+import { InRunHub, POINT_PRESETS, pointChoice, type InRunDesk } from './InRunHub';
 import { Updates } from './Updates';
 import { Conversation, MY_RUNS_QUESTION, type QueueMode, type StuckFocus } from './Conversation';
 import { RunReview } from './RunReview';
 import { MyRuns, tallyLabel } from './MyRuns';
 import { unbeaten, useMyRuns, useRunsAccount } from './runsStore';
-import { useN5Heroes } from './n5HeroesStore';
-import { Playbook, POINT_PRESETS, pointChoice } from './Playbook';
 import './pve.css';
 import './practice.css';
 import './combat.css';
 
 const views: View[] = ['guide', 'points', 'ask', 'review', 'updates'];
-const QUICK_HERO_KEYS = ['legion_commander', 'marci', 'mirana', 'dawnbreaker', 'oracle'] as const;
+// Top 5 real N5 win-rate leaders across 25,445+ measured N5 runs (`n5_meta.json`).
+const QUICK_HERO_KEYS = ['oracle', 'legion_commander', 'largo', 'mirana', 'marci'] as const;
 const DEFAULT_HERO_KEY = 'legion_commander';
 
 const C = {
-  allTiers: words('All', '全部', 'Все', 'Todos'),
-  archFilter: words('N5 role', 'N5 定位', 'Роль N5', 'Rol N5'),
   switchHero: words('All 31 heroes', '切换英雄 (31)', 'Все 31 героя', 'Los 31 héroes'),
-  quickPicks: words('Top N5 picks', 'N5 热门冲关', 'Топ на N5', 'Top N5'),
+  quickPicks: words('Top N5 win-rate heroes', 'N5 高胜率榜', 'Топ N5 по % побед', 'Top % victoria N5'),
   runConfig: words('My N5 setup', '我的局前配置', 'Мои настройки N5', 'Mi ajuste N5'),
   points: words('Exchange pts', '局外点数', 'Очки обменника', 'Puntos'),
   ptsInvalid: words('0–146', '填 0–146', '0–146', '0–146'),
@@ -41,15 +39,10 @@ const C = {
   finaleEncore: words('Cogliacci & Encore', '木偶王/安可', 'Кольяччи / На бис', 'Cogliacci y Bis'),
   second: words('Act II bosses', '二幕首领', 'Боссы II акта', 'Jefes Acto II'),
   rooms: words('Act I–II rooms', '前两幕清杂', 'Комнаты I–II', 'Salas Actos I–II'),
-  loadN5Sort: words('Sort by live N5 win rate', '加载 N5 实时胜率排序', 'Сортировать по N5 %', 'Ordenar por % N5'),
-  sortedByN5: words('Sorted by N5 win rate', '已按 N5 胜率排序', 'Сортировка по N5 %', 'Ordenado por % N5'),
+  sortedByN5: words('Sorted by N5 win %', '按 N5 胜率排序', 'По % побед N5', 'Por % N5'),
   rosterOrder: words('Roster order', '默认顺序', 'Обычный порядок', 'Orden estándar'),
-  howToGrade: words(
-    'Based on movement, timing and control of extra units. This rating describes the suggested playstyle. Win rates vary by team.',
-    '按推荐打法的走位、技能时机和多单位操作分档。表示上手难度，不能用来推算通关率。',
-    'Оценка учитывает перемещение, моменты применения умений и контроль юнитов. Шанс победы зависит и от команды.',
-    'Valoramos el movimiento, el momento de usar habilidades y el control de unidades. La probabilidad de ganar también depende del equipo.',
-  ),
+  codexLink: words('Miluan Tujian', '迷乱奇境图鉴', 'Miluan Tujian', 'Miluan Tujian'),
+  runsWord: words('runs', '局', 'игр', 'part.'),
 };
 
 function RosterDrawer({ hero, completed, open, onToggle, onSelect }: {
@@ -60,27 +53,15 @@ function RosterDrawer({ hero, completed, open, onToggle, onSelect }: {
   const tried = new Map(mine.status === 'ready' ? unbeaten(mine.data).map(({ key, row }) => [key, row] as const) : []);
   const [search, setSearch] = useState('');
   const [role, setRole] = useState('');
-  const [tier, setTier] = useState(0);
-  const [arch, setArch] = useState<Archetype | ''>('');
   const [remaining, setRemaining] = useState(false);
-  const [sortByN5, setSortByN5] = useState(false);
-  // Zero network calls on mount: only loads live N5 hero win rates when the player explicitly clicks Sort by N5.
-  const n5Table = useN5Heroes(sortByN5);
-  const n5Rates = n5Table?.data?.heroes ?? null;
+  const [sortByN5, setSortByN5] = useState(true);
   const query = search.toLowerCase().trim();
   const resolved = query && heroByInput(query)?.internalSlug;
-  const candidates = heroes.filter(h => (!role || h.role === role) && (!arch || playbook.archetypeOf(h.key) === arch)
+  const filtered = heroes.filter((h) => (!role || h.role === role)
     && (!remaining || !completed.has(h.id))
     && (resolved === h.key || [h.en, h.zh, h.key, h.aliases].join(' ').toLowerCase().includes(query)));
-  const filtered = candidates.filter(h => !tier || h.tier === tier);
-  const roster = sortByN5 && n5Rates
-    ? [...filtered].sort((a, b) => {
-        const ra = n5Rates[a.key];
-        const rb = n5Rates[b.key];
-        const pa = ra && ra.runs >= 30 ? ra.wins / ra.runs : -1;
-        const pb = rb && rb.runs >= 30 ? rb.wins / rb.runs : -1;
-        return pb - pa;
-      })
+  const roster = sortByN5
+    ? [...filtered].sort((a, b) => ((a.n5Rank ?? 99) - (b.n5Rank ?? 99)) || a.key.localeCompare(b.key))
     : filtered;
   const pick = (h: Hero) => {
     onSelect(h);
@@ -104,59 +85,36 @@ function RosterDrawer({ hero, completed, open, onToggle, onSelect }: {
             </select>
           </div>
           <div className="mw-roster-controls">
-            <div className="mw-seg mw-arch-pick" role="group" aria-label={L(C.archFilter)}>
-              <button type="button" aria-pressed={arch === ''} onClick={() => setArch('')}>{L(C.allTiers)}</button>
-              {(ARCHETYPES as Archetype[]).map((key) => (
-                <button key={key} type="button" aria-pressed={arch === key} onClick={() => setArch(key)}>
-                  {L(playbookData.archetypes[key].label)}
-                </button>
-              ))}
-            </div>
-            <div className="mw-seg mw-tier-pick" role="group" aria-label={L(labels.tier)}>
-              {[C.allTiers, ...tierNames].map((name, i) => (
-                <button type="button" key={i} aria-pressed={i === tier} onClick={() => setTier(i)}>
-                  {i > 0 && <Tier value={i} compact />}
-                  {L(name)} <small>{i ? candidates.filter(h => h.tier === i).length : candidates.length}</small>
-                </button>
-              ))}
-            </div>
             <label className="mw-check"><input type="checkbox" checked={remaining} onChange={e => setRemaining(e.target.checked)} />{L(T.missing)}</label>
             <button type="button" className="mw-text mw-sort-n5" aria-pressed={sortByN5} onClick={() => setSortByN5(v => !v)}>
-              <Icon name="points" size={14} />{L(sortByN5 ? (n5Rates ? C.sortedByN5 : C.rosterOrder) : C.loadN5Sort)}
+              <Icon name="points" size={14} />{L(sortByN5 ? C.sortedByN5 : C.rosterOrder)}
             </button>
           </div>
-          <details className="mw-tier-help">
-            <summary>{L(labels.tier)} <Icon name="down" size={14} /></summary>
-            <p className="mw-note">{L(C.howToGrade)}</p>
-          </details>
         </div>
         <div className="mw-grid">
-          {roster.map(h => {
-            const n5Row = n5Rates?.[h.key];
-            const n5Pct = n5Row && n5Row.runs >= 30 ? Math.round((n5Row.wins * 100) / n5Row.runs) : null;
-            return (
-              <button key={h.key} type="button" className="mw-tile" aria-pressed={h.key === hero.key}
-                title={L(h) + ' · ' + L(tierNames[h.tier - 1])} onClick={() => pick(h)}>
-                <Portrait hero={h} />
-                <Tier value={h.tier} compact />
-                <span className="mw-tile-name">{L(h)}</span>
-                {n5Pct != null && <span className="mw-tile-rate">{n5Pct}%</span>}
-                {completed.has(h.id) && <span className="mw-done"><Icon name="check" size={14} /><span className="cx-sr">{L(T.marked)}</span></span>}
-                {tried.has(h.key) && !completed.has(h.id) && <span className="mw-tally" title={tallyLabel(tried.get(h.key)!, lang)}>
-                  <span aria-hidden="true">{tried.get(h.key)!.wins}/{tried.get(h.key)!.runs}</span><span className="cx-sr">{tallyLabel(tried.get(h.key)!, lang)}</span>
-                </span>}
-              </button>
-            );
-          })}
+          {roster.map(h => (
+            <button key={h.key} type="button" className="mw-tile" aria-pressed={h.key === hero.key}
+              title={`${L(h)}${h.n5WinPct != null ? ` · N5 #${h.n5Rank} ${h.n5WinPct}%` : ''}`} onClick={() => pick(h)}>
+              <Portrait hero={h} />
+              <span className="mw-tile-name">{L(h)}</span>
+              {h.n5WinPct != null && <span className="mw-tile-rate">#{h.n5Rank} · {h.n5WinPct}%</span>}
+              {completed.has(h.id) && <span className="mw-done"><Icon name="check" size={14} /><span className="cx-sr">{L(T.marked)}</span></span>}
+              {tried.has(h.key) && !completed.has(h.id) && <span className="mw-tally" title={tallyLabel(tried.get(h.key)!, lang)}>
+                <span aria-hidden="true">{tried.get(h.key)!.wins}/{tried.get(h.key)!.runs}</span><span className="cx-sr">{tallyLabel(tried.get(h.key)!, lang)}</span>
+              </span>}
+            </button>
+          ))}
         </div>
         {!roster.length && <div className="mw-empty" role="status">
           {completed.size === heroes.length && remaining ? L(T.completed) : L(T.empty)}
-          <button type="button" className="mw-text" onClick={() => { setSearch(''); setRole(''); setRemaining(false); setTier(0); setArch(''); }}>{L(T.reset)}</button>
+          <button type="button" className="mw-text" onClick={() => { setSearch(''); setRole(''); setRemaining(false); }}>{L(T.reset)}</button>
         </div>}
       </div>
     </aside>
   );
 }
+
+const DESKS: InRunDesk[] = ['bosses', 'inrun', 'exchange'];
 
 export function MidwayPage() {
   const { lang, L } = useLang();
@@ -165,7 +123,6 @@ export function MidwayPage() {
   const selected = heroFor(raw) ?? heroFor(raw && heroByInput(raw)?.internalSlug);
   const hero = selected ?? heroFor(DEFAULT_HERO_KEY)!;
   const roll = rollFor(hero.key, params.get('roll')?.split(','));
-  const loadout = loadoutFor(hero.key, roll, params.get('build'));
   const requested = params.get('move');
   const move = isMove(requested) ? requested : null;
   const rawBoss = params.get('boss');
@@ -173,6 +130,9 @@ export function MidwayPage() {
   const attack = boss && encounters[boss].attacks.find(a => a.key === params.get('attack'))?.key || null;
   const rawRoom = params.get('room');
   const room = !move && !boss && isRoom(rawRoom) ? rawRoom : null;
+  const encore = !boss && !room && params.get('phase') === 'encore';
+  const hasCombatQuery = Boolean(move || boss || room || encore);
+
   const [topic, setTopic] = useState<Move | 'points' | AttackTopic | null>(null);
   const [asking, setAsking] = useState<{ id: number; hero: string; text: string } | null>(null);
   const [rosterOpen, setRosterOpen] = useState(false);
@@ -185,15 +145,32 @@ export function MidwayPage() {
   const rootRef = useRef<HTMLDivElement>(null);
   const toggleBtn = useRef<HTMLButtonElement>(null);
   const copilotRef = useRef<HTMLDivElement>(null);
+
   const choice = pointChoice(params);
-  const tab = params.get('tab') as View;
-  const view: View = views.includes(tab) ? tab : params.has('match') ? 'review' : 'guide';
+  const rawTab = params.get('tab') as View;
+  const view: View = views.includes(rawTab)
+    ? rawTab
+    : params.has('match')
+      ? 'review'
+      : hasCombatQuery
+        ? 'points'
+        : 'guide';
+
+  const rawDesk = params.get('desk') as InRunDesk;
+  const desk: InRunDesk = DESKS.includes(rawDesk)
+    ? rawDesk
+    : hasCombatQuery
+      ? 'bosses'
+      : (params.has('points') || params.has('goal'))
+        ? 'exchange'
+        : 'bosses';
+
   const completed = new Set(useUserState().midwayN5?.filter(id => heroes.some(h => h.id === id)));
   const cleared = completed.has(hero.id);
   const total = heroes.length;
   const next = Array.from({ length: total - 1 }, (_, i) => heroes[(heroes.indexOf(hero) + 1 + i) % total])
     .find(h => !completed.has(h.id));
-  const heroArch = playbook.heroMeta(hero.key, lang)?.archetype_label ?? null;
+  const summary = n5Meta.heroSummary(hero.key, lang);
 
   type Patch = Record<string, string | null>;
   const asked = useRef<{ trail: string[]; next: URLSearchParams } | null>(null);
@@ -214,12 +191,15 @@ export function MidwayPage() {
   };
   const select = (h: Hero) => {
     if (h.key !== hero.key) setTopic(null);
-    change({ hero: h.key, ...(h.key !== hero.key ? { roll: null, move: null, boss: null, attack: null, room: null, build: null, phase: null } : {}) });
+    change({ hero: h.key, ...(h.key !== hero.key ? { roll: null, move: null, boss: null, attack: null, room: null, phase: null } : {}) });
   };
-  const visit = (tab: View) => change({ tab, ...(tab === 'guide' ? { move: null, boss: null, attack: null, room: null, phase: null } : {}) });
-  // When the `.mw` panel container itself is wide (>= 1020px, matching `@container (min-width: 1020px)`
-  // in pve.css — never viewport width, so narrow DSH panels inside wide desktop windows stay single-column),
-  // keep the guide/exchange/boss view visible and focus the sticky side-by-side Co-Pilot directly.
+  const visit = (nextTab: View, nextDesk?: InRunDesk) => change({
+    tab: nextTab,
+    ...(nextDesk ? { desk: nextDesk } : {}),
+    ...(nextTab === 'guide' ? { move: null, boss: null, attack: null, room: null, phase: null, desk: null } : {}),
+  });
+
+  // Matches `@container (min-width: 1020px)` in pve.css (never viewport width, preserving narrow DSH panels).
   const openCoach = () => {
     const panelWidth = rootRef.current?.getBoundingClientRect().width ?? 0;
     const isDockedVisible = panelWidth >= 1020;
@@ -232,6 +212,12 @@ export function MidwayPage() {
     } else {
       visit('ask');
     }
+  };
+  const dispatchPrompt = (text: string) => {
+    askSeq.current += 1;
+    setAsking({ id: askSeq.current, hero: hero.key, text });
+    setTopic(null);
+    openCoach();
   };
   const pickGlobalPoints = (pts: number) => {
     setPtsDraft(null);
@@ -251,13 +237,14 @@ export function MidwayPage() {
   const title = L(MIDWAY.title);
   const difficulty = L(MIDWAY.difficulty);
   useEffect(() => {
-    const previous = document.title;
+    const previousTitle = document.title;
     document.title = title + ' · ' + difficulty + ' N5 · ' + L(hero) + ' | dota2.ai';
-    return () => { document.title = previous; };
+    return () => { document.title = previousTitle; };
   }, [title, difficulty, hero, lang]);
 
   const queueLabel = L(queueMode === 'solo' ? C.solo : C.party);
   const stuckLabel = L(stuckFocus === 'finale_encore' ? C.finaleEncore : stuckFocus === 'second' ? C.second : C.rooms);
+  const refs = references(hero.key, lang);
 
   return (
     <Shell wide>
@@ -269,7 +256,10 @@ export function MidwayPage() {
               <h1>{title}</h1>
               <span className="mw-subtitle">PVE · N5 · {difficulty}</span>
             </div>
-            <SourceLink href={references(hero.key, lang).achievement}>{L(T.reward)}</SourceLink>
+            <div className="mw-banner-links">
+              <SourceLink href={refs.achievement}>{L(T.reward)}</SourceLink>
+              <SourceLink href={refs.codex}>{L(C.codexLink)} (miluantujian.com)</SourceLink>
+            </div>
             <div className="mw-progress">
               <span>{completed.size === total ? L(T.completed) : L(T.progress)}</span>
               <strong aria-live="polite">{completed.size}<small> / {total}</small></strong>
@@ -286,7 +276,7 @@ export function MidwayPage() {
               <Portrait hero={hero} />
               <span className="mw-choose-meta">
                 <strong>{L(hero)}</strong>
-                <small>{heroArch ? `${heroArch} · ` : ''}{L(C.switchHero)}</small>
+                <small>{hero.n5WinPct != null ? `N5 #${hero.n5Rank} · ${hero.n5WinPct}% · ` : ''}{L(C.switchHero)}</small>
               </span>
               <Icon name={rosterOpen ? 'up' : 'down'} size={16} />
             </button>
@@ -296,7 +286,8 @@ export function MidwayPage() {
                 const qh = heroFor(hk)!;
                 return (
                   <button key={hk} type="button" aria-pressed={hero.key === hk} onClick={() => select(qh)}>
-                    {L(qh)}
+                    <span>{L(qh)}</span>
+                    {qh.n5WinPct != null && <small>{qh.n5WinPct}%</small>}
                   </button>
                 );
               })}
@@ -378,43 +369,78 @@ export function MidwayPage() {
                 <div className="mw-hero-body">
                   <div className="mw-hero-title">
                     <h2>{L(hero)}</h2>
-                    <span className="mw-hero-meta">{L(roles[hero.role as keyof typeof roles])}{heroArch ? ` · ${heroArch}` : ''}</span>
-                    <Tier value={hero.tier} />
+                    <span className="mw-hero-meta">{L(roles[hero.role as keyof typeof roles])}</span>
+                    {summary && (
+                      <span className="mw-n5-pill">
+                        N5 #{summary.rank} · <b>{summary.win_rate_pct}%</b> · {summary.runs.toLocaleString(lang)} {L(C.runsWord)}
+                      </span>
+                    )}
                   </div>
-                  {view === 'guide' && <p className="mw-opener">{guideFor(hero.key, lang)!.challenge}</p>}
                 </div>
               </div>
-              {view === 'guide' && <HeroGuide key={hero.key} hero={hero} roll={roll} move={move}
-                points={choice.points}
-                room={room} setRoom={room => change({ room, boss: null, attack: null, move: null, phase: null })}
-                boss={boss} attack={attack} encore={!boss && !room && params.get('phase') === 'encore'} build={loadout.shared}
-                setBuild={build => { setTopic(null); change({ build }); }}
-                combat={(boss, move, encore, attack) => change({ boss, move, room: null, attack: attack ?? null, phase: encore ? 'encore' : null })}
-                askBoss={topic => { setTopic(topic); openCoach(); }}
-                askMove={key => { setTopic(key); openCoach(); }}
-                setRoll={keys => {
-                  setTopic(null);
-                  change(address => {
-                    const list = typeof keys === 'function' ? keys(rollFor(hero.key, address.get('roll')?.split(','))) : keys;
-                    return { roll: list.join(',') || null, build: null };
-                  });
-                }}
-                plan={points => { setTopic(null); change({ tab: 'points', points: String(points), goal: 'balanced' }); }}
-                onView={tab => { setTopic(null); if (tab === 'ask') openCoach(); else visit(tab); }} />}
-              {view === 'points' && <Playbook hero={{ ...hero, core: loadout.core }} roll={roll} choice={choice}
-                update={v => change(address => {
-                  const now = pointChoice(address);
-                  return { points: String(v.points ?? now.points), goal: v.goal ?? now.goal };
-                })}
-                ask={() => { setTopic('points'); openCoach(); }}
-                askPrompt={(text) => {
-                  askSeq.current += 1;
-                  setAsking({ id: askSeq.current, hero: hero.key, text });
-                  setTopic(null);
-                  openCoach();
-                }}
-                guide={() => visit('guide')}
-                onSelectHero={(h) => { select(h); visit('guide'); }} />}
+
+              {view === 'guide' && (
+                <N5HeroDesk
+                  key={hero.key}
+                  hero={hero}
+                  roll={roll}
+                  setRoll={(keys) => {
+                    setTopic(null);
+                    change((address) => {
+                      const list = typeof keys === 'function' ? keys(rollFor(hero.key, address.get('roll')?.split(','))) : keys;
+                      return { roll: list.join(',') || null };
+                    });
+                  }}
+                  onAskPrompt={dispatchPrompt}
+                  onView={(nextTab, nextDesk) => {
+                    setTopic(null);
+                    if (nextTab === 'ask') openCoach();
+                    else visit(nextTab, nextDesk);
+                  }}
+                />
+              )}
+
+              {view === 'points' && (
+                <InRunHub
+                  hero={hero}
+                  desk={desk}
+                  setDesk={(nextDesk) => change({ tab: 'points', desk: nextDesk })}
+                  boss={boss}
+                  attack={attack}
+                  room={room}
+                  move={move}
+                  encore={encore}
+                  choice={choice}
+                  onCombat={(nextBoss, nextMove, nextEncore, nextAttack) => change({
+                    tab: 'points',
+                    desk: 'bosses',
+                    boss: nextBoss,
+                    move: nextMove,
+                    room: null,
+                    attack: nextAttack ?? null,
+                    phase: nextEncore ? 'encore' : null,
+                  })}
+                  onRoom={(nextRoom) => change({
+                    tab: 'points',
+                    desk: 'bosses',
+                    room: nextRoom,
+                    boss: null,
+                    attack: null,
+                    move: null,
+                    phase: null,
+                  })}
+                  onUpdatePoints={(v) => change((address) => {
+                    const now = pointChoice(address);
+                    return { tab: 'points', desk: 'exchange', points: String(v.points ?? now.points), goal: v.goal ?? now.goal };
+                  })}
+                  onAskBoss={(t) => { setTopic(t); openCoach(); }}
+                  onAskMove={(m) => { setTopic(m); openCoach(); }}
+                  onAskPoints={() => { setTopic('points'); openCoach(); }}
+                  onAskPrompt={dispatchPrompt}
+                  onBackToHero={() => visit('guide')}
+                />
+              )}
+
               {view === 'updates' && <Updates key={hero.key + lang} hero={hero} />}
             </section>
 
@@ -422,7 +448,7 @@ export function MidwayPage() {
               className={'mw-copilot' + (view === 'ask' ? ' is-full' : ' is-docked')}
               hidden={view === 'review'}
               aria-label={L(T.coach)}>
-              <Conversation hero={hero} roll={roll} build={loadout.shared}
+              <Conversation hero={hero} roll={roll}
                 docked={view !== 'ask'}
                 topic={topic === 'points' ? null : topic}
                 choice={topic === 'points' ? choice : undefined}
@@ -436,7 +462,7 @@ export function MidwayPage() {
                 onSelectQueue={q => { setQueueMode(q); setSetupTouched(true); }}
                 onSelectStuck={s => { setStuckFocus(s); setSetupTouched(true); }}
                 externalPrompt={asking} onExternalPromptConsumed={() => setAsking(null)}
-                key={[lang, hero.key, roll, loadout.active].join(':')} />
+                key={[lang, hero.key, roll.join(',')].join(':')} />
             </aside>
 
             <section className="mw-review-wrap" hidden={view !== 'review'}>
@@ -445,12 +471,12 @@ export function MidwayPage() {
                   askSeq.current += 1;
                   setAsking({ id: askSeq.current, hero: h.key, text: L(MY_RUNS_QUESTION) });
                   setTopic(null);
-                  change({ hero: h.key, tab: 'ask', ...(h.key !== hero.key ? { roll: null, move: null, boss: null, attack: null, room: null, build: null, phase: null } : {}) });
+                  change({ hero: h.key, tab: 'ask', ...(h.key !== hero.key ? { roll: null, move: null, boss: null, attack: null, room: null, phase: null } : {}) });
                 }}
                 onReview={(id, h) => { if (h.key !== hero.key) setTopic(null); change({ hero: h.key, match: id, tab: 'review', example: null }); }} />
               <RunReview key={[lang, params.get('match'), params.get('example')].join(':')} example={params.get('example')}
                 hero={hero} selected={!!selected} active={view === 'review'} matchId={params.get('match')}
-                onCompare={keys => { setTopic(null); change({ tab: 'guide', move: null, boss: null, attack: null, room: null, phase: null, build: null, roll: keys.join(',') }); }}
+                onCompare={keys => { setTopic(null); change({ tab: 'guide', move: null, boss: null, attack: null, room: null, phase: null, desk: null, roll: keys.join(',') }); }}
                 onMatch={id => change({ match: id, tab: 'review', example: null })} onSelect={select} />
             </section>
           </div>

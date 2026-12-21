@@ -4,7 +4,7 @@ import { N5_MIN_RUNS, rateSide } from '../../lib/agent/midway/n5.js';
 import { createMidwayService } from '../../lib/agent/midway/service.js';
 import { runMidwayTool, stripToolEvidence } from '../../lib/agent/midway/tools.js';
 import { verifyMidwayReply } from '../../lib/agent/midway/verify.js';
-import { book, catalog, plans } from '../../lib/agent/midway/data.js';
+import { book, catalog } from '../../lib/agent/midway/data.js';
 
 /**
  * The N5-only sample (#797): of the N5 runs that started with each opening souvenir, how many were won.
@@ -14,10 +14,8 @@ import { book, catalog, plans } from '../../lib/agent/midway/data.js';
 const NOW = Date.parse('2026-12-19T17:00:00Z');
 const axe = book.heroFor('axe')!;
 const relic = (key: string) => 'item_dark_carnival_relic_' + key;
-const [first, second] = plans.axe.souvenirs as string[];
 const pool: string[] = catalog.roster.axe.opening;
-const third = pool.find(k => k !== first && k !== second)!;
-const fourth = pool.find(k => ![first, second, third].includes(k))!;
+const [first, second, third, fourth] = pool;
 const outside = Object.keys(catalog.souvenirs).find(k => !pool.includes(k))!;
 
 /** Shaped like `/data/levels/5/heroes/2.json`. */
@@ -135,12 +133,12 @@ describe('the coach’s reference to the N5 sample (#797)', () => {
       hero_runs: 3600, hero_wins: 1834, hero_win_rate_pct: 51,
     });
     expect(out.n5_sample.opening_souvenirs).toEqual([
-      { name: name(third), runs: 900, wins: 597, win_rate_pct: 66, vs_hero_rate: 'above', dota2ai_guide_pick: 'neither' },
-      { name: name(first), runs: 546, wins: 254, win_rate_pct: 47, vs_hero_rate: 'below', dota2ai_guide_pick: 'first pick' },
-      { name: name(second), runs: 391, wins: 177, win_rate_pct: 45, vs_hero_rate: 'below', dota2ai_guide_pick: 'alternative' },
+      { name: name(third), runs: 900, wins: 597, win_rate_pct: 66, vs_hero_rate: 'above' },
+      { name: name(first), runs: 546, wins: 254, win_rate_pct: 47, vs_hero_rate: 'below' },
+      { name: name(second), runs: 391, wins: 177, win_rate_pct: 45, vs_hero_rate: 'below' },
     ]);
     expect(out.n5_sample.note).toContain('not proof of cause');
-    expect(out.gaps).not.toContain('n5_sample_not_available_for_this_hero_now');
+    expect(out.gaps).not.toContain('live_n5_sample_not_fetched_using_pinned_n5_meta_snapshot');
     // No engine key reaches the model, and the reader can open the figures as a record.
     expect(JSON.stringify(stripToolEvidence(out).n5_sample)).not.toMatch(/item_dark_carnival|raging_rotor|red_mist/);
     expect(out._evidence.at(-1)).toEqual({
@@ -151,18 +149,18 @@ describe('the coach’s reference to the N5 sample (#797)', () => {
       .toBe((catalog.souvenirs as any)[third].en);
   });
 
-  it('says the sample is not available rather than giving an empty one', () => {
+  it('says the live sample is not available rather than giving an empty one', () => {
     for (const ctx of [{}, { n5: null }, { n5: { ...n5, stale: true } }, { n5: { ...n5, data: null } }]) {
       const out = guide(ctx);
       expect(out.n5_sample).toBeNull();
-      expect(out.gaps).toContain('n5_sample_not_available_for_this_hero_now');
-      expect(out._evidence.some((e: { kind: string }) => e.kind === 'sample')).toBe(false);
+      expect(out.gaps).toContain('live_n5_sample_not_fetched_using_pinned_n5_meta_snapshot');
+      expect(out._evidence.some((e: { label: string }) => e.label.includes('仅 N5'))).toBe(false);
     }
     // Loaded for the selected hero only: asked about another hero, the tool does not pass Axe's rows off as theirs.
     const other = guide({ n5 }, 'sniper');
     expect(other.hero_key).toBe('sniper');
     expect(other.n5_sample).toBeNull();
-    expect(other.gaps).toContain('n5_sample_not_available_for_this_hero_now');
+    expect(other.gaps).toContain('live_n5_sample_not_fetched_using_pinned_n5_meta_snapshot');
     // Hero totals without rows: the totals are given, the rows are unknown (null), never an empty list.
     const bare = guide({ n5: { ...n5, data: { ...n5.data, opening: null } } });
     expect(bare.n5_sample).toMatchObject({ hero_runs: 3600, hero_wins: 1834, opening_souvenirs: null });
@@ -210,9 +208,9 @@ describe('the coach’s reference to the N5 sample (#797)', () => {
     // The same sentence without the table in this turn: the old guard stands.
     expect(check(claim, without).problems.some(p => p.text === 'sample_as_winrate_claim')).toBe(true);
     // A figure the table does not hold is refused whether or not the table was returned.
-    const invented = check(`社区样本里，${name(third)}开局的 N5 胜率是 83%。`, withTable);
+    const invented = check(`社区样本里，${name(third)}开局的 N5 胜率是 97%。`, withTable);
     expect(invented.ok).toBe(false);
-    expect(invented.problems.some(p => p.text.includes('83'))).toBe(true);
+    expect(invented.problems.some(p => p.text.includes('97'))).toBe(true);
     // Hero totals without rows are not a table to quote from: the guard stands.
     const bare = stripToolEvidence(guide({ n5: { ...n5, data: { ...n5.data, opening: null } } }));
     expect(check('社区样本里斧王的 N5 胜率是 51%。', bare).problems.some(p => p.text === 'sample_as_winrate_claim')).toBe(true);

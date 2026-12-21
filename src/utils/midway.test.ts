@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { heroByKey } from '../../packages/review-engine/src/staticHeroes.js';
 import { SUPPORTED_LANGS } from '../../lib/aiLanguage.js';
 import { createAgentService } from '../../lib/agent/service.js';
-import { catalog, choicesFor, guideFor, heroes, plans, plays, recipesFor, references, rollFor, stages, tactics } from '../pve/guide';
+import { catalog, choicesFor, heroDrillsFor, heroes, n5Meta, n5MetaData, plays, recipesFor, references, rollFor, rosterMeta, stages, tactics } from '../pve/guide';
 import { EVENT_START, isMidwayMatch } from '../../lib/agent/midway/identity.js';
 import { createMatchReader, projectMatch } from '../../lib/agent/midway/match.js';
 import { clearsOf, createUpdates, publicJson, publicationUrl, sampleOf } from '../../lib/agent/midway/updates.js';
@@ -62,30 +62,38 @@ describe('Midway N5 editorial routes', () => {
     expect(rollFor('sniper', ['red_mist_war_drum', 'frosty_locket'])).toEqual([]);
     expect(choicesFor('__proto__', 'zh')).toEqual([]);
   });
-  it('covers every event hero, with legal opening choices and recipes for each hero', () => {
+  it('covers every event hero with measured N5 telemetry, legal pools, and recipes for each hero', () => {
     expect(heroes.map(h => h.id).sort((a, b) => a - b)).toEqual([
       2, 5, 9, 21, 23, 25, 35, 40, 50, 55, 70, 71, 72, 74, 90, 95, 98, 104, 105, 111, 113,
       123, 126, 128, 129, 135, 136, 138, 145, 150, 155,
     ]);
-    expect(Object.keys(plans).sort()).toEqual(Object.keys(catalog.roster).sort());
+    expect(Object.keys(rosterMeta).sort()).toEqual(Object.keys(catalog.roster).sort());
+    expect(Object.keys(n5MetaData.heroes).sort()).toEqual(Object.keys(catalog.roster).sort());
+    expect(n5MetaData.total_runs).toBeGreaterThan(20_000);
     for (const hero of heroes) {
-      const key = hero.key as keyof typeof plans;
-      const route = plans[key];
+      const key = hero.key as keyof typeof catalog.roster;
       const pool = catalog.roster[key];
-      expect(heroByKey(key)?.id).toBe(hero.id);
-      expect(new Set(route.souvenirs).size).toBe(2);
-      expect(pool.opening).toEqual(expect.arrayContaining(route.souvenirs));
-      expect(new Set(route.items).size).toBe(3);
-      expect(pool.store).toEqual(expect.arrayContaining(route.items.slice(0, 2)));
-      expect(pool.antiques).toContain(route.items[2]);
-      for (const name of route.souvenirs) expect(Object.hasOwn(catalog.souvenirs, name)).toBe(true);
+      const summary = n5Meta.heroSummary(hero.key, 'en')!;
+      expect(heroByKey(hero.key)?.id).toBe(hero.id);
+      expect(summary.runs).toBeGreaterThan(100);
+      expect(summary.opening_souvenirs.length).toBeGreaterThan(0);
+      expect(summary.final_items.length).toBeGreaterThan(0);
+      const allPoolItems = new Set([...pool.store, ...pool.antiques]);
+      for (const sv of summary.opening_souvenirs) {
+        expect(pool.opening).toContain(sv.key);
+        expect(Object.hasOwn(catalog.souvenirs, sv.key)).toBe(true);
+      }
+      for (const it of summary.final_items) {
+        expect(allPoolItems.has(it.key) || Object.hasOwn(catalog.parts, it.key)).toBe(true);
+      }
     }
-    expect(guideFor('lion', 'zh')).toBeNull();
-    expect(guideFor('constructor', 'en')).toBeNull();
+    expect(n5Meta.heroSummary('lion', 'zh')).toBeNull();
+    expect(n5Meta.heroSummary('constructor', 'en')).toBeNull();
+    expect(heroDrillsFor('lion', 'zh')).toBeNull();
   });
 
-  it.each(SUPPORTED_LANGS as (keyof typeof stages.first)[])('serves distinct plans and full names for every hero in %s', lang => {
-    const guides = heroes.map(h => guideFor(h.key, lang)!);
+  it.each(SUPPORTED_LANGS as (keyof typeof stages.first)[])('serves real N5 telemetry, recipes, and drills for every hero in %s', lang => {
+    const summaries = heroes.map(h => n5Meta.heroSummary(h.key, lang)!);
     const allAntiques = new Set<string>();
     for (const hero of heroes) {
       const recipes = recipesFor(hero.key, lang);
@@ -104,16 +112,12 @@ describe('Midway N5 editorial routes', () => {
       }
     }
     expect(allAntiques.size).toBe(25);
-    for (const field of ['opening', 'alternate', 'boss'] as const) {
-      expect(new Set(guides.map(g => g[field])).size).toBe(heroes.length);
-    }
-    for (const g of guides) {
-      expect(g.parts.length).toBeGreaterThan(0);
-      for (const s of [g.hero, g.role, g.primary, g.pivot, ...g.items, ...g.parts, g.opening, g.alternate, g.boss]) {
-        expect(typeof s).toBe('string');
-        expect(s.trim()).not.toBe('');
-        expect(s).not.toContain('undefined');
-      }
+    for (const s of summaries) {
+      expect(s.hero.trim()).not.toBe('');
+      expect(s.role.trim()).not.toBe('');
+      expect(s.opening_souvenirs.every(o => o.name && !o.name.includes('undefined'))).toBe(true);
+      expect(s.final_items.every(it => it.name && !it.name.includes('undefined'))).toBe(true);
+      expect(s.skills.levels.length).toBeGreaterThan(0);
     }
     expect(Object.keys(stages)).toEqual(Object.keys(tactics));
     for (const t of Object.values(tactics)) expect(t[lang as keyof typeof t].length).toBeGreaterThan(40);

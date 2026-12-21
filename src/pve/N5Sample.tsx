@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLang, type Lang } from '../coach/ui';
 import { AgentApiError } from '../agent/api';
-import { catalog, plans, references } from './guide';
+import { catalog, references } from './guide';
 import { getUpdates, type Hero, type N5Sample, type Source } from './api';
 import { ErrorNotice, GuideIcon, Icon, SourceLink, T, words } from './ui';
 import { rateSide } from '../../lib/agent/midway/n5.js';
@@ -51,7 +51,6 @@ export function N5Table({ hero, source }: { hero: Hero; source: Source<N5Sample>
   const { lang, L } = useLang();
   const d = source.data;
   const n = (value: number) => value.toLocaleString(lang);
-  const guide = plans[hero.key as keyof typeof plans].souvenirs as string[];
   const rate = pct(d.wins, d.runs);
   return (
     <div className="mw-n5-table">
@@ -60,11 +59,10 @@ export function N5Table({ hero, source }: { hero: Hero; source: Source<N5Sample>
         {d.opening.rows.map(row => {
           const item = catalog.souvenirs[row.key as keyof typeof catalog.souvenirs];
           if (!item) return null;
-          const slot = guide.indexOf(row.key);
           const side = rateSide(row.wins, row.runs, d.wins, d.runs) ?? 'level';
           return <li key={row.key} data-side={side}>
             <span className="mw-n5-name"><GuideIcon id={'s-' + row.key} />
-              <span>{L(item)}{slot >= 0 && <small className="mw-tag">{L(slot ? C.second : C.first)}</small>}</span>
+              <span>{L(item)}</span>
             </span>
             <small>{F.row[lang](n(row.wins), n(row.runs))}</small>
             <b>{pct(row.wins, row.runs)}%{side !== 'level' && <span className="cx-sr"> · {L(C[side])}</span>}</b>

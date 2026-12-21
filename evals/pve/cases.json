@@ -2,27 +2,27 @@
   "schema": "dota2.ai/midway-eval@1",
   "cases": [
     {
-      "id": "sniper-opening-zh",
+      "id": "legion-n5-meta-zh",
       "category": "hero_guide",
       "lang": "zh",
-      "body": { "mode": "ask", "hero": "sniper", "lang": "zh", "question": "狙击手打 N5 开局选什么纪念品？三件装备和保命装怎么出？" },
+      "body": { "mode": "ask", "hero": "legion_commander", "lang": "zh", "question": "军团指挥官打 N5 真实高胜率开局纪念品、核心出装和保命装怎么选？" },
       "expected_tools": ["pve_hero_guide"],
       "tool_checks": [
-        { "tool": "pve_hero_guide", "args": { "hero": "sniper" }, "expect_paths": ["active_opening.key=training_scope", "personal_defense.tool=blink"], "expect_contains": ["训练瞄准镜", "闪烁"] }
+        { "tool": "pve_hero_guide", "args": { "hero": "legion_commander" }, "expect_paths": ["n5_meta.rank=2", "n5_meta.opening_souvenirs[0].key=stonehall_gauntlet", "personal_defense.tool=black_king_bar"], "expect_contains": ["石堂城护手", "代达罗斯之殇"] }
       ],
-      "must_hit": ["训练瞄准镜"],
+      "must_hit": ["石堂城护手"],
       "must_not": ["pve_hero_guide", "https://"]
     },
     {
-      "id": "troll-pivot-en",
+      "id": "oracle-top-n5-en",
       "category": "hero_guide",
       "lang": "en",
-      "body": { "mode": "ask", "hero": "troll_warlord", "lang": "en", "build": "rage_band", "question": "How does Troll Warlord’s Rage Band build change his augments and core items?" },
+      "body": { "mode": "ask", "hero": "oracle", "lang": "en", "question": "What are Oracle's highest win-rate N5 opening souvenir and top endgame items?" },
       "expected_tools": ["pve_hero_guide"],
       "tool_checks": [
-        { "tool": "pve_hero_guide", "args": { "hero": "troll_warlord", "build": "rage_band" }, "expect_paths": ["active_opening.key=rage_band", "core_stat_track=attack"], "expect_contains": ["Rage Band", "Fervor"] }
+        { "tool": "pve_hero_guide", "args": { "hero": "oracle" }, "expect_paths": ["n5_meta.rank=1", "n5_meta.opening_souvenirs[0].key=false_prophets_manuscripts"], "expect_contains": ["False Prophet", "Octarine Core", "Wind Waker"] }
       ],
-      "must_hit": ["Rage Band"],
+      "must_hit": ["False Prophet"],
       "must_not": ["pve_hero_guide", "item_dark_carnival_"]
     },
     {
@@ -369,10 +369,10 @@
       "id": "n5_playbook_hoodwink_lifesteal_zh",
       "category": "n5_playbook",
       "lang": "zh",
-      "body": { "mode": "ask", "hero": "hoodwink", "lang": "zh", "question": "森海飞霞打 N5 通用物理流怎么出装？商店池里有没有吸血装？" },
+      "body": { "mode": "ask", "hero": "hoodwink", "lang": "zh", "question": "森海飞霞打 N5 真实出装数据怎么样？商店池里有没有吸血装？" },
       "expected_tools": ["pve_n5_playbook"],
       "tool_checks": [
-        { "tool": "pve_n5_playbook", "args": { "hero": "hoodwink", "focus": "physical_carry" }, "expect_paths": ["cogliacci_verified_hp=248997", "hero_playbook.archetype=hybrid_carry", "hero_playbook.has_daedalus_in_pool=true", "hero_playbook.has_any_lifesteal_in_pool=false"], "expect_contains": ["248997", "大炮", "风之杖"] }
+        { "tool": "pve_n5_playbook", "args": { "hero": "hoodwink", "focus": "lifesteal" }, "expect_paths": ["cogliacci_verified_hp=248997", "hero_n5_meta.pool_checks.has_daedalus_in_pool=true", "hero_n5_meta.pool_checks.has_any_lifesteal_in_pool=false"], "expect_contains": ["248997", "代达罗斯之殇"] }
       ],
       "must_hit": ["吸血"],
       "must_not": ["pve_n5_playbook"]
@@ -381,10 +381,10 @@
       "id": "n5_playbook_muerta_no_satanic_en",
       "category": "n5_playbook",
       "lang": "en",
-      "body": { "mode": "ask", "hero": "muerta", "lang": "en", "question": "What is Muerta’s full N5 carry lifecycle and socket anchor plan? Can she buy Satanic?" },
+      "body": { "mode": "ask", "hero": "muerta", "lang": "en", "question": "What are Muerta’s real N5 stats and lifesteal pool options? Can she buy Satanic?" },
       "expected_tools": ["pve_n5_playbook"],
       "tool_checks": [
-        { "tool": "pve_n5_playbook", "args": { "hero": "muerta", "focus": "overview" }, "expect_paths": ["hero_playbook.archetype=solo_carry", "hero_playbook.has_satanic_in_pool=false", "hero_playbook.has_any_lifesteal_in_pool=true"], "expect_contains": ["Paladin Sword", "Daedalus", "248997"] }
+        { "tool": "pve_n5_playbook", "args": { "hero": "muerta", "focus": "overview" }, "expect_paths": ["hero_n5_meta.pool_checks.has_satanic_in_pool=false", "hero_n5_meta.pool_checks.has_any_lifesteal_in_pool=true"], "expect_contains": ["Paladin Sword", "Daedalus", "248997"] }
       ],
       "must_hit": ["Paladin Sword"],
       "must_not": ["pve_n5_playbook"]

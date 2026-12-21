@@ -140,9 +140,9 @@ describe('the coach’s reference to the N5 hero table (#800)', () => {
     const plan = run('pve_breakthrough_plan', { hero: 'lina' });
     expect(plan.n5_heroes.rows.map((r: { hero: string }) => r.hero)).toEqual(['神谕者', '斧王', '莉娜', '裂魂人']);
     expect(plan._evidence[0].label).toContain('仅 N5');
-    // The hand-written list stays as it was: the table is beside it, not instead of it.
-    expect(plan.easiest_tier1_heroes.length).toBeGreaterThan(0);
-    expect(plan.gaps).toContain('tier_ratings_reflect_execution_difficulty_not_guaranteed_win_rate');
+    // Real N5 leaderboard top picks sit beside the live Midway Stats table.
+    expect(plan.top_n5_heroes.length).toBeGreaterThan(0);
+    expect(plan.gaps).toContain('n5_win_rates_are_team_run_associations_not_proof_of_cause');
     const guide = run('pve_hero_guide', { hero: 'lina' });
     expect(guide.n5_heroes.rows).toEqual([{ hero: '莉娜', runs: 4183, wins: 1999, win_rate_pct: 48, place: 3, execution_tier: '易上手' }]);
     expect(run('pve_hero_guide', { hero: 'lina' }, { n5Heroes: table, body: { ...body, lang: 'en' } }).n5_heroes.rows[0].hero).toBe('Lina');

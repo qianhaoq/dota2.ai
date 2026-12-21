@@ -4,7 +4,7 @@ import { RoomRecall } from './Rooms';
 import { BattleView, type LiveBattle } from './BattleView';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { normalizeMatchId } from '../../packages/review-engine/src/parseMatchId.js';
-import { choicesFor, finalStage, guideFor, heroFor, labels, rollFor, stages, tactics, timeOf, type Move } from './guide';
+import { choicesFor, finalStage, heroDrillsFor, heroFor, labels, rollFor, stages, tactics, timeOf, type Move } from './guide';
 import { AgentApiError } from '../agent/api';
 import { useLang } from '../coach/ui';
 import { useDota2AiRuntime } from '../runtime/dota2aiRuntime';
@@ -658,7 +658,7 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
               <p>{L(tactics[stage])}</p>
             </details>
           </> : <p>{L(tactics[stage])}</p>}
-          {finalStage(stage) && <p>{L(hero)} · {guideFor(hero.key, lang)!.boss}</p>}
+          {finalStage(stage) && <p>{L(hero)} · {heroDrillsFor(hero.key, lang)!.escape} · {heroDrillsFor(hero.key, lang)!.aid}</p>}
         </div>}
         {stage === 'rooms' && <RoomRecall room={room} select={room => setWave({ hero: hero.key, room })} />}
         {recorded && recorded.boss !== 'cogliacci' && recorded.boss !== selectedBoss?.boss &&

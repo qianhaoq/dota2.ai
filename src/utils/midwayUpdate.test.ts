@@ -112,7 +112,7 @@ describe('the rank labels of an augment when the game moves its numbers', () => 
     expect(gone(disabled.get('item_dark_carnival_affix_switched_off'))).toBe(true);
     expect(gone(before.get('item_dark_carnival_affix_switched_off'))).toBe(false);
     const check = read('scripts/midway-combat.mjs');
-    expect(check).toContain("assert(gone(row) && !priority.has(id), 'Review retired ' + name);");
+    expect(check).toContain("assert(gone(row) && !entry.values, 'Review retired ' + name);");
     expect(check).toContain('assert(!gone(row), name);');
     expect(read('scripts/midway-update.mjs')).toContain('if (gone(now)) {');
   });

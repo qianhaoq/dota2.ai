@@ -78,12 +78,12 @@ async function complete({ messages }) {
   }
   if (brief.mode === 'review' && guide) {
     return {
-      text: `${guide.hero}\n${guide.finale_role}`,
+      text: `${guide.hero}\n${guide.escape_tool}`,
       toolCalls: [],
     };
   }
   const drillText = encounter?.regroup_tip || (Array.isArray(encounter?.steps) ? encounter.steps.join(' ') : (encounter?.stage_tactics || ''));
-  const heroTip = encounter?.hero_action || guide?.finale_role || '';
+  const heroTip = encounter?.hero_action || guide?.escape_tool || '';
   return {
     text: [drillText, heroTip].filter(Boolean).join('\n\n'),
     toolCalls: [],

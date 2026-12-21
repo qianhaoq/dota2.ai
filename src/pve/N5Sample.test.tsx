@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { I18nProvider } from '../v2/i18n/I18nProvider';
 import { configureDota2AiRuntime } from '../runtime/dota2aiRuntime';
-import { catalog, heroFor, plans } from './guide';
+import { catalog, heroFor } from './guide';
 import { MidwayPage } from './MidwayPage';
 import { N5Table, OpeningSample, resetN5ForTests } from './N5Sample';
 import type { N5Sample, Source } from './api';
@@ -14,10 +14,8 @@ import type { N5Sample, Source } from './api';
  * The N5-only sample on the page (#797): the reader sees the same counts the coach is given, and the guide
  * asks for them only when the reader opens the block.
  */
-const [first, second] = plans.axe.souvenirs as string[];
 const pool: string[] = catalog.roster.axe.opening;
-const third = pool.find(k => k !== first && k !== second)!;
-const fourth = pool.find(k => ![first, second, third].includes(k))!;
+const [first, second, third, fourth] = pool;
 const zh = (key: string) => (catalog.souvenirs as Record<string, { zh: string; en: string }>)[key].zh;
 
 const sample: Source<N5Sample> = {
@@ -60,11 +58,11 @@ const open = () => {
 };
 
 describe('the N5 sample table (#797)', () => {
-  it('prints the hero’s own line, then every row with its two counts, its rate and the guide’s tag', () => {
+  it('prints the hero’s own line, then every row with its two counts and rate', () => {
     wrap(<N5Table hero={heroFor('axe')!} source={sample} />);
     const text = document.querySelector('.mw-n5-table')!.textContent!;
     expect(text).toContain('斧王在 N5：3,600 把，胜 1,834 把（51%）');
-    expect(rows().map(li => li.querySelector('.mw-n5-name')!.textContent)).toEqual([zh(third), zh(first) + '攻略首选', zh(second) + '攻略备选', zh(fourth)]);
+    expect(rows().map(li => li.querySelector('.mw-n5-name')!.textContent)).toEqual([zh(third), zh(first), zh(second), zh(fourth)]);
     expect(rows().map(li => li.querySelector('small:not(.mw-tag)')!.textContent)).toEqual(['900 把胜 597', '546 把胜 254', '391 把胜 177', '386 把胜 179']);
     expect(rows().map(li => li.querySelector('b')!.firstChild!.textContent + '%')).toEqual(['66%', '47%', '45%', '46%']);
     // A rate is marked only where the difference from the hero's own is more than the sample size explains,
@@ -93,16 +91,15 @@ describe('the N5 sample table (#797)', () => {
   });
 
   it('reads in English, Russian and Spanish', () => {
-    for (const [lang, hero, row, tag] of [
-      ['en', 'Axe at N5: 3,600 runs, 1,834 won (51%)', '597 won of 900', 'Guide: first pick'],
-      ['ru', 'на N5: забегов 3', '597 побед из 900', 'Гайд: приоритет'],
-      ['es', 'en N5: 3', '597 de 900', 'Guía: primera opción'],
+    for (const [lang, hero, row] of [
+      ['en', 'Axe at N5: 3,600 runs, 1,834 won (51%)', '597 won of 900'],
+      ['ru', 'на N5: забегов 3', '597 побед из 900'],
+      ['es', 'en N5: 3', '597 de 900'],
     ]) {
       wrap(<N5Table hero={heroFor('axe')!} source={sample} />, lang);
       const text = document.querySelector('.mw-n5-table')!.textContent!;
       expect(text, lang).toContain(hero);
       expect(text, lang).toContain(row);
-      expect(text, lang).toContain(tag);
       cleanup();
     }
   });
@@ -152,12 +149,10 @@ describe('the N5 sample in the guide and in the sources tab (#797)', () => {
     await waitFor(() => expect(rows()).toHaveLength(4));
   });
 
-  it('sits folded under the two openings of the guide without a request, and open in the sources tab', async () => {
+  it('shows zero-network pinned N5 telemetry directly on the hero desk and live N5 sample in the sources tab', async () => {
     page('lang=zh&hero=axe');
-    const block = document.querySelector<HTMLDetailsElement>('.mw-guide .mw-learn .mw-n5')!;
-    expect(block).toBeTruthy();
-    expect(block.open).toBe(false);
-    expect(block.previousElementSibling!.className).toContain('mw-choices');
+    expect(document.querySelector('.mw-n5-souvenirs')).toBeTruthy();
+    expect(document.querySelectorAll('.mw-sv-rank-row').length).toBeGreaterThan(0);
     expect(transport).not.toHaveBeenCalled();
     cleanup();
 

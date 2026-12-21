@@ -47,8 +47,8 @@ export const gone = row => !row || row.get('AffixDropDisabled') === '1';
 export const shownIn = label => label?.split(' / ').map(v => Number(v.replace(/[−+%s]/g, ''))) ?? null;
 
 export async function checkCombat({ npc, mode, finale, baseItems, ids, roomsData }) {
-  const [augments, plans, encounters, saves, common, pugna, morph, abilityGems, souvenirGems] = await Promise.all([
-    ...['augments', 'plans', 'encounters', 'saves'].map(data),
+  const [augments, encounters, saves, common, pugna, morph, abilityGems, souvenirGems] = await Promise.all([
+    ...['augments', 'encounters', 'saves'].map(data),
     ...['abilities_custom', 'abilities_pugna_boss', 'abilities_morphling_boss', 'items_affixes', 'items_souvenir_affixes'].map(npc),
   ]);
   // Only the active room rotation is playable. The encounters file also
@@ -72,16 +72,16 @@ export async function checkCombat({ npc, mode, finale, baseItems, ids, roomsData
   assert.match(roomsData, /combat_13_holdout_stadium\s*=\s*\{[^}]*m_nDuration = 120\b/);
   const lookup = new Map(Object.entries(ids).map(([k, n]) => [k.toLowerCase(), n]));
   const definitions = new Map([...table(abilityGems), ...table(souvenirGems)]);
-  const priority = new Set(Object.values(plans).flatMap(p => [...p.augments.flat(), ...p.specials]));
+  let valuedAugments = 0;
   for (const [key, entry] of Object.entries(augments.options)) {
     const id = Number(key), name = 'item_dark_carnival_affix_' + entry.key;
     assert.equal(lookup.get(name.toLowerCase()), id, name);
     if (!entry.targets.length) continue;
     const row = definitions.get(name);
     // An augment a recorded run socketed can leave the game. It stays in the table to name that socket, marked
-    // retired, and is never recommended.
+    // retired, and carries no values.
     if (entry.retired) {
-      assert(gone(row) && !priority.has(id), 'Review retired ' + name);
+      assert(gone(row) && !entry.values, 'Review retired ' + name);
       continue;
     }
     assert(!gone(row), name);
@@ -89,16 +89,9 @@ export async function checkCombat({ npc, mode, finale, baseItems, ids, roomsData
     const relic = values.find(([k]) => k.startsWith('item_dark_carnival_relic_'));
     assert.deepEqual(entry.targets, relic ? ['s-' + relic[0].slice('item_dark_carnival_relic_'.length)]
       : values.map(([k]) => 'a-' + lookup.get(k.toLowerCase())), name);
-    if (!priority.has(id)) continue;
-    // Two attack-interval special cases only use text. The client field
-    // alone doesn't establish whether an increase changes rate or period.
-    // An augment whose values the game restructured shows no numbers until a person has read the new ones
-    // (midway-update.mjs marks it `unread`): its name stays, nothing is held to the files, nothing is claimed.
-    if (!entry.values) {
-      assert([13053, 13065].includes(id) || entry.unread === true, name);
-      continue;
-    }
+    if (!entry.values) continue;
     assert(!entry.unread, name + ' is marked unread and has values');
+    valuedAugments += 1;
     for (const f of fields) assert(order.some(i => String(f) === String(fields[i])), name);
     for (const [, group] of values) {
       for (const [field, raw] of group) assert.equal(new Map(values.flatMap(([, v]) => [...v])).get(field), raw, name);
@@ -192,5 +185,5 @@ export async function checkCombat({ npc, mode, finale, baseItems, ids, roomsData
     assert.equal(item.split('"' + field + '"')[1]?.trim().split('"')[1], value, key);
   }
   const unread = Object.values(augments.options).filter(entry => entry.unread).length;
-  console.log('Midway verified', priority.size, 'recommended augments' + (unread ? ' (' + unread + ' unread, shown without numbers)' : '') + ',', live.length, 'room variants and N5 boss values');
+  console.log('Midway verified', valuedAugments, 'valued augments' + (unread ? ' (' + unread + ' unread, shown without numbers)' : '') + ',', live.length, 'room variants and N5 boss values');
 }

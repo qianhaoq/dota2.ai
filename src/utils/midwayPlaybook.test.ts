@@ -1,115 +1,94 @@
 import { describe, expect, it } from 'vitest';
 import { SUPPORTED_LANGS } from '../../lib/aiLanguage.js';
-import { catalog, playbook, playbookData } from '../../lib/agent/midway/data.js';
-import { ARCHETYPES } from '../../lib/agent/midway/playbook.js';
+import { catalog, n5Meta, n5MetaData } from '../../lib/agent/midway/data.js';
+import { COGLIACCI_HP_SAMPLE_N, COGLIACCI_VERIFIED_HP } from '../../lib/agent/midway/n5Meta.js';
 import { parseMidwayBody } from '../../lib/agent/midway/advisor.js';
 import { runMidwayTool, stripToolEvidence } from '../../lib/agent/midway/tools.js';
 import { verifyMidwayReply } from '../../lib/agent/midway/verify.js';
 
 const ROSTER_KEYS = Object.keys(catalog.roster).sort();
 
-describe('Midway N5 Playbook & 31-Hero Pool-Verified Lifecycle', () => {
-  it('covers all 31 roster heroes across all 4 languages with zero forbidden or broken text', () => {
-    expect(Object.keys(playbookData.heroes).sort()).toEqual(ROSTER_KEYS);
-    expect(playbookData.cogliacci_verified_hp).toBe(248997);
-    expect(playbookData.cogliacci_hp_sample_n).toBe(6);
-
-    const counts = { solo_carry: 0, hybrid_carry: 0, team_enabler: 0 };
-    for (const hk of ROSTER_KEYS) {
-      const arch = playbook.archetypeOf(hk);
-      expect(ARCHETYPES).toContain(arch);
-      counts[arch as keyof typeof counts] += 1;
-    }
-    expect(counts.solo_carry + counts.hybrid_carry + counts.team_enabler).toBe(31);
-    expect(counts).toEqual({ solo_carry: 12, hybrid_carry: 9, team_enabler: 10 });
+describe('Midway Real N5 Telemetry Engine (25,445+ N5 runs) & Pool Verification', () => {
+  it('covers all 31 roster heroes across all 4 languages with real measured N5 telemetry', () => {
+    expect(Object.keys(n5MetaData.heroes).sort()).toEqual(ROSTER_KEYS);
+    expect(COGLIACCI_VERIFIED_HP).toBe(248997);
+    expect(COGLIACCI_HP_SAMPLE_N).toBe(6);
+    expect(n5MetaData.total_runs).toBeGreaterThan(20_000);
 
     for (const lang of SUPPORTED_LANGS) {
-      const localized = lang === 'zh' ? /\p{Script=Han}/u : lang === 'ru' ? /\p{Script=Cyrillic}/u : /[a-z]/i;
-      const u = playbook.universalSummary(lang);
-      expect(u.win_condition.body).toMatch(localized);
-      expect(u.physical_carry.steps.length).toBeGreaterThanOrEqual(4);
-      expect(u.team_enabler.steps.length).toBeGreaterThanOrEqual(4);
-      expect(u.sockets_and_exchange.steps.length).toBeGreaterThanOrEqual(4);
+      const board = n5Meta.leaderboard(lang);
+      expect(board).toHaveLength(31);
+      expect(board[0].key).toBe('oracle');
+      expect(board[1].key).toBe('legion_commander');
       for (const hk of ROSTER_KEYS) {
-        const meta = playbook.heroMeta(hk, lang)!;
-        expect(meta).toBeTruthy();
-        expect(meta.win_plan).toMatch(localized);
-        expect(meta.pitfall).toMatch(localized);
-        expect(meta.win_plan).not.toContain('先练');
-        expect(meta.pitfall).not.toContain('先练');
-        expect(meta.win_plan).not.toContain('undefined');
+        const s = n5Meta.heroSummary(hk, lang)!;
+        expect(s).toBeTruthy();
+        expect(s.runs).toBeGreaterThan(100);
+        expect(s.opening_souvenirs.length).toBeGreaterThan(0);
+        expect(s.final_items.length).toBeGreaterThan(0);
+        expect(s.skills.levels.length).toBeGreaterThan(0);
+        expect(s.top_augments.length).toBeGreaterThan(0);
+        expect(s.hero).not.toContain('undefined');
       }
     }
   });
 
-  it('strictly verifies every lifecycle item against each hero’s pinned Valve store and antique pool', () => {
+  it('strictly verifies every opening souvenir and final item against Valve’s pinned pools', () => {
     for (const hk of ROSTER_KEYS) {
       const pool = catalog.roster[hk as keyof typeof catalog.roster];
       const allowed = new Set([...pool.store, ...pool.antiques]);
-      const meta = playbook.heroMeta(hk, 'en')!;
-      for (const bucket of ['boots', 'core', 'auras', 'saves', 'lifesteal', 'spell_lifesteal', 'luxury', 'socket_anchors'] as const) {
-        for (const it of meta.lifecycle[bucket]) {
-          expect(allowed.has(it.key), `${hk}.${bucket} illegal item ${it.key}`).toBe(true);
-          expect(it.name).toBeTruthy();
-          if (it.source === 'antique') {
-            expect(pool.antiques).toContain(it.key);
-            expect(it.parts?.length).toBeGreaterThan(0);
-          }
-        }
+      const s = n5Meta.heroSummary(hk, 'en')!;
+      for (const sv of s.opening_souvenirs) {
+        expect(pool.opening, `${hk} opening ${sv.key}`).toContain(sv.key);
       }
-      for (const it of meta.lifecycle.bridge) {
-        expect(it).not.toBeNull();
-        if (!it) continue;
-        if (it.source === 'shop_part') {
-          expect(Object.hasOwn(catalog.parts, it.key)).toBe(true);
-        } else {
-          expect(allowed.has(it.key), `${hk}.bridge illegal item ${it.key}`).toBe(true);
+      for (const it of s.final_items) {
+        expect(allowed.has(it.key) || Object.hasOwn(catalog.parts, it.key), `${hk} final item ${it.key}`).toBe(true);
+        if (it.is_antique) {
+          expect(pool.antiques).toContain(it.key);
+          expect(it.parts?.length).toBeGreaterThan(0);
         }
       }
     }
   });
 
   it('surfaces accurate game-file attack/spell lifesteal alerts and complete-4-hero verified N5 Cogliacci shares', () => {
-    expect(playbook.heroMeta('hoodwink', 'zh')).toMatchObject({
-      archetype: 'hybrid_carry',
+    expect(n5Meta.heroSummary('hoodwink', 'zh')!.pool_checks).toMatchObject({
       has_daedalus_in_pool: true,
       has_attack_lifesteal_in_pool: false,
       has_spell_lifesteal_in_pool: false,
       has_any_lifesteal_in_pool: false,
     });
-    expect(playbook.heroMeta('dazzle', 'en')).toMatchObject({
-      archetype: 'hybrid_carry',
+    expect(n5Meta.heroSummary('dazzle', 'en')!.pool_checks).toMatchObject({
       has_daedalus_in_pool: true,
       has_attack_lifesteal_in_pool: false,
       has_spell_lifesteal_in_pool: false,
       has_any_lifesteal_in_pool: false,
     });
     // Techies lacks attack lifesteal but DOES have Bloodstone spell lifesteal in its store pool.
-    expect(playbook.heroMeta('techies', 'en')).toMatchObject({
-      archetype: 'team_enabler',
+    expect(n5Meta.heroSummary('techies', 'en')!.pool_checks).toMatchObject({
       has_attack_lifesteal_in_pool: false,
       has_spell_lifesteal_in_pool: true,
       has_any_lifesteal_in_pool: true,
     });
-    expect(playbook.heroMeta('techies', 'en')!.lifecycle.spell_lifesteal.map((x: any) => x.key)).toEqual(['bloodstone']);
-    expect(playbook.heroMeta('muerta', 'en')).toMatchObject({
-      archetype: 'solo_carry',
+    expect(n5Meta.heroSummary('techies', 'en')!.pool_checks!.pool_spell_lifesteal.map((x: any) => x.key)).toEqual(['bloodstone']);
+    expect(n5Meta.heroSummary('muerta', 'en')!.pool_checks).toMatchObject({
       has_daedalus_in_pool: true,
       has_satanic_in_pool: false,
       has_attack_lifesteal_in_pool: true,
       has_spell_lifesteal_in_pool: true,
       has_any_lifesteal_in_pool: true,
     });
-    expect(playbook.heroMeta('muerta', 'en')!.lifecycle.lifesteal.map((x: any) => x.key)).toEqual([
+    expect(n5Meta.heroSummary('muerta', 'en')!.pool_checks!.pool_lifesteal.map((x: any) => x.key)).toEqual([
       'dc_paladin_sword',
       'slippers_of_the_abyss',
       'dc_vindicators_axe',
     ]);
-    expect(playbook.heroMeta('legion_commander', 'en')!.lifecycle.bridge[0]).toMatchObject({
-      key: 'bfury',
-      sell_after_act3: true,
-    });
-    expect(playbook.heroMeta('dawnbreaker', 'en')!.verified_cogliacci_sample).toMatchObject({
+    // Legion Commander's real N5 opening #1 is Stonehall Gauntlet and top item is Daedalus.
+    const lc = n5Meta.heroSummary('legion_commander', 'en')!;
+    expect(lc.rank).toBe(2);
+    expect(lc.opening_souvenirs[0].key).toBe('stonehall_gauntlet');
+    expect(lc.final_items[0].key).toBe('greater_crit');
+    expect(n5Meta.heroSummary('dawnbreaker', 'en')!.verified_cogliacci_sample).toMatchObject({
       n: 2,
       share_sample_n: 2,
       min_damage: 38019,
@@ -119,7 +98,7 @@ describe('Midway N5 Playbook & 31-Hero Pool-Verified Lifecycle', () => {
       cogliacci_verified_hp: 248997,
     });
     // Incomplete 3-of-4 teammate clear 9142018800 must NOT produce a team damage share for Invoker (only complete 4/4 clears do: 46%).
-    expect(playbook.heroMeta('invoker', 'en')!.verified_cogliacci_sample).toMatchObject({
+    expect(n5Meta.heroSummary('invoker', 'en')!.verified_cogliacci_sample).toMatchObject({
       n: 3,
       share_sample_n: 2,
       max_damage: 138535,
@@ -127,7 +106,7 @@ describe('Midway N5 Playbook & 31-Hero Pool-Verified Lifecycle', () => {
       max_share_pct: 46,
     });
     // Arc Warden only appears in incomplete 3-of-4 clear 9142018400 -> team share stays null (unknown is not false).
-    expect(playbook.heroMeta('arc_warden', 'en')!.verified_cogliacci_sample).toMatchObject({
+    expect(n5Meta.heroSummary('arc_warden', 'en')!.verified_cogliacci_sample).toMatchObject({
       n: 1,
       share_sample_n: 0,
       max_damage: 47872,
@@ -138,22 +117,22 @@ describe('Midway N5 Playbook & 31-Hero Pool-Verified Lifecycle', () => {
 
   it('exposes pve_n5_playbook facts & evidence and blocks raw tool-key leaks in verifyMidwayReply', () => {
     const body = parseMidwayBody({ mode: 'ask', hero: 'dawnbreaker', lang: 'zh', question: '大锤 N5 怎么出装？' });
-    const raw = runMidwayTool('pve_n5_playbook', { hero: 'dawnbreaker', focus: 'physical_carry' }, { body });
+    const raw = runMidwayTool('pve_n5_playbook', { hero: 'dawnbreaker', focus: 'overview' }, { body });
     expect(raw._evidence.length).toBeGreaterThanOrEqual(2);
     const visible = stripToolEvidence(raw);
     expect(visible.cogliacci_verified_hp).toBe(248997);
-    expect(visible.hero_playbook.archetype).toBe('hybrid_carry');
-    expect(visible.hero_playbook.has_daedalus_in_pool).toBe(true);
-    expect(visible.gaps).toContain('archetype_and_meta_playbook_are_editorial_guidance_not_guaranteed_win_rates');
+    expect(visible.hero_n5_meta.pool_checks.has_daedalus_in_pool).toBe(true);
+    expect(visible.n5_leaderboard).toHaveLength(31);
+    expect(visible.gaps).toContain('final_items_later_souvenirs_and_augments_carry_survivor_bias');
     expect(visible.gaps).toContain('team_damage_share_omitted_when_teammate_boss_damage_is_missing_in_clear');
 
     const techiesGuide = stripToolEvidence(runMidwayTool('pve_hero_guide', { hero: 'techies' }, { body }));
-    expect(techiesGuide.n5_meta).toMatchObject({
+    expect(techiesGuide.n5_meta.pool_checks).toMatchObject({
       has_attack_lifesteal_in_pool: false,
       has_spell_lifesteal_in_pool: true,
       has_any_lifesteal_in_pool: true,
     });
-    expect(techiesGuide.n5_meta.pool_spell_lifesteal.length).toBe(1);
+    expect(techiesGuide.n5_meta.pool_checks.pool_spell_lifesteal.length).toBe(1);
 
     const arcGuide = stripToolEvidence(runMidwayTool('pve_hero_guide', { hero: 'arc_warden' }, { body }));
     expect(arcGuide.n5_meta.verified_cogliacci_sample.max_share_pct).toBeNull();

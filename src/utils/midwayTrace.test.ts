@@ -1277,7 +1277,7 @@ describe('Midway live .dem replay trace pipeline', () => {
     // 1. Ask mode 0-to-1 breakthrough plan
     const askBody = { mode: 'ask', hero: 'sniper', lang: 'zh', question: '一直卡在pve打不过怎么办' };
     const planOut = stripToolEvidence(runMidwayTool('pve_breakthrough_plan', { hero: 'sniper', stuck_boss: 'sven', points: 24 }, { body: askBody }));
-    expect(planOut.easiest_tier1_heroes.length).toBeGreaterThan(0);
+    expect(planOut.top_n5_heroes.length).toBeGreaterThan(0);
     expect(planOut.recommended_starter_squads.length).toBeGreaterThanOrEqual(1);
     expect(planOut.recommended_starter_squads[0]).toHaveLength(4);
     expect(planOut.exchange_plan.points).toBe(24);
@@ -1433,18 +1433,27 @@ describe('Midway live .dem replay trace pipeline', () => {
     expect(oooSniper.has_defensive_save_at_latest_boss).toBe(true);
     expect(oooSniper.held_defensive_saves_at_latest_boss).toEqual(['hurricane_pike']);
 
-    // Regression: pve_breakthrough_plan honors selected alternate build's core stat track (Dawnbreaker + solar_battery -> attack)
+    // Regression: pve_breakthrough_plan honors hero's real N5 core stat track (Dawnbreaker -> attack, Spirit Breaker -> spells)
     const { parseMidwayBody } = await import('../../lib/agent/midway/advisor.js');
     const dawnBody = parseMidwayBody({
       mode: 'ask',
       hero: 'dawnbreaker',
-      build: 'solar_battery',
       lang: 'en',
       question: 'How should I spend 24 points?',
     });
-    expect((dawnBody as any).loadout?.core).toBe('attack');
+    expect((dawnBody as any).core).toBe('attack');
     const dawnPlan = stripToolEvidence(runMidwayTool('pve_breakthrough_plan', { hero: 'dawnbreaker', points: 24 }, { body: dawnBody }));
     expect(dawnPlan.exchange_plan.groups.map((g: any) => g.track)).toContain('Attack');
     expect(dawnPlan.exchange_plan.groups.map((g: any) => g.track)).not.toContain('Spells');
+    const sbBody = parseMidwayBody({
+      mode: 'ask',
+      hero: 'spirit_breaker',
+      lang: 'en',
+      question: 'How should I spend 24 points?',
+    });
+    expect((sbBody as any).core).toBe('spells');
+    const sbPlan = stripToolEvidence(runMidwayTool('pve_breakthrough_plan', { hero: 'spirit_breaker', points: 24 }, { body: sbBody }));
+    expect(sbPlan.exchange_plan.groups.map((g: any) => g.track)).toContain('Spells');
+    expect(sbPlan.exchange_plan.groups.map((g: any) => g.track)).not.toContain('Attack');
   });
 });
