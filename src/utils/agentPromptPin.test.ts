@@ -52,7 +52,7 @@ const SURFACE_PINS = {
   advisorVersion: 2,
   advisor: '8a826950a2ea80ac0ce17f567f61476bf302b3c157fb477c90c5724fca9b18ca',
   midwayVersion: 22,
-  midway: '04e390d8e144e2491eea9adfdf254f4b4df3ca0acab16d3a938b654aa916576a',
+  midway: '5b232670f40bc55a9de1b002f4daf22690c9c13d515891758209adf1a3f1aa5b',
   teamAuditVersion: 5,
   teamAudit: 'a1e4de052570f6cb765cf031a8d056b0d63ea01cce92b9b34bb4063db87fb234',
   playerCoachVersion: 5,

@@ -11,6 +11,7 @@
  */
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { N5_MIN_RUNS, rankN5Heroes, rateSide } from '../lib/agent/midway/n5.js';
 
 const ROOT = resolve(import.meta.dirname, '..');
@@ -19,7 +20,107 @@ const readJson = async (rel) => JSON.parse(await readFile(resolve(ROOT, rel), 'u
 const SHARD_ITEM_ID = 609;
 const SCEPTER_ITEM_ID = 108;
 
+/**
+ * Hero-aware skill layout rules for non-standard heroes whose telemetry ability list is not
+ * three basic abilities followed by one ultimate.
+ * - invoker: only 3 orbs (Quas/Wex/Exort), no ultimate slot in the leveling table.
+ * - kez: Katana + Sai dual-stance list (1501 Raptor Dance & 1506 Raven's Veil are shared ultimates;
+ *   1502/1503/1504 Sai-stance skills co-level automatically with Katana-stance 1498/1499/1500).
+ * - troll_warlord: 5512 Battle Trance is ultimate; 5510 Whirling Axes (Melee) shares level with 5509 (Ranged).
+ */
+export const HERO_SKILL_RULES = Object.freeze({
+  invoker: Object.freeze({ ultimates: [], aliasTo: {}, skipInMaxOrder: [] }),
+  kez: Object.freeze({
+    ultimates: [1501, 1506],
+    aliasTo: { 1502: 1498, 1503: 1499, 1504: 1500 },
+    skipInMaxOrder: [1502, 1503, 1504],
+  }),
+  troll_warlord: Object.freeze({
+    ultimates: [5512],
+    aliasTo: { 5510: 5509 },
+    skipInMaxOrder: [5510],
+  }),
+});
+
 const pct1 = (v) => Math.round(v * 1000) / 10;
+
+/**
+ * Scan every final-item row so Shard and Scepter are never missed when they appear past rank 10,
+ * while capping `finalItems` to the top 10 legal ordinary items.
+ */
+export function extractFinalItems(rawFinal, itemsTotal, roster, legalItems, resolveItemKey) {
+  let shardStat = null;
+  let scepterStat = null;
+  const finalItems = [];
+  const seenFinal = new Set();
+  for (const row of rawFinal ?? []) {
+    if (!Number.isSafeInteger(row.runs) || row.runs < N5_MIN_RUNS) continue;
+    if (row.item_id === SHARD_ITEM_ID || row.name === "Aghanim's Shard") {
+      shardStat = { runs: row.runs, pick_pct: pct1(row.pick_rate ?? row.runs / itemsTotal), win_pct: pct1(row.win_rate) };
+      continue;
+    }
+    const ik = resolveItemKey(row);
+    if (row.item_id === SCEPTER_ITEM_ID || ik === 'ultimate_scepter') {
+      scepterStat = { runs: row.runs, pick_pct: pct1(row.pick_rate ?? row.runs / itemsTotal), win_pct: pct1(row.win_rate) };
+    }
+    if (finalItems.length >= 10 || !ik || seenFinal.has(ik) || !legalItems.has(ik)) continue;
+    seenFinal.add(ik);
+    finalItems.push({
+      key: ik,
+      runs: row.runs,
+      pick_pct: pct1(row.pick_rate ?? row.runs / itemsTotal),
+      win_pct: pct1(row.win_rate),
+      is_antique: (roster.antiques ?? []).includes(ik),
+    });
+  }
+  return { finalItems, shardStat, scepterStat };
+}
+
+/**
+ * Derive upgradeable basic-ability maxing priority using hero-aware metadata (plus Lv 6+ gating for
+ * standard 4-ability heroes) instead of blindly dropping the last array element.
+ */
+export function computeMaxOrder(heroKey, abilities, levels) {
+  const rule = Object.hasOwn(HERO_SKILL_RULES, heroKey) ? HERO_SKILL_RULES[heroKey] : null;
+  const pre6Ids = new Set(levels.filter((lv) => lv.level < 6).map((lv) => lv.id));
+  const atUltLvIds = new Set(levels.filter((lv) => lv.level === 6 || lv.level === 12 || lv.level === 15).map((lv) => lv.id));
+
+  const ultIds = new Set();
+  if (rule) {
+    for (const id of rule.ultimates) ultIds.add(id);
+  } else {
+    for (const ab of abilities) {
+      if (!pre6Ids.has(ab.id) && atUltLvIds.has(ab.id)) ultIds.add(ab.id);
+    }
+    if (ultIds.size === 0 && abilities.length === 4) {
+      const slot3 = abilities[3]?.id;
+      if (slot3 != null && !pre6Ids.has(slot3)) ultIds.add(slot3);
+    }
+  }
+
+  const skipIds = new Set(rule?.skipInMaxOrder ?? []);
+  const aliasTo = rule?.aliasTo ?? {};
+  const basicCounts = new Map();
+  const earliestLv = new Map();
+  const firstMaxed = [];
+
+  for (const lv of levels) {
+    if (ultIds.has(lv.id)) continue;
+    const id = aliasTo[lv.id] ?? lv.id;
+    if (ultIds.has(id) || skipIds.has(id)) continue;
+    const c = (basicCounts.get(id) ?? 0) + 1;
+    basicCounts.set(id, c);
+    if (!earliestLv.has(id)) earliestLv.set(id, lv.level);
+    if (c === 4 && !firstMaxed.includes(id)) firstMaxed.push(id);
+  }
+
+  const remaining = abilities
+    .map((ab) => ab.id)
+    .filter((id) => !ultIds.has(id) && !skipIds.has(id) && !firstMaxed.includes(id))
+    .sort((a, b) => (basicCounts.get(b) ?? 0) - (basicCounts.get(a) ?? 0) || (earliestLv.get(a) ?? 99) - (earliestLv.get(b) ?? 99));
+
+  return [...firstMaxed, ...remaining];
+}
 const roundInt = (n, rate) => {
   if (!Number.isSafeInteger(n) || n < 1 || typeof rate !== 'number' || !(rate >= 0 && rate <= 1)) return null;
   const exact = n * rate;
@@ -137,33 +238,15 @@ async function main() {
       return null;
     };
 
-    // 3. Final endgame items + explicit Aghanim's Shard / Scepter stats
+    // 3. Final endgame items + explicit Aghanim's Shard / Scepter stats (always scan beyond rank 10)
     const itemsTotal = d.items?.runs ?? heroRuns;
-    let shardStat = null;
-    let scepterStat = null;
-    const finalItems = [];
-    const seenFinal = new Set();
-    for (const row of d.items?.final ?? []) {
-      if (!Number.isSafeInteger(row.runs) || row.runs < N5_MIN_RUNS) continue;
-      if (row.item_id === SHARD_ITEM_ID || row.name === "Aghanim's Shard") {
-        shardStat = { runs: row.runs, pick_pct: pct1(row.pick_rate ?? row.runs / itemsTotal), win_pct: pct1(row.win_rate) };
-        continue;
-      }
-      const ik = resolveItemKey(row);
-      if (row.item_id === SCEPTER_ITEM_ID || ik === 'ultimate_scepter') {
-        scepterStat = { runs: row.runs, pick_pct: pct1(row.pick_rate ?? row.runs / itemsTotal), win_pct: pct1(row.win_rate) };
-      }
-      if (!ik || seenFinal.has(ik) || !legalItems.has(ik)) continue;
-      seenFinal.add(ik);
-      finalItems.push({
-        key: ik,
-        runs: row.runs,
-        pick_pct: pct1(row.pick_rate ?? row.runs / itemsTotal),
-        win_pct: pct1(row.win_rate),
-        is_antique: (roster.antiques ?? []).includes(ik),
-      });
-      if (finalItems.length >= 10) break;
-    }
+    const { finalItems, shardStat, scepterStat } = extractFinalItems(
+      d.items?.final,
+      itemsTotal,
+      roster,
+      legalItems,
+      resolveItemKey,
+    );
 
     // 4. Early/mid shop components actually bought
     const earlyBuys = [];
@@ -217,19 +300,8 @@ async function main() {
         levels.push({ level: i + 1, id: entries[0].id, pick_pct: entries[0].pct });
       }
     }
-    // Derive real basic-ability maxing priority from levels 1..12 (excluding ultimate slot 3)
-    const ultId = abilities[abilities.length - 1]?.id ?? null;
-    const basicCounts = new Map();
-    const firstMaxed = [];
-    for (const lv of levels) {
-      if (lv.id === ultId) continue;
-      const c = (basicCounts.get(lv.id) ?? 0) + 1;
-      basicCounts.set(lv.id, c);
-      if (c === 4 && !firstMaxed.includes(lv.id)) firstMaxed.push(lv.id);
-    }
-    for (const ab of abilities) {
-      if (ab.id !== ultId && !firstMaxed.includes(ab.id)) firstMaxed.push(ab.id);
-    }
+    // Derive real basic-ability maxing priority using hero-aware metadata (not blindly dropping last entry)
+    const firstMaxed = computeMaxOrder(hk, abilities, levels);
 
     // 7. Real N5 top socketed augments
     const augTotal = d.augments?.runs ?? heroRuns;
@@ -289,7 +361,9 @@ async function main() {
   console.log(`Wrote ${outPath} (${out.heroes_count} heroes, ${out.total_runs} N5 runs, ${out.since}–${out.updated.slice(0, 10)})`);
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}

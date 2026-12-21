@@ -33,7 +33,7 @@ export const { heroes, heroFor, choicesFor, rollFor, recipesFor, clearsFor, dril
 export const { souvenirFor } = createSouvenirs(catalog, tooltips);
 const kit = createCombat(catalog, augments, combat);
 /** Measured pure-N5 player telemetry across 25,445+ runs shared identically with the AI PvE Coach. */
-export const n5Meta = createN5Meta(catalog, augments, kit, battles, clears, n5MetaData, rosterMeta);
+export const n5Meta = createN5Meta(catalog, augments, kit, battles, clears, n5MetaData, rosterMeta, combat);
 /** Valve-verified in-run socket tools, item augment scaling traps, 15 Event NPCs & deterministic souvenir anti-synergy checks. */
 export const inrun = createInRun(catalog, augments, names, inrunData);
 

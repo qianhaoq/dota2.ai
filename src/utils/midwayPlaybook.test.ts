@@ -336,4 +336,56 @@ describe('Midway Real N5 Telemetry Engine (25,445+ N5 runs) & Pool Verification'
     expect(leaked.ok).toBe(false);
     expect(leaked.problems.some((p: any) => p.kind === 'raw_key' && p.text === 'pve_inrun_decisions')).toBe(true);
   });
+
+  it('preserves rarity positions for augments with null lower tiers and handles non-standard hero skills & Shard/Scepter past rank 10', async () => {
+    // 1. P1: Legion Commander augment 12514 has values: [null, '+1 / +3 / +6', '+1 / +6 / +9', '+1 / +9 / +12']
+    const lcEn = n5Meta.heroSummary('legion_commander', 'en')!;
+    const lcAugEn = lcEn.top_augments.find((a) => a.id === 12514)!;
+    expect(lcAugEn.rarity_values).toEqual([
+      { rarity: 'Uncommon', value: '+1 / +3 / +6' },
+      { rarity: 'Rare', value: '+1 / +6 / +9' },
+      { rarity: 'Legendary', value: '+1 / +9 / +12' },
+    ]);
+    const lcZh = n5Meta.heroSummary('legion_commander', 'zh')!;
+    const lcAugZh = lcZh.top_augments.find((a) => a.id === 12514)!;
+    expect(lcAugZh.rarity_values).toEqual([
+      { rarity: '罕见', value: '+1 / +3 / +6' },
+      { rarity: '稀有', value: '+1 / +6 / +9' },
+      { rarity: '传说', value: '+1 / +9 / +12' },
+    ]);
+
+    // 2. P2: Non-standard hero ability lists keep Invoker Exort and exclude Kez ultimates/Sai mirrors
+    const invoker = n5Meta.heroSummary('invoker', 'en')!;
+    expect(invoker.skills.max_order.map((a) => a.name)).toEqual(['Exort', 'Wex', 'Quas']);
+    const kez = n5Meta.heroSummary('kez', 'en')!;
+    expect(kez.skills.max_order.map((a) => a.name)).toEqual(['Echo Slash', 'Kazurai Katana', 'Grappling Claw']);
+    expect(kez.skills.max_order.some((a) => a.id === 1501 || a.id === 1506)).toBe(false);
+    const troll = n5Meta.heroSummary('troll_warlord', 'en')!;
+    expect(troll.skills.max_order.some((a) => a.id === 5512)).toBe(false);
+    expect(troll.skills.max_order).toHaveLength(3);
+
+    // 3. P2: Shard & Scepter appearing past the 10th final item are still captured (real Windrunner + synthetic)
+    const wr = n5Meta.heroSummary('windrunner', 'en')!;
+    expect(wr.shard).toBeTruthy();
+    expect(wr.shard!.runs).toBeGreaterThanOrEqual(30);
+    expect(wr.scepter).toBeTruthy();
+    expect(wr.scepter!.runs).toBeGreaterThanOrEqual(30);
+
+    const { extractFinalItems, computeMaxOrder } = await import('../../scripts/midway-n5-meta.mjs');
+    const legal = new Set(['i1', 'i2', 'i3', 'i4', 'i5', 'i6', 'i7', 'i8', 'i9', 'i10', 'i11', 'ultimate_scepter']);
+    const rows = [
+      ...Array.from({ length: 11 }, (_, idx) => ({ item_id: idx + 1, name: `Item ${idx + 1}`, key: `i${idx + 1}`, runs: 200 - idx, pick_rate: 0.2, win_rate: 0.6 })),
+      { item_id: 609, name: "Aghanim's Shard", runs: 120, pick_rate: 0.12, win_rate: 0.55 },
+      { item_id: 108, name: "Aghanim's Scepter", key: 'ultimate_scepter', runs: 95, pick_rate: 0.095, win_rate: 0.58 },
+    ];
+    const extracted = extractFinalItems(rows, 1000, { antiques: [] }, legal, (r: any) => r.key ?? null);
+    expect(extracted.finalItems).toHaveLength(10);
+    expect(extracted.shardStat).toEqual({ runs: 120, pick_pct: 12, win_pct: 55 });
+    expect(extracted.scepterStat).toEqual({ runs: 95, pick_pct: 9.5, win_pct: 58 });
+
+    expect(computeMaxOrder('invoker', [{ id: 5370 }, { id: 5371 }, { id: 5372 }], [
+      { level: 1, id: 5372 }, { level: 2, id: 5371 }, { level: 3, id: 5372 }, { level: 4, id: 5372 }, { level: 5, id: 5372 },
+      { level: 6, id: 5371 }, { level: 7, id: 5371 }, { level: 8, id: 5371 }, { level: 9, id: 5370 },
+    ])).toEqual([5372, 5371, 5370]);
+  });
 });

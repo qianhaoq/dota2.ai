@@ -215,4 +215,26 @@ describe('the coach’s reference to the N5 sample (#797)', () => {
     const bare = stripToolEvidence(guide({ n5: { ...n5, data: { ...n5.data, opening: null } } }));
     expect(check('社区样本里斧王的 N5 胜率是 51%。', bare).problems.some(p => p.text === 'sample_as_winrate_claim')).toBe(true);
   });
+
+  it('recognizes one-decimal N5 win rates from pve_hero_guide in verifyMidwayReply', () => {
+    const awBody = { mode: 'ask', hero: 'arc_warden', lang: 'en', question: 'What is Arc Warden N5 win rate?' };
+    const awGuide = stripToolEvidence(runMidwayTool('pve_hero_guide', { hero: 'arc_warden' }, { body: awBody }));
+    const rate = awGuide.n5_meta.win_rate_pct;
+    expect(Number.isInteger(rate)).toBe(false);
+    const verified = verifyMidwayReply(`Midway Stats reports an N5 win rate of ${rate}% for Arc Warden.`, {
+      sources: [awGuide],
+      body: awBody,
+      transcript: [{ name: 'pve_hero_guide', args: { hero: 'arc_warden' } }],
+      lang: 'en',
+    });
+    expect(verified).toEqual({ ok: true, problems: [] });
+    const fabricated = verifyMidwayReply('Midway Stats reports an N5 win rate of 77.7% for Arc Warden.', {
+      sources: [awGuide],
+      body: awBody,
+      transcript: [{ name: 'pve_hero_guide', args: { hero: 'arc_warden' } }],
+      lang: 'en',
+    });
+    expect(fabricated.ok).toBe(false);
+    expect(fabricated.problems.some((p) => p.text === 'sample_as_winrate_claim' || p.text.includes('77.7'))).toBe(true);
+  });
 });

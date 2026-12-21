@@ -4,7 +4,7 @@ import type { Hero, View } from './api';
 import { choicesFor, heroDrillsFor, inrun, labels, n5Meta, plays, recipesFor, references } from './guide';
 import { ClearPath } from './ClearPath';
 import { SouvenirNote, playIt } from './Souvenir';
-import { combat, counters, defense } from './combat';
+import { counters, defense } from './combat';
 import { GuideIcon, Icon, SourceLink, T, words } from './ui';
 
 type SortMode = 'win' | 'pick';
@@ -445,9 +445,9 @@ export function N5HeroDesk({
                   </div>
                   {aug.rarity_values && aug.rarity_values.length > 0 && (
                     <span className="mw-aug-tiers">
-                      {aug.rarity_values.map((val, idx) => (
-                        <span key={idx} className="mw-tier-chip">
-                          {combat.rarity[idx] ? L(combat.rarity[idx]) + ' ' : ''}{val}
+                      {aug.rarity_values.map((entry, idx) => (
+                        <span key={entry.rarity ?? idx} className="mw-tier-chip">
+                          {entry.rarity ? entry.rarity + ' ' : ''}{entry.value}
                         </span>
                       ))}
                     </span>
