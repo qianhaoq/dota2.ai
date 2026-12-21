@@ -57,6 +57,30 @@ export function getN5Heroes(signal: AbortSignal) {
   return request<{ n5: Source<N5Heroes> | null }>('/api/pve/n5/heroes', signal);
 }
 
+export interface CachedGuidePayload {
+  cached: true;
+  version: number;
+  hero: string;
+  lang: Lang;
+  text: string;
+  evidence: { kind: 'match' | 'community' | 'reported' | 'sample' | 'guide'; label: string; detail: string }[];
+  generated_at: string | null;
+  turn_manifest?: string;
+}
+
+/** Read-only peek at the cached default Agent guide for `(hero, lang)` — zero LLM spend. */
+export async function getCachedGuide(key: string, lang: Lang, signal: AbortSignal): Promise<CachedGuidePayload | null> {
+  try {
+    const res = await request<{ status: 'hit'; guide: CachedGuidePayload } | { status: 'miss' }>(
+      '/api/pve/guide/' + encodeURIComponent(key) + '?lang=' + lang,
+      signal,
+    );
+    return res.status === 'hit' ? res.guide : null;
+  } catch {
+    return null;
+  }
+}
+
 export function getUpdates(key: string, lang: Lang, signal: AbortSignal, discover = false) {
   return request<Updates>('/api/pve/updates/' + encodeURIComponent(key) + '?lang=' + lang, signal, discover ? {} : undefined);
 }

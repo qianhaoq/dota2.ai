@@ -10,7 +10,7 @@ import { MidwayArt } from '../coach/MidwayArt';
 import { Icon, Portrait, SourceLink, T, words } from './ui';
 import type { Hero, View } from './api';
 import { encounters, isBoss, isRoom, type AttackTopic } from './combat';
-import { N5HeroDesk } from './N5HeroDesk';
+import { AgentGuideDesk } from './AgentGuideDesk';
 import { InRunHub, POINT_PRESETS, pointChoice, type InRunDesk } from './InRunHub';
 import { Updates } from './Updates';
 import { Conversation, MY_RUNS_QUESTION, type QueueMode, type StuckFocus } from './Conversation';
@@ -200,10 +200,11 @@ export function MidwayPage() {
   });
 
   // Matches `@container (min-width: 1020px)` in pve.css (never viewport width, preserving narrow DSH panels).
+  // The `guide` view is an Agent-Core Guide canvas without a docked chat sidebar; `points` & `updates` keep the dock.
   const openCoach = () => {
     const panelWidth = rootRef.current?.getBoundingClientRect().width ?? 0;
     const isDockedVisible = panelWidth >= 1020;
-    if (isDockedVisible && view !== 'review' && view !== 'ask') {
+    if (isDockedVisible && view !== 'review' && view !== 'ask' && view !== 'guide') {
       requestAnimationFrame(() => {
         const box = copilotRef.current?.querySelector<HTMLTextAreaElement>('textarea');
         box?.focus({ preventScroll: true });
@@ -380,8 +381,8 @@ export function MidwayPage() {
               </div>
 
               {view === 'guide' && (
-                <N5HeroDesk
-                  key={hero.key}
+                <AgentGuideDesk
+                  key={hero.key + ':' + lang}
                   hero={hero}
                   roll={roll}
                   setRoll={(keys) => {
@@ -391,7 +392,17 @@ export function MidwayPage() {
                       return { roll: list.join(',') || null };
                     });
                   }}
-                  onAskPrompt={dispatchPrompt}
+                  points={choice.points}
+                  goal={choice.goal}
+                  queueMode={queueMode}
+                  stuckFocus={stuckFocus}
+                  onResetRunContext={() => {
+                    setQueueMode('solo');
+                    setStuckFocus('finale_encore');
+                    setSetupTouched(false);
+                    setPtsDraft(null);
+                    change({ points: null, goal: null, roll: null });
+                  }}
                   onView={(nextTab, nextDesk) => {
                     setTopic(null);
                     if (nextTab === 'ask') openCoach();
@@ -446,7 +457,7 @@ export function MidwayPage() {
 
             <aside ref={copilotRef}
               className={'mw-copilot' + (view === 'ask' ? ' is-full' : ' is-docked')}
-              hidden={view === 'review'}
+              hidden={view === 'review' || view === 'guide'}
               aria-label={L(T.coach)}>
               <Conversation hero={hero} roll={roll}
                 docked={view !== 'ask'}

@@ -138,6 +138,54 @@ describe('Midway panel', () => {
       service.shutdown();
     }
   });
+
+  it('streams and locally caches Agent-Core N5 hero guides via GET/POST /api/pve/guide', async () => {
+    const home = makeHome();
+    const guideBody = [
+      '## Core Gameplan & Opening Souvenirs\n- Start with Side Gunner on Sniper.',
+      '## Endgame Build & Per-Item Socket / Augment Plan\n- Socket Item stats into Daedalus (3 sockets) and Augment amplification into Hydra\'s Breath (5 sockets).',
+      '## Early Buys, Skill Order & Core Augments\n- Max Shrapnel first.',
+      '## Strange Exchange & Cogliacci Finale / Encore Plan\n- Keep Blink ready for Spotlight.',
+    ].join('\n\n');
+    const ctx = makeScriptedCtx([
+      [
+        { type: 'tool-call-delta', index: 0, id: 'g1', name: 'pve_hero_guide', argumentsDelta: JSON.stringify({ hero: 'sniper' }) },
+        { type: 'finish', reason: { kind: 'stop' } },
+      ],
+      [
+        { type: 'text-delta', text: guideBody },
+        { type: 'finish', reason: { kind: 'stop' } },
+      ],
+    ]);
+    const service = createDshService({
+      ctx, env: { DSH_HOME: home, MIDWAY_LIVE_DISABLED: '1' }, config: { telemetry: false },
+      fetchImpl: async () => new Response('{}', { status: 404 }),
+    });
+    const apiFetch = createDshApiFetch(makeRemote(service));
+    try {
+      expect(await (await apiFetch('/api/pve/guide/sniper?lang=en')).json()).toEqual({ status: 'miss' });
+      const first = await readSseFrames(await apiFetch('/api/pve/guide', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ hero: 'sniper', lang: 'en' }),
+      }));
+      expect(first).toContainEqual({ step: { tool: 'pve_hero_guide', args: { hero: 'sniper' }, about: 'Sniper' } });
+      expect(first).toContainEqual({ delta: guideBody });
+      expect(first.at(-1)).toEqual({ done: true });
+
+      // Subsequent GET and POST hit local cache without consuming any scripted LLM turn
+      const peek = await (await apiFetch('/api/pve/guide/sniper?lang=en')).json();
+      expect(peek.status).toBe('hit');
+      expect(peek.guide.text).toBe(guideBody);
+      const second = await readSseFrames(await apiFetch('/api/pve/guide', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ hero: 'sniper', lang: 'en' }),
+      }));
+      expect(second.some(f => f.cached === true && f.text === guideBody)).toBe(true);
+      expect(second.at(-1)).toEqual({ done: true });
+    } finally {
+      service.shutdown();
+    }
+  });
 });
 
 describe('DSH streaming parity across team-audit, patch/chat, and players/:id/coach (PR-5)', () => {

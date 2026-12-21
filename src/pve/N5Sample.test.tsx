@@ -149,11 +149,11 @@ describe('the N5 sample in the guide and in the sources tab (#797)', () => {
     await waitFor(() => expect(rows()).toHaveLength(4));
   });
 
-  it('shows zero-network pinned N5 telemetry directly on the hero desk and live N5 sample in the sources tab', async () => {
+  it('shows pinned N5 telemetry in the hero drawer without fetching /updates and loads live N5 sample in the sources tab', async () => {
     page('lang=zh&hero=axe');
     expect(document.querySelector('.mw-n5-souvenirs')).toBeTruthy();
     expect(document.querySelectorAll('.mw-sv-rank-row').length).toBeGreaterThan(0);
-    expect(transport).not.toHaveBeenCalled();
+    expect(transport.mock.calls.filter(([u]) => String(u).includes('/updates/'))).toEqual([]);
     cleanup();
 
     transport.mockResolvedValue(Response.json(feed(sample)));

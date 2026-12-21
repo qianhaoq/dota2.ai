@@ -26,11 +26,48 @@ const advice = '天黑先跟灯走。';
 const sendFrames = (frames: object[]) => new Response([...frames, { done: true }].map(f => 'data: ' + JSON.stringify(f) + '\n\n').join(''),
   { headers: { 'Content-Type': 'text/event-stream' } });
 const reply = () => sendFrames([{ evidence: [{ kind: 'guide', label: '安可', detail: '先找灯。' }] }, { text: advice }]);
-const transport = vi.fn(async (_url: string, _init?: RequestInit) => Response.json({ code: 'failed' }, { status: 502 }));
+const sampleGuideMarkdown = (hero: string, lang: string) => (lang === 'zh'
+  ? [
+      `## 核心定调与开局决策\n- ${hero} 开局优先实测高胜率纪念品。`,
+      `## 终局出装与逐件词条强化思路\n- 代达罗斯之殇（3孔）配装备属性；瑞斯图尔的奉献（6孔）放核心强化配稀有/传说强化增幅。`,
+      `## 前期过渡、加点与核心强化抓位\n- 前两幕稳拿核心技能强化。`,
+      `## 局外点数与木偶王/安可通关剧本\n- 40 点均衡推进，木偶王按保命装躲关键招。`,
+    ].join('\n\n')
+  : [
+      `## Core Gameplan & Opening Souvenirs\n- ${hero} opening plan.`,
+      `## Endgame Build & Per-Item Socket / Augment Plan\n- Daedalus (3 sockets) with Item Stats; 6-socket container with Augment Amplification.`,
+      `## Early Buys, Skill Order & Core Augments\n- Standard N5 skill order.`,
+      `## Strange Exchange & Cogliacci Finale / Encore Plan\n- 40-point balanced allocation.`,
+    ].join('\n\n'));
+const cachedGuideResponse = (url: string) => {
+  const m = url.match(/^\/api\/pve\/guide\/([a-z_]+)\?lang=([a-z]+)/);
+  if (!m) return null;
+  const [, hero, lang] = m;
+  return Response.json({
+    status: 'hit',
+    guide: {
+      cached: true,
+      version: 24,
+      hero,
+      lang,
+      text: sampleGuideMarkdown(hero, lang),
+      evidence: [{ kind: 'sample', label: `${hero} · N5`, detail: '25,791 runs' }],
+      generated_at: '2026-12-21T10:00:00Z',
+      turn_manifest: 'v1.mock.sig',
+    },
+  });
+};
+const defaultTransport = async (url: string, _init?: RequestInit) => {
+  const cached = cachedGuideResponse(url);
+  if (cached) return cached;
+  return Response.json({ code: 'failed' }, { status: 502 });
+};
+const transport = vi.fn(defaultTransport);
 let reset: () => void;
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
+  transport.mockImplementation(defaultTransport);
   reset = configureDota2AiRuntime({ apiFetch: transport });
 });
 afterEach(() => {
@@ -58,18 +95,21 @@ const tab = (name: string) => fireEvent.click(within(element('.mw-tabs')).getByT
 const roster = () => Array.from(document.querySelectorAll<HTMLElement>('.mw-pick .mw-tile'));
 const team = () => Array.from(document.querySelectorAll<HTMLElement>('.mw-team .mw-tile'));
 
-describe('Midway of Madness · Real N5 Telemetry Desk', () => {
-  it('loads the banner and Valve icons from the public site inside a desktop DSH panel', () => {
+describe('Midway of Madness · Agent-Core N5 Guide Stage', () => {
+  it('loads the banner and Valve icons from the public site inside a desktop DSH panel', async () => {
     reset = configureDota2AiRuntime({ surface: 'dsh', apiFetch: transport });
     mount();
+    await waitFor(() => expect(document.querySelectorAll('.mw-ag-card')).toHaveLength(4));
     expect(element('.mw-banner img').getAttribute('src')).toBe('https://dota2.ai/midway-22899be7.png');
     expect(element('.mw-banner a[href="https://miluantujian.com/#home"]')).toBeTruthy();
+    // Open the raw N5 Telemetry Drawer to inspect Valve icons served from the public site
+    fireEvent.click(element('.mw-data-drawer > summary'));
     for (const sel of ['.mw-sv-rank-list', '.mw-item-grid', '.mw-level-bar']) {
       expect(element(sel + ' .mw-art').style.backgroundImage).toContain('https://dota2.ai/midway-icons-');
     }
   });
 
-  it.each(['en', 'zh', 'ru', 'es'] as const)('opens real measured N5 hero telemetry in %s with zero API calls', lang => {
+  it.each(['en', 'zh', 'ru', 'es'] as const)('renders cached 4-section Agent N5 guide as primary stage in %s (no docked chat sidebar) and keeps full raw telemetry in drawer', async (lang) => {
     mount('hero=legion_commander&lang=' + lang);
     const s = n5Meta.heroSummary('legion_commander', lang)!;
     expect(screen.getByRole('heading', { name: MIDWAY.title[lang] })).toBeTruthy();
@@ -77,93 +117,124 @@ describe('Midway of Madness · Real N5 Telemetry Desk', () => {
     expect(element('.mw-hero h2').textContent).toBe(s.hero);
     expect(element('.mw-n5-pill').textContent).toContain(`#${s.rank}`);
     expect(element('.mw-n5-pill').textContent).toContain(`${s.win_rate_pct}%`);
-    // Opening souvenirs ordered by real N5 win % (#1 Stonehall Gauntlet)
+    // Agent-authored 4-section guide loads instantly from cache (Section 2 highlighted for items & sockets)
+    await waitFor(() => expect(document.querySelectorAll('.mw-ag-card')).toHaveLength(4));
+    expect(document.querySelectorAll('.mw-ag-card')[1].getAttribute('data-highlight')).toBe('1');
+    // Docked Co-Pilot sidebar is hidden on the guide stage (Agent Guide IS the primary stage)
+    expect(element('.mw-copilot').hasAttribute('hidden')).toBe(true);
+    // Raw N5 Telemetry Drawer houses complete measured data without chat-button spam
     expect(element('.mw-sv-rank-row strong').textContent).toBe(s.opening_souvenirs[0].name);
-    // Top endgame items (with replay socket pills) + item-level augment strategy + Shard/Scepter + Lv 1-15 bar + Top 8 augments
     expect(element('.mw-item-grid').textContent).toContain(s.final_items[0].name);
     expect(document.querySelectorAll('.mw-socket-pill').length).toBeGreaterThanOrEqual(6);
     expect(document.querySelectorAll('.mw-item-aug-card')).toHaveLength(4);
-    for (const aug of s.item_augments) {
-      expect(element('.mw-item-aug-panel').textContent).toContain(aug.name);
-    }
     expect(document.querySelectorAll('.mw-level-bar li')).toHaveLength(15);
     expect(document.querySelectorAll('.mw-aug-list li')).toHaveLength(8);
     expect(roster()).toHaveLength(heroes.length);
-    // Roster sorted by real N5 win rate by default (#1 Oracle, #2 Legion Commander)
     expect(roster()[0].textContent).toContain('#1');
     expect(roster()[1].textContent).toContain('#2');
-    expect(transport).not.toHaveBeenCalled();
+    // Only the read-only cache GET ran (zero LLM POST calls)
+    expect(transport.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
   });
 
-  it('dispatches item-augment socket plan to AI and jumps directly to socket tools & NPC prices', async () => {
-    transport.mockResolvedValueOnce(reply());
+  it('streams live Agent guide on cache miss, supports inline follow-up carrying turn_manifest, and auto-expands raw drawer when offline', async () => {
+    transport.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.startsWith('/api/pve/guide/legion_commander')) return Response.json({ status: 'miss' });
+      if (url === '/api/pve/guide' && init?.method === 'POST') {
+        return sendFrames([
+          { step: { tool: 'pve_hero_guide', args: { hero: 'legion_commander' }, about: '军团指挥官' } },
+          { evidence: [{ kind: 'sample', label: '军团指挥官 · 装备词条强化 (N5)', detail: '强化增幅 42.8%/73.7%' }] },
+          { delta: sampleGuideMarkdown('军团指挥官', 'zh') },
+          { turn_manifest: 'v1.live.manifest' },
+        ]);
+      }
+      if (url === '/api/pve/chat' && init?.method === 'POST') return reply();
+      return Response.json({ code: 'failed' }, { status: 502 });
+    });
+
     mount('hero=legion_commander&lang=zh');
-    vi.spyOn(element('.mw'), 'getBoundingClientRect').mockReturnValue({
-      width: 1200, height: 900, top: 0, left: 0, right: 1200, bottom: 900, x: 0, y: 0, toJSON: () => ({}),
+    await waitFor(() => expect(document.querySelectorAll('.mw-ag-card')).toHaveLength(4));
+    expect(element('.mw-ag-evidence').textContent).toContain('1');
+    // Inline follow-up sends guide context + turn_manifest to /api/pve/chat
+    change('.mw-ag-follow-form input', '二幕斯温怎么保命？');
+    fireEvent.submit(element('.mw-ag-follow-form'));
+    await waitFor(() => expect(element('.mw-ag-turns').textContent).toContain(advice));
+    const chatCall = transport.mock.calls.find(([u, init]) => u === '/api/pve/chat' && init?.method === 'POST')!;
+    const chatBody = JSON.parse(chatCall[1]!.body as string);
+    expect(chatBody.history[0].turn_manifest).toBe('v1.live.manifest');
+
+    // Offline / unavailable guide auto-expands the raw N5 Data Drawer so full telemetry stays accessible
+    cleanup();
+    transport.mockImplementation(async (url: string) => {
+      if (url.startsWith('/api/pve/guide/')) return Response.json({ status: 'miss' });
+      return Response.json({ code: 'unavailable' }, { status: 503 });
     });
-    expect(element('.mw-item-grid').textContent).toContain('3孔');
-    expect(element('.mw-item-grid').textContent).toContain('6孔');
-    expect(element('.mw-item-aug-panel').textContent).toContain('强化增幅');
-    expect(element('.mw-item-aug-panel').textContent).toContain('普通品质数值为 0%');
-    fireEvent.click(within(element('.mw-item-aug-panel')).getByRole('button', { name: /问 AI 配孔与词条/ }));
-    await waitFor(() => expect(transport).toHaveBeenCalledTimes(1));
-    expect(body(0).question).toContain('装备词条强化思路');
-    fireEvent.click(within(element('.mw-item-aug-panel')).getByRole('button', { name: /镶嵌工具与 NPC 价目/ }));
-    expect(element('.mw-inrun-card')).toBeTruthy();
+    mount('hero=sniper&lang=zh');
+    await waitFor(() => expect(element('.mw-ag-error')).toBeTruthy());
+    expect((element('.mw-data-drawer') as HTMLDetailsElement).open).toBe(true);
   });
 
-  it('expands official Valve SouvenirNote tooltip, triggers 1-click AI dispatch, and detects fatal anti-synergy live in drop picker & Co-Pilot', async () => {
-    transport.mockResolvedValueOnce(reply()).mockResolvedValueOnce(reply());
-    mount('lang=zh&hero=snapfire');
-    // Simulate wide desktop panel so N5HeroDesk stays visible beside docked Co-Pilot
-    vi.spyOn(element('.mw'), 'getBoundingClientRect').mockReturnValue({
-      width: 1200, height: 900, top: 0, left: 0, right: 1200, bottom: 900, x: 0, y: 0, toJSON: () => ({}),
+  it('detects fatal anti-synergy live in drop picker and rewrites the entire Agent guide for the customized run', async () => {
+    transport.mockImplementation(async (url: string, init?: RequestInit) => {
+      const cached = cachedGuideResponse(url);
+      if (cached) return cached;
+      if (url === '/api/pve/guide' && init?.method === 'POST') {
+        return sendFrames([
+          { evidence: [{ kind: 'guide', label: '致命负协同', detail: '蛇发女妖宝石 + 虚无之矛' }] },
+          { text: '## 核心定调与开局决策\n- 严禁同时拿蛇发女妖宝石与虚无之矛。\n\n## 终局出装与逐件词条强化思路\n- 按本局定制。' },
+        ]);
+      }
+      return Response.json({ code: 'failed' }, { status: 502 });
     });
-    // Expand first opening souvenir -> Valve tooltip + 1-click ask AI
-    fireEvent.click(element('.mw-sv-rank-row .mw-sv-rank-btn'));
-    const svKey = element('.mw-sv-rank-detail .mw-sv').dataset.souvenir!;
-    expect(element('.mw-sv-rank-detail .mw-sv-text').textContent).toBe(souvenirFor(svKey, 'zh')!.text);
-    fireEvent.click(element('.mw-sv-rank-detail .mw-ask-inline'));
-    await waitFor(() => expect(transport).toHaveBeenCalledTimes(1));
-    expect(body(0).hero).toBe('snapfire');
-    expect(body(0).question).toContain(n5Meta.heroSummary('snapfire', 'zh')!.opening_souvenirs[0].name);
+    mount('lang=zh&hero=snapfire');
+    await waitFor(() => expect(document.querySelectorAll('.mw-ag-card')).toHaveLength(4));
 
-    // Tick Gorgon's Gem + Nothl Spear in Snapfire's drop picker -> live fatal red alert in BOTH desk and docked Co-Pilot!
+    // Tick Gorgon's Gem + Nothl Spear -> instant deterministic fatal red alert + Rewrite button
     fireEvent.click(element('.mw-drop-arbiter > summary'));
     const drops = within(element('.mw-drop-arbiter'));
     fireEvent.click(drops.getByRole('button', { name: '蛇发女妖宝石' }));
     fireEvent.click(drops.getByRole('button', { name: '虚无之矛' }));
     expect(element('.mw-anti-alert').textContent).toContain('蛇发女妖宝石 + 虚无之矛');
-    expect(element('.mw-dock-anti').textContent).toContain('蛇发女妖宝石 + 虚无之矛');
-    // Click "让 AI 帮我三选一" -> dispatches roll to /api/pve/chat
-    fireEvent.click(drops.getByRole('button', { name: /让 AI 帮我三选一/ }));
-    await waitFor(() => expect(transport).toHaveBeenCalledTimes(2));
-    expect(body(1).roll).toEqual(['gorgons_gem', 'berserkers_blood']);
+
+    // Click "按本局条件让 Agent 重写攻略" -> sends POST /api/pve/guide with roll
+    fireEvent.click(drops.getByRole('button', { name: /按本局条件让 Agent 重写攻略/ }));
+    await waitFor(() => expect(element('.mw-ag-stage').textContent).toContain('严禁同时拿蛇发女妖宝石与虚无之矛'));
+    const postCall = transport.mock.calls.find(([u, init]) => u === '/api/pve/guide' && init?.method === 'POST')!;
+    expect(JSON.parse(postCall[1]!.body as string).roll).toEqual(['gorgons_gem', 'berserkers_blood']);
+
+    // Expand Valve official SouvenirNote tooltip inside raw data drawer
+    fireEvent.click(element('.mw-data-drawer > summary'));
+    fireEvent.click(element('.mw-sv-rank-row .mw-sv-rank-btn'));
+    const svKey = element('.mw-sv-rank-detail .mw-sv').dataset.souvenir!;
+    expect(element('.mw-sv-rank-detail .mw-sv-text').textContent).toBe(souvenirFor(svKey, 'zh')!.text);
   });
 
-  it('shows automatic lifesteal pool alerts for Hoodwink/Muerta and hides them for Techies, plus searches antique recipes', () => {
+  it('shows automatic lifesteal pool alerts for Hoodwink/Muerta and hides them for Techies, plus searches antique recipes & jumps to socket tools', async () => {
     mount('lang=zh&hero=hoodwink');
+    await waitFor(() => expect(document.querySelectorAll('.mw-ag-card')).toHaveLength(4));
     expect(element('.mw-pool-alert').textContent).toContain('没有任何物理或法术吸血装');
 
     fireEvent.click(roster().find(tile => tile.textContent?.includes('琼英碧灵'))!);
-    expect(element('.mw-pool-alert').textContent).toContain('没有撒旦之邪力');
+    await waitFor(() => expect(element('.mw-pool-alert').textContent).toContain('没有撒旦之邪力'));
     expect(element('.mw-pool-alert').textContent).toContain('骑士剑');
 
     fireEvent.click(roster().find(tile => tile.textContent?.includes('工程师'))!);
     expect(document.querySelector('.mw-pool-alert')).toBeNull();
 
-    // Switch to Sniper and search antique recipes by component in ZH or EN
+    // Switch to Sniper, open Raw Data Drawer, search antique recipes, and jump to Socket Tools & NPCs
     fireEvent.click(roster().find(tile => tile.textContent?.includes('狙击手'))!);
+    fireEvent.click(element('.mw-data-drawer > summary'));
     fireEvent.click(element('.mw-recipe-finder > summary'));
     expect(document.querySelectorAll('.mw-recipe-list li')).toHaveLength(12);
     change('.mw-recipe-body input', '魔龙枪');
     expect(element('.mw-recipe-list').textContent).toContain('弩炮');
     expect(element('.mw-recipe-list').textContent).toContain('魔力箭袋 + 魔龙枪');
-    expect(transport).not.toHaveBeenCalled();
+    fireEvent.click(within(element('.mw-item-aug-panel')).getByRole('button', { name: /镶嵌工具与 NPC 价目/ }));
+    expect(element('.mw-inrun-card')).toBeTruthy();
   });
 
-  it('filters roster by nickname or role, marks a clear locally and moves on to an uncleared hero', () => {
+  it('filters roster by nickname or role, marks a clear locally and moves on to an uncleared hero', async () => {
     mount('hero=axe&lang=zh');
+    await waitFor(() => expect(document.querySelectorAll('.mw-ag-card')).toHaveLength(4));
     change('.mw-roster .mw-search input', '火枪');
     expect(roster()).toHaveLength(1);
     fireEvent.keyDown(element('.mw-roster .mw-search input'), { key: 'Enter' });
@@ -178,7 +249,6 @@ describe('Midway of Madness · Real N5 Telemetry Desk', () => {
     change('.mw-roster .mw-search input', '');
     change('.mw-filters select', 'damage');
     expect(roster()).toHaveLength(heroes.filter(h => h.role === 'damage' && h.id !== 35).length);
-    expect(transport).not.toHaveBeenCalled();
   });
 
   it('keeps progress locally for guests and merges it through export without losing other account state', () => {
@@ -329,25 +399,45 @@ describe('Midway Clean 3-Desk In-Run Hub (Bosses, NPCs/Tools, Exchange)', () => 
 });
 
 describe('Midway AI Co-Pilot, Run Review & Live .dem Audit', () => {
-  it('defaults to Legion Commander (#2 67%), syncs 40/80 runbar with docked Co-Pilot and renders quick N5 FAQ offline', async () => {
-    transport.mockResolvedValueOnce(reply()).mockResolvedValueOnce(reply());
+  it('defaults to Legion Commander (#2 67%), syncs 40/80 runbar with Agent guide rewrite & docked Co-Pilot on In-Run Hub, and renders quick N5 FAQ offline', async () => {
+    transport.mockImplementation(async (url: string, init?: RequestInit) => {
+      const cached = cachedGuideResponse(url);
+      if (cached) return cached;
+      if (url === '/api/pve/guide' && init?.method === 'POST') return sendFrames([{ text: sampleGuideMarkdown('神谕者', 'zh') }]);
+      if (url === '/api/pve/chat' && init?.method === 'POST') return reply();
+      return Response.json({ code: 'failed' }, { status: 502 });
+    });
     mount('lang=zh');
+    await waitFor(() => expect(document.querySelectorAll('.mw-ag-card')).toHaveLength(4));
     expect(element('.mw-hero h2').textContent).toBe('军团指挥官');
-    expect(element('.mw-dock-brief').textContent).toContain('40');
-    expect(transport).not.toHaveBeenCalled();
+    expect(transport.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
 
     // Quick-switch to #1 Oracle via Top-5 N5 quick picks
     fireEvent.click(within(element('.mw-quick-heroes')).getByRole('button', { name: /神谕者/ }));
     expect(element('.mw-hero h2').textContent).toBe('神谕者');
+    await waitFor(() => expect(document.querySelectorAll('.mw-ag-card')).toHaveLength(4));
 
-    // Switching global runbar to 80 points live-updates docked Co-Pilot
+    // Switching global runbar to 80 points triggers dirty-context rewrite bar on guide tab
     fireEvent.click(within(element('.mw-runbar')).getByRole('button', { name: '80' }));
-    expect(element('.mw-dock-brief').textContent).toContain('80');
+    expect(element('.mw-ag-dirty-bar')).toBeTruthy();
+    fireEvent.click(within(element('.mw-ag-dirty-bar')).getByRole('button', { name: /按本局条件让 Agent 重写攻略/ }));
+    await waitFor(() => expect(transport.mock.calls.some(([u, init]) => u === '/api/pve/guide' && init?.method === 'POST')).toBe(true));
+    const guidePost = transport.mock.calls.find(([u, init]) => u === '/api/pve/guide' && init?.method === 'POST')!;
+    expect(JSON.parse(guidePost[1]!.body as string)).toMatchObject({
+      hero: 'oracle',
+      points: 80,
+      goal: 'balanced',
+      queue: 'solo',
+      stuck: 'finale_encore',
+    });
 
-    // 1-click docked Co-Pilot CTA sends exact 80pt + solo + finale_encore context
+    // On In-Run Hub (points tab), docked Co-Pilot stays synced to 80pt + solo + finale_encore
+    tab(T.points.zh);
+    expect(element('.mw-dock-brief').textContent).toContain('80');
     fireEvent.click(element('.mw-dock-cta'));
-    await waitFor(() => expect(transport).toHaveBeenCalledTimes(1));
-    expect(body(0)).toMatchObject({
+    await waitFor(() => expect(transport.mock.calls.some(([u, init]) => u === '/api/pve/chat' && init?.method === 'POST')).toBe(true));
+    const chatPost = transport.mock.calls.find(([u, init]) => u === '/api/pve/chat' && init?.method === 'POST')!;
+    expect(JSON.parse(chatPost[1]!.body as string)).toMatchObject({
       mode: 'ask',
       hero: 'oracle',
       choice: { points: 80, goal: 'balanced' },

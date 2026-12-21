@@ -5,7 +5,7 @@ import { anonHeaders, internalHeaders } from '../services/analytics';
 
 /** A DeepSeek key is only attached to an explicit, same-site advisor POST. */
 export async function askOnSurface(
-  path: '/api/patch/chat' | '/api/pve/chat',
+  path: '/api/patch/chat' | '/api/pve/chat' | '/api/pve/guide',
   body: object,
   ev: ChatEvents,
   signal?: AbortSignal,

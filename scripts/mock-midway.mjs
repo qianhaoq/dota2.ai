@@ -1,5 +1,6 @@
 /** Offline preview only. The event router, projection, multi-tool loop and answer verifier are real. */
 import { createAdvisorChat } from '../lib/agent/advisorHttp.js';
+import { createSlots } from '../lib/agent/slots.js';
 import { createMidwayRouter } from '../lib/agent/midway/router.js';
 import { createMidwayService } from '../lib/agent/midway/service.js';
 import { validateReviewPostRequest } from '../lib/matchReview/reviewRequestGuard.js';
@@ -34,6 +35,16 @@ async function complete({ messages }) {
   const toolMessages = messages.filter(m => m.role === 'tool');
 
   if (toolMessages.length === 0) {
+    if (brief.mode === 'guide') {
+      return {
+        text: '',
+        toolCalls: [
+          { id: 'g1', name: 'pve_hero_guide', args: { hero: brief.hero_key } },
+          { id: 'g2', name: 'pve_inrun_decisions', args: { topic: 'all', ...(brief.dropped_souvenirs_to_compare?.length ? { souvenirs: brief.dropped_souvenirs_to_compare } : {}) } },
+          { id: 'g3', name: 'pve_breakthrough_plan', args: { hero: brief.hero_key, points: brief.exchange_budget?.points ?? 40 } },
+        ],
+      };
+    }
     if (brief.mode === 'review' && brief.run_attached?.has_verified_n5_replay && brief.run_attached?.reported_boss === 'morphling') {
       return {
         text: '',
@@ -65,6 +76,38 @@ async function complete({ messages }) {
   });
   const guide = parsedTools.find(t => String(t.ref || '').startsWith('midway:hero:'));
   const encounter = parsedTools.find(t => /^midway:(?:boss|stage|move|room):/.test(String(t.ref || '')));
+  const inrunOut = parsedTools.find(t => String(t.ref || '').startsWith('midway:inrun:'));
+
+  if (brief.mode === 'guide' && guide) {
+    const meta = guide.n5_meta;
+    const topSv = meta?.opening_souvenirs?.[0];
+    const topItem = meta?.final_items?.[0];
+    const highContainer = meta?.high_socket_items?.[0];
+    const augAmp = meta?.item_augments?.find(a => a.key === 'support_all');
+    const augStat = meta?.item_augments?.find(a => a.key === 'item_stat_bonus');
+    const augCharge = meta?.item_augments?.find(a => a.key === 'item_extra_charge');
+    const fatalWarn = inrunOut?.anti_synergy_warnings?.[0];
+    if (brief.lang === 'zh') {
+      return {
+        text: [
+          `## 核心定调与开局决策\n- **${guide.hero}** 在纯 N5 实测排名 #${meta.rank}（${meta.win_rate_pct}% 胜率，${meta.runs} 局）。\n- 开局优先 **${topSv.name}**（${topSv.win_pct}% 胜率，${topSv.runs} 局）。${fatalWarn ? `\n- 注意：**${fatalWarn.title}** — ${fatalWarn.remedy}` : ''}`,
+          `## 终局出装与逐件词条强化思路\n- **${topItem.name}**（${topItem.sockets} 孔，${topItem.pick_pct}% 选取）：优先配 **${augStat?.name ?? '装备属性'}**（${augStat?.tiers_display ?? '25% / 50% / 75% / 100%'}）。\n${highContainer ? `- **${highContainer.name}**（${highContainer.sockets} 孔高孔容器）：集中放核心技能强化，并配稀有/传说 **${augAmp?.name ?? '强化增幅'}**（普通档为 0%）。\n` : ''}- **${augCharge?.name ?? '装备额外充能'}**（${augCharge?.tiers_display ?? '+0 / +0 / +0 / +1'}）仅传说生效，留给个人主动保命装 **${guide.personal_defense.name}**。`,
+          `## 前期过渡、加点与核心强化抓位\n- 实测主加顺序：${meta.skills.max_order.map(a => a.name).join(' → ')}。\n- 核心强化优先 **${meta.top_augments[0]?.label ?? ''}**（${meta.top_augments[0]?.pick_pct ?? ''}% 选取）。`,
+          `## 局外点数与木偶王/安可通关剧本\n- 个人保命装首选 **${guide.personal_defense.name}**：${guide.personal_defense.tip}\n- 木偶王走位要点：${guide.escape_tool}`,
+        ].join('\n\n'),
+        toolCalls: [],
+      };
+    }
+    return {
+      text: [
+        `## Core Gameplan & Opening Souvenirs\n- **${guide.hero}** sits at N5 #${meta.rank} (${meta.win_rate_pct}% win rate, ${meta.runs} runs).\n- Prioritize opening **${topSv.name}** (${topSv.win_pct}% win rate, ${topSv.runs} runs).`,
+        `## Endgame Build & Per-Item Socket / Augment Plan\n- **${topItem.name}** (${topItem.sockets} sockets, ${topItem.pick_pct}% pick): pair with **${augStat?.name ?? 'Item stats'}**.\n${highContainer ? `- **${highContainer.name}** (${highContainer.sockets} sockets): stack core augments with Rare/Legendary **${augAmp?.name ?? 'Augment amplification'}** (Common is 0%).\n` : ''}- **${augCharge?.name ?? 'Extra item charge'}** (+1 Legendary only) belongs on active save **${guide.personal_defense.name}**.`,
+        `## Early Buys, Skill Order & Core Augments\n- Real max order: ${meta.skills.max_order.map(a => a.name).join(' -> ')}.`,
+        `## Strange Exchange & Cogliacci Finale / Encore Plan\n- Personal save: **${guide.personal_defense.name}** — ${guide.personal_defense.tip}\n- Escape: ${guide.escape_tool}`,
+      ].join('\n\n'),
+      toolCalls: [],
+    };
+  }
 
   if (brief.mode === 'review' && encounter?.attacks?.[0]) {
     const atk = encounter.attacks[0];
@@ -96,7 +139,12 @@ export function mockMidwayRouter(getMatchDetail) {
   const service = createMidwayService({ getMatchDetail, live: false });
   return createMidwayRouter({
     service,
-    chat: createAdvisorChat({ complete, guard, resolveClientIp }),
+    chat: createAdvisorChat({
+      complete,
+      guard,
+      resolveClientIp,
+      chatLimiter: createSlots({ limit: 120, windowMs: 60_000 }),
+    }),
     guard,
     resolveClientIp,
   });

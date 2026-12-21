@@ -1073,8 +1073,14 @@ app.use(createPatchRouter({
   }),
   chatLog: chatLogger.record,
 }));
+const midwayGuideBlobs = (() => {
+  const name = (process.env.AGENT_BUCKET || '').trim();
+  if (name && agentBlobs) { try { return createBucketStore(createGcsBucket(name), 'midway-guides/'); } catch { return null; } }
+  return process.env.AGENT_REVIEW_DIR ? createFileStore(path.join(process.env.AGENT_REVIEW_DIR, 'midway-guides')) : null;
+})();
 app.use(createMidwayRouter({
   chat: advisorChat, resolveClientIp, guard: advisorDeps.guard, html: readBuiltIndexHtml,
+  manifestSecret: chatManifestSecret,
   admitParse: agentRouter.admitParse,
   admitUploadSign: agentRouter.admitUploadSign,
   service: createMidwayService({
@@ -1082,6 +1088,8 @@ app.use(createMidwayRouter({
     live: process.env.MIDWAY_LIVE_DISABLED !== '1',
     search: process.env.AGENT_WEB_SEARCH !== '0' && process.env.DEEPSEEK_API_KEY
       ? (args, opts) => webSearchFromEnv()(args, opts) : null,
+    guideStore: midwayGuideBlobs ? createJsonStore(midwayGuideBlobs) : null,
+    log: (msg) => console.warn(`[midway] ${msg}`),
     readTrace: agentService.readMidwayTrace,
     readStoredTrace: agentService.readStoredMidwayTrace,
     traceState: agentService.midwayTraceState,

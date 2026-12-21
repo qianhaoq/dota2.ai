@@ -32,12 +32,12 @@ test('Midway real N5 hero desk, local N5 checklist, source links and evidence-ba
   await expect(page.locator('.mw-banner img')).toBeVisible();
   await expect(page.locator('.mw-banner a[href="https://miluantujian.com/#home"]')).toBeVisible();
   await expect(page.locator('.mw-progress progress')).toHaveAttribute('max', '31');
-  // Defaults to #2 Legion Commander with real N5 telemetry (Stonehall Gauntlet, Daedalus, Shard)
+  // Defaults to #2 Legion Commander with Agent-Core 4-section N5 Guide as primary stage
   await expect(page.locator('.mw-hero h2')).toHaveText('军团指挥官');
-  await expect(page.locator('.mw-n5-souvenirs')).toContainText('石堂城护手');
-  await expect(page.locator('.mw-n5-items')).toContainText('代达罗斯之殇');
-  await expect(page.locator('.mw-level-bar li')).toHaveCount(15);
-  await expect(page.locator('.mw-aug-list li')).toHaveCount(8);
+  await expect(page.locator('.mw-ag-card')).toHaveCount(4);
+  await expect(page.locator('.mw-ag-card').nth(0)).toContainText('石堂城护手');
+  await expect(page.locator('.mw-ag-card').nth(1)).toContainText('代达罗斯之殇');
+  await expect(page.locator('.mw-ag-card').nth(1)).toContainText('强化增幅');
 
   const expand = page.locator('.mw-choose');
   if (await expand.isVisible()) await expand.click();
@@ -47,6 +47,9 @@ test('Midway real N5 hero desk, local N5 checklist, source links and evidence-ba
   await search.press('Enter');
   await expect(page).toHaveURL(/hero=sniper/);
   await expect(page.locator('.mw-hero h2')).toHaveText('狙击手');
+  await expect(page.locator('.mw-ag-card')).toHaveCount(4);
+  // Open raw N5 Telemetry Drawer -> item sockets, 4 item-level augments, antique recipe search
+  await page.locator('.mw-data-drawer > summary').click();
   await expect(page.locator('.mw-item-aug-panel')).toBeVisible();
   await expect(page.locator('.mw-item-aug-card')).toHaveCount(4);
   await expect(page.locator('.mw-item-grid')).toContainText('5孔');
@@ -109,18 +112,24 @@ test('a four-player event ID from the regular review route opens a player picker
 
 test('Midway live 3-drop anti-synergy alert, Valve tooltips, and verified N5 clear replay', async ({ page }) => {
   await page.goto('/pve?internal=1&lang=zh&hero=snapfire');
-  // Expand #1 real opening souvenir to see Valve official tooltip
-  await page.locator('.mw-sv-rank-row .mw-sv-rank-btn').first().click();
-  await expect(page.locator('.mw-sv-rank-detail .mw-sv-text')).toBeVisible();
-  // Open 3-drop picker and trigger deterministic fatal anti-synergy red alert
+  await expect(page.locator('.mw-ag-card')).toHaveCount(4);
+  // Open 3-drop picker, trigger deterministic fatal anti-synergy red alert, and let Agent rewrite guide for run
   await page.locator('.mw-drop-arbiter > summary').click();
   await page.locator('.mw-drop-arbiter').getByRole('button', { name: '蛇发女妖宝石' }).click();
   await page.locator('.mw-drop-arbiter').getByRole('button', { name: '虚无之矛' }).click();
   await expect(page.locator('.mw-anti-alert')).toContainText('蛇发女妖宝石 + 虚无之矛');
+  await page.locator('.mw-drop-arbiter').getByRole('button', { name: /按本局条件让 Agent 重写攻略/ }).click();
+  await expect(page.locator('.mw-ag-stage')).toContainText('蛇发女妖宝石 + 虚无之矛');
+  // Open raw N5 Telemetry Drawer to expand #1 opening souvenir Valve official tooltip
+  await page.locator('.mw-data-drawer > summary').click();
+  await page.locator('.mw-sv-rank-row .mw-sv-rank-btn').first().click();
+  await expect(page.locator('.mw-sv-rank-detail .mw-sv-text')).toBeVisible();
   await checkLayout(page);
 
-  // Sniper verified N5 clear replay inspection
+  // Sniper verified N5 clear replay inspection inside Raw N5 Telemetry Drawer
   await page.goto('/pve?internal=1&lang=zh&hero=sniper&roll=lightning_hands');
+  await expect(page.locator('.mw-ag-card')).toHaveCount(4);
+  await page.locator('.mw-data-drawer > summary').click();
   const path = page.locator('.mw-clear-path');
   await expect(path).toContainText('#9142007800');
   await expect(page.locator('.mw-case-route > ol li').first()).toContainText('榴霰弹');

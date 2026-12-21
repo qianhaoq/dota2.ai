@@ -451,9 +451,9 @@ describe('My runs inside the event page', () => {
   const tile = (name: string) => Array.from(document.querySelectorAll<HTMLElement>('.mw-pick .mw-tile'))
     .find(t => t.querySelector('.mw-tile-name')!.textContent === name)!;
 
-  it('makes no request for a visitor with no account', () => {
-    page('lang=zh&hero=axe');
-    expect(transport).not.toHaveBeenCalled();
+  it('makes no account or player-runs request for a visitor with no account', () => {
+    page('lang=zh&hero=axe&tab=review');
+    expect(urls().filter(u => u.includes('/players/'))).toEqual([]);
     expect(document.querySelector('.mw-tally')).toBeNull();
   });
 
