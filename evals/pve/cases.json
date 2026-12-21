@@ -479,6 +479,39 @@
       ],
       "must_hit": ["Crumpy"],
       "must_not": ["pve_inrun_decisions", "pve_souvenir_compare"]
+    },
+    {
+      "id": "item_augment_socket_strategy_zh",
+      "category": "inrun_decisions",
+      "lang": "zh",
+      "body": {
+        "mode": "ask",
+        "hero": "legion_commander",
+        "lang": "zh",
+        "question": "军团 N5 终局出装的装备词条强化思路是什么？强化增幅、装备属性、传说额外充能分别插在哪件装备？"
+      },
+      "expected_tools": ["pve_hero_guide", "pve_items_and_augments"],
+      "tool_checks": [
+        {
+          "tool": "pve_hero_guide",
+          "args": { "hero": "legion_commander" },
+          "expect_paths": [
+            "n5_meta.item_augments.length=4",
+            "n5_meta.final_items[0].sockets=3"
+          ],
+          "expect_contains": ["强化增幅", "装备属性", "装备额外充能", "装备主动效果", "瑞斯图尔的奉献", "莫尔迪基安的护足"]
+        },
+        {
+          "tool": "pve_items_and_augments",
+          "args": { "hero": "legion_commander" },
+          "expect_paths": [
+            "n5_item_augments.length=4"
+          ],
+          "expect_contains": ["强化增幅", "0% / 15% / 25% / 35%", "+0 / +0 / +0 / +1"]
+        }
+      ],
+      "must_hit": ["强化增幅", "装备属性"],
+      "must_not": ["pve_hero_guide", "pve_items_and_augments"]
     }
   ]
 }

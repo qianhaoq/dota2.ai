@@ -8,6 +8,7 @@ import augments from '../../lib/data/midway/augments.json';
 import catalog from '../../lib/data/midway/catalog.json';
 import battles from '../../lib/data/midway/battles.json';
 import combat from '../../lib/data/midway/combat.json';
+import defense from '../../lib/data/midway/defense.json';
 import names from '../../lib/data/midway/names.json';
 import plays from '../../lib/data/midway/plays.json';
 import labels from '../../lib/data/midway/labels.json';
@@ -32,10 +33,10 @@ export const { heroes, heroFor, choicesFor, rollFor, recipesFor, clearsFor, dril
 /** What the game says a souvenir does, its numbers and its augments. Null for a key the game tables do not hold. */
 export const { souvenirFor } = createSouvenirs(catalog, tooltips);
 const kit = createCombat(catalog, augments, combat);
-/** Measured pure-N5 player telemetry across 25,445+ runs shared identically with the AI PvE Coach. */
-export const n5Meta = createN5Meta(catalog, augments, kit, battles, clears, n5MetaData, rosterMeta, combat);
 /** Valve-verified in-run socket tools, item augment scaling traps, 15 Event NPCs & deterministic souvenir anti-synergy checks. */
 export const inrun = createInRun(catalog, augments, names, inrunData);
+/** Measured pure-N5 player telemetry across 25,790+ runs shared identically with the AI PvE Coach. */
+export const n5Meta = createN5Meta(catalog, augments, kit, battles, clears, n5MetaData, rosterMeta, combat, inrun, defense);
 
 // These are reader links. The model only receives the reviewed facts.
 export function references(key: string, lang: Lang) {

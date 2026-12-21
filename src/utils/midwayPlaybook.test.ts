@@ -388,4 +388,62 @@ describe('Midway Real N5 Telemetry Engine (25,445+ N5 runs) & Pool Verification'
       { level: 6, id: 5371 }, { level: 7, id: 5371 }, { level: 8, id: 5371 }, { level: 9, id: 5370 },
     ])).toEqual([5372, 5371, 5370]);
   });
+
+  it('exposes per-hero N5 item-level augment strategy, replay socket counts, and keeps unknown sockets null when battles are blank', async () => {
+    // 1. All 31 heroes expose all 4 active Valve item-level augments with real N5 stats + Valve tiers/traps + hero-matched hosts
+    for (const row of n5Meta.leaderboard('zh')) {
+      const s = n5Meta.heroSummary(row.key, 'zh')!;
+      expect(s.item_augments).toHaveLength(4);
+      const keys = s.item_augments.map((a) => a.key).sort();
+      expect(keys).toEqual(['item_active_bonus', 'item_extra_charge', 'item_stat_bonus', 'support_all']);
+      for (const a of s.item_augments) {
+        expect(a.runs).toBeGreaterThanOrEqual(30);
+        expect(a.pick_pct).toBeGreaterThan(0);
+        expect(a.tiers_display).toBeTruthy();
+      }
+      // Extra Charge (m_bRequiresActiveItem + cooldown) never suggests passive Daedalus or toggle Berserker's Sabatons
+      const charge = s.item_augments.find((a) => a.key === 'item_extra_charge')!;
+      expect(charge.suggested_hosts.some((h) => h.key === 'greater_crit' || h.key === 'berserkers_sabatons')).toBe(false);
+    }
+
+    // 2. Legion Commander verified socket counts & replay placements
+    const lc = n5Meta.heroSummary('legion_commander', 'zh')!;
+    expect(lc.final_items.find((i) => i.key === 'greater_crit')?.sockets).toBe(3);
+    expect(lc.final_items.find((i) => i.key === 'ristuls_devotion')?.sockets).toBe(6);
+    expect(lc.final_items.find((i) => i.key === 'berserkers_sabatons')?.sockets).toBe(6);
+    expect(lc.final_items.find((i) => i.key === 'greater_crit')?.replay_item_augments?.[0]?.key).toBe('item_stat_bonus');
+    expect(lc.high_socket_items.every((i) => i.sockets >= 5)).toBe(true);
+
+    // 3. pve_hero_guide & pve_items_and_augments expose item-level augments and antique socket counts
+    const body = parseMidwayBody({ mode: 'ask', hero: 'legion_commander', lang: 'zh', question: '军团装备词条怎么插？' });
+    const guide = stripToolEvidence(runMidwayTool('pve_hero_guide', { hero: 'legion_commander' }, { body }));
+    expect(guide.n5_meta.item_augments).toHaveLength(4);
+    expect(guide.n5_meta.high_socket_items.length).toBeGreaterThan(0);
+    const itemsTool = stripToolEvidence(runMidwayTool('pve_items_and_augments', { hero: 'legion_commander' }, { body }));
+    expect(itemsTool.n5_item_augments).toHaveLength(4);
+    expect(itemsTool.antiques.find((a: any) => a.key === 'treads_of_ermacor')?.sockets).toBe(7);
+
+    // 4. Blank battles keeps sockets & replay_item_augments strictly null (unknown is not false / 0)
+    const { createN5Meta } = await import('../../lib/agent/midway/n5Meta.js');
+    const dataMod = await import('../../lib/agent/midway/data.js');
+    const blankMeta = createN5Meta(
+      dataMod.catalog, dataMod.augments, dataMod.kit, {}, {}, dataMod.n5MetaData, dataMod.rosterMeta, dataMod.combat, dataMod.inrun, dataMod.defense,
+    );
+    const lcBlank = blankMeta.heroSummary('legion_commander', 'en')!;
+    expect(lcBlank.final_items[0].sockets).toBeNull();
+    expect(lcBlank.final_items[0].replay_item_augments).toBeNull();
+    expect(lcBlank.high_socket_items).toEqual([]);
+
+    // 5. extractItemAugments scans beyond top-8 cap
+    const { extractItemAugments } = await import('../../scripts/midway-n5-meta.mjs');
+    const syntheticRows = [
+      ...Array.from({ length: 10 }, (_, idx) => ({ key: `item_dark_carnival_affix_skill_${idx}`, name: `Skill ${idx}`, runs: 500 - idx, pick_rate: 0.5, win_rate: 0.6, level: 1.5 })),
+      { key: 'item_dark_carnival_affix_item_extra_charge', name: 'Item Extra Charge', runs: 180, pick_rate: 0.18, win_rate: 0.77, level: 4.1 },
+      { key: 'item_dark_carnival_affix_support_all', name: 'Augment Amplifier', runs: 420, pick_rate: 0.42, win_rate: 0.74, level: 3.0 },
+    ];
+    const extracted = extractItemAugments(syntheticRows, 1000, new Map([['item_extra_charge', 12875], ['support_all', 12877]]));
+    expect(extracted.map((r: any) => r.key)).toEqual(['support_all', 'item_extra_charge']);
+    expect(extracted[0].id).toBe(12877);
+    expect(extracted[1].avg_level).toBe(4.1);
+  });
 });

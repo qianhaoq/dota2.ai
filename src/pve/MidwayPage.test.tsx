@@ -79,8 +79,13 @@ describe('Midway of Madness · Real N5 Telemetry Desk', () => {
     expect(element('.mw-n5-pill').textContent).toContain(`${s.win_rate_pct}%`);
     // Opening souvenirs ordered by real N5 win % (#1 Stonehall Gauntlet)
     expect(element('.mw-sv-rank-row strong').textContent).toBe(s.opening_souvenirs[0].name);
-    // Top endgame items + Shard/Scepter + Lv 1-15 bar + Top 8 augments
+    // Top endgame items (with replay socket pills) + item-level augment strategy + Shard/Scepter + Lv 1-15 bar + Top 8 augments
     expect(element('.mw-item-grid').textContent).toContain(s.final_items[0].name);
+    expect(document.querySelectorAll('.mw-socket-pill').length).toBeGreaterThanOrEqual(6);
+    expect(document.querySelectorAll('.mw-item-aug-card')).toHaveLength(4);
+    for (const aug of s.item_augments) {
+      expect(element('.mw-item-aug-panel').textContent).toContain(aug.name);
+    }
     expect(document.querySelectorAll('.mw-level-bar li')).toHaveLength(15);
     expect(document.querySelectorAll('.mw-aug-list li')).toHaveLength(8);
     expect(roster()).toHaveLength(heroes.length);
@@ -88,6 +93,23 @@ describe('Midway of Madness · Real N5 Telemetry Desk', () => {
     expect(roster()[0].textContent).toContain('#1');
     expect(roster()[1].textContent).toContain('#2');
     expect(transport).not.toHaveBeenCalled();
+  });
+
+  it('dispatches item-augment socket plan to AI and jumps directly to socket tools & NPC prices', async () => {
+    transport.mockResolvedValueOnce(reply());
+    mount('hero=legion_commander&lang=zh');
+    vi.spyOn(element('.mw'), 'getBoundingClientRect').mockReturnValue({
+      width: 1200, height: 900, top: 0, left: 0, right: 1200, bottom: 900, x: 0, y: 0, toJSON: () => ({}),
+    });
+    expect(element('.mw-item-grid').textContent).toContain('3孔');
+    expect(element('.mw-item-grid').textContent).toContain('6孔');
+    expect(element('.mw-item-aug-panel').textContent).toContain('强化增幅');
+    expect(element('.mw-item-aug-panel').textContent).toContain('普通品质数值为 0%');
+    fireEvent.click(within(element('.mw-item-aug-panel')).getByRole('button', { name: /问 AI 配孔与词条/ }));
+    await waitFor(() => expect(transport).toHaveBeenCalledTimes(1));
+    expect(body(0).question).toContain('装备词条强化思路');
+    fireEvent.click(within(element('.mw-item-aug-panel')).getByRole('button', { name: /镶嵌工具与 NPC 价目/ }));
+    expect(element('.mw-inrun-card')).toBeTruthy();
   });
 
   it('expands official Valve SouvenirNote tooltip, triggers 1-click AI dispatch, and detects fatal anti-synergy live in drop picker & Co-Pilot', async () => {

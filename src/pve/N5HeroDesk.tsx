@@ -30,6 +30,18 @@ const C = {
   shard: words('Aghanim’s Shard', '阿哈利姆魔晶', 'Aghanim’s Shard', 'Fragmento de Aghanim'),
   scepter: words('Aghanim’s Scepter', '阿哈利姆神杖', 'Aghanim’s Scepter', 'Cetro de Aghanim'),
   earlyBuys: words('Common early buys', '常见前期过渡装', 'Ранние покупки', 'Compras tempranas'),
+  socketsUnit: words('sockets', '孔', 'гн.', 'ran.'),
+  replayObserved: words('13 clears', '13 场实测', '13 побед', '13 victorias'),
+  itemAugHead: words('Item-Level Augment & Socket Strategy (Real N5)', '装备词条强化思路 · 纯 N5 实测', 'Усиления предметов и гнёзда (N5)', 'Estrategia de mejoras y ranuras de objeto (N5)'),
+  itemAugRule: words(
+    '5–7 socket containers take Rare/Legendary Augment Amplification; stat anchors take Item Stats; key actives take Legendary Extra Charge (+1) or Item Active.',
+    '5–7 孔大件插稀有/传说「强化增幅」放大全孔；高面板件插「装备属性」；关键保命/主动件插传说「额外充能（+1）」或「装备主动」。',
+    'Предметы на 5–7 гнёзд берут редк./лег. Усиление улучшений; статовые — Характеристики; ключевые активки — лег. Доп. заряд (+1) или Активный эффект.',
+    'Objetos de 5–7 ranuras llevan Potencia de mejoras Rara/Legendaria; anclas de stats llevan Atributos; activos clave llevan Carga extra Legendaria (+1) o Efecto activo.',
+  ),
+  itemAugHosts: words('Best N5 hosts', '适配终局件', 'Лучшие слоты N5', 'Mejores objetos N5'),
+  askItemAug: words('Ask AI socket plan', '问 AI 配孔与词条', 'План гнёзд у ИИ', 'Plan de ranuras IA'),
+  socketToolsLink: words('Socket tools & NPC prices →', '镶嵌工具与 NPC 价目 →', 'Инструменты гнёзд и NPC →', 'Herramientas y NPC →'),
   recipes: words('Antique recipe finder', '古董合成配方速查', 'Рецепты антиквариата', 'Buscador de recetas'),
   filterRecipes: words('Search antique or component…', '输古董名或散件名筛选…', 'Поиск антиквариата или компонента…', 'Buscar reliquia o componente…'),
   askItem: words('Ask AI', '问 AI', 'ИИ', 'IA'),
@@ -74,11 +86,20 @@ function openingPrompt(lang: 'en' | 'zh' | 'ru' | 'es', heroName: string, svName
   return `Playing ${heroName} on N5 with opening souvenir "${svName}" (${winPct}% real N5 win rate across ${runs} runs). Give me the early buys, endgame items, skill leveling, socket augments, and Cogliacci survival plan.`;
 }
 
-function itemPrompt(lang: 'en' | 'zh' | 'ru' | 'es', heroName: string, itemName: string, pickPct: number, winPct: number) {
-  if (lang === 'zh') return `${heroName} 打 N5 出「${itemName}」（真实 N5 选取率 ${pickPct}%、胜率 ${winPct}%），什么时候出最合适？适合打什么强化词条（如装备属性 / 强化增幅 / 额外充能）？`;
-  if (lang === 'ru') return `Для ${heroName} на N5 предмет «${itemName}» (выбор ${pickPct}%, победы ${winPct}%): когда его собирать и какие усиления в него вставлять?`;
-  if (lang === 'es') return `Para ${heroName} en N5, "${itemName}" (${pickPct}% uso, ${winPct}% victorias): ¿cuándo conviene comprarlo y qué mejoras engarzarle?`;
-  return `For ${heroName} on N5, when should I buy "${itemName}" (${pickPct}% real pick rate, ${winPct}% win rate) and which augments should I socket into it?`;
+function itemPrompt(lang: 'en' | 'zh' | 'ru' | 'es', heroName: string, itemName: string, pickPct: number, winPct: number, sockets: number | null) {
+  const sk = sockets != null ? (lang === 'zh' ? `、${sockets} 孔` : `, ${sockets} sockets`) : '';
+  if (lang === 'zh') return `${heroName} 打 N5 出「${itemName}」（真实 N5 选取率 ${pickPct}%、胜率 ${winPct}%${sk}），什么时候出最合适？这件装备的孔位该优先插什么词条（强化增幅 / 装备属性 / 装备主动 / 传说额外充能）？`;
+  if (lang === 'ru') return `Для ${heroName} на N5 предмет «${itemName}» (выбор ${pickPct}%, победы ${winPct}%${sockets != null ? `, ${sockets} гнёзд` : ''}): когда его собирать и какие усиления (Усиление улучшений / Характеристики / Активный эффект / Доп. заряд) в него вставлять?`;
+  if (lang === 'es') return `Para ${heroName} en N5, "${itemName}" (${pickPct}% uso, ${winPct}% victorias${sockets != null ? `, ${sockets} ranuras` : ''}): ¿cuándo conviene comprarlo y qué mejoras de objeto engarzarle?`;
+  return `For ${heroName} on N5, when should I buy "${itemName}" (${pickPct}% real pick rate, ${winPct}% win rate${sk}) and which item-level augments (Augment Amplification / Item Stats / Item Active / Legendary Extra Charge) should I socket into it?`;
+}
+
+function itemAugmentPrompt(lang: 'en' | 'zh' | 'ru' | 'es', heroName: string, highSockets: string[]) {
+  const containers = highSockets.length ? highSockets.join(' / ') : '';
+  if (lang === 'zh') return `我玩 ${heroName} 打 N5，请结合真实 N5 终局出装和孔位（${containers ? `高孔位大件：${containers}` : '终局 6 神装'}），给出完整的装备词条强化思路：强化增幅、装备属性、传说额外充能、装备主动分别插在哪件装备，以及升级器/复制器/提取器/净化器怎么省钱用。`;
+  if (lang === 'ru') return `Играю на ${heroName} в N5. Дай полный план по усилениям предметов и гнёздам (${containers ? `контейнеры 5–7 гнёзд: ${containers}` : 'итоговые 6 слотов'}): куда ставить Усиление улучшений, Характеристики, лег. Доп. заряд и Активный эффект, и как тратить инструменты гнёзд.`;
+  if (lang === 'es') return `Juego ${heroName} en N5. Dame un plan completo de mejoras de objeto y ranuras (${containers ? `contenedores de 5–7 ranuras: ${containers}` : '6 objetos finales'}): dónde engarzar Potencia de mejoras, Atributos, Carga extra Legendaria y Efecto activo, y cómo usar las herramientas de ranuras.`;
+  return `Playing ${heroName} on N5. Give me a concrete item-augment & socket placement plan (${containers ? `5–7 socket containers: ${containers}` : 'endgame 6-slot build'}): which items should hold Augment Amplification, Item Stats, Legendary Extra Charge (+1), and Item Active, plus how to budget Socket Tools.`;
 }
 
 function dropComparePrompt(lang: 'en' | 'zh' | 'ru' | 'es', heroName: string, names: string[]) {
@@ -331,7 +352,14 @@ export function N5HeroDesk({
               <div className="mw-item-card-top">
                 <GuideIcon id={'i-' + it.key} />
                 <div className="mw-item-card-name">
-                  <strong>{it.name}</strong>
+                  <div className="mw-item-title-row">
+                    <strong>{it.name}</strong>
+                    {it.sockets != null && (
+                      <span className="mw-socket-pill" data-high={it.sockets >= 5 ? '1' : '0'}>
+                        {it.sockets}{lang === 'zh' ? '' : ' '}{L(C.socketsUnit)}
+                      </span>
+                    )}
+                  </div>
                   <span className="mw-item-stats">
                     <span>{L(C.pickRate)} <b>{it.pick_pct}%</b></span>
                     <span>{L(C.winRate)} <b>{it.win_pct}%</b></span>
@@ -341,15 +369,81 @@ export function N5HeroDesk({
                   type="button"
                   className="mw-mini-ask"
                   aria-label={`${L(C.askItem)}: ${it.name}`}
-                  onClick={() => onAskPrompt(itemPrompt(lang, L(hero), it.name, it.pick_pct, it.win_pct))}
+                  onClick={() => onAskPrompt(itemPrompt(lang, L(hero), it.name, it.pick_pct, it.win_pct, it.sockets))}
                 >
                   {L(C.askItem)}
                 </button>
               </div>
+              {it.replay_item_augments && it.replay_item_augments.length > 0 && (
+                <p className="mw-item-sockets-note">
+                  <span>{L(C.replayObserved)}:</span>
+                  {it.replay_item_augments.slice(0, 2).map((hit) => (
+                    <span key={hit.key} className="mw-item-aug-tag">{hit.name} ×{hit.count}</span>
+                  ))}
+                </p>
+              )}
               {it.parts && <p className="mw-item-recipe">{it.parts.join(' + ')}</p>}
             </article>
           ))}
         </div>
+
+        {summary.item_augments.length > 0 && (
+          <div className="mw-item-aug-panel" aria-label={L(C.itemAugHead)}>
+            <div className="mw-item-aug-head">
+              <div>
+                <h4>{L(C.itemAugHead)}</h4>
+                <p className="mw-note">{L(C.itemAugRule)}</p>
+              </div>
+              <div className="mw-item-aug-actions">
+                <button
+                  type="button"
+                  className="mw-mini-ask"
+                  onClick={() => onAskPrompt(itemAugmentPrompt(
+                    lang,
+                    L(hero),
+                    summary.high_socket_items.slice(0, 4).map((x) => `${x.name}(${x.sockets}${L(C.socketsUnit)})`),
+                  ))}
+                >
+                  {L(C.askItemAug)}
+                </button>
+                <button type="button" className="mw-text mw-inline-link" onClick={() => onView('points', 'inrun')}>
+                  {L(C.socketToolsLink)}
+                </button>
+              </div>
+            </div>
+            <div className="mw-item-aug-grid">
+              {summary.item_augments.map((aug) => (
+                <article key={aug.key} className="mw-item-aug-card">
+                  <div className="mw-item-aug-top">
+                    <strong>{aug.name}</strong>
+                    {aug.tiers_display && <span className="mw-inrun-tiers">{aug.tiers_display}</span>}
+                  </div>
+                  {aug.pick_pct != null && aug.win_pct != null && (
+                    <div className="mw-item-aug-stats">
+                      <span>{L(C.pickRate)} <b>{aug.pick_pct}%</b></span>
+                      <span>{L(C.winRate)} <b>{aug.win_pct}%</b></span>
+                      {aug.avg_level != null && <small>{L(C.avgLv)} {aug.avg_level}</small>}
+                    </div>
+                  )}
+                  {aug.trap && <p className="mw-trap-pill">{aug.trap}</p>}
+                  {aug.suggested_hosts.length > 0 && (
+                    <div className="mw-item-aug-hosts">
+                      <span className="mw-host-label">{L(C.itemAugHosts)}:</span>
+                      {aug.suggested_hosts.map((h) => (
+                        <span key={h.key} className="mw-host-chip">
+                          <GuideIcon id={'i-' + h.key} />
+                          <span>{h.name}</span>
+                          {h.sockets != null && <b>{h.sockets}{lang === 'zh' ? '' : ' '}{L(C.socketsUnit)}</b>}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {aug.placement && <p className="mw-item-aug-tip">{aug.placement}</p>}
+                </article>
+              ))}
+            </div>
+          </div>
+        )}
 
         {summary.early_buys.length > 0 && (
           <div className="mw-later-strip">

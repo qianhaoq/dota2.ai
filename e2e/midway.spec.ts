@@ -47,6 +47,9 @@ test('Midway real N5 hero desk, local N5 checklist, source links and evidence-ba
   await search.press('Enter');
   await expect(page).toHaveURL(/hero=sniper/);
   await expect(page.locator('.mw-hero h2')).toHaveText('狙击手');
+  await expect(page.locator('.mw-item-aug-panel')).toBeVisible();
+  await expect(page.locator('.mw-item-aug-card')).toHaveCount(4);
+  await expect(page.locator('.mw-item-grid')).toContainText('5孔');
   await page.locator('.mw-recipe-finder > summary').click();
   await page.getByRole('searchbox', { name: '输古董名或散件名筛选…' }).fill('魔龙枪');
   await expect(page.locator('.mw-recipe-list')).toContainText('弩炮');

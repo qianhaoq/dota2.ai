@@ -21,6 +21,19 @@ const SHARD_ITEM_ID = 609;
 const SCEPTER_ITEM_ID = 108;
 
 /**
+ * The 4 active Valve item-level affixes (`AffixPool: "Item"` in `npc_items_affixes.txt`;
+ * `support_adjacent` is disabled via `AffixDropDisabled: 1`). Always extracted across the full
+ * augment list so they are never clipped by the top-8 skill-augment cap.
+ */
+export const ITEM_AUGMENT_KEYS = Object.freeze([
+  'support_all',
+  'item_stat_bonus',
+  'item_active_bonus',
+  'item_extra_charge',
+]);
+const ITEM_AUGMENT_SET = new Set(ITEM_AUGMENT_KEYS);
+
+/**
  * Hero-aware skill layout rules for non-standard heroes whose telemetry ability list is not
  * three basic abilities followed by one ultimate.
  * - invoker: only 3 orbs (Quas/Wex/Exort), no ultimate slot in the leveling table.
@@ -120,6 +133,31 @@ export function computeMaxOrder(heroKey, abilities, levels) {
     .sort((a, b) => (basicCounts.get(b) ?? 0) - (basicCounts.get(a) ?? 0) || (earliestLv.get(a) ?? 99) - (earliestLv.get(b) ?? 99));
 
   return [...firstMaxed, ...remaining];
+}
+
+/**
+ * Extract all active item-level augments across the full augment table (never truncated by the top-8 cap).
+ */
+export function extractItemAugments(rawRows, augTotal, affixIdByKey) {
+  const seen = new Set();
+  const out = [];
+  for (const row of rawRows ?? []) {
+    if (!Number.isSafeInteger(row.runs) || row.runs < N5_MIN_RUNS) continue;
+    const rawKey = String(row.key ?? '').replace(/^item_dark_carnival_affix_/, '');
+    if (!ITEM_AUGMENT_SET.has(rawKey) || seen.has(rawKey)) continue;
+    seen.add(rawKey);
+    out.push({
+      key: rawKey,
+      id: affixIdByKey.get(rawKey) ?? null,
+      en: row.name,
+      runs: row.runs,
+      pick_pct: pct1(row.pick_rate ?? row.runs / augTotal),
+      win_pct: pct1(row.win_rate),
+      avg_level: typeof row.level === 'number' ? Math.round(row.level * 10) / 10 : null,
+    });
+  }
+  out.sort((a, b) => b.pick_pct - a.pick_pct || b.runs - a.runs);
+  return out;
 }
 const roundInt = (n, rate) => {
   if (!Number.isSafeInteger(n) || n < 1 || typeof rate !== 'number' || !(rate >= 0 && rate <= 1)) return null;
@@ -303,7 +341,7 @@ async function main() {
     // Derive real basic-ability maxing priority using hero-aware metadata (not blindly dropping last entry)
     const firstMaxed = computeMaxOrder(hk, abilities, levels);
 
-    // 7. Real N5 top socketed augments
+    // 7. Real N5 top socketed augments + all 4 item-level augments (scanned across all rows)
     const augTotal = d.augments?.runs ?? heroRuns;
     const topAugments = [];
     for (const row of d.augments?.rows ?? []) {
@@ -321,6 +359,7 @@ async function main() {
       });
       if (topAugments.length >= 8) break;
     }
+    const itemAugments = extractItemAugments(d.augments?.rows, augTotal, affixIdByKey);
 
     heroesOut[hk] = {
       runs: heroRuns,
@@ -343,6 +382,7 @@ async function main() {
       },
       augments_total: augTotal,
       top_augments: topAugments,
+      item_augments: itemAugments,
     };
   }
 
