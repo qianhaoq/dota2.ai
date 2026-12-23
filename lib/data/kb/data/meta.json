@@ -4,36 +4,20 @@
   "target_hotfix": "2026-12-09T23:40:16.000Z",
   "patch_released_at": "2026-11-24",
   "major_patch_released_at": "2026-11-18",
-  "compiled_at": "2026-12-17",
+  "compiled_at": "2026-12-23",
   "wiki_patch": "7.42a",
-  "content_hash": "3d8d41e57a0e82c01e9b5b81a33a359bf131ef2a9df435820d77727c7d15b58e",
+  "content_hash": "16fdc8a662d48636a7f4ad4e1332081ea1d0f39e42cfb17c4ce3a4e510b6be32",
   "freshness_summary": {
-    "fresh": 34,
-    "timeless_verified": 37,
-    "stale_unverified": 87
+    "fresh": 39,
+    "timeless_verified": 35,
+    "stale_unverified": 84
   },
   "conflicts_overridden": [
     {
       "mechanism": "全才",
-      "updated": "2024-12-02",
-      "stale_claim": "22 HP per Strength (pre-7.42)",
-      "override_value": "20 HP per Strength (7.42a Valve-verified)",
-      "rule_id": "attributes_and_ehp",
-      "target_patch": "7.42a"
-    },
-    {
-      "mechanism": "全才",
-      "updated": "2024-12-02",
+      "updated": "2026-12-23",
       "stale_claim": "0.7 attack damage per attribute for Universal heroes (pre-7.42)",
       "override_value": "0.45 attack damage per attribute for Universal heroes (7.42a Valve-verified)",
-      "rule_id": "attributes_and_ehp",
-      "target_patch": "7.42a"
-    },
-    {
-      "mechanism": "魔法抗性",
-      "updated": "2026-07-06",
-      "stale_claim": "0.1% base magic resistance per Intelligence (pre-7.42)",
-      "override_value": "0.125% base magic resistance per Intelligence (7.42a Valve-verified)",
       "rule_id": "attributes_and_ehp",
       "target_patch": "7.42a"
     },
@@ -46,7 +30,7 @@
       "target_patch": "7.42a"
     }
   ],
-  "untranscribed_formula_images": 153,
+  "untranscribed_formula_images": 154,
   "counts": {
     "rules": 13,
     "heroes": 128,

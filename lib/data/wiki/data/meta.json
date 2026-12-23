@@ -1,9 +1,9 @@
 {
   "source": "https://wiki.dota2.com.cn",
   "wiki_patch": "7.42a",
-  "fetched": "2026-12-19",
-  "max_update_time": 1797618757,
-  "content_hash": "2e928058f75cf5d38b1c6d5eb110056156fce0c4166aa5b22985532a9d657ac3",
+  "fetched": "2026-12-23",
+  "max_update_time": 1798009249,
+  "content_hash": "716f95c52392f8f269c634aa5edbefa647eaaed949b2f5478852b5fea2044fc1",
   "counts": {
     "mechanisms": 158,
     "tables": 278,
@@ -14,6 +14,9 @@
     "tags": 1001,
     "formulas": 77
   },
+  "formula_image_drift": [
+    "https://img.dota2.com.cn/dota2wiki/98a2e367-65f5-4e98-9884-86fafeee921d.png"
+  ],
   "untranscribed_formula_images": [
     {
       "mechanism": "单位体积",
@@ -512,14 +515,6 @@
       "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/11/30/76561198068597491/4b30a6b216df6d70032110fe86dcfae0.webp"
     },
     {
-      "mechanism": "技能",
-      "url": "https://img.dota2.com.cn/dota2wiki/ade4a430-fb7d-4aa9-9a8d-2c4d066ec563.png"
-    },
-    {
-      "mechanism": "技能",
-      "url": "https://img.dota2.com.cn/dota2wiki/f9589e79-fcf9-4e57-b06d-af3a2f7da8d5.png"
-    },
-    {
       "mechanism": "状态",
       "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/6/17/76561198068597491/4c0772c97222675d8f58398a8b4ea593.webp"
     },
@@ -626,6 +621,18 @@
     {
       "mechanism": "无法行动",
       "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/11/30/76561198068597491/9988c48886413ec52c9ae6fee3e611fc.webp"
+    },
+    {
+      "mechanism": "技能",
+      "url": "https://img.dota2.com.cn/dota2wiki/ade4a430-fb7d-4aa9-9a8d-2c4d066ec563.png"
+    },
+    {
+      "mechanism": "技能",
+      "url": "https://img.dota2.com.cn/dota2wiki/f9589e79-fcf9-4e57-b06d-af3a2f7da8d5.png"
+    },
+    {
+      "mechanism": "命中",
+      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/12/23/76561198068597491/60b83a814688fdbae17a5ea2e900e240.jpg"
     }
   ]
 }
