@@ -13,6 +13,7 @@ import {
   hydrateGuideSpec,
   midwayGuideSystem,
   parseMidwayGuideBody,
+  validateGuideSpec,
 } from '../../lib/agent/midway/guideAgent.js';
 import { createMidwayRouter } from '../../lib/agent/midway/router.js';
 import { createMidwayService } from '../../lib/agent/midway/service.js';
@@ -493,6 +494,7 @@ describe('Agent-Core PvE Guide (guideAgent + /api/pve/guide)', () => {
     expect(seenRepairMessages).toHaveLength(1);
     const lastRepairToolMsg = seenRepairMessages[0].at(-1);
     expect(lastRepairToolMsg).toMatchObject({ role: 'tool', tool_call_id: 'submit_bad' });
+    expect(lastRepairToolMsg.content).toContain('openings[0].key:stonehall_gauntlet');
     expect(repaired.guide_spec?.openings.map((o: any) => o.key)).toEqual(['wheel_of_fortune']);
     expect(repaired.guide_spec?.build.map((b: any) => b.item_key)).not.toContain('satanic');
     expect(repaired.guide_spec?.build.map((b: any) => b.item_key)).not.toContain('greater_crit');
@@ -580,5 +582,79 @@ describe('Agent-Core PvE Guide (guideAgent + /api/pve/guide)', () => {
     const badClockRes = await agent.generate({ body: axeBody, complete: fakeClockComplete });
     expect(badClockRes.status).toBe('unsupported_answer');
     expect(await agent.readCached(axeBody)).toBeNull();
+  });
+
+  it('verifies each Strange Exchange track independently so adjacent Fortune and Offense % chips never false-trigger luck_drop_rate_claim while real false Luck claims remain blocked', async () => {
+    expect(validateGuideSpec({ verdict: 'Short' }, { hero: 'sniper', lang: 'zh' })).toEqual({ spec: null, reason: 'verdict_too_short' });
+    const store = makeMemoryStore();
+    const makeTracksComplete = (tracks: string[]) => async ({ messages }: { messages: any[] }) => {
+      const toolMsgs = messages.filter((m) => m.role === 'tool');
+      if (toolMsgs.length === 0) {
+        return {
+          text: '',
+          toolCalls: [
+            { id: 't1', name: 'pve_hero_guide', args: { hero: 'sniper' } },
+            { id: 't2', name: 'pve_exchange_planner', args: { hero: 'sniper', points: 40, goal: 'balanced' } },
+            { id: 't3', name: 'pve_inrun_decisions', args: { topic: 'all' } },
+          ],
+        };
+      }
+      return {
+        text: '',
+        toolCalls: [{
+          id: 'submit_tracks',
+          name: SUBMIT_PVE_GUIDE_TOOL.name,
+          args: {
+            verdict: '狙击手开局选训练瞄准镜，终场走位躲飞轮。',
+            openings: [{ key: 'training_scope', badge: 'best', note: '暗杀强化稳过' }],
+            build: [
+              { item_key: 'treads_of_ermacor', role: '主容器', augments: [{ label: '强化增幅 +35%', tier: 'legendary' }], tip: '满孔配增幅' },
+              { item_key: 'greater_crit', role: '核心', augments: [{ label: '装备属性 +100%', tier: 'legendary' }], tip: '堆输出' },
+              { item_key: 'hydras_breath', role: '输出', augments: [{ label: '装备属性 +100%', tier: 'legendary' }], tip: '铺孔输出' },
+              { item_key: 'satanic', role: '保命', augments: [{ label: '装备额外充能 +1', tier: 'legendary' }], tip: '双充能吸血' },
+            ],
+            socket_tools: [
+              { tool: '升级器 1,500g', action: '升核心词条' },
+              { tool: '净化器 625g', action: '清负面词条' },
+            ],
+            skills: {
+              shard_scepter: '优先魔晶',
+              top_augments: [
+                { name: '爆头 · 伤害与击退', value: '核心' },
+                { name: '爆头 · 触发概率', value: '核心' },
+              ],
+            },
+            exchange: {
+              budget_title: '40 点稳过 N5',
+              tracks,
+              survival_alt: '多命走资源 1-8',
+            },
+            boss_rules: [
+              { cue: '灯圈移位', action: '先躲钩再打', danger: 'high' },
+              { cue: '成排飞轮', action: '对齐缺口走', danger: 'high' },
+              { cue: '独轮车', action: '两侧躲尾气', danger: 'med' },
+            ],
+          },
+        }],
+      };
+    };
+
+    const logs: string[] = [];
+    const agent = createMidwayGuideAgent({ store, version: 26, log: (m) => logs.push(m) });
+    // Real Sniper N5 exchange plan: Fortune track right before Offense +5% track must PASS
+    const good = await agent.generate({
+      body: parseMidwayGuideBody({ hero: 'sniper', lang: 'zh', points: 40, goal: 'balanced' }),
+      complete: makeTracksComplete(['运气 1–4｜第4格传说强化概率翻倍', '进攻 5–7｜攻速+5%']),
+    });
+    expect(good.status).toBe('ok');
+    expect(good.repair_rounds).toBe(0);
+
+    // Genuine false Luck % claim on a single track must STILL be rejected and logged
+    const bad = await agent.generate({
+      body: parseMidwayGuideBody({ hero: 'sniper', lang: 'zh', points: 60, goal: 'balanced' }),
+      complete: makeTracksComplete(['运气 1–4｜运气直接提高掉落率 50%', '进攻 5–7｜攻速+5%']),
+    });
+    expect(bad.status).toBe('unsupported_answer');
+    expect(logs.some((m) => m.includes('luck_drop_rate_claim'))).toBe(true);
   });
 });
