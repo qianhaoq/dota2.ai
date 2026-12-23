@@ -573,6 +573,50 @@ export function computeTarballShasum(tarballPath) {
 
 const defaultSleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+export const DEFAULT_VERIFY_MAX_ATTEMPTS = 4;
+export const DEFAULT_VERIFY_DELAY_MS = 2_000;
+export const STAGED_CONFLICT_VERIFY_MAX_ATTEMPTS = 60;
+export const STAGED_CONFLICT_VERIFY_DELAY_MS = 15_000;
+
+/**
+ * Detect npm's transient HTTP 409 staged-publish conflict ("Cannot publish over previously
+ * staged version \"X.Y.Z\"") that occurs when a duplicate release run publishes while the
+ * first run's tarball is still being processed by npm before appearing in registry metadata (#765).
+ * When `version` is provided and npm quotes a version string, requires an exact version match.
+ * @param {string | null | undefined} logText
+ * @param {string | null} [version]
+ */
+export function isNpmStagedConflict(logText, version = null) {
+  if (typeof logText !== 'string' || !logText) return false;
+  if (!/(?:\bE409\b|409\s+Conflict)/i.test(logText)) return false;
+  const match = /cannot\s+publish\s+over\s+previously\s+staged\s+version(?:\s+["']([^"']+)["'])?/i.exec(logText);
+  if (!match) return false;
+  if (version && match[1] && match[1].trim() !== String(version).trim()) return false;
+  return true;
+}
+
+/**
+ * Choose retry budget for `verify-published`: stays fast (4 x 2s) on ordinary publish errors,
+ * and extends to up to 15 minutes (60 x 15s) only when npm explicitly reports a staged-version
+ * 409 conflict for the same version (#765) so `dist.shasum` can still be verified fail-closed.
+ * @param {{ publishLog?: string | null, version?: string | null, maxAttempts?: number | null, delayMs?: number | null }} [opts]
+ */
+export function resolveVerifyPublishedRetry({
+  publishLog = '',
+  version = null,
+  maxAttempts = null,
+  delayMs = null,
+} = {}) {
+  const stagedConflict = isNpmStagedConflict(publishLog, version);
+  const resolvedAttempts = Number.isInteger(maxAttempts) && maxAttempts >= 1 && maxAttempts <= 120
+    ? maxAttempts
+    : (stagedConflict ? STAGED_CONFLICT_VERIFY_MAX_ATTEMPTS : DEFAULT_VERIFY_MAX_ATTEMPTS);
+  const resolvedDelay = Number.isInteger(delayMs) && delayMs >= 0 && delayMs <= 60_000
+    ? delayMs
+    : (stagedConflict ? STAGED_CONFLICT_VERIFY_DELAY_MS : DEFAULT_VERIFY_DELAY_MS);
+  return { stagedConflict, maxAttempts: resolvedAttempts, delayMs: resolvedDelay };
+}
+
 /**
  * Verify whether a failed `npm publish` is an idempotent duplicate publish of the exact
  * same tarball by querying `/<pkg>/<version>` on the npm registry and comparing `dist.shasum`.
@@ -923,7 +967,7 @@ async function runCli(argv) {
   }
 
   if (subcommand === 'verify-published') {
-    const flags = parseFlags(rest, new Set(['version', 'tarball', 'pkg', 'registry']));
+    const flags = parseFlags(rest, new Set(['version', 'tarball', 'pkg', 'registry', 'publish-log', 'max-attempts', 'delay-ms']));
     const version = flags.version;
     const tarball = flags.tarball;
     if (!version) throw new Error('Missing required flag: --version <semver>');
@@ -935,10 +979,36 @@ async function runCli(argv) {
     const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
     const packageName = typeof pkg.name === 'string' && pkg.name ? pkg.name : DEFAULT_PACKAGE_NAME;
     const tarballShasum = computeTarballShasum(tarballPath);
+    let publishLog = '';
+    if (flags['publish-log']) {
+      const logPath = resolve(flags['publish-log']);
+      if (existsSync(logPath)) publishLog = readFileSync(logPath, 'utf8');
+    }
+    const explicitAttempts = flags['max-attempts'] != null ? Number(flags['max-attempts']) : null;
+    const explicitDelay = flags['delay-ms'] != null ? Number(flags['delay-ms']) : null;
+    if (explicitAttempts != null && (!Number.isInteger(explicitAttempts) || explicitAttempts < 1 || explicitAttempts > 120)) {
+      throw new Error(`Invalid --max-attempts value: ${flags['max-attempts']}`);
+    }
+    if (explicitDelay != null && (!Number.isInteger(explicitDelay) || explicitDelay < 0 || explicitDelay > 60_000)) {
+      throw new Error(`Invalid --delay-ms value: ${flags['delay-ms']}`);
+    }
+    const retry = resolveVerifyPublishedRetry({
+      publishLog,
+      version,
+      maxAttempts: explicitAttempts,
+      delayMs: explicitDelay,
+    });
+    if (retry.stagedConflict) {
+      process.stderr.write(
+        `Detected npm E409 staged-publish conflict for ${packageName}@${version}; waiting up to ${Math.round(((retry.maxAttempts - 1) * retry.delayMs) / 1000)}s for registry visibility and matching dist.shasum...\n`,
+      );
+    }
     const result = await verifyNpmPublishIdempotency({
       packageName,
       version,
       tarballShasum,
+      maxAttempts: retry.maxAttempts,
+      delayMs: retry.delayMs,
       ...(flags.registry ? { registryUrl: flags.registry } : {}),
     });
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);

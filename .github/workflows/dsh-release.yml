@@ -217,7 +217,7 @@ jobs:
 
           if [ "${publish_rc}" -ne 0 ]; then
             tarball_path=$(ls ./dist-dsh/*.tgz | head -n 1)
-            if node .github/scripts/dsh-release-meta.mjs verify-published --version "${VERSION}" --tarball "${tarball_path}"; then
+            if node .github/scripts/dsh-release-meta.mjs verify-published --version "${VERSION}" --tarball "${tarball_path}" --publish-log "${publish_log}"; then
               echo "::notice::@qianhaoq/dsh-dota2ai@${VERSION} is already published on npm with matching dist.shasum; treating duplicate publish as idempotent success."
             else
               exit "${publish_rc}"

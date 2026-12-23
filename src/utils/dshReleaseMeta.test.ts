@@ -15,12 +15,14 @@ import {
   formatGithubOutput,
   generateReleaseNotes,
   hasBundledChanges,
+  isNpmStagedConflict,
   matchesBundledPath,
   parseSemver,
   probeNpmVersionPublished,
   readChangedFilesSinceTag,
   resolveNextVersion,
   resolveReleasePlan,
+  resolveVerifyPublishedRetry,
   verifyNpmPublishIdempotency,
 } from '../../.github/scripts/dsh-release-meta.mjs';
 import { releaseManifest } from '../../packages/dsh/scripts/pack.mjs';
@@ -843,7 +845,35 @@ describe('verifyNpmPublishIdempotency & workflow duplicate-publish handling', ()
       rmSync(dir, { recursive: true, force: true });
     }
     const workflow = readFileSync(join(repoRoot, '.github/workflows/dsh-release.yml'), 'utf8');
-    expect(workflow).toContain('verify-published --version "${VERSION}" --tarball "${tarball_path}"');
+    expect(workflow).toContain('verify-published --version "${VERSION}" --tarball "${tarball_path}" --publish-log "${publish_log}"');
     expect(workflow).not.toContain('grep -Eq "E409|409 Conflict"');
+  });
+
+  it('detects npm E409 staged-publish conflicts and extends verify-published retry window up to 15 min without weakening shasum checks (#765)', () => {
+    const stagedLog = [
+      'npm error code E409',
+      'npm error 409 Conflict - PUT https://registry.npmjs.org/@qianhaoq%2fdsh-dota2ai - Cannot publish over previously staged version "0.2.222".',
+    ].join('\n');
+    expect(isNpmStagedConflict(stagedLog, '0.2.222')).toBe(true);
+    expect(isNpmStagedConflict(stagedLog, '0.2.223')).toBe(false);
+    expect(isNpmStagedConflict('npm error code E403\nForbidden', '0.2.222')).toBe(false);
+    expect(isNpmStagedConflict('npm error code E409\nCannot publish over previously published versions: 0.2.222.', '0.2.222')).toBe(false);
+    expect(isNpmStagedConflict('', '0.2.222')).toBe(false);
+
+    expect(resolveVerifyPublishedRetry({ publishLog: stagedLog, version: '0.2.222' })).toEqual({
+      stagedConflict: true,
+      maxAttempts: 60,
+      delayMs: 15_000,
+    });
+    expect(resolveVerifyPublishedRetry({ publishLog: 'npm error code E403', version: '0.2.222' })).toEqual({
+      stagedConflict: false,
+      maxAttempts: 4,
+      delayMs: 2_000,
+    });
+    expect(resolveVerifyPublishedRetry({ publishLog: stagedLog, version: '0.2.222', maxAttempts: 10, delayMs: 1_000 })).toEqual({
+      stagedConflict: true,
+      maxAttempts: 10,
+      delayMs: 1_000,
+    });
   });
 });
