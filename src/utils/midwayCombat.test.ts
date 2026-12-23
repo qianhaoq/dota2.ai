@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { createCombat } from '../../lib/agent/midway/combat.js';
 import { book, clears, kit } from '../../lib/agent/midway/data.js';
 import augments from '../../lib/data/midway/augments.json';
 import battles from '../../lib/data/midway/battles.json';
-import { catalog, heroes, loadoutFor, moveKeys, plans } from '../pve/guide';
+import { catalog, heroes, moveKeys, n5Meta, rosterMeta } from '../pve/guide';
 import {
   availability, offerUpgrade, battlesFor, bossKeys, combat, counters, defense, encounters, equipmentRecord, gem, isBoss, isRoom,
   isTool, roomKeys, rooms, saves, target, toolKeys,
@@ -11,44 +12,27 @@ import { hitEstimate } from '../pve/Encounters';
 
 const langs = ['en', 'zh', 'ru', 'es'] as const;
 const option = (n: number) => augments.options[String(n) as keyof typeof augments.options];
-const keys = Object.keys(plans) as (keyof typeof plans)[];
+const keys = Object.keys(rosterMeta) as (keyof typeof catalog.roster)[];
 
 describe('Midway combat routes', () => {
-  it('keeps both builds in the selected hero’s pool, including every shared and souvenir augment', () => {
+  it('verifies defense tools, offer availability, augment rarity values, and hero N5 pools across all 31 heroes', () => {
     expect(keys.sort()).toEqual(heroes.map(h => h.key).sort());
     expect(Object.keys(defense).sort()).toEqual(keys);
-    const recommendations = new Set<number>();
     for (const key of keys) {
-      const p = plans[key];
-      const pool = catalog.roster[key];
-      const [main, alt] = p.souvenirs;
-      expect(p.augments).toHaveLength(2);
-      expect(p.specials).toHaveLength(2);
-      expect(pool.opening).toEqual(expect.arrayContaining([main, alt]));
-      for (const [i, items] of [p.items, p.alternative].entries()) {
-        expect(new Set(items).size).toBe(3);
-        expect(pool.store).toEqual(expect.arrayContaining(items.slice(0, 2)));
-        expect(pool.antiques).toContain(items[2]);
-        expect(new Set(p.augments[i]).size).toBe(3);
-        for (const id of p.augments[i]) {
-          expect(option(id).key.startsWith(key + '_')).toBe(true);
-          expect(option(id).targets[0]).toMatch(/^a-\d+$/);
-          recommendations.add(id);
-        }
-        const id = p.specials[i];
-        expect(option(id).targets).toEqual(['s-' + p.souvenirs[i]]);
-        recommendations.add(id);
-      }
-      expect(loadoutFor(key, [alt], null)).toMatchObject({ active: 1, shared: null });
-      expect(loadoutFor(key, [alt, main], alt)).toMatchObject({ active: 1, shared: alt });
-      expect(loadoutFor(key, [alt, main], 'forged')).toMatchObject({ active: 0, shared: null });
-      expect(loadoutFor(key, [alt], main)).toEqual(book.loadoutFor(key, [alt], main));
       expect(isTool(defense[key].tool)).toBe(true);
+      const summary = n5Meta.heroSummary(key, 'en')!;
+      expect(summary.opening_souvenirs.length).toBeGreaterThan(0);
+      for (const aug of summary.top_augments) {
+        if (aug.id != null) {
+          expect(option(aug.id)).toBeDefined();
+          expect((option(aug.id) as { retired?: boolean }).retired).not.toBe(true);
+        }
+      }
     }
-    expect(recommendations.size).toBe(245);
-    expect([...recommendations].filter(id => !gem(id, 'en').values).sort()).toEqual([13053, 13065]);
-    expect(loadoutFor('troll_warlord', [], null).core).toBe('spells');
-    expect(loadoutFor('troll_warlord', [], 'rage_band').core).toBe('attack');
+    const unread = Object.entries(augments.options as Record<string, { unread?: boolean }>)
+      .filter(([, entry]) => entry.unread)
+      .map(([id]) => Number(id));
+    for (const id of unread) for (const lang of langs) expect(gem(id, lang).perk.endsWith('(' + combat.unread[lang] + ')'), id + ' ' + lang).toBe(true);
     expect(gem(12718, 'zh')).toMatchObject({
       targets: ['a-5509', 'a-5510'], perk: '冷却与蓝耗', values: ['−8% / −4%', '−12% / −6%', '−16% / −8%', '−20% / −10%'],
     });
@@ -195,15 +179,18 @@ describe('Midway verified boss inventories', () => {
   it('still names an augment the game has removed where a run recorded it, and recommends it nowhere', () => {
     const retired = Object.entries(augments.options as Record<string, { retired?: boolean }>)
       .filter(([, entry]) => entry.retired).map(([id]) => Number(id));
-    // Ursa's stack-duration augment was folded into the stack-limit one on 2026-12-17.
-    expect(retired).toEqual([13200]);
-    for (const lang of langs) {
-      expect(gem(13200, lang).perk.endsWith('(' + combat.retired[lang] + ')')).toBe(true);
-      expect(gem(13199, lang).perk).not.toContain(combat.retired[lang]);
+    // Ursa's stack-duration augment was folded into the stack-limit one on 2026-12-17. The daily update retires an
+    // augment by itself when it leaves the game files, so the list can grow: each one is named, marked and numberless.
+    expect(retired).toContain(13200);
+    for (const id of retired) {
+      for (const lang of langs) expect(gem(id, lang).perk.endsWith('(' + combat.retired[lang] + ')'), id + ' ' + lang).toBe(true);
+      expect(gem(id, 'en').values, String(id)).toBeUndefined();
     }
+    for (const lang of langs) expect(gem(13199, lang).perk).not.toContain(combat.retired[lang]);
     expect(gem(13200, 'zh').label).toBe('怒意狂击 · 叠层保留时间 (现已从游戏中移除)');
-    expect(gem(13200, 'en').values).toBeUndefined();
-    expect(gem(13199, 'en')).toMatchObject({ perk: 'Stack limit & stack duration', values: ['+1 / +1s', '+2 / +1.5s', '+3 / +2s', '+4 / +2.5s'] });
+    // The one it was folded into names both things now. Its rank numbers are the game files' (midway-combat.mjs holds
+    // them to the pinned revision), not a day's numbers repeated here.
+    expect(gem(13199, 'en').perk).toContain('Stack limit & stack duration');
     const recorded = Object.entries(battles as Record<string, Record<string, Array<{ boss: string; items: Array<{ sockets: Array<{ id: number } | null> | null }> }>>>)
       .flatMap(([id, run]) => Object.entries(run).flatMap(([hero, fights]) => fights
         .filter(fight => fight.items.some(item => item.sockets?.some(socket => socket?.id === 13200)))
@@ -213,7 +200,27 @@ describe('Midway verified boss inventories', () => {
     const [id, hero, boss] = recorded[0];
     const fight = battlesFor(id, hero as never)!.find(f => f.boss === boss)!;
     expect(equipmentRecord({ id, name: '' }, 'Ursa', boss, fight, 'en').detail).toContain('Fury Swipes · Stack duration (since removed from the game)');
-    for (const key of keys) for (const n of [...plans[key].augments.flat(), ...plans[key].specials]) expect(retired).not.toContain(n);
+    for (const key of keys) {
+      const topIds = n5Meta.heroSummary(key, 'en')!.top_augments.map(a => a.id).filter((id): id is number => id != null);
+      for (const n of topIds) expect(retired).not.toContain(n);
+    }
+  });
+
+  it('shows an augment the game restructured without its old numbers, and says they are being rechecked', () => {
+    // What scripts/midway-update.mjs writes when an augment's values change in more than magnitude.
+    const id = '12561', { values, ...entry } = augments.options[id];
+    expect(values).toHaveLength(4);
+    const marked = createCombat(catalog, { ...augments, options: { ...augments.options, [id]: { ...entry, unread: true } } }, combat);
+    for (const lang of langs) {
+      const shown = marked.gem(id, lang);
+      expect(shown.values).toBeUndefined();
+      expect(shown.perk).toBe(gem(Number(id), lang).perk + ' (' + combat.unread[lang] + ')');
+      expect(shown.skill).toBe(gem(Number(id), lang).skill);
+      expect(combat.unread[lang]).toBeTruthy();
+    }
+    expect(marked.gem(id, 'zh').perk).toBe('施法与拉回距离 (数值待核对)');
+    // Nothing on main is left in that state without the list in the update's pull request and its issue.
+    expect(new Set(langs.map(lang => combat.unread[lang])).size).toBe(4);
   });
 
   it('distinguishes first contact, final inventory, unspecified damage and missing sockets', () => {

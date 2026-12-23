@@ -5,9 +5,11 @@ import { AgentApiError } from '../agent/api';
 import { CHECKED_ON, catalog, labels, references, timeOf } from './guide';
 import { getUpdates, type Article, type Hero, type Picks, type Source, type Updates as Feed } from './api';
 import { ErrorNotice, Icon, SourceLink, T, words } from './ui';
+import { N5Table } from './N5Sample';
 
 const C = {
   sample: words('Community picks', '社区常见选择', 'Выбор игроков', 'Elecciones de la comunidad'),
+  n5: words('N5 sample · win rate by opening souvenir', 'N5 样本 · 每件开局纪念品的胜率', 'Выборка N5 · победы по стартовому сувениру', 'Muestra N5 · victorias por recuerdo inicial'),
   clears: words('Recent clears', '近期通关局', 'Недавние победы', 'Victorias recientes'),
   examples: words(
     'Midway Stats lists these as wins. Difficulty is unknown. Open a match to check the result and inspect the build.',
@@ -46,6 +48,7 @@ const C = {
   achievement: words('All-hero achievement', '全英雄成就条件', 'Достижение за всех героев', 'Logro de todos los héroes'),
   pool: words('Shop & souvenir pools', '商店和纪念品池', 'Предметы и сувениры', 'Tienda y recuerdos'),
   hero: words('Hero reference', '英雄图鉴', 'Справочник героя', 'Ficha del héroe'),
+  codex: words('Miluan Tujian · Codex & Build Plaza', '迷乱奇境图鉴 · 全量图鉴与构筑广场', 'Miluan Tujian · База и билды', 'Miluan Tujian · Enciclopedia y builds'),
   builds: words('N5 leaderboard', 'N5 通关榜', 'Рейтинг N5', 'Clasificación N5'),
   strategy: words('High difficulty guide', '高难度打法', 'Высокая сложность', 'Dificultad alta'),
   bosses: words('Boss mechanics', '首领机制', 'Боссы', 'Mecánicas de jefes'),
@@ -144,6 +147,10 @@ export function Updates({ hero }: { hero: Hero }) {
         <strong>{L(C.newer)}</strong>
         <p><SourceLink href={announcement.url}>{announcement.date} · {announcement.title}</SourceLink></p>
       </div>}
+      {feed?.n5 && <section className="mw-n5-section">
+        <h3>{L(C.n5)}</h3>
+        <N5Table hero={hero} source={feed.n5} />
+      </section>}
       <section>
         <div className="mw-row">
           <h3>{L(C.sample)} · {L(hero)}</h3>
@@ -185,6 +192,7 @@ export function Updates({ hero }: { hero: Hero }) {
           </button>}
         </div>
         <div className="mw-source-links">
+          <SourceLink href={sources.codex}>{L(C.codex)}</SourceLink>
           <SourceLink href={sources.hero}>{L(hero)} · {L(C.hero)}</SourceLink>
           <SourceLink href={sources.builds}>{L(C.builds)}</SourceLink>
           <SourceLink href={sources.wiki}>{L(labels.souvenirs)}</SourceLink>

@@ -19,8 +19,8 @@
   transform: scale(.86);
   transform-origin: left top;
 }
-.mw-tier-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
-.mw-tier-pick button {
+.mw-tier-pick:not(.mw-seg) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+.mw-tier-pick:not(.mw-seg) button {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -33,12 +33,12 @@
   line-height: 1.25;
   color: #c6d6e1;
 }
-.mw-tier-pick small { color: #bfd1df; margin-left: auto; font: 550 12px var(--mono); }
-.mw-tier-pick button:hover, .mw-moves button:hover, .mw-steps button:hover { border-color: var(--teal); }
-.mw-tier-pick button[aria-pressed=true] { color: var(--teal); background: #163635; border-color: #509686; }
-.mw .mw-tier-help { margin-bottom: 10px; }
-.mw-tier-help summary { font-size: 13px; font-weight: 550; color: var(--sub); padding-block: 8px; }
-.mw-tier-help .mw-note { padding: 0 0 12px; }
+.mw-tier-pick small { color: #bfd1df; font-size: 12px; font-weight: 550; }
+.mw-tier-pick:not(.mw-seg) button:hover, .mw-moves button:hover, .mw-steps button:hover { border-color: var(--teal); }
+.mw-tier-pick:not(.mw-seg) button[aria-pressed=true] { color: var(--teal); background: #163635; border-color: #509686; }
+.mw .mw-tier-help { margin-bottom: 4px; border-bottom: 0; }
+.mw-tier-help summary { font-size: 13px; font-weight: 550; color: var(--sub); padding-block: 4px; }
+.mw-tier-help .mw-note { padding: 0 0 6px; }
 
 .mw-guide { container: guide / inline-size; grid-template-columns: minmax(0, 1fr); }
 .mw-early-plan ol { display: flex; margin: 16px 0 10px; padding: 0; list-style: none; }

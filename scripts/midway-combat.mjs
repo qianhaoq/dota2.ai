@@ -9,7 +9,7 @@ async function data(name) {
 
 // The event tables use nested, quoted KeyValues. Comments can include
 // example keys. Only take records in these named addon tables.
-function table(raw) {
+export function table(raw) {
   const tokens = raw.replace(/\/\/[^\n]*/g, '').matchAll(/"([^"]*)"|([{}])/g);
   function record() {
     const row = new Map();
@@ -23,9 +23,32 @@ function table(raw) {
   return record().get('DOTAAbilities');
 }
 
+// Merged equal fields (both axe forms, two radii, etc.) and localized
+// display order. A mirrored field must keep matching its partner.
+const ORDER = {
+  12486: [0], 12561: [0, 1], 12620: [1, 0], 12715: [0], 12716: [0, 2, 1],
+  12791: [0], 13111: [0], 13199: [0, 1], 13420: [0, 2], 13458: [0, 1, 4],
+};
+
+/**
+ * What the game files give one augment: its value groups, each field's four rank numbers, and which fields its
+ * labels print, in their order. `row` is the augment's record in an affix table.
+ */
+export function ranksOf(id, row) {
+  const values = [...row.get('AbilityValues')].filter(([, v]) => v instanceof Map);
+  const fields = [...new Map(values.flatMap(([, v]) => [...v])).values()].map(t => t.trim().split(/\s+/).map(Number));
+  return { values, fields, order: ORDER[id] ?? fields.map((_, i) => i) };
+}
+
+/** An augment the game no longer offers: its definition is gone from the affix tables, or switched off in them. */
+export const gone = row => !row || row.get('AffixDropDisabled') === '1';
+
+/** The numbers a rank label prints, without sign or unit: "+125 / +65" is [125, 65]. */
+export const shownIn = label => label?.split(' / ').map(v => Number(v.replace(/[−+%s]/g, ''))) ?? null;
+
 export async function checkCombat({ npc, mode, finale, baseItems, ids, roomsData }) {
-  const [augments, plans, encounters, saves, common, pugna, morph, abilityGems, souvenirGems] = await Promise.all([
-    ...['augments', 'plans', 'encounters', 'saves'].map(data),
+  const [augments, encounters, saves, common, pugna, morph, abilityGems, souvenirGems] = await Promise.all([
+    ...['augments', 'encounters', 'saves'].map(data),
     ...['abilities_custom', 'abilities_pugna_boss', 'abilities_morphling_boss', 'items_affixes', 'items_souvenir_affixes'].map(npc),
   ]);
   // Only the active room rotation is playable. The encounters file also
@@ -49,37 +72,26 @@ export async function checkCombat({ npc, mode, finale, baseItems, ids, roomsData
   assert.match(roomsData, /combat_13_holdout_stadium\s*=\s*\{[^}]*m_nDuration = 120\b/);
   const lookup = new Map(Object.entries(ids).map(([k, n]) => [k.toLowerCase(), n]));
   const definitions = new Map([...table(abilityGems), ...table(souvenirGems)]);
-  const priority = new Set(Object.values(plans).flatMap(p => [...p.augments.flat(), ...p.specials]));
+  let valuedAugments = 0;
   for (const [key, entry] of Object.entries(augments.options)) {
     const id = Number(key), name = 'item_dark_carnival_affix_' + entry.key;
     assert.equal(lookup.get(name.toLowerCase()), id, name);
     if (!entry.targets.length) continue;
     const row = definitions.get(name);
     // An augment a recorded run socketed can leave the game. It stays in the table to name that socket, marked
-    // retired, and is never recommended.
+    // retired, and carries no values.
     if (entry.retired) {
-      assert(!row && !priority.has(id), 'Review retired ' + name);
+      assert(gone(row) && !entry.values, 'Review retired ' + name);
       continue;
     }
-    assert(row && row.get('AffixDropDisabled') !== '1', name);
-    const values = [...row.get('AbilityValues')].filter(([, v]) => v instanceof Map);
+    assert(!gone(row), name);
+    const { values, fields, order } = ranksOf(id, row);
     const relic = values.find(([k]) => k.startsWith('item_dark_carnival_relic_'));
     assert.deepEqual(entry.targets, relic ? ['s-' + relic[0].slice('item_dark_carnival_relic_'.length)]
       : values.map(([k]) => 'a-' + lookup.get(k.toLowerCase())), name);
-    if (!priority.has(id)) continue;
-    // Two attack-interval special cases only use text. The client field
-    // alone doesn't establish whether an increase changes rate or period.
-    if (!entry.values) {
-      assert([13053, 13065].includes(id), name);
-      continue;
-    }
-    const fields = [...new Map(values.flatMap(([, v]) => [...v])).values()].map(t => t.trim().split(/\s+/).map(Number));
-    // Merged equal fields (both axe forms, two radii, etc.) and localized
-    // display order. A mirrored field must keep matching its partner.
-    const order = {
-      12486: [0], 12561: [0, 1], 12620: [1, 0], 12715: [0], 12716: [0, 2, 1],
-      12791: [0], 13111: [0], 13199: [0, 1], 13420: [0, 2], 13458: [0, 1, 4],
-    }[id] ?? fields.map((_, i) => i);
+    if (!entry.values) continue;
+    assert(!entry.unread, name + ' is marked unread and has values');
+    valuedAugments += 1;
     for (const f of fields) assert(order.some(i => String(f) === String(fields[i])), name);
     for (const [, group] of values) {
       for (const [field, raw] of group) assert.equal(new Map(values.flatMap(([, v]) => [...v])).get(field), raw, name);
@@ -87,8 +99,7 @@ export async function checkCombat({ npc, mode, finale, baseItems, ids, roomsData
     assert.equal(entry.values.length, 4, name);
     entry.values.forEach((label, i) => {
       const actual = order.map(k => Math.abs(fields[k][i]));
-      const shown = label?.split(' / ').map(v => Number(v.replace(/[−+%s]/g, ''))) ?? null;
-      assert.deepEqual(shown, actual.some(n => n !== 0) ? actual : null, name + ' rank ' + (i + 1));
+      assert.deepEqual(shownIn(label), actual.some(n => n !== 0) ? actual : null, name + ' rank ' + (i + 1));
     });
   }
 
@@ -173,5 +184,6 @@ export async function checkCombat({ npc, mode, finale, baseItems, ids, roomsData
     const item = baseItems.split('"item_' + key + '"').find((block, i) => i && /^\s*\{/.test(block)).split('\n\t}')[0];
     assert.equal(item.split('"' + field + '"')[1]?.trim().split('"')[1], value, key);
   }
-  console.log('Midway verified', priority.size, 'recommended augments,', live.length, 'room variants and N5 boss values');
+  const unread = Object.values(augments.options).filter(entry => entry.unread).length;
+  console.log('Midway verified', valuedAugments, 'valued augments' + (unread ? ' (' + unread + ' unread, shown without numbers)' : '') + ',', live.length, 'room variants and N5 boss values');
 }

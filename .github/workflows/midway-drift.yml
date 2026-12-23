@@ -3,10 +3,10 @@
 # pinned to, and keeps one issue about it: opened when they have, updated while
 # they keep changing, closed when the pin has caught up.
 #
-# It reads and reports only. Moving the pin stays a person's job
-# (docs/MIDWAY.md, "Updating and checking the data"): advice written against one
-# snapshot has to be read again against the next. Without this the pin lagged
-# three upstream updates before anyone looked (#772).
+# It reads and reports only. midway-update.yml, ten minutes later, moves the pin
+# when that takes no judgment and opens the pull request; this issue is where a
+# stopped update, or a pull request nobody merged, stays visible. Without it the
+# pin lagged three upstream updates before anyone looked (#772).
 #
 # Logic and tests: scripts/midway-drift.mjs, src/utils/midwayDrift.test.ts.
 

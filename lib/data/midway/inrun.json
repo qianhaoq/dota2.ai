@@ -1,0 +1,548 @@
+{
+  "revision": "6b7e8b19cf7bc6bec917a9c9b6a3adef253d7edc",
+  "event_npc_fallback_gold": {
+    "base": 250,
+    "increment": 250
+  },
+  "socket_tools": [
+    {
+      "key": "upgrade",
+      "item_key": "dark_carnival_socket_tool_upgrade",
+      "gold_cost": 1500,
+      "limited_offer": true,
+      "free_npc": "scroll_dealer",
+      "name": {
+        "en": "Augment Upgrader",
+        "zh": "强化升级器",
+        "ru": "Улучшитель усиления",
+        "es": "Mejorador de mejoras"
+      },
+      "effect": {
+        "en": "Upgrades one socketed augment by 1 rarity tier (including Legendary to Ancient).",
+        "zh": "将一件已镶嵌强化提升 1 个稀有度等级（含传说升远古）。",
+        "ru": "Повышает редкость одного вставленного усиления на 1 уровень (включая легендарное до древнего).",
+        "es": "Sube en 1 nivel la rareza de una mejora engarzada (incluido de Legendaria a Ancestral)."
+      },
+      "decision_note": {
+        "en": "Highest late-game ROI on permanent 6-slot anchors (e.g. pushing core DPS or Augment Amplification to Legendary/Ancient). Free from Pogo saves 1,500g.",
+        "zh": "后期性价比最高：优先砸在不会卖的终局 6 神锚点上（如核心输出或强化增幅升传说/远古）。波戈白嫖等于直接省 1,500 金。",
+        "ru": "Лучшая окупаемость в лейт-гейме на постоянных 6 слотах (ключевой урон или Усиление улучшений до легендарного/древнего). Бесплатно у Пого экономит 1 500 золота.",
+        "es": "Máximo retorno en el late sobre anclas permanentes de 6 objetos (daño clave o Potencia de mejoras a Legendaria/Ancestral). Gratis con Pogo ahorra 1.500 de oro."
+      }
+    },
+    {
+      "key": "extract",
+      "item_key": "dark_carnival_socket_tool_extract",
+      "gold_cost": 500,
+      "limited_offer": false,
+      "free_npc": "scrappy",
+      "name": {
+        "en": "Augment Extractor",
+        "zh": "强化提取器",
+        "ru": "Извлекатель усиления",
+        "es": "Extractor de mejoras"
+      },
+      "effect": {
+        "en": "Extracts one socketed augment back to inventory without destroying the item.",
+        "zh": "拆下 1 颗已镶嵌强化放回背包，且保留原装备。",
+        "ru": "Извлекает одно вставленное усиление обратно в инвентарь, сохраняя предмет.",
+        "es": "Extrae una mejora engarzada de vuelta al inventario sin destruir el objeto."
+      },
+      "decision_note": {
+        "en": "Use when keeping the item, or when retiring an expensive item whose resale gold exceeds 500g × keeper augments (extract + sell nets more gold than destroying it at Recycleseus).",
+        "zh": "需要保留原装备，或要淘汰的高价装备卖店返金高于「500 金 × 保留强化数」时买提取器再卖店，比直接找破烂王销毁更赚。",
+        "ru": "Покупай, если предмет остаётся или его цена продажи выше «500 золота × число нужных гнёзд» (извлечь и продать выгоднее, чем уничтожить у Переработуса).",
+        "es": "Úsalo si conservas el objeto o si su valor de reventa supera «500 de oro × mejoras útiles» (extraer y vender da más oro que destruirlo con Recicleseo)."
+      }
+    },
+    {
+      "key": "duplicate",
+      "item_key": "dark_carnival_socket_tool_duplicate",
+      "gold_cost": 3125,
+      "limited_offer": false,
+      "free_npc": "ditto",
+      "name": {
+        "en": "Augment Duplicator",
+        "zh": "强化复制器",
+        "ru": "Дубликатор усиления",
+        "es": "Duplicador de mejoras"
+      },
+      "effect": {
+        "en": "Creates a copy of a chosen socketed augment.",
+        "zh": "精确复制 1 颗指定的已镶嵌强化。",
+        "ru": "Создаёт копию выбранного вставленного усиления.",
+        "es": "Crea una copia de una mejora engarzada elegida."
+      },
+      "decision_note": {
+        "en": "Expensive (3,125g) — reserve for Legendary/Ancient keystone sockets after finishing your core + save item. Ditto gives a free random copy (pair with Smitty to lock the target).",
+        "zh": "单价高（3,125 金），优先在核心装与保命装成型后复制传说/远古级质变强化。复印哥可白嫖随机复制（配合老铁统一词条可消除随机性）。",
+        "ru": "Дорого (3 125 золота) — бери под легендарное/древнее ключевое усиление уже после ядра и сейва. Копирка дублирует бесплатно (в паре с Ковщиком без рандома).",
+        "es": "Caro (3.125 de oro): resérvalo para mejoras Legendarias/Ancestrales tras completar núcleo y defensa. Ditto duplica gratis al azar (con Smitty fijas el objetivo)."
+      }
+    },
+    {
+      "key": "cleanse",
+      "item_key": "dark_carnival_socket_tool_cleanse",
+      "gold_cost": 625,
+      "limited_offer": true,
+      "free_npc": "scroll_dealer",
+      "name": {
+        "en": "Augment Cleanser",
+        "zh": "强化净化器",
+        "ru": "Очиститель усиления",
+        "es": "Purificador de mejoras"
+      },
+      "effect": {
+        "en": "Removes the Eldritch downside from a normal augment, or destroys a pure-Eldritch augment.",
+        "zh": "清除普通强化上的诡异负面词条，或直接摧毁纯诡异强化。",
+        "ru": "Снимает жуткий штраф с обычного усиления или уничтожает чисто жуткое усиление.",
+        "es": "Elimina la penalización arcana de una mejora normal o destruye una mejora puramente arcana."
+      },
+      "decision_note": {
+        "en": "Cleanse lethal penalties (extra damage taken, armor/MS/heal loss) before Act II bosses and Cogliacci. Pogo's 2× Cleanser pick is worth 1,250g.",
+        "zh": "在二幕首领和木偶王前优先净化致命负面（易伤、减甲、减移速、降治疗）。波戈给的 2 个净化器等价 1,250 金。",
+        "ru": "Снимай опасные штрафы (доп. получаемый урон, потеря брони/скорости/лечения) до боссов II акта и Кольяччи. 2 очистителя у Пого стоят 1 250 золота.",
+        "es": "Purifica penalizaciones letales (daño extra recibido, pérdida de armadura/velocidad/curación) antes de Acto II y Cogliacci. Los 2 de Pogo valen 1.250 de oro."
+      }
+    }
+  ],
+  "item_augments": [
+    {
+      "id": 12877,
+      "key": "support_all",
+      "metric": "affix_bonus_pct",
+      "tiers": [0, 15, 25, 35],
+      "unit": "%",
+      "trap": {
+        "en": "Common tier gives 0% — never keep a Common Augment Amplification un-upgraded in a permanent slot.",
+        "zh": "普通品质数值为 0%！千万别把白色「强化增幅」直接塞进终局槽不升级。",
+        "ru": "Обычный уровень даёт 0% — не держи обычное Усиление улучшений без апгрейда в постоянном слоте.",
+        "es": "El nivel Común da 0 %: nunca dejes una Potencia de mejoras Común sin subir en un hueco permanente."
+      },
+      "placement": {
+        "en": "Socket Rare (+25%) or Legendary (+35%) on your permanent item holding the strongest skill/souvenir augments to multiply all other sockets on that item.",
+        "zh": "稀有（+25%）或传说（+35%）镶在已插满强力技能/纪念品强化的终局大件上，可放大同装备其余全部插孔。",
+        "ru": "Вставляй редкое (+25%) или легендарное (+35%) в постоянный предмет с сильнейшими усилениями, чтобы умножить все остальные гнёзда на нём.",
+        "es": "Engarza Rara (+25 %) o Legendaria (+35 %) en el objeto permanente con tus mejores mejoras para amplificar el resto de sus huecos."
+      }
+    },
+    {
+      "id": 12873,
+      "key": "item_stat_bonus",
+      "metric": "item_stat_bonus_pct",
+      "tiers": [25, 50, 75, 100],
+      "unit": "%",
+      "trap": null,
+      "placement": {
+        "en": "Scales smoothly from +25% to +100% (Legendary doubles item stats). Put on permanent stat anchors (Skadi, Butterfly, Satanic, Daedalus, Abyssal, Scepter).",
+        "zh": "四档线性成长（25%/50%/75%/100%，传说直接翻倍装备属性）。优先插在冰眼、蝴蝶、撒旦、大炮、大晕、神杖等终局高属性锚点上。",
+        "ru": "Равномерный рост от +25% до +100% (легендарное удваивает статы предмета). Ставь в Skadi, Butterfly, Satanic, Daedalus, Abyssal, Aghanim's Scepter.",
+        "es": "Escala de +25 % a +100 % (Legendaria duplica los atributos). Ponla en anclas de estadísticas (Skadi, Butterfly, Satanic, Daedalus, Abyssal, Cetro)."
+      }
+    },
+    {
+      "id": 12874,
+      "key": "item_active_bonus",
+      "metric": "item_active_bonus_pct",
+      "tiers": [30, 55, 80, 105],
+      "unit": "%",
+      "trap": null,
+      "placement": {
+        "en": "Boosts active item values (+30% to +105%). Best on high-value active items like Satanic, BKB, Shiva's Guard, or active antiques.",
+        "zh": "强化装备主动效果（+30% 至 +105%），优先给撒旦、BKB、希瓦或强主动古董装。",
+        "ru": "Усиливает активный эффект предмета (+30%…+105%). Лучше всего на Satanic, BKB, Shiva's Guard и активных реликвиях.",
+        "es": "Potencia el efecto activo (+30 % a +105 %). Ideal en Satanic, BKB, Shiva's Guard o reliquias activas."
+      }
+    },
+    {
+      "id": 12875,
+      "key": "item_extra_charge",
+      "metric": "bonus_charges",
+      "tiers": [0, 0, 0, 1],
+      "unit": "charges",
+      "trap": {
+        "en": "Common, Uncommon, and Rare all grant 0 extra charges — ONLY Legendary grants +1 charge!",
+        "zh": "普通、罕见、稀有全都是 +0 次充能！只有传说级才真正提供 +1 次主动充能！",
+        "ru": "Обычный, необычный и редкий уровни дают 0 зарядов — ТОЛЬКО легендарный даёт +1 заряд!",
+        "es": "Común, Poco común y Rara dan 0 cargas extra: ¡SOLO la Legendaria otorga +1 carga!"
+      },
+      "placement": {
+        "en": "Put Legendary (+1 charge) on your life-saving or DPS active (BKB, Satanic, Force Staff, Eul's, Blink) — double BKB or Satanic transforms Cogliacci Encore survival.",
+        "zh": "传说级（+1 充能）镶在 BKB、撒旦、推推、吹风或跳刀上，两层 BKB 或两段撒旦能大幅提高木偶王与安可容错。",
+        "ru": "Легендарное (+1 заряд) ставь на BKB, Satanic, Force Staff, Eul's или Blink — двойной BKB или Satanic меняет выживаемость на «На бис».",
+        "es": "Pon la Legendaria (+1 carga) en BKB, Satanic, Force Staff, Eul's o Blink: doble BKB o Satanic cambia por completo la supervivencia en Bis."
+      }
+    }
+  ],
+  "quest_npcs": [
+    {
+      "key": "scroll_dealer",
+      "unit_key": "npc_dota_dark_carnival_funhouse_event_npc_scroll_dealer",
+      "offers": {
+        "en": "Random Augment · Augment Upgrader (1,500g value) · 2× Augment Cleansers (1,250g value)",
+        "zh": "随机强化 · 强化升级器（值 1,500 金）· 2 个强化净化器（值 1,250 金）",
+        "ru": "Случайное усиление · Улучшитель (1 500 зол.) · 2 очистителя (1 250 зол.)",
+        "es": "Mejora aleatoria · Mejorador (vale 1.500 oro) · 2 Purificadores (valen 1.250 oro)"
+      },
+      "tip": {
+        "en": "Augment Upgrader is the highest guaranteed value (1,500g) once you hold a Rare/Legendary keeper socket; take 2× Cleansers if carrying lethal Eldritch penalties.",
+        "zh": "已有稀有/传说级核心强化时，选强化升级器保底价值最高（1,500 金）；身上背了致命诡异负面时拿 2 个净化器。",
+        "ru": "Улучшитель даёт максимальную гарантированную выгоду (1 500 зол.), если уже есть редкое/легендарное ядро; 2 очистителя бери при опасных жутких штрафах.",
+        "es": "El Mejorador ofrece el mayor valor garantizado (1.500 oro) si ya tienes una mejora clave; elige los 2 Purificadores si cargas penalizaciones letales."
+      }
+    },
+    {
+      "key": "tubby",
+      "unit_key": "npc_dota_dark_carnival_funhouse_event_npc_tubby",
+      "offers": {
+        "en": "Grow (+25% Max HP, -15 MS) · Shrink (+65 MS, -10% Max HP) · Gold (250 + 250/act)",
+        "zh": "变大强化（+25% 最大生命，-15 移速）· 变小强化（+65 移速，-10% 最大生命）· 金币",
+        "ru": "Рост (+25% макс. HP, -15 скорости) · Уменьшение (+65 скорости, -10% макс. HP) · Золото",
+        "es": "Crecer (+25 % PV máx., -15 vel.) · Encoger (+65 vel., -10 % PV máx.) · Oro"
+      },
+      "tip": {
+        "en": "Shrink (+65 MS) is huge for Cogliacci Encore spotlight/wheel dodging if your HP still clears N5 single-hit thresholds; Grow (+25% HP) helps squishy cores survive burst if they own Force/Blink.",
+        "zh": "血量够扛单次爆发时，「变小（+65 移速）」对安可追灯躲滚轮帮助极大；脆皮有跳刀/推推但怕被秒时选「变大（+25% 血量）」。",
+        "ru": "Уменьшение (+65 скорости) отлично помогает ловить свет и уклоняться от колёс на «На бис», если HP хватает на удар; Рост (+25% HP) спасает хрупких героев с Blink/Force.",
+        "es": "Encoger (+65 vel.) brilla esquivando ruedas y siguiendo la luz en Bis si aguantas golpes; Crecer (+25 % PV) ayuda a héroes frágiles con Blink/Force."
+      }
+    },
+    {
+      "key": "ogre_magi",
+      "unit_key": "npc_dota_dark_carnival_funhouse_event_npc_ogre_magi",
+      "offers": {
+        "en": "Reach for the Chest (100–1,000g) · Safe Option (300g)",
+        "zh": "伸手摸宝箱（100–1,000 金）· 稳妥选项（300 金）",
+        "ru": "Достать из сундука (100–1 000 зол.) · Надёжный вариант (300 зол.)",
+        "es": "Tentar al cofre (100–1.000 oro) · Opción segura (300 oro)"
+      },
+      "tip": {
+        "en": "Take Safe 300g if exactly 300g completes a pre-boss save (BKB/Eul's/Force) or extra life; otherwise the 100–1,000g chest has higher upside.",
+        "zh": "如果刚好差 300 金补出首领前保命装或买命，拿稳妥 300 金；否则摸箱子（100–1,000 金）上限更高。",
+        "ru": "Бери надёжные 300 золота, если их ровно хватает на сейв перед боссом или жизнь; иначе у сундука (100–1 000) выше потолок.",
+        "es": "Elige 300 seguros si completan una defensa o vida antes del jefe; si no, el cofre (100–1.000) tiene mayor techo."
+      }
+    },
+    {
+      "key": "tonko",
+      "unit_key": "npc_dota_dark_carnival_funhouse_event_npc_tonko",
+      "offers": {
+        "en": "CDR (+9% CDR, -30 AoE) · AoE (+65 AoE, -8% CDR) · Gold",
+        "zh": "冷却缩减（+9% 冷却，-30 范围）· 作用范围（+65 范围，-8% 冷却）· 金币",
+        "ru": "Снижение перезарядки (+9% CDR, -30 радиус) · Радиус (+65 AoE, -8% CDR) · Золото",
+        "es": "Reducción CD (+9 % CDR, -30 área) · Área (+65 AoE, -8 % CDR) · Oro"
+      },
+      "tip": {
+        "en": "Take +9% CDR on heroes whose survival or DPS relies on short spell/save uptime and small-AoE skills; take +65 AoE on wide-cleave/zone casters (avoid -8% CDR if your save skill is tight).",
+        "zh": "吃保命或高频循环的英雄选 +9% 冷却；靠大范围清怪/控制吃饭的英雄选 +65 范围（若保命技能 CD 紧张慎吃 -8% 冷却）。",
+        "ru": "Бери +9% CDR героям с ключевыми перезарядками; +65 AoE — героям с широким уроном по площади (осторожнее с -8% CDR, если сейв впритык).",
+        "es": "Toma +9 % CDR en héroes dependientes de recargas; +65 AoE en daño de área (evita -8 % CDR si tu defensa va justa)."
+      }
+    },
+    {
+      "key": "bashy",
+      "unit_key": "npc_dota_dark_carnival_funhouse_event_npc_bashy",
+      "offers": {
+        "en": "Glass Cannon (+10% damage dealt, +10% damage taken) · Gold",
+        "zh": "玻璃大炮（+10% 造成伤害，+10% 承受伤害）· 金币",
+        "ru": "Стеклянная пушка (+10% наносимого и +10% получаемого урона) · Золото",
+        "es": "Cañón de cristal (+10 % daño infligido, +10 % daño recibido) · Oro"
+      },
+      "tip": {
+        "en": "Caution on N5: +10% incoming damage tightens single-hit thresholds on Act II bosses and Cogliacci Encore. Take only on high-sustain carries or clean-kiting ranged DPS; otherwise take Gold.",
+        "zh": "N5 慎选：+10% 承伤会压低二幕首领和安可的承伤线。仅推荐高续航主C或无伤拉扯远程拿，稳妥冲关直接拿金币。",
+        "ru": "Осторожно на N5: +10% входящего урона сдвигает порог ваншотов на боссах II акта и «На бис». Бери только с сильным отхилом или чистым кайтом, иначе бери золото.",
+        "es": "Cuidado en N5: +10 % de daño recibido endurece los umbrales de un golpe. Tómalo solo con alto sustento o kiteo limpio; si no, elige Oro."
+      }
+    },
+    {
+      "key": "splashy",
+      "unit_key": "npc_dota_dark_carnival_funhouse_event_npc_splashy",
+      "offers": {
+        "en": "Plunge (+30 random attr, -20 another) · Splash (+10 random attr, -5 another) · Gold",
+        "zh": "深潜（+30 随机属性，-20 另一属性）· 浅尝（+10 随机属性，-5 另一属性）· 金币",
+        "ru": "Нырок (+30 случ. атрибута, -20 другого) · Всплеск (+10 случ., -5 другого) · Золото",
+        "es": "Zambullida (+30 atrib. al azar, -20 otro) · Salpicadura (+10, -5 otro) · Oro"
+      },
+      "tip": {
+        "en": "Watch Strength loss on Plunge (-20 STR = big HP drop) and Intelligence loss on Gorgon's Gem mana-barrier heroes. Splash or Gold is safer before tough bosses.",
+        "zh": "慎防深潜扣 20 力量导致血量骤降（或蛇发女妖宝石英雄扣智力掉蓝盾）。高难首领前浅尝或拿金币更稳。",
+        "ru": "Опасайся -20 силы от Нырка (резкая потеря HP) и -интеллекта на героях с Самоцветом горгоны. Всплеск или золото надёжнее перед тяжёлыми боссами.",
+        "es": "Vigila perder -20 de Fuerza en Zambullida (bajada fuerte de PV) o Inteligencia con Gema de la Gorgona. Salpicadura u Oro es más seguro."
+      }
+    },
+    {
+      "key": "zappy",
+      "unit_key": "npc_dota_dark_carnival_funhouse_event_npc_zappy",
+      "offers": {
+        "en": "Spell Amplification (+8% Spell Amp) · Magic Resistance (+15% Magic Resistance) · Gold",
+        "zh": "技能增强（+8% 技能增强）· 魔法抗性（+15% 魔抗）· 金币",
+        "ru": "Усиление заклинаний (+8%) · Сопротивление магии (+15%) · Золото",
+        "es": "Amplificación de hechizos (+8 %) · Resistencia mágica (+15 %) · Oro"
+      },
+      "tip": {
+        "en": "+15% Magic Resistance directly pads N5 magical burst (Lich, Morphling, Pugna, Cogliacci waves); +8% Spell Amp fits spell-damage carries who already hold BKB/save.",
+        "zh": "+15% 魔抗能直接稳住巫妖、变体精灵、帕格纳和木偶王魔法爆发线；+8% 技能增强适合已有保命装的法系输出。",
+        "ru": "+15% маг. сопротивления снижает магический урон (Lich, Morphling, Pugna, волны Кольяччи); +8% усиления заклинаний бери магам уже с сейвом.",
+        "es": "+15 % de resistencia mágica amortigua el daño mágico de Lich, Morphling, Pugna y Cogliacci; +8 % de hechizos encaja en magos que ya tienen defensa."
+      }
+    }
+  ],
+  "backstage_npcs": [
+    {
+      "key": "crumpy_souvenir",
+      "unit_key": "npc_dota_dark_carnival_funhouse_event_npc_crumpy_souvenir",
+      "offers": {
+        "en": "Random souvenir · Rare/Legendary Souvenir Augment · Trade one souvenir for another",
+        "zh": "随机纪念品 · 稀有/传说级纪念品强化 · 用已有纪念品置换一件新纪念品",
+        "ru": "Случайный сувенир · Редкое/легендарное усиление сувенира · Обмен сувенира",
+        "es": "Recuerdo aleatorio · Mejora Rara/Legendaria de recuerdo · Intercambiar un recuerdo"
+      },
+      "tip": {
+        "en": "Use the Souvenir Augment when your opening souvenir is already your build core; use Trade to ditch a dead or anti-synergy souvenir.",
+        "zh": "开局纪念品已是核心体系时优先拿纪念品强化；身上不小心拿了废品或负协同纪念品时用「置换」救场。",
+        "ru": "Бери усиление сувенира, если стартовый сувенир уже держит билд; обмен используй, чтобы избавиться от мёртвого или конфликтного сувенира.",
+        "es": "Elige la mejora de recuerdo si tu recuerdo inicial ya es tu núcleo; usa el intercambio para quitarte un recuerdo muerto o conflictivo."
+      }
+    },
+    {
+      "key": "egg_keeper",
+      "unit_key": "npc_dota_dark_carnival_funhouse_event_npc_egg_keeper",
+      "offers": {
+        "en": "Fragile Egg (-25% healing received, active slot only — cannot go in backpack, breaks on death; turn in after next boss for party gold or Double or Nothing)",
+        "zh": "易碎蛋（受到治疗 -25%，不能放背包占 1 个装备格，死亡即碎；打完下个首领交回换全队金币或翻倍赌注）",
+        "ru": "Хрупкое яйцо (-25% получаемого лечения, нельзя в ранец — занимает слот, разбивается при смерти; сдача после босса даёт золото команде или удвоение)",
+        "es": "Huevo frágil (-25 % curación recibida, no cabe en mochila y ocupa 1 hueco, se rompe al morir; entrega tras el jefe por oro grupal o doble o nada)"
+      },
+      "tip": {
+        "en": "Only a high-survival, low-death hero should carry Fragile Egg — never take it on Nothl Spear (self-HP spell costs) or right before a boss you often die to.",
+        "zh": "只让队里最稳、不易死的英雄带蛋；拿了虚无之矛（技能耗血）或下个首领容错吃紧时千万别接。",
+        "ru": "Яйцо должен нести самый живучий герой; никогда не бери его с Копьём Нотла (расход HP на скиллы) или перед боссом, на котором часто погибаешь.",
+        "es": "Solo debe llevarlo el héroe más seguro del equipo; nunca lo tomes con Lanza de Nothl ni antes de un jefe donde sueles morir."
+      }
+    },
+    {
+      "key": "life_broker",
+      "unit_key": "npc_dota_dark_carnival_funhouse_event_npc_life_broker",
+      "offers": {
+        "en": "Trade 1 max life slot for Gold, Hexed Bargain (-10% Shop Cost, -15% Max Mana), or Unwavering Condition",
+        "zh": "献祭 1 格最大生命上限换金币、诅咒交易（-10% 商店价格，-15% 最大魔法）或坚定状态",
+        "ru": "Обмен 1 макс. жизни на золото, Проклятую сделку (-10% цен в лавке, -15% макс. маны) или Непоколебимость",
+        "es": "Cambia 1 vida máxima por Oro, Pacto maldito (-10 % coste tienda, -15 % maná máx.) o Condición inquebrantable"
+      },
+      "tip": {
+        "en": "On N5 solo queue, extra lives are prime insurance against Cogliacci Encore — skip trading lives if you are stuck on Encore, and never take Hexed Bargain (-15% Max Mana) with Gorgon's Gem.",
+        "zh": "N5 单排冲关时命数就是安可容错本身：卡木偶王/安可时慎卖命上限；带蛇发女妖宝石时绝不选诅咒交易（-15% 最大魔法等于直接削 15% 护盾）。",
+        "ru": "В соло на N5 жизни — главная страховка на «На бис»: не продавай жизнь, если застрял в финале, и не бери -15% макс. маны с Самоцветом горгоны.",
+        "es": "En N5 en solitario las vidas son tu seguro en Bis: evita vender vidas si te atascas ahí, y nunca tomes -15 % de maná máx. con Gema de la Gorgona."
+      }
+    },
+    {
+      "key": "augment_smith",
+      "unit_key": "npc_dota_dark_carnival_funhouse_event_npc_augment_smith",
+      "offers": {
+        "en": "Leave an item → returns after 2 stages with every empty augment slot filled",
+        "zh": "寄存 1 件装备 → 2 关后归还，并自动填满所有空插孔",
+        "ru": "Оставь предмет → вернётся через 2 этапа со всеми заполненными пустыми гнёздами",
+        "es": "Deja un objeto → regresa tras 2 salas con todos los huecos vacíos rellenos"
+      },
+      "tip": {
+        "en": "Hand over a permanent item with maximum empty sockets — never hand over your live defensive save (BKB/Eul's/Force) when a boss is within the next 2 stages.",
+        "zh": "优先交空孔最多的终局大件白嫖满孔强化；接下来 2 关内有硬首领时，绝别把保命装（BKB/吹风/推推）寄存出去。",
+        "ru": "Отдавай постоянный предмет с максимумом пустых гнёзд, но никогда не отдавай сейв (BKB/Eul's/Force), если в ближайших 2 этапах босс.",
+        "es": "Entrega un objeto permanente con el máximo de huecos vacíos, nunca tu defensa activa (BKB/Eul's/Force) si hay jefe en las próximas 2 salas."
+      }
+    },
+    {
+      "key": "augment_tuner",
+      "unit_key": "npc_dota_dark_carnival_funhouse_event_npc_augment_tuner",
+      "offers": {
+        "en": "Transforms all augments on an item to affect one random ability or souvenir while keeping their rarities",
+        "zh": "保留稀有度不变，将 1 件装备上所有强化重铸为作用于同一个随机技能或纪念品",
+        "ru": "Перенастраивает все усиления предмета на одну случайную способность или сувенир с сохранением редкости",
+        "es": "Transforma todas las mejoras de un objeto para afectar a una habilidad o recuerdo al azar conservando su rareza"
+      },
+      "tip": {
+        "en": "Great on an item stuffed with high-rarity off-spec augments, and pairs with Ditto so every socket on that item targets the same skill/souvenir.",
+        "zh": "适合拯救插满高稀有度歪词条的装备，也可在找复印哥前把整件装备词条统一后再复制。",
+        "ru": "Отлично перековывает предмет с высокоредкими, но ненужными усилениями, и сочетается с Копиркой.",
+        "es": "Ideal para rehacer un objeto lleno de mejoras de alta rareza fuera de tu build y combinarlo con Ditto."
+      }
+    },
+    {
+      "key": "scrappy",
+      "unit_key": "npc_dota_dark_carnival_funhouse_event_npc_scrappy",
+      "offers": {
+        "en": "Extracts ALL augments from an item for free, destroying the item",
+        "zh": "免费拆出 1 件装备上的全部强化，同时摧毁该装备",
+        "ru": "Бесплатно извлекает ВСЕ усиления из предмета, уничтожая его",
+        "es": "Extrae TODAS las mejoras de un objeto gratis destruyéndolo"
+      },
+      "tip": {
+        "en": "Compare net gold before destroying: Recycleseus saves (500g × keeper augments − item resale value). Use him when total Extractor cost exceeds the item's resale value (e.g., cheap multi-socket items); on expensive Act I–III bridges with high resale gold and only 1–2 keeper sockets, extracting + selling nets more gold.",
+        "zh": "销毁前先算净收益：净省 =「500 金 × 保留强化数 − 装备卖店返金」。只有提取器总价高于卖店返金（例如低价多孔装）时才找破烂王；高价过渡装如果只有 1–2 颗好强化，买提取器拆完再卖店反而净赚更多。",
+        "ru": "Считай чистую выгоду: 500 золота × нужные усиления − цена продажи предмета. Отдавай Переработусу, только если стоимость извлекателей выше цены продажи (дешёвые предметы с кучей гнёзд); дорогие переходные предметы с 1–2 гнёздами выгоднее извлечь и продать.",
+        "es": "Calcula el oro neto: 500 de oro × mejoras útiles − valor de reventa del objeto. Úsalo solo si el coste de Extractores supera la reventa (objetos baratos con muchos huecos); en puentes caros con solo 1–2 mejoras útiles, extraer y vender rinde más oro."
+      }
+    },
+    {
+      "key": "ditto",
+      "unit_key": "npc_dota_dark_carnival_funhouse_event_npc_ditto",
+      "offers": {
+        "en": "Duplicates one random augment on an item for free (saves 3,125g vs Augment Duplicator)",
+        "zh": "免费随机复制 1 件装备上的 1 颗强化（省下 3,125 金复制器费用）",
+        "ru": "Бесплатно дублирует одно случайное усиление на предмете (экономит 3 125 золота)",
+        "es": "Duplica gratis una mejora aleatoria de un objeto (ahorra 3.125 de oro)"
+      },
+      "tip": {
+        "en": "To remove randomness, give Ditto an item holding ONLY your best Legendary/Ancient augment (or unify slots first via Smitty).",
+        "zh": "消除随机性的技巧：给复印哥一件「只镶着最极品传说/远古强化」的装备，或先用老铁把词条统一。",
+        "ru": "Чтобы убрать рандом, отдай Копирке предмет только с одним лучшим легендарным/древним усилением (или сначала выровняй через Ковщика).",
+        "es": "Para quitar el azar, dale un objeto que solo tenga tu mejor mejora Legendaria/Ancestral (o unifícalo antes con Smitty)."
+      }
+    },
+    {
+      "key": "doozy",
+      "unit_key": "npc_dota_dark_carnival_funhouse_event_npc_doozy",
+      "offers": {
+        "en": "Offers Extra Item Charge (+1 charge) or Augment Amplification",
+        "zh": "提供「装备额外充能（+1 次充能）」或「强化增幅」",
+        "ru": "Предлагает «Дополнительный заряд предмета» (+1 заряд) или «Усиление улучшений»",
+        "es": "Ofrece «Carga extra de objeto» (+1 carga) o «Potencia de mejoras»"
+      },
+      "tip": {
+        "en": "Extra Item Charge (+1 charge) on BKB/Satanic/Force Staff is huge for Encore survival; Augment Amplification shines on a stacked permanent DPS anchor.",
+        "zh": "「额外充能（+1 次）」给 BKB/撒旦/推推极大拉高安可容错；「强化增幅」适合插满极品词条的输出锚点。",
+        "ru": "+1 заряд на BKB/Satanic/Force Staff резко повышает выживаемость на «На бис»; Усиление улучшений раскрывается на забитом ДПС-предмете.",
+        "es": "+1 carga en BKB/Satanic/Force Staff brilla en Bis; Potencia de mejoras destaca en tu ancla permanente de daño."
+      }
+    }
+  ],
+  "anti_synergies": [
+    {
+      "key": "gorgon_nothl_fatal",
+      "severity": "fatal",
+      "souvenirs": ["gorgons_gem", "berserkers_blood"],
+      "npc_key": null,
+      "stage": null,
+      "title": {
+        "en": "FATAL TRAP: Gorgon's Gem + Nothl Spear",
+        "zh": "致命负协同：蛇发女妖宝石 + 虚无之矛",
+        "ru": "ФАТАЛЬНАЯ ЛОВУШКА: Gorgon's Gem + Nothl Spear",
+        "es": "TRAMPA LETAL: Gema de la Gorgona + Lanza de Nothl"
+      },
+      "reason": {
+        "en": "Gorgon's Gem converts 100% of base Strength into Intelligence and makes Mana your all-damage barrier, while Nothl Spear removes all Mana and makes abilities cost 1.5x HP. Combining both leaves you with 0 Mana, 0 barrier, and minimal base Strength HP.",
+        "zh": "蛇发女妖宝石把 100% 基础力量转成智力并用魔法充当全伤害护盾，而虚无之矛直接清空所有魔法并让技能消耗 1.5 倍生命。同时拿等于 0 蓝、0 护盾且极低血量，瞬间暴毙！",
+        "ru": "Gorgon's Gem обращает 100% базовой силы в интеллект и делает ману барьером, а Nothl Spear полностью лишает маны и переводит скиллы на расход 1.5x HP. Вместе: 0 маны, 0 барьера и минимальное здоровье.",
+        "es": "Gema de la Gorgona convierte el 100 % de tu Fuerza base en Inteligencia y vuelve el maná tu barrera, pero Lanza de Nothl elimina todo el maná y hace que los hechizos cuesten 1.5x vida: 0 maná, 0 barrera y vida mínima."
+      },
+      "remedy": {
+        "en": "Never pick both. If accidentally holding both, immediately trade one away at Crumpy.",
+        "zh": "绝对不要同时选！若不小心拿到，遇到炸毛怪立刻用「置换纪念品」换掉其中一件。",
+        "ru": "Никогда не бери оба. Если уже взял оба — срочно обменяй один у Помятыша.",
+        "es": "Nunca tomes ambos. Si ya los tienes, intercambia uno de inmediato con Crumpy."
+      }
+    },
+    {
+      "key": "gorgon_phoenix_severe",
+      "severity": "severe",
+      "souvenirs": ["gorgons_gem", "supernova"],
+      "npc_key": null,
+      "stage": null,
+      "title": {
+        "en": "Anti-Synergy: Gorgon's Gem + Phoenix Ash",
+        "zh": "数值冲突：蛇发女妖宝石 + 凤凰余烬",
+        "ru": "Анти-синергия: Gorgon's Gem + Phoenix Ash",
+        "es": "Antisinergia: Gema de la Gorgona + Ceniza de Fénix"
+      },
+      "reason": {
+        "en": "Phoenix Ash's burning sun deals 40 + 100% of your Strength as magical DPS, but Gorgon's Gem converts 100% of your base Strength into Intelligence — gutting the sun's Strength scaling (though the 10-pip revive still works).",
+        "zh": "凤凰余烬的恒星每秒造成 40 + 100% 力量伤害，而蛇发女妖宝石把 100% 基础力量转成了智力，导致变蛋烧灼伤害大幅缩水（复活本身仍触发）。",
+        "ru": "Солнце Phoenix Ash наносит 40 + 100% от силы в секунду, но Gorgon's Gem обращает 100% базовой силы в интеллект, сильно ослабляя урон солнца (возрождение сохраняется).",
+        "es": "El sol de Ceniza de Fénix quema por 40 + 100 % de tu Fuerza, pero Gema de la Gorgona convierte el 100 % de la Fuerza base en Inteligencia, recortando el daño del sol."
+      },
+      "remedy": {
+        "en": "Only take Phoenix Ash with Gorgon's Gem if you specifically want the once-per-stage 10-pip revive, not its burn DPS.",
+        "zh": "带蛇发女妖宝石时不要指望凤凰余烬打伤害，仅在纯缺每关 1 次复活容错时才考虑。",
+        "ru": "Бери Phoenix Ash с Gorgon's Gem только ради разового возрождения за зал, а не ради урона.",
+        "es": "Solo combínalos si buscas el renacimiento de 10 golpes por sala, no el daño por quemadura."
+      }
+    },
+    {
+      "key": "gorgon_hexed_bargain",
+      "severity": "caution",
+      "souvenirs": ["gorgons_gem"],
+      "npc_key": "life_broker",
+      "stage": null,
+      "title": {
+        "en": "Trap: Gorgon's Gem + Asmodeal's Hexed Bargain",
+        "zh": "避坑：蛇发女妖宝石 + 阿斯摩蒂尔诅咒交易",
+        "ru": "Ловушка: Gorgon's Gem + Проклятая сделка Асмоделя",
+        "es": "Trampa: Gema de la Gorgona + Pacto maldito de Asmodeal"
+      },
+      "reason": {
+        "en": "Hexed Bargain trades 1 max life for -10% Shop Cost and -15% Max Mana. With Gorgon's Gem, Mana IS your effective health barrier, so -15% Max Mana directly cuts 15% of your shield pool.",
+        "zh": "诅咒交易附带 -15% 最大魔法；对蛇发女妖宝石英雄来说魔法就是全伤护盾，等于直接砍掉 15% 护盾血池并再少 1 条命。",
+        "ru": "Проклятая сделка даёт -15% макс. маны; с Gorgon's Gem мана — это твой барьер, то есть ты напрямую теряешь 15% щита и 1 жизнь.",
+        "es": "El Pacto maldito impone -15 % de maná máx.; con Gema de la Gorgona eso recorta directamente un 15 % de tu barrera además de costar 1 vida."
+      },
+      "remedy": {
+        "en": "Decline Hexed Bargain when running Gorgon's Gem.",
+        "zh": "走蛇发女妖宝石路线时跳过诅咒交易。",
+        "ru": "Отказывайся от Проклятой сделки при игре через Gorgon's Gem.",
+        "es": "Rechaza el Pacto maldito cuando juegues con Gema de la Gorgona."
+      }
+    },
+    {
+      "key": "nothl_fragile_egg",
+      "severity": "severe",
+      "souvenirs": ["berserkers_blood"],
+      "npc_key": "egg_keeper",
+      "stage": null,
+      "title": {
+        "en": "Risk: Nothl Spear + Eggmund's Fragile Egg",
+        "zh": "高危冲突：虚无之矛 + 蛋叔易碎蛋",
+        "ru": "Риск: Nothl Spear + Хрупкое яйцо Яйкина",
+        "es": "Riesgo: Lanza de Nothl + Huevo frágil de Eggmund"
+      },
+      "reason": {
+        "en": "Nothl Spear makes abilities cost 1.5x HP and relies on 4%-Strength regen to stay healthy, while Fragile Egg cuts all healing received by 25%, occupies an active slot, and breaks on death.",
+        "zh": "虚无之矛放技能消耗 1.5 倍生命且靠力量回血续航，而易碎蛋直接降低 25% 受到的治疗、占 1 个主动装备格且死亡即碎。",
+        "ru": "Nothl Spear тратит 1.5x HP на способности и держится на регене от силы, а Хрупкое яйцо режет получаемое лечение на 25%, занимает слот и бьётся при смерти.",
+        "es": "Lanza de Nothl gasta 1.5x vida en habilidades y depende de la regeneración, mientras el Huevo frágil reduce un 25 % la curación recibida y se rompe al morir."
+      },
+      "remedy": {
+        "en": "Let a safer teammate carry Fragile Egg, or decline it in solo runs with Nothl Spear.",
+        "zh": "让没有自我扣血机制的队友带蛋，单排虚无之矛直接婉拒。",
+        "ru": "Отдай яйцо более надёжному союзнику или откажись от него в соло-забеге с Nothl Spear.",
+        "es": "Deja que otro compañero lleve el Huevo frágil o recházalo si juegas con Lanza de Nothl."
+      }
+    },
+    {
+      "key": "gatling_encore_movement",
+      "severity": "caution",
+      "souvenirs": ["gatling_core"],
+      "npc_key": null,
+      "stage": "encore",
+      "title": {
+        "en": "Encore Caveat: Gatling Core loses all stacks on move",
+        "zh": "安可注意：加特林核心一移动就清空层数",
+        "ru": "Нюанс «На бис»: Gatling Core теряет все стаки при движении",
+        "es": "Aviso en Bis: Núcleo Multicañón pierde acumulaciones al moverse"
+      },
+      "reason": {
+        "en": "Gatling Core grants +20 attack speed per attack (up to 10 stacks), but moving immediately clears every stack. Cogliacci Encore forces continuous movement for the spotlight and wheels.",
+        "zh": "加特林核心每次攻击叠 20 攻速（最高 10 层），但只要移动就立刻清空全部层数；木偶王安可需要频繁追灯与躲滚轮。",
+        "ru": "Gatling Core даёт +20 скорости атаки за удар (до 10 стаков), но любое движение сбрасывает их; на «На бис» приходится постоянно бегать за светом и от колёс.",
+        "es": "Núcleo Multicañón da +20 de velocidad por ataque (hasta 10), pero moverte borra todas las acumulaciones; en Bis debes moverte por el foco y las ruedas."
+      },
+      "remedy": {
+        "en": "Use BKB / safe spotlight windows to turret-fire, or pair with scaling crit/stats that don't drop when kiting.",
+        "zh": "在安可中把 BKB 或安全光照窗口留作站桩爆发期，并靠常规攻速/暴击大件保证走 A 下限。",
+        "ru": "Используй окна BKB и безопасного света для стрельбы с места и дополняй сборку стабильным уроном на кайт.",
+        "es": "Usa ventanas de BKB y foco seguro para disparar quieto y acompáñalo de objetos estables al kitear."
+      }
+    }
+  ]
+}

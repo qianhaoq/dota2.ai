@@ -1,0 +1,148 @@
+# Once a day, moves the Midway (PVE) data to the game files as they are upstream
+# and opens (or updates) one pull request with what changed. Valve changed the
+# event's numbers three days in a row, and a page whose pin waits for a person
+# shows last week's game (#772).
+#
+# scripts/midway-update.mjs does the work and says what it did: values that only
+# changed in size are regenerated, relabelled and renumbered; what needs words
+# (a reworded tooltip, an augment whose values were restructured) is shipped as
+# unknown — English text, no rank numbers — and listed. When a generator's own
+# check stops (a boss or room value a diagram quotes), nothing is changed and
+# the reason goes to the drift issue (midway-drift.yml keeps that one).
+#
+# Secrets:
+# - PIPELINE_TOKEN (the owner's fine-grained PAT, see data-refresh.yml): a pull
+#   request opened with GITHUB_TOKEN starts no checks, so it could never merge.
+#   Without it the run still updates and reports in its summary, and opens nothing.
+#
+# The pull request is the usual way in: CI, Codex review and the merge gate.
+# When the tests fail here it is opened as a draft with no-auto-merge.
+#
+# Logic and tests: scripts/midway-update.mjs, src/utils/midwayUpdate.test.ts.
+
+name: Midway Update
+
+on:
+  schedule:
+    # Ten minutes after midway-drift.yml: its issue exists by the time this run may have to write to it.
+    - cron: '40 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: midway-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      BRANCH: chore/pve-data
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.PIPELINE_TOKEN || github.token }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+
+      - name: Move the data to upstream
+        id: move
+        env:
+          # GitHub's API for the game files: the run's own token lifts the anonymous limit.
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          node scripts/midway-update.mjs --report "$RUNNER_TEMP/report.json" > "$RUNNER_TEMP/body.md"
+          code=$?
+          set -e
+          cat "$RUNNER_TEMP/body.md" >> "$GITHUB_STEP_SUMMARY"
+          # 0: current or moved. 2: a generator's check stopped it, nothing changed. Anything else is a failure of the run.
+          if [ "$code" != "0" ] && [ "$code" != "2" ]; then exit "$code"; fi
+          echo "stopped=$([ "$code" = "2" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          if [ -n "$(git status --porcelain)" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; else echo "changed=false" >> "$GITHUB_OUTPUT"; fi
+          echo "to=$(node -e 'console.log((JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).to ?? "").slice(0, 8))' "$RUNNER_TEMP/report.json")" >> "$GITHUB_OUTPUT"
+          echo "needs=$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).needs?.length ?? 0)' "$RUNNER_TEMP/report.json")" >> "$GITHUB_OUTPUT"
+
+      - name: Say where it stopped, on the drift issue
+        if: steps.move.outputs.stopped == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TO: ${{ steps.move.outputs.to }}
+        run: |
+          issue=$(gh issue list --state open --search 'in:title "PVE：游戏数据的固定版本落后上游（自动检查）"' --json number,body --jq '[.[] | select(.body | contains("<!-- midway-drift -->"))] | sort_by(.number) | .[0].number // empty')
+          if [ -z "$issue" ]; then echo "No drift issue is open yet: the reason is in this run's summary."; exit 0; fi
+          marker="<!-- midway-update:stopped:$TO -->"
+          if gh issue view "$issue" --json comments --jq '.comments[].body' | grep -qF "$marker"; then echo "Already said for $TO."; exit 0; fi
+          { echo "$marker"; cat "$RUNNER_TEMP/body.md"; } > "$RUNNER_TEMP/comment.md"
+          gh issue comment "$issue" --body-file "$RUNNER_TEMP/comment.md"
+
+      - name: Typecheck, build and test
+        id: gate
+        if: steps.move.outputs.changed == 'true'
+        continue-on-error: true
+        run: npx tsc --noEmit && node --check server.js && npm run build && npm test
+
+      - name: Open or update the pull request
+        id: pr
+        if: steps.move.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.PIPELINE_TOKEN }}
+          TESTS: ${{ steps.gate.outcome == 'success' && 'ok' || 'failed' }}
+          TO: ${{ steps.move.outputs.to }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::No PIPELINE_TOKEN secret: the update is in this run's summary, and no pull request was opened (one opened with GITHUB_TOKEN would start no checks)."
+            exit 0
+          fi
+          if [ "$TESTS" != "ok" ]; then printf '\n> 这次在工作流里跑测试没有通过，所以是草稿：看这次运行的日志。\n' >> "$RUNNER_TEMP/body.md"; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "$BRANCH"
+          git add -A
+          title="chore(pve): 专区数据跟到游戏文件 $TO（自动更新）"
+          git commit -q -m "$title"
+          # The same files as the branch already holds: nothing to push, and no reason to start the checks again.
+          if git fetch -q origin "$BRANCH" 2>/dev/null && [ "$(git rev-parse 'HEAD^{tree}')" = "$(git rev-parse 'FETCH_HEAD^{tree}')" ]; then
+            echo "The branch already holds this update."
+          else
+            git push -q --force origin "$BRANCH"
+          fi
+          pr=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
+          if [ -n "$pr" ]; then
+            gh pr edit "$pr" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr create --base main --head "$BRANCH" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+            pr=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
+          fi
+          if [ "$TESTS" != "ok" ]; then
+            gh pr edit "$pr" --add-label no-auto-merge
+            gh pr ready "$pr" --undo || true
+          else
+            gh pr ready "$pr" || true
+            gh pr edit "$pr" --remove-label no-auto-merge || true
+          fi
+          echo "number=$pr" >> "$GITHUB_OUTPUT"
+
+      - name: Keep what a person has to read as an issue
+        if: steps.move.outputs.changed == 'true' && steps.move.outputs.needs != '0' && steps.pr.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TO: ${{ steps.move.outputs.to }}
+          PR: ${{ steps.pr.outputs.number }}
+        run: |
+          title="PVE：自动更新后要人读的几项（$TO）"
+          if [ -n "$(gh issue list --state all --search "in:title \"$title\"" --json number --jq '.[0].number // empty')" ]; then echo "Already filed for $TO."; exit 0; fi
+          node scripts/midway-update.mjs --needs "$RUNNER_TEMP/report.json" "$PR" > "$RUNNER_TEMP/needs.md"
+          gh issue create --title "$title" --body-file "$RUNNER_TEMP/needs.md"
+
+      - name: Nothing to do
+        if: steps.move.outputs.changed != 'true' && steps.move.outputs.stopped != 'true'
+        run: |
+          echo "The pin is current: no pull request."

@@ -66,13 +66,39 @@ function makeScriptedCtx(turns) {
 }
 
 describe('Midway panel', () => {
-  it('uses the host model for event questions and four-player reviews and emits only verified frames', async () => {
+  it('uses the host model with tool-calling streaming for event questions and four-player reviews and emits only verified frames', async () => {
     const home = makeHome();
-    const advice = 'Follow the light with short clicks into its front half. Step across a hook inside the circle. Wait for the hook to pass, even if the arena has lit up.';
-    const ctx = makeScriptedCtx(['sniper_boss', 'score', 'forged'].map(ref => [
-      { type: 'tool-call-delta', index: 0, id: ref, name: 'submit_midway_plan', argumentsDelta: JSON.stringify({ actions: ['focus_regroup'], refs: [ref] }) },
-      { type: 'finish', reason: { kind: 'stop' } },
-    ]));
+    const askReply = 'Start with Training Scope and keep moving in short bursts around the spotlight.';
+    const reviewReply = 'You reached level 27 in this run; stay inside the spotlight and dodge each hook before committing Take Aim.';
+    const ctx = makeScriptedCtx([
+      // Turn 1 (ask): call pve_hero_guide, then stream verified coaching prose.
+      [
+        { type: 'tool-call-delta', index: 0, id: 't1', name: 'pve_hero_guide', argumentsDelta: JSON.stringify({ hero: 'sniper' }) },
+        { type: 'finish', reason: { kind: 'stop' } },
+      ],
+      [
+        { type: 'text-delta', text: askReply },
+        { type: 'finish', reason: { kind: 'stop' } },
+      ],
+      // Turn 2 (review with match): call pve_run_inspection, then stream verified review prose.
+      [
+        { type: 'tool-call-delta', index: 0, id: 't2', name: 'pve_run_inspection', argumentsDelta: JSON.stringify({}) },
+        { type: 'finish', reason: { kind: 'stop' } },
+      ],
+      [
+        { type: 'text-delta', text: reviewReply },
+        { type: 'finish', reason: { kind: 'stop' } },
+      ],
+      // Turn 3 (review without calling pve_run_inspection — fails closed after 1 repair attempt).
+      [
+        { type: 'text-delta', text: 'Stay inside the light.' },
+        { type: 'finish', reason: { kind: 'stop' } },
+      ],
+      [
+        { type: 'text-delta', text: 'Still without inspecting the run.' },
+        { type: 'finish', reason: { kind: 'stop' } },
+      ],
+    ]);
     const id = '9139904700';
     const match = {
       match_id: Number(id), lobby_type: 12, game_mode: 19, start_time: 1797148796,
@@ -93,13 +119,69 @@ describe('Midway panel', () => {
       const run = await (await apiFetch('/api/pve/matches/' + id)).json();
       expect(run.players).toHaveLength(4);
       expect(JSON.stringify(run)).not.toContain('PRIVATE');
-      expect(await ask({ mode: 'ask' })).toEqual([
-        { evidence: [expect.objectContaining({ kind: 'guide' })] }, { text: advice }, { done: true },
-      ]);
-      expect(await ask({ mode: 'review', run: { id } })).toEqual([
-        { evidence: [expect.objectContaining({ kind: 'match', detail: 'Level 27' })] }, { text: advice }, { done: true },
-      ]);
-      expect(await ask({ mode: 'review', run: { stage: 'encore' } })).toEqual([{ error: 'unsupported_answer' }, { done: true }]);
+      const askFrames = await ask({ mode: 'ask' });
+      expect(askFrames).toContainEqual({ step: { tool: 'pve_hero_guide', args: { hero: 'sniper' }, about: 'Sniper' } });
+      expect(askFrames).toContainEqual({ delta: askReply });
+      expect(askFrames).toContainEqual({ evidence: expect.arrayContaining([expect.objectContaining({ kind: 'guide' })]) });
+      expect(askFrames.at(-1)).toEqual({ done: true });
+
+      const reviewFrames = await ask({ mode: 'review', run: { id } });
+      expect(reviewFrames).toContainEqual({ step: { tool: 'pve_run_inspection', args: {} } });
+      expect(reviewFrames).toContainEqual({ delta: reviewReply });
+      expect(reviewFrames).toContainEqual({ evidence: expect.arrayContaining([expect.objectContaining({ kind: 'match', detail: 'Level 27' })]) });
+      expect(reviewFrames.at(-1)).toEqual({ done: true });
+
+      const ungrounded = await ask({ mode: 'review', run: { stage: 'encore' } });
+      expect(ungrounded.some(f => f.error === 'unsupported_answer')).toBe(true);
+      expect(ungrounded.at(-1)).toEqual({ done: true });
+    } finally {
+      service.shutdown();
+    }
+  });
+
+  it('streams and locally caches Agent-Core N5 hero guides via GET/POST /api/pve/guide', async () => {
+    const home = makeHome();
+    const guideBody = [
+      '## Core Gameplan & Opening Souvenirs\n- Start with Side Gunner on Sniper.',
+      '## Endgame Build & Per-Item Socket / Augment Plan\n- Socket Item stats into Daedalus (3 sockets) and Augment amplification into Hydra\'s Breath (5 sockets).',
+      '## Early Buys, Skill Order & Core Augments\n- Max Shrapnel first.',
+      '## Strange Exchange & Cogliacci Finale / Encore Plan\n- Keep Blink ready for Spotlight.',
+    ].join('\n\n');
+    const ctx = makeScriptedCtx([
+      [
+        { type: 'tool-call-delta', index: 0, id: 'g1', name: 'pve_hero_guide', argumentsDelta: JSON.stringify({ hero: 'sniper' }) },
+        { type: 'finish', reason: { kind: 'stop' } },
+      ],
+      [
+        { type: 'text-delta', text: guideBody },
+        { type: 'finish', reason: { kind: 'stop' } },
+      ],
+    ]);
+    const service = createDshService({
+      ctx, env: { DSH_HOME: home, MIDWAY_LIVE_DISABLED: '1' }, config: { telemetry: false },
+      fetchImpl: async () => new Response('{}', { status: 404 }),
+    });
+    const apiFetch = createDshApiFetch(makeRemote(service));
+    try {
+      expect(await (await apiFetch('/api/pve/guide/sniper?lang=en')).json()).toEqual({ status: 'miss' });
+      const first = await readSseFrames(await apiFetch('/api/pve/guide', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ hero: 'sniper', lang: 'en' }),
+      }));
+      expect(first).toContainEqual({ step: { tool: 'pve_hero_guide', args: { hero: 'sniper' }, about: 'Sniper' } });
+      expect(first).toContainEqual({ delta: guideBody });
+      expect(first.at(-1)).toEqual({ done: true });
+
+      // Subsequent GET and POST hit local cache without consuming any scripted LLM turn
+      const peek = await (await apiFetch('/api/pve/guide/sniper?lang=en')).json();
+      expect(peek.status).toBe('hit');
+      expect(peek.guide.text).toBe(guideBody);
+      const second = await readSseFrames(await apiFetch('/api/pve/guide', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ hero: 'sniper', lang: 'en' }),
+      }));
+      expect(second.some(f => f.cached === true && f.text === guideBody)).toBe(true);
+      expect(second.at(-1)).toEqual({ done: true });
     } finally {
       service.shutdown();
     }

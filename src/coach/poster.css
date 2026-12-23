@@ -299,7 +299,8 @@
   margin-top: 18px;
 }
 .hp-midway + .hp-first { padding-top: 18px; }
-.hp-midway:not(:has(+ .hp-first)) { margin-bottom: 16px; }
+.hp-midway:has(+ .hp-midway-codex) { margin-bottom: 0; border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; }
+.hp-midway:not(:has(+ .hp-first)):not(:has(+ .hp-midway-codex)) { margin-bottom: 16px; }
 .hp-midway:hover, .hp-midway:focus-visible { border-color: #77cebf; }
 .hp-midway > div { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; }
 .hp-midway img {
@@ -332,9 +333,75 @@
 }
 .hp-midway-go span:last-child { font-size: 21px; }
 .hp-midway:hover .hp-midway-go { background: #acf6e2; }
+.hp-midway-codex {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 18px;
+  margin-top: 6px;
+  padding: 10px clamp(14px, 2.6vw, 26px);
+  border: 1px solid #2b5059;
+  border-radius: 8px 8px var(--r-card) var(--r-card);
+  background: linear-gradient(95deg, #0b1b24 0%, #102630 100%);
+  color: #e6f3f4;
+}
+.hp-midway-codex + .hp-first { padding-top: 18px; }
+.hp-midway-codex:not(:has(+ .hp-first)) { margin-bottom: 16px; }
+.hp-midway-codex-copy {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+.hp-midway-codex-badge {
+  padding: 2px 7px;
+  border: 1px solid #ffd18759;
+  border-radius: 999px;
+  background: #2b2416;
+  color: #ffd791;
+  font: 700 12px/16px var(--mono);
+  letter-spacing: .03em;
+  white-space: nowrap;
+}
+.hp-midway-codex-copy strong {
+  color: #fff6e1;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.hp-midway-codex-desc {
+  color: #c2dadf;
+}
+.hp-midway-codex-cta {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 13px;
+  border: 1px solid #49878c;
+  border-radius: 8px;
+  background: #14333d;
+  color: #9bf2de;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+.hp-midway-codex-cta:hover,
+.hp-midway-codex-cta:focus-visible {
+  border-color: #8ae8d2;
+  background: #1c4450;
+  color: #d7fff4;
+}
 @media (max-width: 740px) {
   .hp-midway { gap: 8px; padding: 13px; margin-top: 12px; }
-  .hp-midway + .hp-first { padding-top: 14px; }
+  .hp-midway + .hp-first, .hp-midway-codex + .hp-first { padding-top: 14px; }
+  .hp-midway-codex { flex-direction: column; align-items: flex-start; padding: 11px 13px; gap: 9px; }
+  .hp-midway-codex-copy { font-size: 13px; line-height: 20px; }
+  .hp-midway-codex-copy strong { white-space: normal; }
   .hp-midway > div { gap: 7px 9px; }
   .hp-midway strong { font-size: 17px; line-height: 24px; }
   .hp-midway-rank { font-size: 12px; padding: 3px 5px; }

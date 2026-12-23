@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createOpenDotaClient as create, endpointOf, redact, retryAfterMs, withKey } from '../../lib/upstream/opendota.js';
+import { accountOf, createOpenDotaClient as create, endpointOf, redact, retryAfterMs, withKey } from '../../lib/upstream/opendota.js';
 
 // Fakes stand in for fetch/Response; the JSDoc types expect the real ones.
 const createOpenDotaClient = (o: any): any => create(o);
@@ -19,6 +19,11 @@ describe('opendota client helpers', () => {
     expect(endpointOf(`${BASE}/matches/9091400302`)).toBe('/matches/:id');
     expect(endpointOf(`${BASE}/players/123/recentMatches?x=1`)).toBe('/players/:id/recentMatches');
     expect(redact(`${BASE}/explorer?sql=1&api_key=secret`)).toBe(`${BASE}/explorer`);
+    // A player's account id is not in a log line either; a match id stays (it names no person).
+    expect(redact(`${BASE}/players/123456789/matches?significant=0&game_mode=19`)).toBe(`${BASE}/players/:account/matches`);
+    expect(redact(`${BASE}/players/123456789`)).toBe(`${BASE}/players/:account`);
+    expect(redact('/api/players/123456789/recentMatches?x=1')).toBe('/api/players/:account/recentMatches');
+    expect(redact(`${BASE}/matches/9091400302`)).toBe(`${BASE}/matches/9091400302`);
     expect(retryAfterMs('7')).toBe(7000);
     expect(retryAfterMs(new Date(Date.now() + 5000).toUTCString(), Date.now())).toBeGreaterThan(3000);
     expect(retryAfterMs('soon')).toBeNull();
@@ -279,6 +284,104 @@ describe('opendota outage breaker (PR-A)', () => {
     await expect(get(h.c)).rejects.toMatchObject({ status: 522 }); // closed: needs 3 again
     await expect(get(h.c)).rejects.toMatchObject({ status: 522 });
     expect(h.c.snapshot().outageTrips).toBe(2);
+  });
+
+  describe('one account the upstream cannot serve is not an outage (#813)', () => {
+    const player = (c: any, id: number, path = '/matches?significant=0', retries = 0) => c.getJson(`${BASE}/players/${id}${path}`, { retries });
+    /** Fails every request about account 111; anything else gets `status`. */
+    const badAccount = (status = () => 200, o: any = {}) => {
+      const urls: string[] = [];
+      let t = 1_000_000;
+      const c = createOpenDotaClient({
+        rpm: 6000, now: () => t, sleep: async () => {},
+        fetchImpl: async (url: any) => { urls.push(String(url)); return json({ ok: 1 }, String(url).includes('/players/111') ? 500 : status()); },
+        ...o,
+      });
+      return { c, urls, advance: (ms: number) => { t += ms; } };
+    };
+
+    it('however often one account fails, every other request still goes out', async () => {
+      const h = badAccount();
+      // The list twice, each with its retry, then the profile and the recent matches of the same account.
+      for (let i = 0; i < 2; i++) await expect(player(h.c, 111, '/matches?significant=0&game_mode=19', 1)).rejects.toMatchObject({ status: 500 });
+      await expect(player(h.c, 111, '')).rejects.toMatchObject({ status: 500 });
+      await expect(player(h.c, 111, '/recentMatches')).rejects.toMatchObject({ status: 500 });
+      expect(h.urls).toHaveLength(6); // none was refused by the breaker
+      const snap = h.c.snapshot();
+      expect(snap).toMatchObject({ outageTrips: 0, outageRejects: 0, consecutiveOutages: 1, outageSameAccount: 5 });
+      expect(h.c.outageOpen()).toBe(false);
+      await expect(h.c.getJson(`${BASE}/matches/1`, { retries: 0 })).resolves.toEqual({ ok: 1 });
+      await expect(player(h.c, 222)).resolves.toEqual({ ok: 1 });
+    });
+
+    it('counts once in a streak: with two other failures it still opens', async () => {
+      let status = 502;
+      const h = badAccount(() => status);
+      await expect(player(h.c, 111)).rejects.toMatchObject({ status: 500 });
+      await expect(player(h.c, 111)).rejects.toMatchObject({ status: 500 });
+      await expect(h.c.getJson(`${BASE}/matches/1`, { retries: 0 })).rejects.toMatchObject({ status: 502 });
+      expect(h.c.outageOpen()).toBe(false);
+      await expect(h.c.getJson(`${BASE}/matches/1`, { retries: 0 })).rejects.toMatchObject({ status: 502 });
+      expect(h.c.outageOpen()).toBe(true);
+      // Open: the account's own lookups fail fast like everything else.
+      const before = h.urls.length;
+      await expect(player(h.c, 111)).rejects.toMatchObject({ status: 503 });
+      expect(h.urls.length).toBe(before);
+    });
+
+    it('three accounts failing in a row are an outage', async () => {
+      const h = setup(() => json({}, 521));
+      for (const id of [111, 222]) await expect(player(h.c, id)).rejects.toMatchObject({ status: 521 });
+      expect(h.c.outageOpen()).toBe(false);
+      await expect(player(h.c, 333)).rejects.toMatchObject({ status: 521 });
+      expect(h.c.outageOpen()).toBe(true);
+      expect(h.c.snapshot().outageTrips).toBe(1);
+    });
+
+    it('timeouts of one account do not open it either, and an answer starts the count anew', async () => {
+      let mode: 'timeout' | 'ok' | 'down' = 'timeout';
+      const h = setup(() => (mode === 'timeout' ? Object.assign(new Error('t'), { name: 'TimeoutError' }) : json({ ok: 1 }, mode === 'ok' ? 200 : 500)));
+      await expect(player(h.c, 111, '/matches', 3)).rejects.toThrow('OpenDota timeout');
+      expect(h.calls()).toBe(4); // every retry was made: the breaker did not cut them short
+      expect(h.c.outageOpen()).toBe(false);
+      mode = 'ok';
+      await expect(player(h.c, 222)).resolves.toEqual({ ok: 1 });
+      expect(h.c.snapshot().consecutiveOutages).toBe(0);
+      // After an answer the same account counts again, once.
+      mode = 'down';
+      await expect(player(h.c, 111)).rejects.toMatchObject({ status: 500 });
+      await expect(player(h.c, 111)).rejects.toMatchObject({ status: 500 });
+      expect(h.c.snapshot().consecutiveOutages).toBe(1);
+    });
+
+    it('after a real outage, the same account alone does not open it again', async () => {
+      let status = 521;
+      const h = badAccount(() => status, { outageCooldownMs: 60_000 });
+      await expect(player(h.c, 111)).rejects.toMatchObject({ status: 500 });
+      for (let i = 0; i < 2; i++) await expect(h.c.getJson(`${BASE}/matches/1`, { retries: 0 })).rejects.toMatchObject({ status: 521 });
+      expect(h.c.snapshot().outageTrips).toBe(1);
+      h.advance(60_001);
+      status = 200; // the upstream is back, except for that account
+      await expect(player(h.c, 111)).rejects.toMatchObject({ status: 500 });
+      await expect(player(h.c, 111)).rejects.toMatchObject({ status: 500 });
+      expect(h.c.outageOpen()).toBe(false);
+      await expect(h.c.getJson(`${BASE}/matches/1`, { retries: 0 })).resolves.toEqual({ ok: 1 });
+      expect(h.c.snapshot().outageTrips).toBe(1);
+    });
+
+    it('reads the account from a player lookup only, and logs none', async () => {
+      expect(accountOf(`${BASE}/players/123456789/matches?limit=1`)).toBe('123456789');
+      expect(accountOf(`${BASE}/players/123456789`)).toBe('123456789');
+      expect(accountOf(`${BASE}/matches/9139904700`)).toBeNull();
+      expect(accountOf(`${BASE}/explorer?sql=select%20%2Fplayers%2F5`)).toBeNull();
+      expect(accountOf('not a url')).toBeNull();
+      const lines: string[] = [];
+      const h = badAccount(() => 200, { log: (m: string) => lines.push(m) });
+      for (let i = 0; i < 4; i++) await expect(player(h.c, 111)).rejects.toMatchObject({ status: 500 });
+      expect(lines.length).toBeGreaterThan(0);
+      expect(lines.join('\n')).not.toContain('111');
+      expect(JSON.stringify(h.c.snapshot())).not.toContain('111');
+    });
   });
 
   it('writes the outage to the shared cooldown so other instances back off', async () => {

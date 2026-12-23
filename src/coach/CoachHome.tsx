@@ -80,6 +80,15 @@ const UI = {
     es: 'Consulta al asesor del parche {v} sobre cambios de win rate, diffs exactos e interacciones.',
   },
   hubPatchCta: { en: 'Patch {v} Advisor →', zh: '{v} 版本顾问 →', ru: 'Советник патча {v} →', es: 'Asesor Parche {v} →' },
+  codexBadge: { en: 'Community Codex', zh: '图鉴搭档推荐', ru: 'База сообщества', es: 'Enciclopedia aliada' },
+  codexName: { en: 'Miluan Tujian (miluantujian.com)', zh: '迷乱奇境图鉴（miluantujian.com）', ru: 'Miluan Tujian (miluantujian.com)', es: 'Miluan Tujian (miluantujian.com)' },
+  codexDesc: {
+    en: 'Full hero, item, souvenir, augment & stage encyclopedia, build composer & player plaza — pair with our AI N5 Coach & .dem replay audits.',
+    zh: '全量英雄/道具/纪念品/强化/关卡数据、构筑器与玩家构筑广场；配合本站 AI 教练与 .dem 录像复盘一起冲 N5。',
+    ru: 'Полная база героев, предметов, сувениров, усилений и этапов, конструктор и площадь сборок — в паре с нашим ИИ-тренером N5 и разбором .dem.',
+    es: 'Enciclopedia de héroes, objetos, recuerdos, mejoras y salas, compositor y plaza de builds — combínala con nuestro entrenador IA N5 y auditorías .dem.',
+  },
+  codexCta: { en: 'Visit Codex ↗', zh: '前往图鉴 ↗', ru: 'Открыть базу ↗', es: 'Abrir enciclopedia ↗' },
 } satisfies Record<string, Bi>;
 
 const HOME = {
@@ -401,6 +410,21 @@ export const CoachHome: React.FC = () => {
         </div>
         <span className="hp-midway-go"><span>{L(MIDWAY.enter)}</span><span aria-hidden="true">→</span></span>
       </Link>
+      <div className="hp-midway-codex" role="region" aria-label={L(UI.codexName)}>
+        <div className="hp-midway-codex-copy">
+          <span className="hp-midway-codex-badge">{L(UI.codexBadge)}</span>
+          <strong>{L(UI.codexName)}</strong>
+          <span className="hp-midway-codex-desc">{L(UI.codexDesc)}</span>
+        </div>
+        <a
+          href={lang === 'zh' ? 'https://miluantujian.com/#home' : 'https://miluantujian.com/en/'}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="hp-midway-codex-cta"
+        >
+          {L(UI.codexCta)}
+        </a>
+      </div>
       {known ? (
         <>
           <Suspense fallback={<p className="cx-muted" role="status">{L(UI.loadingCockpit)}</p>}>

@@ -1073,13 +1073,33 @@ app.use(createPatchRouter({
   }),
   chatLog: chatLogger.record,
 }));
+const midwayGuideBlobs = (() => {
+  const name = (process.env.AGENT_BUCKET || '').trim();
+  if (name && agentBlobs) { try { return createBucketStore(createGcsBucket(name), 'midway-guides/'); } catch { return null; } }
+  return process.env.AGENT_REVIEW_DIR ? createFileStore(path.join(process.env.AGENT_REVIEW_DIR, 'midway-guides')) : null;
+})();
 app.use(createMidwayRouter({
   chat: advisorChat, resolveClientIp, guard: advisorDeps.guard, html: readBuiltIndexHtml,
+  manifestSecret: chatManifestSecret,
+  admitParse: agentRouter.admitParse,
+  admitUploadSign: agentRouter.admitUploadSign,
   service: createMidwayService({
     getMatchDetail,
     live: process.env.MIDWAY_LIVE_DISABLED !== '1',
     search: process.env.AGENT_WEB_SEARCH !== '0' && process.env.DEEPSEEK_API_KEY
       ? (args, opts) => webSearchFromEnv()(args, opts) : null,
+    guideStore: midwayGuideBlobs ? createJsonStore(midwayGuideBlobs) : null,
+    log: (msg) => console.warn(`[midway] ${msg}`),
+    readTrace: agentService.readMidwayTrace,
+    readStoredTrace: agentService.readStoredMidwayTrace,
+    traceState: agentService.midwayTraceState,
+    prepareTrace: agentService.prepareMidway,
+    createUploadUrl: agentService.createMidwayUploadUrl,
+    prepareUploaded: agentService.prepareMidwayUploaded,
+    // Every event run of a public account (mode 19, lobby 12) since the event began: one OpenDota call.
+    fetchPlayerMatches: (id, { days }) => fetchWithRetry(
+      `${OPENDOTA_API}/players/${id}/matches?significant=0&game_mode=19&lobby_type=12&date=${days}`, 1, 1000, { timeoutMs: 10000 },
+    ),
   }),
 }));
 

@@ -37,6 +37,7 @@ export interface Availability {
   match_type_subtype?: string | null;
   match_type_label?: Bi | null;
   midway_match_id?: string;
+  midway_players?: { slot: number; hero: string }[];
 }
 
 export interface RenderedSlot {
@@ -751,6 +752,8 @@ export interface ChatEvents {
   onReplace?: (text: string, unverified: { kind: string; text: string }[]) => void;
   onManifest?: (manifest: string) => void;
   onEvidence?: (rows: AdvisorEvidence[]) => void;
+  onGuideSpec?: (spec: any) => void;
+  onMeta?: (meta: { cached?: boolean; version?: number; generated_at?: string }) => void;
   onDone?: () => void;
   onError: (code: string) => void;
 }
@@ -775,6 +778,16 @@ export async function readChatStream(res: Response, ev: ChatEvents): Promise<voi
       try { msg = JSON.parse(frame.slice(6)); } catch { continue; }
       if (typeof msg.turn_manifest === 'string' && msg.turn_manifest) {
         ev.onManifest?.(msg.turn_manifest);
+      }
+      if (msg.cached === true || typeof msg.version === 'number' || typeof msg.generated_at === 'string') {
+        ev.onMeta?.({
+          ...(msg.cached === true ? { cached: true } : {}),
+          ...(typeof msg.version === 'number' ? { version: msg.version } : {}),
+          ...(typeof msg.generated_at === 'string' ? { generated_at: msg.generated_at } : {}),
+        });
+      }
+      if (msg.guide_spec && typeof msg.guide_spec === 'object') {
+        ev.onGuideSpec?.(msg.guide_spec);
       }
       if (Array.isArray(msg.evidence)) ev.onEvidence?.(msg.evidence);
       if (msg.step) ev.onStep(msg.step);

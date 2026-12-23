@@ -48,6 +48,54 @@ describe('prod-quality: what the stored reviews say about themselves (#623 0.4)'
     expect(reviewRow('9100904020.sand_king.en.p161.review.json', null)).toBeNull();
   });
 
+  it('where the wait went: each stage\'s own time, unknown for an older bundle and for a stage taken up after a restart', () => {
+    const name = '9100904020.sand_king.en.p161.review.json';
+    // An older bundle holds the whole wait only.
+    expect(reviewRow(name, bundle())).toMatchObject({ latency_ms: 140_000, first_ms: null, repair_ms: null });
+    expect(reviewRow(name, bundle({ stage_ms: { first: 95_000, repair: 35_000 } }))).toMatchObject({ first_ms: 95_000, repair_ms: 35_000 });
+    // No repair round ran: no time was spent repairing — zero, known.
+    expect(reviewRow(name, bundle({ repair_rounds: 0, stage_ms: { first: 95_000 } }))).toMatchObject({ first_ms: 95_000, repair_ms: 0 });
+    // The first draft was taken up after a restart: its time is not known, the repair round's is.
+    expect(reviewRow(name, bundle({ stage_ms: { first: null, repair: 35_000 } }))).toMatchObject({ first_ms: null, repair_ms: 35_000 });
+    expect(reviewRow(name, bundle({ stage_ms: { first: 95_000, repair: null } }))).toMatchObject({ first_ms: 95_000, repair_ms: null });
+    // The bundle says a repair round ran and holds no time for it, or does not say how many ran: unknown, not zero.
+    expect(reviewRow(name, bundle({ stage_ms: { first: 95_000 } }))).toMatchObject({ repair_ms: null });
+    expect(reviewRow(name, bundle({ repair_rounds: undefined, stage_ms: { first: 95_000 } }))).toMatchObject({ repair_ms: null });
+    // Not a record of times: nothing is read from it.
+    for (const stage_ms of [null, [95_000, 35_000], 'fast', { first: -1, repair: 'x' }]) expect(reviewRow(name, bundle({ stage_ms })), JSON.stringify(stage_ms)).toMatchObject({ first_ms: null, repair_ms: null });
+
+    // The share of the wait: only for a review written in one go. One taken up after a restart stores the wait of its
+    // last process — a 100 s first draft before the restart, then a 10 s repair round, would read as 91% repair.
+    expect(reviewRow(name, bundle({ stage_ms: { first: 95_000, repair: 35_000 } }))?.repair_share_of_wait).toBe(0.25);
+    expect(reviewRow(name, bundle({ repair_rounds: 0, stage_ms: { first: 95_000 } }))?.repair_share_of_wait).toBe(0);
+    expect(reviewRow(name, bundle({ latency_ms: 11_000, stage_ms: { first: null, repair: 10_000 } }))).toMatchObject({ repair_ms: 10_000, repair_share_of_wait: null });
+    expect(reviewRow(name, bundle({ stage_ms: { first: 95_000, repair: null } }))?.repair_share_of_wait).toBeNull();
+    // No whole wait to take a share of, or a part larger than the whole: unknown.
+    expect(reviewRow(name, bundle({ latency_ms: undefined, stage_ms: { first: 95_000, repair: 35_000 } }))?.repair_share_of_wait).toBeNull();
+    expect(reviewRow(name, bundle({ latency_ms: 0, stage_ms: { first: 0, repair: 0 } }))?.repair_share_of_wait).toBeNull();
+    expect(reviewRow(name, bundle({ latency_ms: 30_000, stage_ms: { first: 95_000, repair: 35_000 } }))?.repair_share_of_wait).toBeNull();
+    expect(reviewRow(name, bundle())?.repair_share_of_wait).toBeNull();
+
+    const report = buildProdQualityReport([
+      { file: '1.axe.zh.p161.review.json', data: bundle({ stage_ms: { first: 95_000, repair: 35_000 } }) },                        // 35 of 140 s
+      { file: '2.lina.zh.p161.review.json', data: bundle({ latency_ms: 100_000, repair_rounds: 0, stage_ms: { first: 90_000 } }) }, // none of 100 s
+      { file: '3.zuus.zh.p161.review.json', data: bundle({ latency_ms: 110_000, stage_ms: { first: null, repair: 100_000 } }) },   // taken up after a restart
+      { file: '4.lion.zh.p161.review.json', data: bundle() },                                                                      // older: says nothing
+      { file: '5.puck.zh.p161.review.json', data: bundle({ latency_ms: 150_000, stage_ms: { first: 60_000, repair: 60_000 } }) },  // 60 of 150 s
+    ]);
+    const g = report.groups[0];
+    expect(g.first_s).toEqual({ known: 3, p50: 90, p90: 95 });
+    // The restarted review's repair round still counts as a repair round's time…
+    expect(g.repair_s).toEqual({ known: 4, p50: 35, p90: 100 });
+    // …and not in the share: 0, 0.25 and 0.4 — its 100 of 110 s is not among them.
+    expect(g.repair_share_of_wait).toEqual({ known: 3, p50: 0.25, p90: 0.4 });
+    expect(formatProdQualityMarkdown(report)).toContain('- Where the wait went: first draft p50 90 s (3 reviews), repair round p50 35 s (4); the repair round is 25% of the wait at p50 (3 written in one go)');
+    // Bundles that hold no stage times: said so, not 0 s.
+    const older = buildProdQualityReport([{ file: '4.lion.zh.p161.review.json', data: bundle() }]);
+    expect(older.groups[0].repair_share_of_wait).toEqual({ known: 0, p50: null, p90: null });
+    expect(formatProdQualityMarkdown(older)).toContain('- Where the wait went: not recorded in these bundles');
+  });
+
   it('a first draft that passed has no repair stage: zero repair tokens, not unknown', () => {
     const clean = bundle({
       repair_rounds: 0,

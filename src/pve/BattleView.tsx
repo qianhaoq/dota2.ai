@@ -13,39 +13,57 @@ const C = {
   plus: words('Damage & item use', '直伤与保命装时刻', 'Урон и предметы', 'Daño y activaciones'),
 };
 
-type Slot = { id: number; rank: number; penalty?: number; value?: string; cost?: string } | null;
-type Equipment = { key: string; sockets: Slot[] | null }[];
+type Slot = { id?: number; key?: string; rank: number | null; penalty?: number; value?: string; cost?: string } | null;
+type Equipment = { key: string; label?: string | null; sockets: Slot[] | null }[];
+export type LiveBattle = {
+  boss: Battle['boss'];
+  time: number;
+  items: Equipment;
+  damage: { source: string | null; label?: string | null; amount: number }[] | null;
+  used: { time: number; item: string }[] | null;
+};
 // Published values may include amplification. For local snapshots we have
 // only IDs and ranks, so never apply the base tier as an observed amount.
 export function Inventory({ items, published = false }: { items: Equipment; published?: boolean }) {
   const { lang, L } = useLang();
   const [slot, choose] = useState(() => {
+    if (!items.length) return 0;
     const counts = items.map(row => row.sockets?.filter(Boolean).length ?? -1);
     return counts.indexOf(Math.max(...counts));
   });
   const item = items[slot];
+  if (!item) return null;
+  const itemLabel = (row: { key: string; label?: string | null }) =>
+    target('i-' + row.key, lang) || row.label || row.key.replace(/_/g, ' ');
   return <>
     <div className="mw-snapshot-items" role="group" aria-label={L(C.choose)}>
-      {items.map(({ key, sockets }, i) =>
-        <button type="button" key={i} onClick={() => choose(i)} aria-pressed={slot === i} aria-label={target('i-' + key, lang)}>
-          <GuideIcon id={'i-' + key} />
-          {published && <span className="mw-item-name">{target('i-' + key, lang)}</span>}
-          <span className="mw-sockets" aria-hidden="true">{sockets?.map((s, j) =>
-            <i key={j} data-rank={s?.rank} />) ?? '?'}</span>
+      {items.map((row, i) =>
+        <button type="button" key={i} onClick={() => choose(i)} aria-pressed={slot === i} aria-label={itemLabel(row)}>
+          <GuideIcon id={'i-' + row.key} />
+          {published && <span className="mw-item-name">{itemLabel(row)}</span>}
+          <span className="mw-sockets" aria-hidden="true">{row.sockets?.map((s, j) =>
+            <i key={j} data-rank={s?.rank ?? undefined} />) ?? '?'}</span>
         </button>)}
     </div>
     <div className="mw-socket-list" aria-live="polite">
-      <strong>{target('i-' + item.key, lang)}</strong>
+      <strong>{itemLabel(item)}</strong>
       {!item.sockets?.length && <span className="mw-note">{L(item.sockets ? C.none : combat.missed)}</span>}
       {item.sockets?.map((socket, i) => {
         if (!socket) return <div key={i} className="mw-note">{L(C.empty)}</div>;
-        const { id, rank, penalty } = socket;
-        const perk = gem(id, lang);
-        const value = published && (socket.value ?? perk.values?.[rank - 1]);
-        return <div key={i}><span data-rank={rank}>{L(combat.rarity[rank - 1])}</span>
-          <span>{published && perk.targets.length === 2 ? perk.perk : perk.label}
+        const { id, key: rawKey, rank, penalty } = socket;
+        const rawPerk = id != null ? gem(id, lang) : null;
+        const perk = rawPerk && !rawPerk.unknown ? rawPerk : null;
+        const rawPenalty = penalty != null ? gem(penalty, lang) : null;
+        const penaltyLabel = rawPenalty && !rawPenalty.unknown ? rawPenalty.perk : `${L(labels.unknown)} (#${penalty})`;
+        const value = published && perk && rank != null && (socket.value ?? perk.values?.[rank - 1]);
+        const rarity = rank != null ? combat.rarity[rank - 1] : null;
+        return <div key={i}>
+          {rank != null
+            ? <span data-rank={rank}>{rarity ? L(rarity) : `T${rank}`}</span>
+            : <span className="mw-note">{L(labels.unknown)}</span>}
+          <span>{perk ? (published && perk.targets.length === 2 ? perk.perk : perk.label) : (rawKey?.replace(/_/g, ' ') ?? (id != null ? `#${id}` : '?'))}
             {value && <b> {value}</b>}
-            {penalty && <span className="mw-penalty"> · {gem(penalty, lang).perk} {socket.cost}</span>}
+            {penalty != null && <span className="mw-penalty"> · {penaltyLabel}{socket.cost ? ` ${socket.cost}` : ''}</span>}
           </span>
         </div>;
       })}
@@ -53,7 +71,7 @@ export function Inventory({ items, published = false }: { items: Equipment; publ
   </>;
 }
 
-function Breakdown({ fight }: { fight: Battle }) {
+function Breakdown({ fight }: { fight: LiveBattle }) {
   const { lang, L } = useLang();
   const [expanded, show] = useState(false);
   const total = fight.damage?.reduce((sum, { amount }) => sum + amount, 0);
@@ -62,10 +80,12 @@ function Breakdown({ fight }: { fight: Battle }) {
       <strong>{L(fight.used ? C.plus : combat.damage)}</strong>
       <span>{total?.toLocaleString(lang) ?? L(labels.unknown)} <Icon name={expanded ? 'up' : 'down'} size={15} /></span>
     </button>
-    {!!total && fight.damage?.slice(0, expanded ? undefined : 2).map(({ source, amount: value }, i) => {
+    {!!total && fight.damage?.slice(0, expanded ? undefined : 2).map(({ source, label, amount: value }, i) => {
       const pct = value / total * 100;
+      const resolvedLabel = label
+        || (source ? (target(source, lang) || source.replace(/^[ais]-/, '').replace(/_/g, ' ')) : L(combat.other));
       return <div className="mw-dmg-line" key={i}>
-        <span>{source ? target(source, lang) : L(combat.other)}</span><span>{value.toLocaleString(lang)}</span>
+        <span>{resolvedLabel}</span><span>{value.toLocaleString(lang)}</span>
         <strong>{pct < 0.1 ? '<0.1' : +pct.toFixed(1)}%</strong>
         <i aria-hidden="true"><i style={{ width: pct + '%' }} /></i>
       </div>;
@@ -81,15 +101,16 @@ function Breakdown({ fight }: { fight: Battle }) {
   </div>;
 }
 
-function Snapshots({ list, reviewStage }: { list: Battle[]; reviewStage?: Stage | null }) {
+function Snapshots({ list, reviewStage }: { list: LiveBattle[]; reviewStage?: Stage | null }) {
   const { L } = useLang();
   // A guide opens on the final boss. A review starts compact until the
   // player picks a boss or a matching stage. Encore has no separate sample.
   const reviewing = reviewStage !== undefined;
   const [stage, select] = useState<number | null>(() => {
-    if (!reviewing || reviewStage === 'finale') return 2;
+    if (!list.length) return null;
+    if (!reviewing || reviewStage === 'finale') return Math.min(2, list.length - 1);
     if (reviewStage === 'first') return 0;
-    if (reviewStage === 'second') return 1;
+    if (reviewStage === 'second') return list.length > 1 ? 1 : 0;
     return null;
   });
   const fight = stage === null ? null : list[stage];
@@ -111,8 +132,8 @@ function Snapshots({ list, reviewStage }: { list: Battle[]; reviewStage?: Stage 
   </div>;
 }
 
-// Only the approved replay AND hero pair can open these observations.
-export function BattleView({ id, hero, reviewStage }: { id: string; hero: string; reviewStage?: Stage | null }) {
-  const rows = battlesFor(id, hero);
-  return rows && <Snapshots key={id + hero + ':' + reviewStage} list={rows} reviewStage={reviewStage} />;
+// Only the approved replay AND hero pair (or a live parsed Midway `.dem` trace) can open these observations.
+export function BattleView({ id, hero, reviewStage, liveBattles }: { id: string; hero: string; reviewStage?: Stage | null; liveBattles?: LiveBattle[] | null }) {
+  const rows = liveBattles?.length ? liveBattles : battlesFor(id, hero);
+  return rows && <Snapshots key={id + hero + ':' + reviewStage + ':' + (liveBattles?.length ?? 0)} list={rows} reviewStage={reviewStage} />;
 }

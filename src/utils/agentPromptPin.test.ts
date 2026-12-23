@@ -12,8 +12,10 @@ import { playerHistoryPromptNote } from '../../lib/agent/playerHistory.js';
 import { WEB_SEARCH_TOOL } from '../../lib/agent/webSearch.js';
 import { CHAT_PROMPT_VERSION, chatSystem } from '../../lib/agent/chat.js';
 import { ADVISOR_PROMPT_VERSION, advisorSystem } from '../../lib/patch/advisor.js';
-import { MIDWAY_ADVISOR_VERSION, MIDWAY_PLAN, MIDWAY_REPAIR, midwaySystem } from '../../lib/agent/midway/advisor.js';
-import { catalog, priorities, tactics, drills, clears, exchange, notes, augments, battles, combat, counters, defense, encounters, plans, plays, rooms, saves, tooltips } from '../../lib/agent/midway/data.js';
+import { MIDWAY_ADVISOR_VERSION, MIDWAY_TOOLS, buildMidwayRepairMessage, midwaySystem } from '../../lib/agent/midway/advisor.js';
+import { SUBMIT_PVE_GUIDE_TOOL, midwayGuideSystem } from '../../lib/agent/midway/guideAgent.js';
+import { midwayPin } from '../../scripts/midway-pin.mjs';
+import { catalog, priorities, tactics, drills, clears, exchange, rosterMeta, augments, battles, combat, counters, defense, encounters, inrunData, n5MetaData, plays, rooms, saves, tooltips, names } from '../../lib/agent/midway/data.js';
 import { PATCH_TOOLS } from '../../lib/patch/tools.js';
 import { TEAM_AUDIT_DEGRADED_TOOL_SPECS, TEAM_AUDIT_PROMPT_VERSION, TEAM_AUDIT_TOOL_SPECS, teamAuditSystem } from '../../lib/agent/teamAudit.js';
 import { PLAYER_COACH_PROMPT_VERSION, PLAYER_COACH_TOOL_SPECS, playerCoachAskSystem, playerCoachSystem } from '../../lib/agent/playerReview/index.js';
@@ -37,7 +39,7 @@ const stripTool = ({ name, description, input_schema }: { name: string; descript
  *
  * Changing any of these requires raising `DEEP_REVIEW_PROMPT_VERSION` and updating `PIN`.
  */
-const PIN = { version: 162, hash: '2a590600bcf1cf802275fb57a6d130b46a0e99a8ee855943c3a27e4e43058a88' };
+const PIN = { version: 165, hash: '3710b068b0c7437e2f87c8f93ed74974834b35399eeb86662fd82623fd2ff468' };
 
 /**
  * Layer 2 — Independent Surface Change-Detection Pins (DECOUPLED from `DEEP_REVIEW_PROMPT_VERSION`).
@@ -50,13 +52,13 @@ const SURFACE_PINS = {
   chat: '779e016921cb66b903fbeab5d9eeb8a0c1c30e44be9ab3580303e422edf7c28c',
   advisorVersion: 2,
   advisor: '8a826950a2ea80ac0ce17f567f61476bf302b3c157fb477c90c5724fca9b18ca',
-  midwayVersion: 8,
-  midway: '3c2c22ea4d1bb72b07785c2848630f3b403e840f76af8b77a571b4e04700ff13',
+  midwayVersion: 25,
+  midway: 'f725c1e4eac6827871acc4aeb2bf21f06635755bdc15a1fc23d97fcc9015bd0c',
   teamAuditVersion: 5,
   teamAudit: 'a1e4de052570f6cb765cf031a8d056b0d63ea01cce92b9b34bb4063db87fb234',
   playerCoachVersion: 5,
   playerCoach: '65bb950d575fabb5ecf4ceec74a2a73d6c0cc44965638d0997bf91b8e2503175',
-  externalToolDocs: 'b803f1c0114ba6bcc0100178ce511531e9728b183f5fa8f7b9762cb8d54f37b3',
+  externalToolDocs: 'd2159df4eb7658053a2870fdd77eab2783c6dddbedd6275cabf13f380d64805f',
 };
 
 function promptHash() {
@@ -160,11 +162,28 @@ describe('decoupled surface prompt & tool-doc pins (independent of DEEP_REVIEW_P
     expect(advisorHash()).toBe(SURFACE_PINS.advisor);
   });
 
-  it('pins the stateless event coach, its plan schema and its repair instruction', () => {
+  it('pins the stateless event coach, its tool definitions and its repair instruction', () => {
     expect(MIDWAY_ADVISOR_VERSION).toBe(SURFACE_PINS.midwayVersion);
+    // The hash is scripts/midway-pin.mjs's, the one the daily data update (scripts/midway-update.mjs) writes here
+    // together with the version: prompts in four languages, tool schemas, repair instruction and every data file.
+    expect(midwayPin()).toBe(SURFACE_PINS.midway);
+    const repairProblems = [
+      { kind: 'number', text: '9999' },
+      { kind: 'missing_run_grounding', text: 'pve_run_inspection_not_called' },
+      { kind: 'pve_epistemic', text: 'unverified_n5_difficulty_claim' },
+      { kind: 'raw_key', text: 'pve_hero_guide' },
+      { kind: 'sight', text: 'vision' },
+      { kind: 'url', text: 'https://example.com' },
+      { kind: 'language', text: 'wrong_lang' },
+    ];
     expect(sha256({
-      prompts: ['en', 'zh', 'ru', 'es'].map(midwaySystem), tool: MIDWAY_PLAN, repair: MIDWAY_REPAIR, catalog, priorities, tactics, drills, clears, exchange, notes, augments, battles, combat, counters, defense, encounters, plans, plays, rooms, saves, tooltips,
-    })).toBe(SURFACE_PINS.midway);
+      prompts: ['en', 'zh', 'ru', 'es'].map(midwaySystem),
+      guidePrompts: ['en', 'zh', 'ru', 'es'].map(midwayGuideSystem),
+      submitGuideTool: stripTool(SUBMIT_PVE_GUIDE_TOOL),
+      tools: MIDWAY_TOOLS.map(stripTool),
+      repair: ['en', 'zh', 'ru', 'es'].map((lang) => buildMidwayRepairMessage(repairProblems, lang)),
+      catalog, priorities, tactics, drills, clears, exchange, rosterMeta, augments, battles, combat, counters, defense, encounters, inrunData, n5MetaData, plays, rooms, saves, tooltips, names,
+    })).toBe(midwayPin());
   });
 
   it('pins teamAuditSystem across all languages, tones, and sides with its own TEAM_AUDIT_PROMPT_VERSION', () => {

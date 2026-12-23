@@ -12,4 +12,5 @@ export const TOOL_NAMES = [
   'dota2ai_player_trends',
   'dota2ai_player_coach',
   'dota2ai_patch_advisor',
+  'dota2ai_pve_coach',
 ];

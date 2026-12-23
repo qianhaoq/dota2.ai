@@ -1,0 +1,44 @@
+/* "My runs" above the review form (#794). Scoped under .mw like the rest of the event page. */
+.mw-mine-wrap { padding: clamp(20px, 2.4cqw, 32px) clamp(20px, 2.4cqw, 32px) 0; }
+.mw .mw-mine { border: 1px solid var(--edge); border-radius: 10px; background: var(--raised); }
+.mw .mw-mine > summary { padding: 12px 16px; }
+.mw .mw-mine > summary h3 { margin: 0; color: inherit; }
+.mw-mine-sum { margin-left: auto; font: 600 13px var(--mono, ui-monospace, monospace); color: var(--sub); }
+.mw-mine-body { display: grid; gap: 12px; padding: 0 16px 16px; min-width: 0; }
+.mw-mine-body h4 { margin: 6px 0 0; }
+.mw-mine-body h4 small, .mw-mine-body .mw-text small { color: var(--sub); font-weight: 600; }
+.mw-mine-form { display: flex; align-items: stretch; flex-wrap: wrap; gap: 10px; }
+.mw-mine-form input { flex: 1 1 200px; width: auto; }
+.mw-mine-form button { flex: none; }
+.mw-mine-stuck, .mw-mine-runs { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.mw-mine-stuck { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.mw-mine-stuck li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; padding: 8px; border: 1px solid var(--edge); border-radius: 8px; background: var(--canvas); }
+.mw .mw-mine-hero { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0; border: 0; background: none; color: var(--text); text-align: left; cursor: pointer; }
+.mw-mine-hero .mw-portrait { flex: none; width: 56px; aspect-ratio: 1.48; border-radius: 6px; overflow: hidden; }
+.mw-mine-hero .mw-portrait img { width: 130%; max-width: none; margin-left: -15%; }
+.mw-mine-hero > span:last-child { display: grid; min-width: 0; }
+.mw-mine-hero strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.mw-mine-hero small { color: #ffb4a6; font: 600 12px var(--mono, ui-monospace, monospace); }
+.mw-mine-hero small.mw-mine-n5 { color: var(--sub); font-weight: 500; }
+.mw .mw-mine-hero:hover strong, .mw .mw-mine-hero[aria-pressed=true] strong { color: var(--teal); }
+/* The two things to do about a hero not won with: one above the other beside it, each on one line. Where a
+   language's labels leave the hero too little room, they go under it instead. */
+.mw-mine-stuck li { flex-wrap: wrap; }
+.mw .mw-mine-stuck .mw-mine-hero { flex: 1 1 150px; }
+.mw-mine-acts { display: flex; flex: none; flex-direction: column; gap: 6px; margin-left: auto; }
+.mw .mw-mine-acts .mw-secondary { flex: none; min-height: 34px; padding: 6px 12px; font-size: 13px; white-space: nowrap; }
+.mw-mine-run { display: grid; grid-template-columns: 4.5em 3.5em 1fr auto; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 8px; background: var(--canvas); font-size: 14px; }
+.mw-mine-when, .mw-mine-facts { color: var(--sub); font-variant-numeric: tabular-nums; }
+.mw-mine-run[data-won=false] strong { color: #ffb4a6; }
+.mw-mine-run[data-won=true] strong { color: #92f4cb; }
+.mw-mine-tools { justify-content: flex-start; }
+/* Top right, where the N5 tick sits: a tile shows one or the other, and the tier meter keeps the left corner. */
+.mw-tally { position: absolute; right: 2px; top: 2px; padding: 0 5px; border-radius: 9px; font: 700 11px/18px var(--mono, ui-monospace, monospace); color: #3a0d05; background: #ffb4a6; }
+@media (max-width: 560px) {
+  .mw-mine-stuck li { flex-wrap: wrap; }
+  /* Under the hero: side by side where both fit on a line, else one above the other. */
+  .mw-mine-acts { flex: 1 0 100%; flex-flow: row wrap; }
+  .mw .mw-mine-acts .mw-secondary { flex: 1 1 auto; min-height: 40px; }
+  .mw-mine-run { grid-template-columns: 4em 3em 1fr; }
+  .mw-mine-run .mw-text { grid-column: 1 / -1; justify-content: flex-start; }
+}
