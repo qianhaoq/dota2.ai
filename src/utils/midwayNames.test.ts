@@ -188,13 +188,43 @@ describe('what a review calls a unit, an ability and an item (#807)', () => {
     expect(humanizeMidwayUnit('npc_dota_hero_axe', 'zh')).toBe('斧王');
   });
 
-  it('shows the key of a unit or an ability the game\'s files do not name, as before', () => {
+  it('shows the key of a unit or an ability the game\'s files and boss tables do not name, as before', () => {
     expect(Object.hasOwn(names.units, 'npc_dota_witch_doctor_death_ward')).toBe(false);
     expect(humanizeMidwayUnit('npc_dota_witch_doctor_death_ward', 'zh')).toBe('witch doctor death ward');
-    expect(Object.hasOwn(names.abilities, 'dark_carnival_cogliacci_wheel_of_wonder')).toBe(false);
-    expect(humanizeMidwayAbility('dark_carnival_cogliacci_wheel_of_wonder', 'zh')).toBe('cogliacci wheel of wonder');
+    expect(Object.hasOwn(names.abilities, 'dark_carnival_not_named_anywhere')).toBe(false);
+    expect(humanizeMidwayAbility('dark_carnival_not_named_anywhere', 'zh')).toBe('not named anywhere');
     expect(humanizeMidwayUnit(null as any, 'zh')).toBeNull();
     expect(humanizeMidwayAbility('dota_unknown', 'zh')).toBeNull();
+  });
+
+  it('names Cogliacci drills, Automaton boss mechanics, and Primal Beast abilities from drills, encounters, units, and hero abilities (#810)', () => {
+    // Cogliacci drill mechanics in all 4 languages
+    expect(humanizeMidwayAbility('dark_carnival_cogliacci_wheel_of_wonder', 'zh')).toBe('成排飞轮');
+    expect(humanizeMidwayAbility('dark_carnival_cogliacci_wheel_of_wonder', 'en')).toBe('Wheel rows');
+    expect(humanizeMidwayAbility('dark_carnival_cogliacci_wheel_of_wonder', 'ru')).toBe('Ряды колёс');
+    expect(humanizeMidwayAbility('dark_carnival_cogliacci_wheel_of_wonder', 'es')).toBe('Filas de ruedas');
+    expect(humanizeMidwayAbility('dark_carnival_cogliacci_bounce_attack', 'zh')).toBe('弹球连晕');
+    expect(humanizeMidwayAbility('dark_carnival_cogliacci_spotlight', 'zh')).toBe('追灯躲钩');
+    expect(humanizeMidwayAbility('dark_carnival_cogliacci_whip', 'zh')).toBe('连鞭与恐惧');
+    expect(humanizeMidwayAbility('dark_carnival_cogliacci_unicycle_move', 'zh')).toBe('独轮车与尾气');
+    expect(humanizeMidwayAbility('dark_carnival_cogliacci_the_box_summons', 'zh')).toBe('点名救人箱');
+    expect(humanizeMidwayAbility('dark_carnival_cogliacci_impalement_arts', 'zh')).toBe('车边飞刀与流血');
+    expect(humanizeMidwayAbility('dark_carnival_cogliacci_weak_man_tonic', 'zh')).toBe('弱者补剂');
+
+    // Automaton bosses & Primal Beast
+    expect(humanizeMidwayAbility('dark_carnival_sven_automaton_cleave_wave', 'zh')).toBe('直线剑气');
+    expect(humanizeMidwayAbility('dark_carnival_sven_automaton_warcry_orbit', 'zh')).toBe('复仇之盾');
+    expect(humanizeMidwayAbility('dark_carnival_sven_automaton_storm_hammer', 'zh')).toBe('风暴之拳');
+    expect(humanizeMidwayAbility('dark_carnival_lich_automaton_chain_frost_linear', 'zh')).toBe('直线连环霜冻');
+    expect(humanizeMidwayAbility('dark_carnival_lich_automaton_icicle_bomb', 'zh')).toBe('冰弹落地再炸八向');
+    expect(humanizeMidwayAbility('dark_carnival_morphling_automaton_tidal_wave', 'zh')).toBe('两圈潮汐巨浪');
+    expect(humanizeMidwayAbility('dark_carnival_morphling_automaton_agi_waveform', 'zh')).toBe('波浪形态');
+    expect(humanizeMidwayAbility('dark_carnival_pugna_automaton_nether_blast', 'zh')).toBe('幽冥爆轰');
+    expect(humanizeMidwayAbility('dark_carnival_tidehunter_automaton_ravage', 'zh')).toBe('毁灭');
+    expect(humanizeMidwayAbility('dark_carnival_life_stealer_automaton_infest', 'zh')).toBe('感染');
+    expect(humanizeMidwayAbility('dark_carnival_primal_beast_trample', 'zh')).toBe('踏');
+    expect(humanizeMidwayAbility('dark_carnival_primal_beast_trample', 'en')).toBe('Trample');
+    expect(humanizeMidwayAbility('dark_carnival_primal_beast_boss_onslaught', 'zh')).toBe('突');
   });
 
   it('names an ability and an item from the files', () => {
@@ -222,6 +252,7 @@ describe('what a review calls a unit, an ability and an item (#807)', () => {
     hit(1287, 'item_dark_carnival_relic_' + souvenir, 700);
     hit(1288, 'dark_carnival_not_named_anywhere', 50);
     b.addEvent({ t: 1300, type: 'DOTA_COMBATLOG_DAMAGE', attacker: 'npc_dota_sven_automaton', attacker_team: 3, target: 'npc_dota_hero_axe', target_hero: true, target_illusion: false, target_team: 2, inflictor: 'dark_carnival_undead_ogre_seal_flop', value: 600 });
+    b.addEvent({ t: 1302, type: 'DOTA_COMBATLOG_DAMAGE', attacker: 'npc_dota_sven_automaton', attacker_team: 3, target: 'npc_dota_hero_axe', target_hero: true, target_illusion: false, target_team: 2, inflictor: 'dark_carnival_sven_automaton_cleave_wave', value: 950 });
     b.addEvent({ t: 1310, type: 'DOTA_COMBATLOG_DEATH', attacker: 'npc_dota_frog_melee_creep', attacker_team: 3, target: 'npc_dota_hero_axe', target_hero: true, target_illusion: false, target_team: 2, inflictor: 'dark_carnival_undead_ogre_seal_flop' });
     return b.finish();
   })();
@@ -254,5 +285,6 @@ describe('what a review calls a unit, an ability and an item (#807)', () => {
     expect(dealt[4000]).toEqual({ source: 'dota_unknown', amount: 4000 });
     expect(dealt[50]).toEqual({ source: 'dark_carnival_not_named_anywhere', amount: 50 });
     expect(fight.damage_taken_by_source.find((d: any) => d.source === 'dark_carnival_undead_ogre_seal_flop').name).toBe('Belly Flop');
+    expect(fight.damage_taken_by_source.find((d: any) => d.source === 'dark_carnival_sven_automaton_cleave_wave').name).toBe('直线剑气');
   });
 });
