@@ -3,7 +3,7 @@
   "wiki_patch": "7.42a",
   "fetched": "2026-12-23",
   "max_update_time": 1798009249,
-  "content_hash": "716f95c52392f8f269c634aa5edbefa647eaaed949b2f5478852b5fea2044fc1",
+  "content_hash": "b017b93b97eb27eeedaf685e15ec5d82d42d2fdad644b67a0948171ba03bb738",
   "counts": {
     "mechanisms": 158,
     "tables": 278,
@@ -14,9 +14,6 @@
     "tags": 1001,
     "formulas": 77
   },
-  "formula_image_drift": [
-    "https://img.dota2.com.cn/dota2wiki/98a2e367-65f5-4e98-9884-86fafeee921d.png"
-  ],
   "untranscribed_formula_images": [
     {
       "mechanism": "单位体积",
@@ -629,10 +626,6 @@
     {
       "mechanism": "技能",
       "url": "https://img.dota2.com.cn/dota2wiki/f9589e79-fcf9-4e57-b06d-af3a2f7da8d5.png"
-    },
-    {
-      "mechanism": "命中",
-      "url": "https://esports-static.oss-cn-shanghai.aliyuncs.com/w/25i/2026/12/23/76561198068597491/60b83a814688fdbae17a5ea2e900e240.jpg"
     }
   ]
 }
