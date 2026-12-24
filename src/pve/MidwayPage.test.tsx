@@ -817,7 +817,16 @@ describe('Midway AI Co-Pilot, Run Review & Live .dem Audit', () => {
       },
     }));
     mount('lang=zh&tab=review&hero=windrunner&match=9163599161');
-    await screen.findByText('构建审计');
-    expect(element('.mw-parse-stepper li[data-state="active"]').textContent).toBe('构建审计');
+    await waitFor(() => expect(element('.mw-parse-stepper li[data-state="active"]').textContent).toBe('构建审计'));
+    // Review Intelligence Studio: living Digital-Human Coach reacts to parsing state, hides unrelated Top-5 hero bar, and supports Enter-to-send
+    expect(element('.mw-review-stage').getAttribute('data-mood')).toBe('investigating');
+    expect(element('.mw-review-stage .hc-scene-badge').textContent).toBe('构建审计');
+    expect(document.querySelector('.mw-quick-heroes')).toBeNull();
+    expect(document.querySelector('.mw-runbar-toggle')).toBeNull();
+
+    transport.mockResolvedValueOnce(reply());
+    change('.mw-composer-box textarea', '我前两波为什么会死？');
+    fireEvent.keyDown(element('.mw-composer-box textarea'), { key: 'Enter' });
+    await screen.findByText(advice);
   });
 });

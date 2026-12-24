@@ -405,11 +405,13 @@ export function Conversation({
     void send(buildSetupQuestion(lang, L(hero), setupPoints, queueMode, stuckFocus), { includeSetup: true });
   };
   return (
-    <div className={run ? 'mw-talk' : docked ? 'mw-talk mw-talk-docked' : 'mw-body mw-talk'}>
-      <div className="mw-row mw-talk-head">
-        <h3><Icon name="ask" size={17} />{L(run ? C.review : docked ? C.copilotTitle : C.ask)} · {L(hero)}</h3>
-        {turns.length > 0 && <button type="button" className="mw-text" disabled={busy} onClick={() => { setTurns([]); setError(''); setQuestion(''); }}>{L(C.reset)}</button>}
-      </div>
+    <div className={run ? 'mw-talk is-review-talk' : docked ? 'mw-talk mw-talk-docked' : 'mw-body mw-talk'}>
+      {(!run || turns.length > 0) && (
+        <div className="mw-row mw-talk-head">
+          <h3><Icon name="ask" size={17} />{L(run ? C.review : docked ? C.copilotTitle : C.ask)} · {L(hero)}</h3>
+          {turns.length > 0 && <button type="button" className="mw-text" disabled={busy} onClick={() => { setTurns([]); setError(''); setQuestion(''); }}>{L(C.reset)}</button>}
+        </div>
+      )}
       {!run && docked && (
         <div className="mw-dock-brief">
           <p className="mw-note">{setupPoints} {L(labels.points)} · {queueSummary} · {stuckSummary}</p>
@@ -435,6 +437,20 @@ export function Conversation({
       </details>}
       {(topic || choice) && suggested !== question && <button type="button" className="mw-text" disabled={busy}
         onClick={() => setQuestion(suggested)}>{suggested}</button>}
+      {!busy && !turns.length && !topic && !choice && (
+        <div className="mw-chips" role="group" aria-label={L(C.chipsLabel)}>
+          {promptChips.map((chip, idx) => (
+            <button
+              key={chip.label}
+              type="button"
+              className={'mw-chip' + (run && idx === 0 ? ' is-primary-chip' : '')}
+              onClick={() => void send(chip.text)}
+            >
+              {chip.label}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="mw-history" aria-live="polite">
         {turns.map(({ q, a, evidence }, i) => (
           <article key={i}>
@@ -465,22 +481,25 @@ export function Conversation({
           </article>
         )}
       </div>
-      <form onSubmit={e => { e.preventDefault(); void send(); }}>
-        <textarea aria-label={prompt} rows={startReview ? 2 : 3} maxLength={600} placeholder={prompt}
-          value={question} onChange={e => setQuestion(e.target.value)} disabled={busy}
-          onKeyDown={e => {
-            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              void send();
-            }
-          }} />
-        <div className="mw-row">
-          <span className="mw-note">{L(C.privacy)}</span>
-          {busy ? <button type="button" className="mw-secondary" onClick={() => { controller.current?.abort(); controller.current = null; setBusy(false); setSteps([]); setDraftStream(''); }}>
+      <form className="mw-composer" onSubmit={e => { e.preventDefault(); void send(); }}>
+        <div className="mw-composer-box">
+          <textarea aria-label={prompt} rows={startReview ? 2 : 2} maxLength={600} placeholder={prompt}
+            value={question} onChange={e => setQuestion(e.target.value)} disabled={busy}
+            onKeyDown={e => {
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                void send();
+              }
+            }} />
+          {busy ? <button type="button" className="mw-secondary mw-composer-btn" onClick={() => { controller.current?.abort(); controller.current = null; setBusy(false); setSteps([]); setDraftStream(''); }}>
             <Icon name="close" size={16} /> {L(T.stop)}
-          </button> : <button className="mw-primary" type="submit" disabled={!startReview && !question.trim()}>
+          </button> : <button className="mw-primary mw-composer-btn" type="submit" disabled={!startReview && !question.trim()}>
             <Icon name={startReview ? 'review' : 'send'} size={16} />{L(startReview ? C.review : T.submit)}
           </button>}
+        </div>
+        <div className="mw-composer-foot">
+          <span className="mw-note">{L(C.privacy)}</span>
+          <ByokKeyBar onSaved={() => setError('')} />
         </div>
       </form>
       {!run && !docked && (
@@ -525,18 +544,8 @@ export function Conversation({
           </div>
         </section>
       )}
-      {!busy && !turns.length && !topic && !choice && (
-        <div className="mw-chips" role="group" aria-label={L(C.chipsLabel)}>
-          {promptChips.map((chip) => (
-            <button key={chip.label} type="button" className="mw-chip" onClick={() => void send(chip.text)}>
-              {chip.label}
-            </button>
-          ))}
-        </div>
-      )}
       {busy && !draftStream && <p role="status" className="mw-note">{L(C.thinking)}</p>}
       {error && <p role="alert" className="mw-error">{L(errorCopy(error))}</p>}
-      <ByokKeyBar onSaved={() => setError('')} />
       {!run && !docked && !options.length && !squad.length && !turns.length && !topic && !choice && <QuickAnswers hero={hero} />}
     </div>
   );

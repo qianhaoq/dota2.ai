@@ -251,16 +251,16 @@ export function MidwayPage() {
   return (
     <Shell wide>
       <div className="mw" ref={rootRef} lang={lang}>
-        <header className="mw-banner">
+        <header className={'mw-banner' + (view === 'review' ? ' is-compact' : '')}>
           <MidwayArt />
           <div className="mw-banner-copy">
             <div className="mw-title">
               <h1>{title}</h1>
               <span className="mw-subtitle">PVE · N5 · {difficulty}</span>
-            </div>
-            <div className="mw-banner-links">
-              <SourceLink href={refs.achievement}>{L(T.reward)}</SourceLink>
-              <SourceLink href={refs.codex}>{L(C.codexLink)} (miluantujian.com)</SourceLink>
+              <div className="mw-banner-links">
+                <SourceLink href={refs.achievement}>{L(T.reward)}</SourceLink>
+                <SourceLink href={refs.codex}>{L(C.codexLink)} (miluantujian.com)</SourceLink>
+              </div>
             </div>
             <div className="mw-progress">
               <span>{completed.size === total ? L(T.completed) : L(T.progress)}</span>
@@ -283,17 +283,19 @@ export function MidwayPage() {
               <Icon name={rosterOpen ? 'up' : 'down'} size={16} />
             </button>
 
-            <div className="mw-quick-heroes" role="group" aria-label={L(C.quickPicks)}>
-              {QUICK_HERO_KEYS.map((hk) => {
-                const qh = heroFor(hk)!;
-                return (
-                  <button key={hk} type="button" aria-pressed={hero.key === hk} onClick={() => select(qh)}>
-                    <span>{L(qh)}</span>
-                    {qh.n5WinPct != null && <small>{qh.n5WinPct}%</small>}
-                  </button>
-                );
-              })}
-            </div>
+            {view !== 'review' && (
+              <div className="mw-quick-heroes" role="group" aria-label={L(C.quickPicks)}>
+                {QUICK_HERO_KEYS.map((hk) => {
+                  const qh = heroFor(hk)!;
+                  return (
+                    <button key={hk} type="button" aria-pressed={hero.key === hk} onClick={() => select(qh)}>
+                      <span>{L(qh)}</span>
+                      {qh.n5WinPct != null && <small>{qh.n5WinPct}%</small>}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             <div className="mw-cmd-actions">
               <button type="button" className="mw-mark" aria-pressed={cleared}
@@ -303,11 +305,13 @@ export function MidwayPage() {
               {cleared && next && <button type="button" className="mw-text" onClick={() => select(next)}>
                 {L(T.next)} <Icon name="next" size={14} />
               </button>}
-              <button type="button" className="mw-runbar-toggle" aria-expanded={runbarOpen}
-                onClick={() => setRunbarOpen(v => !v)}>
-                <span>{choice.points} · {queueLabel} · {stuckLabel}</span>
-                <Icon name={runbarOpen ? 'up' : 'down'} size={14} />
-              </button>
+              {view !== 'review' && (
+                <button type="button" className="mw-runbar-toggle" aria-expanded={runbarOpen}
+                  onClick={() => setRunbarOpen(v => !v)}>
+                  <span>{choice.points} · {queueLabel} · {stuckLabel}</span>
+                  <Icon name={runbarOpen ? 'up' : 'down'} size={14} />
+                </button>
+              )}
             </div>
           </div>
 
@@ -366,29 +370,32 @@ export function MidwayPage() {
 
           <div className="mw-deck" data-view={view}>
             <section className="mw-content" hidden={view === 'ask' || view === 'review'}>
-              <div className="mw-hero">
-                <Portrait hero={hero} large />
-                <div className="mw-hero-body">
-                  <div className="mw-hero-title">
-                    <h2>{L(hero)}</h2>
-                    <span className="mw-hero-meta">{L(roles[hero.role as keyof typeof roles])}</span>
-                    {summary && (
-                      <span className="mw-n5-pill">
-                        N5 #{summary.rank} · <b>{summary.win_rate_pct}%</b> · {summary.runs.toLocaleString(lang)} {L(C.runsWord)}
-                      </span>
-                    )}
+              <div className="mw-intel-stage">
+                <div className="mw-hero">
+                  <Portrait hero={hero} large />
+                  <div className="mw-hero-body">
+                    <div className="mw-hero-title">
+                      <h2>{L(hero)}</h2>
+                      <span className="mw-hero-meta">{L(roles[hero.role as keyof typeof roles])}</span>
+                      {summary && (
+                        <span className="mw-n5-pill">
+                          N5 #{summary.rank} · <b>{summary.win_rate_pct}%</b> · {summary.runs.toLocaleString(lang)} {L(C.runsWord)}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <HeroCoachStage
-                lang={lang}
-                surface="pve"
-                matchHeroKey={hero.key}
-                matchHeroName={L(hero)}
-                mood="fired_up"
-                compact
-              />
+                <HeroCoachStage
+                  lang={lang}
+                  surface="pve"
+                  matchHeroKey={hero.key}
+                  matchHeroName={L(hero)}
+                  mood="fired_up"
+                  compact
+                  className="mw-stage-coach"
+                />
+              </div>
 
               {view === 'guide' && (
                 <AgentGuideDesk

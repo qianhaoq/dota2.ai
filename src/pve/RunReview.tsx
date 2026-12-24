@@ -6,6 +6,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { normalizeMatchId } from '../../packages/review-engine/src/parseMatchId.js';
 import { choicesFor, finalStage, heroDrillsFor, heroFor, labels, rollFor, stages, tactics, timeOf, type Move } from './guide';
 import { AgentApiError } from '../agent/api';
+import { HeroCoachStage } from '../coach/HeroCoachStage';
 import { useLang } from '../coach/ui';
 import { useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { Conversation } from './Conversation';
@@ -98,6 +99,15 @@ const C = {
   stageExtracting: words('Extracting', '提取时间轴', 'Разбор', 'Extrayendo'),
   stageBuilding: words('Building', '构建审计', 'Сборка', 'Compilando'),
   stageStoring: words('Saving', '保存完成', 'Сохранение', 'Guardando'),
+  coachParsing: words('Extracting every death, ready defensive save, and boss-contact socket from the Valve .dem replay…', '正在从 Valve .dem 录像提取每次阵亡、未交保命装与开战孔位…', 'Извлекаю из .dem реплея все смерти, готовые сейвы и гнёзда на боссах…', 'Extrayendo del replay .dem cada muerte, defensa sin usar y engarces ante jefes…'),
+  coachUnusedSaves: words('@ had # deaths with a defensive save off cooldown. Click Deep Review below to walk through each lethal window.', '@ 本场有 # 次阵亡前保命装已转好却未按，点下方一键深度复盘，我逐波带你改。', 'У @ было # смертей с готовым сейвом. Нажми глубокий разбор ниже — разберём каждый момент.', '@ murió # veces con una defensa lista sin usar. Pulsa el análisis profundo abajo para corregir cada momento.'),
+  coachCleanTrace: words('Live .dem replay verified for @. Pick a diagnostic action below or ask any boss/item question directly.', '已完成 @ 的 .dem 录像深度核验。直接点下方快捷诊断，或告诉我你想细查哪一波。', 'Реплей .dem для @ проверен. Выбери быстрый разбор ниже или задай вопрос напрямую.', 'Replay .dem verificado para @. Elige un diagnóstico rápido abajo o pregúntame directamente.'),
+  coachScoreboard: words('@ finished in #@. Parse the .dem replay on the left for death & socket audit, or pick a quick review below.', '@ 本场用时 #@。点左侧一键解析 .dem 解锁保命装与 4 人审计，或直接点下方快捷筹码复盘。', '@ завершил забег за #@. Разбери .dem слева для аудита сейвов или выбери быстрый разбор ниже.', '@ terminó en #@. Analiza el .dem a la izquierda para auditar defensas o elige un diagnóstico abajo.'),
+  coachScoreboardReady: words('@ finished in #@. Pick a diagnostic chip below or ask about any boss fight, item swap, or timing.', '@ 本场用时 #@。直接点下方快捷诊断，或问我任意一波首领战、出装和细节改法。', '@ завершил забег за #@. Выбери быстрый разбор ниже или спроси о любом бое, предмете и тайминге.', '@ terminó en #@. Elige un diagnóstico rápido abajo o pregúntame por cualquier jefe u objeto.'),
+  coachDeathsPart: words(' (# deaths)', '（阵亡 # 次）', ' (смертей: #)', ' (# muertes)'),
+  coachManual: words('Tell me what stage or boss stopped @ — I will map out the exact save item, socket plan, and positioning fix.', '告诉我 @ 卡在哪一关或哪一招，我直接给出保命装、词条孔位和站位改法。', 'Скажи, на каком этапе остановился @ — дам точную сборку, сейв и позиционирование.', 'Dime en qué etapa se frenó @ y te daré el objeto defensivo, engarces y posición exactos.'),
+  coachFallback: words('Auto .dem parse is unavailable right now — upload your local .dem on the left or start a scoreboard review for @ immediately.', '自动 .dem 解析暂未就绪——可以在左侧上传本地 .dem，或者直接点下方筹码先为 @ 做记分板复盘。', 'Авторазбор .dem пока недоступен — загрузи локальный .dem слева или сразу начни разбор @ по таблице.', 'El análisis automático .dem no está listo ahora — sube tu .dem local a la izquierda o empieza ya el análisis de @ con el marcador.'),
+  contextStrip: words('Optional match context (difficulty, stage, notes)', '补充本局上下文（难度 / 关卡 / 自述，可选）', 'Контекст матча (сложность, этап, заметки)', 'Contexto opcional (dificultad, etapa, notas)'),
 };
 
 function localizeStage(stage: string | null, L: (w: ReturnType<typeof words>) => string): string | null {
@@ -798,6 +808,61 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
   const sniperHero = heroFor('sniper')!;
   const hasDemAction = Boolean(traceState && (traceState.status === 'ready' || traceState.can_parse || traceState.can_upload_dem));
 
+  const reviewCoachState = (() => {
+    const heroName = L(hero);
+    if (traceState?.status === 'running') {
+      return {
+        mood: 'investigating' as const,
+        speaking: true,
+        badge: localizeStage(traceState.stage, L) ?? L(C.demRunning),
+        line: L(C.coachParsing),
+      };
+    }
+    if (liveTrace) {
+      const unused = liveTrace.deaths?.deaths_with_ready_unused_save ?? 0;
+      if (unused > 0) {
+        return {
+          mood: 'stern' as const,
+          speaking: false,
+          badge: verifiedDifficulty ?? '.dem',
+          line: L(C.coachUnusedSaves).replace('@', heroName).replace('#', String(unused)),
+        };
+      }
+      return {
+        mood: record?.win === true ? ('proud' as const) : ('analytical' as const),
+        speaking: false,
+        badge: verifiedDifficulty ?? '.dem',
+        line: L(C.coachCleanTrace).replace('@', heroName),
+      };
+    }
+    if (traceState?.status === 'failed') {
+      return {
+        mood: 'empathetic' as const,
+        speaking: false,
+        badge: null,
+        line: L(C.coachFallback).replace('@', heroName),
+      };
+    }
+    if (record && player) {
+      const dur = record.duration != null ? timeOf(record.duration) : L(labels.unknown);
+      const deathsPart = player.deaths != null ? L(C.coachDeathsPart).replace('#', String(player.deaths)) : '';
+      const canTriggerDem = Boolean(traceState?.can_parse && traceState.status !== 'ready');
+      const tpl = canTriggerDem ? L(C.coachScoreboard) : L(C.coachScoreboardReady);
+      return {
+        mood: record.win === true ? ('proud' as const) : ('analytical' as const),
+        speaking: false,
+        badge: verifiedDifficulty ?? `#${record.id}`,
+        line: tpl.replace('@', heroName).replace('#@', `${dur}${deathsPart}`),
+      };
+    }
+    return {
+      mood: 'analytical' as const,
+      speaking: false,
+      badge: null,
+      line: L(C.coachManual).replace('@', heroName),
+    };
+  })();
+
   const manualPadContent = (
     <>
       <div className="mw-columns">
@@ -861,7 +926,7 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
           placeholder={L(C.notes)}
           onChange={e => setNote({ hero: hero.key, text: e.target.value })}
           maxLength={1200}
-          rows={record ? 2 : 3}
+          rows={record ? 1 : 3}
         />
       </label>
       {!canReview && <p className="mw-note">{L(C.help)}</p>}
@@ -967,7 +1032,11 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
                   const h = heroFor(p.hero)!;
                   return (
                     <button type="button" key={p.hero} aria-pressed={p.hero === player?.hero} className="mw-tile" onClick={() => onSelect(h)}>
-                      <Portrait hero={h} /><span className="mw-tile-name">{L(h)}</span>
+                      <Portrait hero={h} />
+                      <span className="mw-tile-info">
+                        <span className="mw-tile-name">{L(h)}</span>
+                        {p.deaths != null && <small className="mw-tile-sub">{L(labels.deaths)} {p.deaths}</small>}
+                      </span>
                     </button>
                   );
                 })}
@@ -1011,8 +1080,8 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
         )}
 
         {player && (
-          <section className="mw-notepad">
-            <h3>{L(C.add)} · {L(hero)}</h3>
+          <section className="mw-notepad is-inline-pad" aria-label={L(C.add)}>
+            <span className="mw-strip-label">{L(C.contextStrip)}</span>
             {manualPadContent}
           </section>
         )}
@@ -1032,6 +1101,18 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
 
       {canReview && (
         <div className="mw-review-coach" ref={talkRef}>
+          <HeroCoachStage
+            lang={lang}
+            surface="pve"
+            matchHeroKey={hero.key}
+            matchHeroName={L(hero)}
+            mood={reviewCoachState.mood}
+            speaking={reviewCoachState.speaking}
+            badge={reviewCoachState.badge}
+            line={reviewCoachState.line}
+            compact
+            className="mw-review-stage"
+          />
           <Conversation
             key={`${hero.key}:${record?.id ?? 'manual'}`}
             hero={hero}
