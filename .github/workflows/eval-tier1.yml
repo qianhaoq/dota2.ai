@@ -1,8 +1,8 @@
 # Tier-1 LLM Regression Gate (ADR-006, PR-A1).
 #
 # Runs paid model evaluation ONLY with explicitly isolated evaluation credentials
-# (`EVAL_DEEPSEEK_API_KEY` or `EVAL_OPENAI_API_KEY` — NEVER production `DEEPSEEK_API_KEY`
-# or `OPENAI_API_KEY`), capped at <= $5 per run, after passing free Tier-0 `eval-facts.mjs`.
+# (`EVAL_DEEPSEEK_API_KEY` — NEVER production `DEEPSEEK_API_KEY`),
+# capped at <= 5 per run, after passing free Tier-0 `eval-facts.mjs`.
 #
 # Triggers:
 #   - `pull_request` labeled `run-eval` (same-repo PRs only; fork PRs never receive secrets)
@@ -27,7 +27,7 @@ on:
       provider:
         description: 'Eval model provider (isolated eval key only)'
         type: choice
-        options: [deepseek, openai]
+        options: [deepseek]
         default: deepseek
       games:
         description: 'Comma-separated <match>.<hero> subset (blank = all 15 approved rubrics)'
@@ -86,8 +86,6 @@ jobs:
       RUN_PROBES: ${{ github.event_name == 'workflow_dispatch' && format('{0}', inputs.run_probes) || 'true' }}
       BASELINE_PATH: ${{ inputs.baseline_path || '' }}
       EVAL_DEEPSEEK_API_KEY: ${{ secrets.EVAL_DEEPSEEK_API_KEY }}
-      EVAL_OPENAI_API_KEY: ${{ secrets.EVAL_OPENAI_API_KEY }}
-      OPENAI_MODEL: ${{ vars.EVAL_OPENAI_MODEL || '' }}
       EVAL_TRACES_BUCKET: ${{ vars.EVAL_TRACES_BUCKET || 'gs://aegis-assistant-488913-replay-facts-t348u/agent' }}
     steps:
       - name: Guard isolated eval key & spend ceiling (<= 5 total)
@@ -108,17 +106,13 @@ jobs:
               process.exit(2);
             }
           '
-          if [ "$PROVIDER" = "openai" ]; then
-            HAS_KEY=$([ -n "$EVAL_OPENAI_API_KEY" ] && echo "true" || echo "false")
-          else
-            HAS_KEY=$([ -n "$EVAL_DEEPSEEK_API_KEY" ] && echo "true" || echo "false")
-          fi
+          HAS_KEY=$([ -n "$EVAL_DEEPSEEK_API_KEY" ] && echo "true" || echo "false")
           echo "has_key=$HAS_KEY" >> "$GITHUB_OUTPUT"
           echo "has_gcs_key=$([ -n "$GCP_EVAL_SA_KEY" ] && echo "true" || echo "false")" >> "$GITHUB_OUTPUT"
           if [ "$HAS_KEY" != "true" ]; then
             echo "Isolated eval key for provider=$PROVIDER is not configured; skipping paid Tier-1 eval safely."
             if [ "${{ github.event_name }}" = "pull_request" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-              echo "::error::Set EVAL_DEEPSEEK_API_KEY (or EVAL_OPENAI_API_KEY for openai) to run Tier-1 eval."
+              echo "::error::Set EVAL_DEEPSEEK_API_KEY to run Tier-1 eval."
               exit 1
             fi
           fi
@@ -205,7 +199,7 @@ jobs:
             const plannedReviews = selected.length * runs;
             const judgeBudget = withJudge ? Math.min(1, Math.ceil((plannedReviews * JUDGE_COST_ESTIMATE + 0.1) * 100) / 100) : 0;
             const reviewBudget = Math.round((totalBudget - judgeBudget - probeBudget) * 100) / 100;
-            const minReviewNeed = Math.round(plannedReviews * reviewCostEstimate(process.env.PROVIDER || "deepseek", process.env.OPENAI_MODEL || null) * 100) / 100;
+            const minReviewNeed = Math.round(plannedReviews * reviewCostEstimate(process.env.PROVIDER || "deepseek", null) * 100) / 100;
             console.log(`Budget plan (total=${totalBudget}): reviews=${reviewBudget} (need ~${minReviewNeed} for ${plannedReviews} review(s)), judge=${judgeBudget}, probes=${probeBudget}`);
             if (!(reviewBudget > 0) || reviewBudget + 1e-9 < minReviewNeed) {
               console.error(`Refused: total budget ${totalBudget} leaves ${reviewBudget} for reviews after judge (${judgeBudget}) + probes (${probeBudget}), below estimate ${minReviewNeed}. Narrow --games or adjust budget within 5.`);

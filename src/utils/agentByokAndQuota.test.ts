@@ -148,14 +148,16 @@ const ipOf = (req: any) => String(req.headers?.['x-test-ip'] ?? '10.0.0.1');
 
 describe('lib/agent/byok helpers', () => {
   it('parseByokHeader accepts only strict sk-... keys and rejects whitespace/CRLF/malformed inputs', () => {
-    expect(parseByokHeader({ headers: {} })).toEqual({ present: false, key: null, error: null });
-    expect(parseByokHeader({ headers: { [BYOK_HEADER]: '   ' } })).toEqual({ present: false, key: null, error: null });
+    expect(parseByokHeader({ headers: {} })).toEqual({ present: false, key: null, provider: null, model: null, error: null });
+    expect(parseByokHeader({ headers: { [BYOK_HEADER]: '   ' } })).toEqual({ present: false, key: null, provider: null, model: null, error: null });
     for (const bad of ['sk-short', `pk-${'0'.repeat(16)}`, `sk-has space ${'0'.repeat(6)}`, 'sk-line\r\nX-Inject: 1', [`sk-${'0'.repeat(16)}`]]) {
-      expect(parseByokHeader({ headers: { [BYOK_HEADER]: bad as any } })).toEqual({ present: true, key: null, error: 'byok_invalid_key' });
+      expect(parseByokHeader({ headers: { [BYOK_HEADER]: bad as any } })).toMatchObject({ present: true, key: null, error: 'byok_invalid_key' });
     }
     expect(parseByokHeader({ headers: { [BYOK_HEADER]: `  ${VALID_BYOK_KEY}  ` } })).toEqual({
       present: true,
       key: VALID_BYOK_KEY,
+      provider: 'deepseek',
+      model: null,
       error: null,
     });
   });

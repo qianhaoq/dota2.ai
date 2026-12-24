@@ -107,7 +107,7 @@ Everything below comes straight from a real match bundled in this repo — **[Ma
 
 </details>
 
-> **How long does a review take?** A single-match review takes **~5–6 minutes** on the live Gemini 4 Neon primary (~45–60s to parse the replay, ~4–5 minutes to investigate and write; measured 310s on a 42-minute replay) or **~2 minutes** on the DeepSeek fallback (~60–90s to investigate and write). When a verified current-version review already exists in another language, switching languages takes a translation + strict re-verification fast path.
+> **How long does a review take?** A single-match review takes **~2–3 minutes** on DeepSeek 4.1 Flash (~45–60s to parse the replay, ~60–90s to investigate and write). You can also run unlimited reviews on your own model inside **DeepSeek Harness (DSH)** (recommended) or via browser-local Web BYOK (**DeepSeek, OpenRouter, SiliconFlow, Zhipu GLM, Moonshot Kimi, Alibaba Qwen**). When a verified current-version review already exists in another language, switching languages takes a translation + strict re-verification fast path.
 
 5. **Cross-Match Player Coach (`lib/agent/playerReview`, `dota2.ai/player-dossier@2` & `dota2.ai/player-review@2`)**: Builds a deterministic 30-match Standard PvP dossier (Ranked & Normal All Pick; Turbo / Bot / PVE excluded) with **role-isolated** (Core Pos 1–3 vs Support Pos 4–5) in-game causal replay diagnostics across up to 10 cached 1 Hz replays — falling back to up to 4 OpenDota `match_detail` rows when `< 3` cached traces exist, or `summary_only` with explicit `gaps` when none are cached. The coaching agent runs a multi-turn investigation (up to 6 turns / 10 tool calls for diagnosis; up to 4 turns / 6 tool calls for follow-up Q&A) using **4 player-coach tools** before `verifyPlayerDiagnosis` checks every cited `match_id`, number, clock, and KB/Wiki reference:
    - `inspect_match_replay` — on-demand progressive drill-down into any dossier match's cached 1 Hz replay (or match detail) across `economy`, `fights`, `deaths`, `decisions`, `macro`, `items`, `lane`, plus optional `ward`, `roshan`, `save`, and `item_impact` sections.
@@ -128,8 +128,8 @@ One review engine powers four surfaces in **English (`en`), 简体中文 (`zh`),
 
 | Surface | Best for | Setup | API Key | Limits |
 | --- | --- | --- | --- | --- |
-| **[1. Web (`dota2.ai`)](https://dota2.ai)** | Instant browser review & battle-poster PNG sharing | Paste match ID, link, or friend code | None (or optional browser-local BYOK DeepSeek key) | 2 free/day hosted cap; **unlimited** on own BYOK key |
-| **[2. DeepSeek Harness Desktop](#2-deepseek-harness-desktop-qianhaoqdsh-dota2ai)** *(Recommended)* | Unlimited private reviews with full embedded UI | Download desktop app + paste 1 sentence | Your own (in DSH) | **None** — local & private |
+| **[1. DeepSeek Harness Desktop](#2-deepseek-harness-desktop-qianhaoqdsh-dota2ai)** *(Recommended)* | Unlimited private reviews with full embedded UI & local memory | Download desktop app + paste 1 sentence | Your own (any model in DSH) | **None** — local & private |
+| **[2. Web (`dota2.ai`)](https://dota2.ai)** | Instant browser review & battle-poster PNG sharing | Paste match ID, link, or friend code | None (or browser-local BYOK: DeepSeek / OpenRouter / SiliconFlow / GLM / Kimi / Qwen) | 2 free/day hosted DeepSeek cap; **unlimited** on own BYOK key |
 | **[3. MCP Server (`dota2.ai/mcp`)](#3-mcp-server-claude-code-claude-desktop-codex-gemini-cli-cursor-vs-code)** | Coding & AI assistants (and Grok Bot) | 1 command or 1-click install | None | Same hosted daily cap |
 | **[4. CLI (`packages/cli`) & HTTP API](#4-cli-packagescli--http-api)** | Scripts, pipelines & `<5 ms` offline Dota 2 Wiki | Clone repo + `npm ci` | None | Per-caller rate limit |
 

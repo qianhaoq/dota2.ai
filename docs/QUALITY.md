@@ -65,7 +65,7 @@ Tier-0 测试覆盖的关键不变量：
   - 手动 `workflow_dispatch`（可配置 `provider`、`games`、`runs`、`budget <= 5`、`lang`、`with_judge`、`run_probes`、`baseline_path`）；
   - 每周一 04:00 UTC 定时巡检（未配置隔离 Eval Key 时安全跳过）。
 - **凭证隔离与预算硬顶**：
-  - 仅使用独立评估密钥 `EVAL_DEEPSEEK_API_KEY` 或 `EVAL_OPENAI_API_KEY`（**绝不使用**线上生产 `DEEPSEEK_API_KEY` / `OPENAI_API_KEY`）。
+  - 仅使用独立评估密钥 `EVAL_DEEPSEEK_API_KEY`（**绝不使用**线上生产 `DEEPSEEK_API_KEY`）。
   - 单次总预算硬顶 `<= 5`（按提供商币种计，涵盖 review + judge + probes），且先跑免费 Tier-0 `eval-facts.mjs`，未通过直接中止、一分钱不花。
 - **核心脚本与实验开关**：
   - 批量重跑复盘：`node scripts/eval-run.mjs --traces <dir> --out <dir> [--budget 5] [--floor 10] [--compact-repair] [--structured-slots] [--dry-run]`（未显式传 CLI 开关时自动遵循 `AGENT_COMPACT_REPAIR=1` 与 `AGENT_STRUCTURED_SLOTS=1`，并在每条输出的 `provenance` 中落盘记录）。

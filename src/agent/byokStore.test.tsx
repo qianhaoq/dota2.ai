@@ -150,6 +150,37 @@ describe('byokStore browser-local storage & privacy boundaries', () => {
     deleteLocalByokReview({ matchId: '1025', hero: 'beastmaster', lang: 'en' });
     expect(loadLocalByokReview({ matchId: '1025', hero: 'beastmaster', lang: 'en' })).toBeNull();
   });
+
+  it('supports allowlisted multi-provider BYOK headers (OpenRouter / Zhipu) including startReviewByok while rejecting unsupported providers', async () => {
+    const { BYOK_KEY_HEADER, BYOK_MODEL_REQ_HEADER, BYOK_PROVIDER_REQ_HEADER, setByokConfig } = await import('./byokStore');
+    const { startReviewByok } = await import('./api');
+    const ZHIPU_KEY = ['1234567890abcdef', 'ZzYyXxWw1234'].join('.');
+    expect(setByokConfig({ provider: 'openai', key: VALID_KEY }, false)).toBe(false);
+    expect(setByokConfig({ provider: 'gemini', key: VALID_KEY }, false)).toBe(false);
+    expect(setByokConfig({ provider: 'zhipu', model: 'glm-4.5', key: ZHIPU_KEY }, false)).toBe(true);
+    expect(byokHeaders()).toEqual({
+      [BYOK_KEY_HEADER]: ZHIPU_KEY,
+      [BYOK_PROVIDER_REQ_HEADER]: 'zhipu',
+      [BYOK_MODEL_REQ_HEADER]: 'glm-4.5',
+    });
+
+    const seenHeaders: Array<Record<string, string>> = [];
+    vi.stubGlobal('fetch', vi.fn(async (_input: any, init?: RequestInit) => {
+      seenHeaders.push((init?.headers ?? {}) as Record<string, string>);
+      return sseResponse([sampleReady, { done: true }]);
+    }));
+    await startReviewByok(MATCH, { hero: 'beastmaster', lang: 'en' }, ZHIPU_KEY, {
+      onStep: () => {},
+      onReady: () => {},
+      onError: () => {},
+    });
+    expect(seenHeaders[0][BYOK_KEY_HEADER]).toBe(ZHIPU_KEY);
+    expect(seenHeaders[0][BYOK_PROVIDER_REQ_HEADER]).toBe('zhipu');
+    expect(seenHeaders[0][BYOK_MODEL_REQ_HEADER]).toBe('glm-4.5');
+
+    clearByokKey();
+    expect(byokHeaders()).toEqual({});
+  });
 });
 
 describe('AgentMatchPage caller_daily_cap + Web DeepSeek BYOK flow', () => {

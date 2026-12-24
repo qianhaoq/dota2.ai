@@ -1,7 +1,7 @@
 /** Client for the review agent (lib/agent/router.js). */
 import { runtimeFetch } from '../runtime/dota2aiRuntime';
 import { anonHeaders, internalHeaders } from '../services/analytics';
-import { BYOK_HEADER, byokHeaders } from './byokStore';
+import { BYOK_HEADER, BYOK_KEY_HEADER, byokHeaders } from './byokStore';
 import type { Bi, MatchType } from '../coach/types';
 
 export interface AgentHero { hero: string; team: 'radiant' | 'dire'; hero_id: number | null; en: string; zh: string; ru?: string; es?: string }
@@ -822,7 +822,8 @@ export interface ByokReviewEvents {
 }
 
 /**
- * Run a stateless deep review over SSE using the user's own DeepSeek API key (`X-DeepSeek-Api-Key`).
+ * Run a stateless deep review over SSE using the user's own allowlisted BYOK API key
+ * (`X-Byok-Api-Key` + `X-Byok-Provider` + `X-Byok-Model`, or legacy `X-DeepSeek-Api-Key`).
  * The result stays strictly in the user's browser and is never written to server storage.
  */
 export async function startReviewByok(
@@ -832,9 +833,13 @@ export async function startReviewByok(
   ev: ByokReviewEvents,
   signal?: AbortSignal,
 ): Promise<void> {
+  const cfgHdrs = byokHeaders();
+  const authHdrs = Object.keys(cfgHdrs).length > 0 && (cfgHdrs[BYOK_HEADER] === apiKey || cfgHdrs[BYOK_KEY_HEADER] === apiKey)
+    ? cfgHdrs
+    : { [BYOK_HEADER]: apiKey };
   const res = await runtimeFetch(`/api/agent/${enc(matchId)}/review/byok`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...internalHeaders(), ...anonHeaders(), [BYOK_HEADER]: apiKey },
+    headers: { 'Content-Type': 'application/json', ...internalHeaders(), ...anonHeaders(), ...authHdrs },
     body: JSON.stringify({
       hero: body.hero,
       lang: body.lang,

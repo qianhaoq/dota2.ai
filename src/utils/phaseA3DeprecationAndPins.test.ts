@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { openAiCompatible } from '../../lib/agent/loop.js';
-import { openAiResponses } from '../../lib/agent/openaiResponses.js';
 import { linkHeroNames } from '../../packages/review-engine/src/trace/index.js';
 import { AGENT_TOOLS } from '../../lib/agent/consolidatedTools.js';
 import { reviewToolkit } from '../../lib/agent/review/toolkit.js';
@@ -75,66 +74,6 @@ describe('PR-A3: stream iterator cleanup on every exceptional exit (PR-A2 deferr
     const res = await completeOk({ system: 'sys', messages: [{ role: 'user', content: 'hi' }], tools: [], onDelta: () => {} });
     expect(res.text).toBe('ok');
     expect(iterReturnOk).not.toHaveBeenCalled();
-  });
-
-  it('openAiResponses calls iter.return() on onDelta throw and on error event, not on normal completion', async () => {
-    const iterReturnErrorEvent = vi.fn(async () => ({ done: true, value: undefined }));
-    const errorEventClient = {
-      responses: {
-        create: async () => ({
-          [Symbol.asyncIterator]() {
-            let sent = false;
-            return {
-              async next() {
-                if (!sent) {
-                  sent = true;
-                  return { done: false, value: { type: 'error', code: 'server_error' } };
-                }
-                return { done: true, value: undefined };
-              },
-              return: iterReturnErrorEvent,
-            };
-          },
-        }),
-      },
-    };
-    const completeErrEvt = openAiResponses({ client: errorEventClient, model: 'gpt-5' });
-    await expect(completeErrEvt({
-      system: 'sys',
-      messages: [{ role: 'user', content: 'hi' }],
-      tools: [],
-      onDelta: () => {},
-    })).rejects.toMatchObject({ message: 'openai_response_failed', code: 'server_error' });
-    expect(iterReturnErrorEvent).toHaveBeenCalledTimes(1);
-
-    const iterReturnDelta = vi.fn(async () => ({ done: true, value: undefined }));
-    const deltaClient = {
-      responses: {
-        create: async () => ({
-          [Symbol.asyncIterator]() {
-            let sent = false;
-            return {
-              async next() {
-                if (!sent) {
-                  sent = true;
-                  return { done: false, value: { type: 'response.output_text.delta', delta: 'hi' } };
-                }
-                return { done: true, value: undefined };
-              },
-              return: iterReturnDelta,
-            };
-          },
-        }),
-      },
-    };
-    const completeDelta = openAiResponses({ client: deltaClient, model: 'gpt-5' });
-    await expect(completeDelta({
-      system: 'sys',
-      messages: [{ role: 'user', content: 'hi' }],
-      tools: [],
-      onDelta: () => { throw new Error('ui_stream_closed'); },
-    })).rejects.toThrow('ui_stream_closed');
-    expect(iterReturnDelta).toHaveBeenCalledTimes(1);
   });
 });
 

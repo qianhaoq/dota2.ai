@@ -107,7 +107,7 @@ Todo lo siguiente sale directamente de una partida real incluida en este reposit
 
 </details>
 
-> **¿Cuánto tarda una revisión?** Con el modelo principal Gemini 4 Neon tarda **~5–6 minutos** (~45–60 s para analizar el replay y ~4–5 minutos de investigación y redacción; 310 s medidos en una partida de 42 minutos), o **~2 minutos** con el respaldo de DeepSeek (~60–90 s de investigación y redacción). Cuando ya existe una revisión verificada de la versión actual en otro idioma, cambiar de idioma usa una ruta rápida de traducción + reverificación estricta.
+> **¿Cuánto tarda una revisión?** Con DeepSeek 4.1 Flash tarda **~2–3 minutos** (~45–60 s para analizar el replay y ~60–90 s de investigación y redacción). Recomendamos usar **DeepSeek Harness (DSH)** con tu propio modelo sin límites, o conectar tu propia clave BYOK en el navegador (**DeepSeek, OpenRouter, SiliconFlow, Zhipu GLM, Moonshot Kimi, Alibaba Qwen**). Cuando ya existe una revisión verificada de la versión actual en otro idioma, cambiar de idioma usa una ruta rápida de traducción + reverificación estricta.
 
 ---
 
@@ -117,8 +117,8 @@ Un único motor de revisión impulsa cuatro superficies en **Español (`es`), En
 
 | Superficie | Ideal para | Configuración | Clave API | Límites |
 | --- | --- | --- | --- | --- |
-| **[1. Web (`dota2.ai`)](https://dota2.ai/?lang=es)** | Revisión instantánea en navegador y póster PNG | Pegar ID de partida, enlace o código de amigo | Ninguna (o tu clave BYOK de DeepSeek en el navegador) | 2 análisis gratis/día alojados; **ilimitado** con tu propia clave |
-| **[2. DeepSeek Harness Desktop](#2-deepseek-harness-desktop-qianhaoqdsh-dota2ai)** *(Recomendado)* | Revisiones privadas ilimitadas con UI integrada | Descargar app de escritorio + pegar 1 frase | Tu clave (en DSH) | **Sin límites** — local y privado |
+| **[1. DeepSeek Harness Desktop](#2-deepseek-harness-desktop-qianhaoqdsh-dota2ai)** *(Recomendado)* | Revisiones privadas ilimitadas con UI integrada | Descargar app de escritorio + pegar 1 frase | Tu modelo (en DSH) | **Sin límites** — local y privado |
+| **[2. Web (`dota2.ai`)](https://dota2.ai/?lang=es)** | Revisión instantánea en navegador y póster PNG | Pegar ID de partida, enlace o código de amigo | Ninguna (o tu clave BYOK: DeepSeek / OpenRouter / SiliconFlow / GLM / Kimi / Qwen) | 2 análisis gratis/día alojados; **ilimitado** con tu propia clave |
 | **[3. Servidor MCP (`dota2.ai/mcp`)](#3-servidor-mcp-claude-code-claude-desktop-codex-gemini-cli-cursor-vs-code)** | Asistentes de IA, IDEs y Grok Bot | 1 comando o instalación en 1 clic | Ninguna | Misma cuota diaria alojada |
 | **[4. CLI (`packages/cli`) y HTTP API](#4-cli-packagescli-y-http-api)** | Scripts, pipelines y Wiki offline de Dota 2 (`<5 ms`) | Clonar repo + `npm ci` | Ninguna | Límite por cliente |
 

@@ -107,7 +107,7 @@
 
 </details>
 
-> **一次复盘需要多久？** 单局录像复盘在线上默认 Gemini 4 Neon 主模型下约需 **5–6 分钟**（录像拉取解析约 45–60 秒，Agent 深度排查与撰写约 4–5 分钟；42 分钟对局实测 310 秒），降级至 DeepSeek 时约 **2 分钟**（排查与撰写约 60–90 秒）。同局同英雄若已有其他语言的已核验当前版本复盘，切换语言会优先走跨语翻译与严格重验快速通道。
+> **一次复盘需要多久？** 单局录像复盘在线上默认 DeepSeek 4.1 Flash 下约需 **2–3 分钟**（录像拉取解析约 45–60 秒，Agent 深度排查与撰写约 60–90 秒）。推荐在 **DeepSeek Harness（DSH）** 桌面端用自己的宿主模型畅享不限次复盘与本地跨场记忆，或在网页右上角接入自有模型 Key（支持 **DeepSeek、OpenRouter、硅基流动、智谱 GLM、月之暗面 Kimi、通义千问**）。同局同英雄若已有其他语言的已核验当前版本复盘，切换语言会优先走跨语翻译与严格重验快速通道。
 
 5. **玩家维度跨场复盘 Agent（`lib/agent/playerReview`，`dota2.ai/player-dossier@2` & `dota2.ai/player-review@2`）**：基于近 30 场标准 PvP 对局（仅天梯与普通匹配，自动剔除快速模式 / 人机 / PVE）构建确定性玩家档案，并从最多 10 场已缓存 1 Hz 录像中提取 **分位置严格隔离**（核心 1–3 号位 vs 辅助 4–5 号位）的对线、发育节奏、出装时间差、阵亡解剖、赢团转化与买活纪律诊断；若已缓存录像不足 3 场则自动补抓最多 4 场 OpenDota `match_detail` 作为降级深度，无录像/详情时诚实标注 `summary_only` 与 `gaps`。教练 Agent 采用多轮工具排查循环（整盘诊断最多 6 轮 / 10 次调用；追问最多 4 轮 / 6 次调用），在提交前通过 **4 个玩家复盘工具** 查证事实与机制，并由代码逐项核验引用 `match_id`、数字、时间点与机制来源：
    - `inspect_match_replay` — 按需下钻档案中任意对局的已缓存 1 Hz 录像（或比赛详情），按 `economy`、`fights`、`deaths`、`decisions`、`macro`、`items`、`lane` 及可选 `ward`、`roshan`、`save`、`item_impact` 分模块返回精简事实总览。
@@ -128,8 +128,8 @@
 
 | 使用方式 | 适用场景 | 接入方式 | API Key | 限制 |
 | --- | --- | --- | --- | --- |
-| **[1. 网页版（`dota2.ai`）](https://dota2.ai/?lang=zh)** | 浏览器即开即用、分享战报海报 | 粘贴比赛 ID、链接或好友码 | 无需（可选浏览器本地 BYOK DeepSeek Key） | 站点免费每日 2 次；自有 Key **不限次** |
-| **[2. DeepSeek Harness 桌面端](#2-deepseek-harness-桌面端qianhaoqdsh-dota2ai)** *（推荐）* | 无排队畅用、私密本地缓存与完整内嵌 UI | 下桌面端 + 发 1 句话安装 | 你自己的 Key | **无限制**，全存本机 |
+| **[1. DeepSeek Harness 桌面端](#2-deepseek-harness-桌面端qianhaoqdsh-dota2ai)** *（强烈推荐）* | 无排队畅用、本地跨场记忆与完整内嵌 UI | 下桌面端 + 发 1 句话安装 | 你自己在 DSH 配置的任意模型 | **无限制**，全存本机 |
+| **[2. 网页版（`dota2.ai`）](https://dota2.ai/?lang=zh)** | 浏览器即开即用、分享战报海报 | 粘贴比赛 ID、链接或好友码 | 无需（可选浏览器本地 BYOK：DeepSeek / OpenRouter / 硅基流动 / 智谱 / Kimi / 通义千问） | 站点免费 DeepSeek 每日 2 次；自有 Key **不限次** |
 | **[3. MCP 服务（`dota2.ai/mcp`）](#3-mcp-服务claude-codeclaude-desktopcodexgemini-clicursorvs-code)** | 在 AI 助手、IDE 与 Grok Bot 中直接调用 | 1 行命令或一键安装 | 无需 | 同站点每日额度 |
 | **[4. CLI（`packages/cli`）与 HTTP API](#4-clipackagescli与-http-api)** | 脚本自动化与 `<5ms` 离线刀塔百科 | Clone 仓库 + `npm ci` | 无需 | 按调用方限流 |
 

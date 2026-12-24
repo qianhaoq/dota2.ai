@@ -2,7 +2,7 @@ import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useStat
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { resolveVanityAccount } from './api';
 import { extractVanityName, parseAccountInput } from './accountInput';
-import { AGENT_CLIENTS, CURSOR_INSTALL, DSH_INSTALL, DSH_PACKAGE_NAME, MCP_TOOLS, MCP_URL } from './accessSnippets';
+import { AGENT_CLIENTS, CURSOR_INSTALL, DSH_DOWNLOAD_URL, DSH_INSTALL, DSH_PACKAGE_NAME, MCP_TOOLS, MCP_URL, dshDesktopPrompt } from './accessSnippets';
 import { HomeFeedback } from './HomeFeedback';
 import { PosterHomeLead, SamplePosters } from './PosterHome';
 import { detectSmartInput } from './QuickJump';
@@ -63,15 +63,30 @@ const UI = {
     es: 'Marcadores, preguntas del replay, matchups, .dem local y wiki offline instantánea con --json.',
   },
   cliCta: { en: 'All CLI commands & HTTP →', zh: '查看全部 CLI 命令与 API →', ru: 'Все команды CLI и API →', es: 'Comandos CLI y API →' },
-  dshBadge: { en: 'Desktop · Unlimited · BYOK', zh: '桌面端 · 不限次 · 自有 Key', ru: 'Десктоп · Без лимита · BYOK', es: 'Escritorio · Sin límite · BYOK' },
-  dshTitle: { en: 'DeepSeek Harness Plugin', zh: 'DeepSeek Harness 桌面插件', ru: 'Плагин DeepSeek Harness', es: 'Plugin DeepSeek Harness' },
+  dshBadge: { en: 'Recommended · Desktop · Unlimited', zh: '官方推荐 · 桌面端 · 不限次', ru: 'Рекомендуем · Десктоп · Без лимита', es: 'Recomendado · Escritorio · Sin límite' },
+  dshTitle: { en: 'DeepSeek Harness (DSH)', zh: 'DeepSeek Harness 桌面端（主推）', ru: 'DeepSeek Harness (Десктоп)', es: 'DeepSeek Harness (Escritorio)' },
   dshDesc: {
-    en: 'Run the full dota2.ai UI + 11 local tools on your own DeepSeek key — private cache, zero queue.',
-    zh: '在桌面端用自有 DeepSeek Key 跑完整复盘界面与 11 个本地工具，不排队、不限次、数据留本机。',
-    ru: 'Полный интерфейс dota2.ai и 11 локальных инструментов на вашем ключе DeepSeek без очередей.',
-    es: 'Ejecuta la interfaz completa y 11 herramientas locales con tu propia clave DeepSeek sin colas.',
+    en: 'Best way to use dota2.ai: run the full UI + 12 local tools directly on your own DSH models — zero queue, local .dem parsing, and persistent cross-match coach memory.',
+    zh: '最推荐的使用方式：在 DeepSeek Harness 桌面端直连你的自有模型，完整界面 + 12 个本地工具、不排队不限次、本地 .dem 解析与跨场教练记忆。',
+    ru: 'Лучший способ использовать dota2.ai: полный интерфейс и 12 локальных инструментов прямо на ваших моделях DSH без очередей и с локальной памятью.',
+    es: 'La mejor forma de usar dota2.ai: interfaz completa + 12 herramientas locales con tus propios modelos en DSH, sin colas y con memoria local.',
   },
-  dshCta: { en: 'Desktop 3-step guide →', zh: '3 步桌面安装指南 →', ru: 'Установка в 3 шага →', es: 'Guía en 3 pasos →' },
+  dshCta: { en: '3-step DSH install guide →', zh: '3 步 DSH 安装指南 →', ru: 'Установка DSH в 3 шага →', es: 'Guía DSH en 3 pasos →' },
+  dshHeroBadge: { en: 'Recommended Runtime', zh: '推荐运行方式', ru: 'Рекомендуемый запуск', es: 'Entorno recomendado' },
+  dshHeroTitle: {
+    en: 'Run dota2.ai inside DeepSeek Harness on your own model',
+    zh: '推荐在 DeepSeek Harness 中使用 — 直连自有模型，不排队、不限次',
+    ru: 'Запускайте dota2.ai в DeepSeek Harness на своей модели — без очередей',
+    es: 'Usa dota2.ai en DeepSeek Harness con tu propio modelo — sin colas ni límites',
+  },
+  dshHeroDesc: {
+    en: 'Paste one sentence in the DeepSeek Harness desktop app to install @qianhaoq/dsh-dota2ai, or connect your own model API key right in the top bar (DeepSeek / OpenRouter / SiliconFlow / GLM / Kimi / Qwen).',
+    zh: '在 DeepSeek Harness 桌面端粘贴一句话即可装好完整教练插件（本机直连任意宿主模型 + 跨场记忆）；网页端也支持在右上角接入自己的模型 Key 或直接用免费 DeepSeek。',
+    ru: 'Вставьте одну фразу в DeepSeek Harness для установки @qianhaoq/dsh-dota2ai, или подключите свой API-ключ в верхней панели (DeepSeek / OpenRouter / GLM / Kimi / Qwen).',
+    es: 'Pega una frase en DeepSeek Harness para instalar @qianhaoq/dsh-dota2ai, o conecta tu propia clave API en la barra superior (DeepSeek / OpenRouter / GLM / Kimi / Qwen).',
+  },
+  dshHeroCopy: { en: 'Copy 1-sentence DSH prompt', zh: '复制一句话装到 DSH', ru: 'Скопировать команду DSH', es: 'Copiar comando DSH' },
+  dshHeroDownload: { en: 'Download DSH ↗', zh: '下载 DeepSeek Harness ↗', ru: 'Скачать DSH ↗', es: 'Descargar DSH ↗' },
   hubTitle: { en: 'Explore Patch {v} meta & mechanics', zh: '查看 {v} 版本动态与技能机制', ru: 'Мета и механики патча {v}', es: 'Meta y mecánicas del parche {v}' },
   hubSub: {
     en: 'Ask the live Patch {v} advisor about win-rate movers, exact numeric diffs, and Dota 2 interactions.',
@@ -297,6 +312,32 @@ export const CoachHome: React.FC = () => {
   const mcpCmd = AGENT_CLIENTS[0].line;
   const cliCmd = `node packages/cli/bin/dota2ai.js scoreboard ${EXAMPLE_MATCH} --hero tidehunter${lang === 'en' ? '' : ` --lang ${lang}`}`;
   const dshCmd = DSH_INSTALL;
+  const dshPrompt = dshDesktopPrompt(lang);
+
+  const dshRecommendStrip = !inDsh ? (
+    <section className="hp-dsh-rec" aria-label={L(UI.dshHeroTitle)}>
+      <div className="hp-dsh-rec-copy">
+        <span className="hp-dsh-rec-badge">{L(UI.dshHeroBadge)} · DeepSeek Harness</span>
+        <strong>{L(UI.dshHeroTitle)}</strong>
+        <p>{L(UI.dshHeroDesc)}</p>
+      </div>
+      <div className="hp-dsh-rec-actions">
+        <button
+          type="button"
+          className="hp-dsh-rec-primary"
+          onClick={() => void copyQuick('dsh-hero', dshPrompt)}
+        >
+          {copiedId === 'dsh-hero' ? L(UI.copied) : L(UI.dshHeroCopy)}
+        </button>
+        <a href={DSH_DOWNLOAD_URL} target="_blank" rel="noopener noreferrer" className="hp-dsh-rec-btn">
+          {L(UI.dshHeroDownload)}
+        </a>
+        <Link to={`/developers?lang=${lang}#ways-dsh`} className="hp-dsh-rec-link">
+          {L(UI.dshCta)}
+        </Link>
+      </div>
+    </section>
+  ) : null;
 
   const agentAccessSection = !inDsh ? (
     <section className="st-agent-access" id="agent-access" aria-labelledby="st-agent-access-title">
@@ -310,6 +351,32 @@ export const CoachHome: React.FC = () => {
         </Link>
       </div>
       <div className="st-agent-grid">
+        <div className="st-agent-card is-dsh">
+          <div className="st-agent-card-top">
+            <span className="st-agent-badge is-dsh">{L(UI.dshBadge)}</span>
+            <code className="st-agent-endpoint">{DSH_PACKAGE_NAME}</code>
+          </div>
+          <h3>{L(UI.dshTitle)}</h3>
+          <p>{L(UI.dshDesc)}</p>
+          <div className="st-agent-cmd">
+            <pre tabIndex={0}><code>{dshCmd}</code></pre>
+            <button
+              type="button"
+              className="st-agent-copy"
+              aria-label={`${L(UI.copy)} DSH`}
+              onClick={() => void copyQuick('dsh', dshCmd)}
+            >
+              {copiedId === 'dsh' ? L(UI.copied) : L(UI.copy)}
+            </button>
+          </div>
+          <div className="st-agent-card-foot">
+            <Link to={`/developers?lang=${lang}#ways-dsh`} className="st-agent-link">{L(UI.dshCta)}</Link>
+            <a href={DSH_DOWNLOAD_URL} target="_blank" rel="noopener noreferrer" className="st-agent-link is-muted">
+              {L(UI.dshHeroDownload)}
+            </a>
+          </div>
+        </div>
+
         <div className="st-agent-card is-mcp">
           <div className="st-agent-card-top">
             <span className="st-agent-badge is-mcp">{L(UI.mcpBadge).replace('{n}', String(MCP_TOOLS.length))}</span>
@@ -355,32 +422,6 @@ export const CoachHome: React.FC = () => {
           <div className="st-agent-card-foot">
             <Link to={`/developers?lang=${lang}#ways-cli`} className="st-agent-link">{L(UI.cliCta)}</Link>
             <a href="/llms.txt" className="st-agent-link is-muted">llms.txt</a>
-          </div>
-        </div>
-
-        <div className="st-agent-card is-dsh">
-          <div className="st-agent-card-top">
-            <span className="st-agent-badge is-dsh">{L(UI.dshBadge)}</span>
-            <code className="st-agent-endpoint">{DSH_PACKAGE_NAME}</code>
-          </div>
-          <h3>{L(UI.dshTitle)}</h3>
-          <p>{L(UI.dshDesc)}</p>
-          <div className="st-agent-cmd">
-            <pre tabIndex={0}><code>{dshCmd}</code></pre>
-            <button
-              type="button"
-              className="st-agent-copy"
-              aria-label={`${L(UI.copy)} DSH`}
-              onClick={() => void copyQuick('dsh', dshCmd)}
-            >
-              {copiedId === 'dsh' ? L(UI.copied) : L(UI.copy)}
-            </button>
-          </div>
-          <div className="st-agent-card-foot">
-            <Link to={`/developers?lang=${lang}#ways-dsh`} className="st-agent-link">{L(UI.dshCta)}</Link>
-            <Link to={`/patch?lang=${lang}`} className="st-agent-link is-muted">
-              {L(UI.hubPatchCta).replace('{v}', CURRENT_PATCH.version)}
-            </Link>
           </div>
         </div>
       </div>
@@ -430,6 +471,7 @@ export const CoachHome: React.FC = () => {
           <Suspense fallback={<p className="cx-muted" role="status">{L(UI.loadingCockpit)}</p>}>
             <MyCockpit key={known} accountId={known} />
           </Suspense>
+          {dshRecommendStrip}
           {agentAccessSection}
         </>
       ) : (
@@ -438,6 +480,7 @@ export const CoachHome: React.FC = () => {
             <PosterHomeLead />
             {entry}
           </section>
+          {dshRecommendStrip}
           {heroDevBar}
           {!inDsh && <MiniTacticalDemo lang={lang} />}
           {agentAccessSection}

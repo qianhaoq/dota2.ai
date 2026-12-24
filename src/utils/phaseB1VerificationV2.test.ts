@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { linkHeroNames } from '../../packages/review-engine/src/trace/index.js';
 import { openAiCompatible, truncateToolResult } from '../../lib/agent/loop.js';
-import { openAiResponses } from '../../lib/agent/openaiResponses.js';
 import { attachFactEnvelope, buildFactEnvelope } from '../../lib/agent/review/factEnvelope.js';
 import { verifyReview } from '../../lib/agent/review/verify.js';
 import { buildCheck } from '../../lib/agent/situationTools.js';
@@ -190,7 +189,7 @@ describe('PR-B1: Verification v2 clean cutover (ADR-004)', () => {
     ]));
   });
 
-  it('parameterizes repairableTools across openAiCompatible and openAiResponses without hardcoding submit_review', async () => {
+  it('parameterizes repairableTools in openAiCompatible without hardcoding submit_review', async () => {
     const brokenJson = '{"answer": "ok",';
     const chatClient = {
       chat: {
@@ -207,25 +206,11 @@ describe('PR-B1: Verification v2 clean cutover (ADR-004)', () => {
         },
       },
     };
-    const compat = openAiCompatible({ client: chatClient, model: 'deepseek-chat' });
+    const compat = openAiCompatible({ client: chatClient, model: 'deepseek-flash' });
     const repairedCompat = await compat({ system: 's', messages: [], tools: [], repairableTools: ['custom_submit'] });
     expect(repairedCompat.toolCalls[0]).toMatchObject({ name: 'custom_submit', args: { answer: 'ok' }, argsRepaired: true });
     const strictCompat = await compat({ system: 's', messages: [], tools: [], repairableTools: [] });
     expect(strictCompat.toolCalls[0]).toMatchObject({ name: 'custom_submit', argsError: true });
-
-    const respClient = {
-      responses: {
-        create: async () => ({
-          status: 'completed',
-          output: [{ type: 'function_call', call_id: 'r1', name: 'custom_submit', arguments: brokenJson }],
-        }),
-      },
-    };
-    const resp = openAiResponses({ client: respClient, model: 'gpt-test' });
-    const repairedResp = await resp({ system: 's', messages: [], tools: [], repairableTools: ['custom_submit'] });
-    expect(repairedResp.toolCalls[0]).toMatchObject({ name: 'custom_submit', args: { answer: 'ok' }, argsRepaired: true });
-    const strictResp = await resp({ system: 's', messages: [], tools: [], repairableTools: [] });
-    expect(strictResp.toolCalls[0]).toMatchObject({ name: 'custom_submit', argsError: true });
   });
 
   it('VerifiedAgentRunner enforces repair + sight/URL stripping and service.chat respects balanceMonitor while BYOK bypasses it', async () => {

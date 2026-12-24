@@ -9,6 +9,7 @@ import type { Bi, Finding } from './types';
 import { SafeImg, useLang, type Lang } from './ui';
 import { shareOrigin, useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { AccountMenu } from '../user/AccountMenu';
+import { ModelRuntimeControl } from './OwnModel';
 import { useUserState } from '../user/userStore';
 import '../styles/tokens.css';
 import './coach.css';
@@ -169,6 +170,7 @@ export const Shell: React.FC<{ children: React.ReactNode; wide?: boolean; isHome
               <span className="cx-top-gh-label">GitHub</span>
             </a>
           )}
+          {!inDsh && <ModelRuntimeControl />}
           <AccountMenu />
           <div className="cx-lang" role="group" aria-label={L(SHELL_UI.langGroup)}>
             <button type="button" aria-pressed={lang === 'en'} onClick={() => setLang('en')}>EN</button>

@@ -53,9 +53,8 @@ describe('Wave 7 — CI/CD security, Docker, .env.example & repo hygiene invaria
       'AGENT_REPARSE_OLD_TRACES',
       'AGENT_PREARCHIVE_ENABLED',
       'DOTA2AI_DSH_WEB_SEARCH',
-      'GEMINI_API_KEY',
-      'GEMINI_MODEL',
-      'EVAL_GEMINI_API_KEY',
+      'DEEPSEEK_API_KEY',
+      'AGENT_BYOK_ENABLED',
     ]) {
       expect(env, `missing active var ${active}`).toContain(active);
     }
@@ -64,6 +63,12 @@ describe('Wave 7 — CI/CD security, Docker, .env.example & repo hygiene invaria
       'REPLAY_WORKER_URL',
       'LLM_RATE_CHAT_PER_IP',
       'DEEPSEEK_THINKING',
+      'GEMINI_API_KEY',
+      'GEMINI_MODEL',
+      'EVAL_GEMINI_API_KEY',
+      'OPENAI_API_KEY',
+      'OPENAI_MODEL',
+      'EVAL_OPENAI_API_KEY',
     ]) {
       expect(env, `retired var still present: ${retired}`).not.toContain(retired);
     }

@@ -84,9 +84,8 @@ import { createBucketStore, createFileStore, createJsonStore, createTraceStore }
 import { createReplayArchiveFromEnv } from './lib/agent/replayArchive.js';
 import { createRemotePipeline, createTracePipeline } from './lib/agent/tracePipeline.js';
 import { createReplaySource } from './lib/agent/replaySource.js';
-import { agentModels, primaryProviders } from './lib/agent/providers.js';
+import { agentModels } from './lib/agent/providers.js';
 import { buildAgentEngines } from './lib/agent/engines.js';
-import { DEFAULT_OUT_OF_CREDIT_REST_MS } from './lib/agent/failover.js';
 import { createRecentService } from './lib/agent/recent.js';
 import { createPlayerProfileService } from './lib/agent/playerProfile.js';
 import { createLlmRateLimit, withDailyCap } from './lib/llmRateLimit.js';
@@ -371,6 +370,7 @@ app.get('/api/health', (req, res) => {
   res.status(200).json({
     status: health.status,
     apiKeyConfigured: !!apiKey,
+    byokEnabled: process.env.AGENT_BYOK_ENABLED !== '0',
     // Whitelisted name only: a custom DEEPSEEK_MODEL (internal alias / gateway
     // name) must not leak to anonymous callers; provider stays 'deepseek'.
     model: publicModelName(DEEPSEEK_MODEL),
@@ -421,8 +421,8 @@ function warmLoadOpenDotaConstants(attempt = 1) {
 }
 
 // ============ LLM endpoint per-IP rate limits + global cost guard ============
-// Sliding-window per-IP limits for every route that can trigger a DeepSeek /
-// Gemini completion: /api/chat, /api/analyze, /api/playbook, POST
+// Sliding-window per-IP limits for every route that can trigger a DeepSeek
+// completion: /api/chat, /api/analyze, /api/playbook, POST
 // /api/suggestions and POST /api/review/:matchId (the GET facts route stays
 // unlimited). One limiter per endpoint group so a chatty chat user cannot
 // starve review requests. Budget is consumed by an explicit acquire() INSIDE
@@ -735,7 +735,7 @@ const answersLlmLimit = withDailyCap(reviewLlmLimit, answersDaily);
 // scripts/trace-worker.mjs) or, on a machine that has the extractor,
 // DOTA_EXTRACT_BIN in process. With none of these every match answers
 // "no parsed replay" and nothing can be started.
-// Model: Gemini 4 Neon (GEMINI_API_KEY → gemini-4-neon) primary, DeepSeek (DEEPSEEK_API_KEY → deepseek-flash) fallback.
+// Model: DeepSeek (DEEPSEEK_API_KEY → deepseek-flash) site default, plus stateless Web BYOK & DSH host models.
 const agentOffer = agentModels(process.env);
 // Readers' words on a review's findings (lib/agent/feedback.js): objects under agent/feedback/ in the same
 // bucket, or files in AGENT_REVIEW_DIR/feedback. With neither, the page's buttons are answered "not kept here".
@@ -782,75 +782,20 @@ const agentTasks = (() => {
   console.log('INFO: agent parses and reviews are queued (Cloud Tasks) and run inside their own request.');
   return { dispatch: createTaskDispatcher({ queue, url, serviceAccount }), auth: createTaskAuth({ audience: url, serviceAccount }) };
 })();
-// One client per offered model. The default one also answers the patch advisor.
-// A model that writes slowly is given longer to finish: those timed took four to ten times as long as DeepSeek
-// (models.js). By what the model is, whether or not it is this server's default.
-// Live site failover chain: Gemini (`gemini-4-neon`) primary → DeepSeek (`deepseek-flash`) fallback.
-// When Gemini cannot answer (out of credit, refused key, outage, or daily cap), DeepSeek answers seamlessly (lib/agent/failover.js).
-const agentPrimaries = primaryProviders(process.env);
-const parseOutOfCreditRestMs = (rawVal) => {
-  const raw = Number(rawVal);
-  if (Number.isFinite(raw) && raw >= 60_000 && raw <= 24 * 60 * 60_000) return Math.round(raw);
-  return DEFAULT_OUT_OF_CREDIT_REST_MS;
-};
-const makeSharedProviderCooldown = (provider) => {
-  const bucketName = (process.env.AGENT_BUCKET || '').trim();
-  if (!bucketName || !agentBlobs) return null;
-  try {
-    return createSharedCooldown({
-      bucket: createGcsBucket(bucketName),
-      key: `agent/ratelimit/${provider}-cooldown.json`,
-      refreshMs: 5000,
-      log: (msg) => console.warn(`[agent-cooldown:${provider}] ${msg}`),
-    });
-  } catch (err) {
-    console.warn(`WARNING: ${provider} shared cooldown disabled (${err?.message ?? err})`);
-    return null;
-  }
-};
-const geminiPrimaryOk = agentPrimaries.some((p) => p.ok && p.provider === 'gemini');
-const geminiDailyBudget = (() => {
-  const cap = Number(process.env.GEMINI_DAILY_USD_CAP);
-  // Gemini 4 Neon standard rates: $3.00/1M uncached input, $0.15/1M cached input, $15.00/1M output (incl. thinking).
-  return Number.isFinite(cap) && cap > 0
-    ? { capUsd: cap, inputPerMillionUsd: 3.0, cachedInputPerMillionUsd: 0.15, outputPerMillionUsd: 15.0 }
-    : null;
-})();
-const agentProviderOptions = {
-  gemini: {
-    outOfCreditMs: parseOutOfCreditRestMs(process.env.GEMINI_OUT_OF_CREDIT_REST_MS),
-    sharedCooldown: geminiPrimaryOk ? makeSharedProviderCooldown('gemini') : null,
-    dailyBudget: geminiDailyBudget,
-  },
-};
-/** The balance monitor, made below with what the engines say; the engines ask it only once a review runs. */
-let agentBalance = null;
+// One OpenAI-compatible client per offered catalog model (DeepSeek site default).
+// Users can also bring their own allowlisted OpenAI-compatible key via Web BYOK or run inside DeepSeek Harness (DSH).
 const agentBuilt = buildAgentEngines({
   offer: agentOffer,
-  primaries: agentPrimaries,
-  providerOptions: agentProviderOptions,
   clientFor: (m) => new OpenAI({ baseURL: m.baseURL, apiKey: m.apiKey }),
   slowMaxMs: SLOW_REVIEW_MAX_MS,
   // Room for a thinking model's reasoning and a whole review in one reply (agentTruncation.test.ts).
   maxTokens: 32_768,
-  // DeepSeek's account read as empty: it does not write a review another provider could not begin either.
-  ownBarred: (id) => agentBalance?.exhausted(id) === true,
-  log: (msg) => console.warn(`WARNING: [agent] ${msg}`),
 });
 getFailoverStatus = () => agentBuilt.failoverStatus();
 const agentEngines = agentBuilt.engines;
 const agentDefaultEngine = agentOffer.default ? agentEngines[agentOffer.default] : null;
 const agentComplete = agentDefaultEngine ? agentDefaultEngine.complete : null;
 console.log(`INFO: review models offered: ${agentOffer.models.map((m) => m.id).join(', ') || 'none'}${agentOffer.default ? ` (default ${agentOffer.default})` : ''}`);
-// Said by provider and by the variable that is missing, never by a value (a model name is somebody's to choose).
-if (agentBuilt.firstFor) console.log(`INFO: failover chain for ${agentBuilt.firstFor}: ${agentBuilt.chain.join(' -> ')}.`);
-for (const p of agentPrimaries) {
-  if (!p.ok) {
-    console.warn(`WARNING: ${p.provider ?? 'primary'} is not asked first (${p.error}${p.needs ? `: ${p.needs}` : ''})`);
-  } else if (!agentBuilt.chain.includes(p.provider)) {
-    console.warn(`WARNING: ${p.provider} is not asked first (the default model is not offered, or its model name collides with another provider)`);
-  }
-}
 // Named by id and by the variable that is missing or wrong, never by a value.
 for (const m of agentOffer.skipped) console.warn(`WARNING: review model ${m.id} not offered (${m.error}${m.needs ? `: ${m.needs}` : ''})`);
 const balanceMonitor = process.env.AGENT_BALANCE_CHECK === '0' ? null : createBalanceMonitor({
@@ -860,7 +805,6 @@ const balanceMonitor = process.env.AGENT_BALANCE_CHECK === '0' ? null : createBa
   pauseBelow: Number.isFinite(Number(process.env.AGENT_BALANCE_PAUSE)) ? Number(process.env.AGENT_BALANCE_PAUSE) : undefined,
   log: (msg) => console.warn(`WARNING: [agent] ${msg}`),
 });
-agentBalance = balanceMonitor;
 balanceMonitor?.start();
 const agentDemUpload = (() => {
   const bucket = (process.env.AGENT_BUCKET || '').trim();

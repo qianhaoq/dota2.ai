@@ -19,8 +19,7 @@ import {
 import { createAgentService, createFileTraceStore } from '../../lib/agent/service.js';
 import { createAgentRouter } from '../../lib/agent/router.js';
 import { openAiCompatible } from '../../lib/agent/loop.js';
-import { openAiResponses } from '../../lib/agent/openaiResponses.js';
-import { PLAYER_COACH_EXTRA_BODY, PLAYER_COACH_REASONING_EFFORT } from '../../lib/agent/playerReview/run.js';
+import { PLAYER_COACH_EXTRA_BODY } from '../../lib/agent/playerReview/run.js';
 import { checkDiagnosisLanguage } from '../../lib/agent/playerReview/verify.js';
 
 const express = createRequire(import.meta.url)('express');
@@ -1052,27 +1051,6 @@ describe('lib/agent/playerReview v2 — causal dossier, replay diagnostics, Wiki
       extraBody: PLAYER_COACH_EXTRA_BODY,
     });
     expect(seenBodies[1].thinking).toEqual({ type: 'disabled' });
-
-    // OpenAI Responses API per-call reasoningEffort override (used when firstAsked is active)
-    const seenResponsesBodies: any[] = [];
-    const mockOpenAiClient = {
-      responses: {
-        create: vi.fn(async (body: any) => {
-          seenResponsesBodies.push(body);
-          return { status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: 'ok' }] }] };
-        }),
-      },
-    };
-    const respFn = openAiResponses({ client: mockOpenAiClient, model: 'gpt-6.2-sol', effort: 'high' });
-    await respFn({ system: 's', messages: [{ role: 'user', content: 'u' }], tools: [] });
-    expect(seenResponsesBodies[0].reasoning).toEqual({ effort: 'high' });
-    await respFn({
-      system: 's',
-      messages: [{ role: 'user', content: 'u' }],
-      tools: [],
-      reasoningEffort: PLAYER_COACH_REASONING_EFFORT,
-    });
-    expect(seenResponsesBodies[1].reasoning).toEqual({ effort: 'low' });
 
     const dossier = buildPlayerDossier(
       [makeRecentRow(0, { match_id: 9100000882, won: false, kda: [4, 9, 8], gpm: 450 })],
