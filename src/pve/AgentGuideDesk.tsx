@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLang } from '../coach/ui';
+import { useCoachPreferences } from '../coach/coachStore';
 import { CoachProse } from '../coach/CoachProse';
 import { AgentApiError, type AdvisorEvidence, type ToolStep } from '../agent/api';
 import { askOnSurface } from '../agent/advisorClient';
@@ -206,6 +207,7 @@ export function AgentGuideDesk({
   onView: (view: View, desk?: 'bosses' | 'inrun' | 'exchange') => void;
 }) {
   const { lang, L } = useLang();
+  const { coachId } = useCoachPreferences('pve');
   const summary = n5Meta.heroSummary(hero.key, lang)!;
   const choices = choicesFor(hero.key, lang);
   const sources = references(hero.key, lang);
@@ -454,6 +456,7 @@ export function AgentGuideDesk({
         mode: 'ask',
         hero: hero.key,
         lang,
+        coach: coachId,
         question: q,
         history: historyPayload,
         ...(roll.length ? { roll } : {}),

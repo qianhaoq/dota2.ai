@@ -4,6 +4,10 @@ import { trackEvent } from '../services/analytics';
 import { CoachProse } from '../coach/CoachProse';
 import { OwnModelCallout } from '../coach/OwnModel';
 import { SafeImg } from '../coach/ui';
+import { useCoachPreferences } from '../coach/coachStore';
+import { heroRenderSrc } from '../coach/HeroCoachStage';
+import { narrateToolStep, resolveCoachPersona } from '../../lib/agent/coachPersona.js';
+import { useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { PanelToggleIcon } from './DotaIcons';
 
 /**
@@ -277,6 +281,9 @@ export const ChatRail = forwardRef<ChatHandle, {
   const logRef = useRef<HTMLDivElement>(null);
   const t = (b: Record<Lang, string>) => b[lang];
   const busy = turns.some((x) => x.pending);
+  const runtime = useDota2AiRuntime();
+  const { coachId } = useCoachPreferences('pvp');
+  const activePersona = resolveCoachPersona(coachId, { matchHeroKey: hero, matchHeroName: heroName, lang, surface: 'pvp' });
 
   const prevSessionRef = useRef(sessionKey);
 
@@ -500,6 +507,7 @@ export const ChatRail = forwardRef<ChatHandle, {
         lang,
         question: sent,
         history,
+        coach: coachId,
         ...(model ? { model } : {}),
         ...(byokReview ? { byok_review: byokReview.review, byok_review_sig: byokReview.sig } : {}),
       }, {
@@ -607,6 +615,15 @@ export const ChatRail = forwardRef<ChatHandle, {
           <div className="ag-chat-head-row">
             <div className="ag-chat-title-wrap">
               <h2>{t(T.title)}</h2>
+              <span className="hc-chat-pill" title={activePersona.archetype}>
+                <img
+                  className="hc-mentor-thumb"
+                  src={heroRenderSrc(activePersona.heroKey, runtime.surface)}
+                  alt=""
+                  onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+                />
+                <span>{activePersona.name}</span>
+              </span>
             </div>
             <div className="ag-chat-head-tools">
               {heroName && (
@@ -648,6 +665,10 @@ export const ChatRail = forwardRef<ChatHandle, {
               <p className="ag-q"><span>{t(T.you)}</span>{turn.q}</p>
               <div className="ag-a">
                 <span>{t(T.coach)}</span>
+                {turn.pending && turn.steps.length > 0 && (() => {
+                  const liveQuote = narrateToolStep(coachId, turn.steps[turn.steps.length - 1].tool, lang);
+                  return liveQuote ? <p className="hc-live-note">{activePersona.name}: {liveQuote}</p> : null;
+                })()}
                 {turn.steps.length > 0 && <ol className="ag-steps">{turn.steps.map((s, j) => <li key={j} className={turn.pending && j === turn.steps.length - 1 ? 'is-live' : ''}>{stepLabel(s, lang)}</li>)}</ol>}
                 {turn.pending && !turn.a && turn.steps.length === 0 && <p className="ag-none">{t(T.thinking)}</p>}
                 {turn.a && (

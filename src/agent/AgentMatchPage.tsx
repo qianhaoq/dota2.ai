@@ -40,6 +40,7 @@ import {
   type Bi,
 } from './useMatchReviewMachine';
 import { HeroPickerView } from './HeroPickerView';
+import { HeroBriefingTheater } from './HeroBriefingTheater';
 import { ReviewWaitingView } from './ReviewWaitingView';
 import { DemUploadCard } from './DemUploadCard';
 import './agent.css';
@@ -962,6 +963,20 @@ export const AgentMatchPage: React.FC = () => {
             <p className="ag-cache-text">{t(T.baselineSnapshotNotRecorded)}</p>
           </aside>
         )}
+        <HeroBriefingTheater
+          matchId={matchId}
+          review={state.review}
+          lang={lang}
+          heroKey={hero.hero}
+          heroName={heroLabel(hero, lang)}
+          won={shareWon}
+          onJumpTime={showTraceVisuals ? jumpToMapSecond : undefined}
+          onAsk={ask}
+          onSendQuestion={(q) => {
+            setChatOpen(true);
+            chat.current?.send(q);
+          }}
+        />
         <ReviewDoc
           matchId={matchId}
           review={state.review}

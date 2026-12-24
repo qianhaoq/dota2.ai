@@ -1,0 +1,120 @@
+// @vitest-environment jsdom
+import React from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { HeroCoachStage } from './HeroCoachStage';
+import { HeroBriefingTheater } from '../agent/HeroBriefingTheater';
+import { getCoachPreferences } from './coachStore';
+import type { DeepReview } from '../agent/api';
+
+const SAMPLE_REVIEW: DeepReview = {
+  schema: 'dota2.ai/review@1',
+  match_id: 9100904020,
+  hero: 'beastmaster',
+  lang: 'zh',
+  verdict: '30:34 幻影刺客开 7 秒 BKB 时你的大招还在 66 秒冷却，这波没控住直接把局送了。',
+  blind_spots: [],
+  highlights: [
+    {
+      title: '22:57 精准先手',
+      detail: '22:57 绕后吼住对面双核，瞬间拿下二塔。',
+      evidence: [{ clock: '22:57', fact: '原始咆哮命中幻影刺客', refs: ['fight:3'] }],
+    },
+  ],
+  findings: [
+    {
+      title: '大招留给错误目标',
+      claim: '30:25 把原始咆哮交给了瘟疫法师，9 秒后 30:34 幻影刺客开 BKB 切入无人可管。',
+      evidence: [{ clock: '30:25', fact: '30:25 原始咆哮施放于瘟疫法师', refs: ['cast:beastmaster:30:25'] }],
+      actions: [
+        {
+          when: '幻影刺客 BKB 就绪且未露头时',
+          do: '绝不把原始咆哮先手交给前排，死盯幻影刺客进场秒吼。',
+          why: '原始咆哮是全队唯一无视技能免疫控制。',
+          items: ['blink'],
+        },
+      ],
+    },
+  ],
+  game_plan: {
+    why: '20 分钟前带队推外塔压缩幻影刺客发育空间。',
+    evidence: [{ clock: '30:34', fact: '幻影刺客 7 秒 BKB 造成 8524 伤害', refs: ['window:pa:30:34'] }],
+  },
+};
+
+afterEach(() => {
+  cleanup();
+  window.localStorage.clear();
+});
+
+describe('HeroCoachStage & HeroBriefingTheater', () => {
+  it('renders the default 2.5D hero coach, switches between 6 mentors and played_hero, and persists locally', () => {
+    const onSelect = vi.fn();
+    render(
+      <HeroCoachStage
+        lang="zh"
+        surface="pvp"
+        matchHeroKey="beastmaster"
+        matchHeroName="兽王"
+        mood="stern"
+        onSelectCoach={onSelect}
+      />,
+    );
+
+    const stage = screen.getByRole('region', { name: 'Dota 2 英雄数字人教练' });
+    expect(stage.getAttribute('data-coach')).toBe('axe');
+    expect(stage.getAttribute('data-hero')).toBe('axe');
+    expect(stage.getAttribute('data-mood')).toBe('stern');
+
+    // Switch to Crystal Maiden
+    fireEvent.click(screen.getByRole('button', { name: '水晶室女' }));
+    expect(stage.getAttribute('data-coach')).toBe('crystal_maiden');
+    expect(stage.getAttribute('data-hero')).toBe('crystal_maiden');
+    expect(getCoachPreferences().pvpCoach).toBe('crystal_maiden');
+    expect(onSelect).toHaveBeenCalledWith('crystal_maiden');
+
+    // Switch to played_hero ("本局英雄 · 兽王")
+    fireEvent.click(screen.getByRole('button', { name: /本局英雄/ }));
+    expect(stage.getAttribute('data-coach')).toBe('played_hero');
+    expect(stage.getAttribute('data-hero')).toBe('beastmaster');
+    expect(getCoachPreferences().pvpCoach).toBe('played_hero');
+  });
+
+  it('steps through deterministic briefing scenes, syncs minimap clock, sends live interrupt questions, and pins next-game drill locally', () => {
+    const onJumpTime = vi.fn();
+    const onSendQuestion = vi.fn();
+
+    render(
+      <HeroBriefingTheater
+        matchId="9100904020"
+        review={SAMPLE_REVIEW}
+        lang="zh"
+        heroKey="beastmaster"
+        heroName="兽王"
+        won={false}
+        onJumpTime={onJumpTime}
+        onSendQuestion={onSendQuestion}
+      />,
+    );
+
+    // Scene 0: Opening verdict with clickable minimap clock jump (30:34 = 1834s)
+    expect(screen.getByText(/斧王看完录像了/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /跳地图 30:34/ }));
+    expect(onJumpTime).toHaveBeenCalledWith(1834);
+
+    // Step to Scene 1 (Key Turning Point) -> shows actionable When -> Do cue & interrupt ask chip
+    fireEvent.click(screen.getByRole('button', { name: '下一幕' }));
+    expect(screen.getByText(/绝不把原始咆哮先手交给前排/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /30:25 这波我第一步具体应该怎么做/ }));
+    expect(onSendQuestion).toHaveBeenCalledWith('30:25 这波我第一步具体应该怎么做？');
+
+    // Step to the final Next-Game Order scene and pin drill locally
+    const tabs = screen.getAllByRole('tab');
+    fireEvent.click(tabs[tabs.length - 1]);
+    const pinBtn = screen.getByRole('button', { name: '锁定下局军令' });
+    fireEvent.click(pinBtn);
+    expect(screen.getByRole('button', { name: '已锁定为下局军令 ✓' })).toBeTruthy();
+    expect(getCoachPreferences().drills).toHaveLength(1);
+    expect(getCoachPreferences().drills[0].matchId).toBe('9100904020');
+  });
+});

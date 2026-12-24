@@ -962,7 +962,7 @@ describe('AgentMatchPage', () => {
     fireEvent.change(box, { target: { value: '怎么推？' } });
     fireEvent.keyDown(box, { key: 'Enter' });
     await waitFor(() => expect(calls.some((c) => c.url.endsWith('/chat'))).toBe(true));
-    expect(JSON.parse(String(calls.find((c) => c.url.endsWith('/chat'))!.init!.body))).toEqual({ hero: 'beastmaster', lang: 'zh', question: '怎么推？', history: [] });
+    expect(JSON.parse(String(calls.find((c) => c.url.endsWith('/chat'))!.init!.body))).toEqual({ hero: 'beastmaster', lang: 'zh', question: '怎么推？', history: [], coach: 'axe' });
   });
 
   it('omits both pre-review and post-review plan/focus-fight questionnaires (zero nagging)', async () => {
@@ -1828,7 +1828,7 @@ describe('AgentMatchPage', () => {
     expect(within(chat).getByText(/Not found in the replay data.*19:19/)).toBeTruthy();
     expect(within(chat).getByText('Was that right?')).toBeTruthy();
     const sent = JSON.parse(String(calls.find((c) => c.url.includes('/chat'))!.init!.body));
-    expect(sent).toEqual({ hero: 'beastmaster', lang: 'en', question: 'Was that right?\n(about cast:beastmaster:primal_roar:6)', history: [] });
+    expect(sent).toEqual({ hero: 'beastmaster', lang: 'en', question: 'Was that right?\n(about cast:beastmaster:primal_roar:6)', history: [], coach: 'axe' });
   });
 
   it('never renders a GoalCard or mechanical KPI quota on a review, even for legacy stored reviews carrying goal or rule.check', async () => {

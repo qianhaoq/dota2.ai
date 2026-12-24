@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Shell } from '../coach/Shell';
+import { HeroCoachStage } from '../coach/HeroCoachStage';
 import { useLang } from '../coach/ui';
 import { toggleMidwayClear, useUserState } from '../user/userStore';
 import { heroByInput } from '../../packages/review-engine/src/staticHeroes.js';
@@ -379,6 +380,15 @@ export function MidwayPage() {
                   </div>
                 </div>
               </div>
+
+              <HeroCoachStage
+                lang={lang}
+                surface="pve"
+                matchHeroKey={hero.key}
+                matchHeroName={L(hero)}
+                mood="fired_up"
+                compact
+              />
 
               {view === 'guide' && (
                 <AgentGuideDesk

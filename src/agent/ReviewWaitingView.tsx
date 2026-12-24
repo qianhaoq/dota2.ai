@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Shell } from '../coach/Shell';
+import { HeroCoachStage } from '../coach/HeroCoachStage';
+import { useCoachPreferences } from '../coach/coachStore';
 import { OwnModelCallout } from '../coach/OwnModel';
+import { narrateToolStep } from '../../lib/agent/coachPersona.js';
 import { useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import type { AgentHero, Availability, ReviewState } from './api';
 import { stepLabel } from './ChatRail';
@@ -43,8 +46,13 @@ export const ReviewWaitingView: React.FC<ReviewWaitingViewProps> = ({
 }) => {
   const t = (b: Bi) => b[lang] ?? b.en;
   const surface = useDota2AiRuntime().surface;
+  const { coachId } = useCoachPreferences('pvp');
   const live = journeyStep(avail, state);
   const steps = [T.s1, T.s2, T.s3, T.s4];
+  const lastStep = state?.status === 'running' && state.steps.length > 0 ? state.steps[state.steps.length - 1] : null;
+  const activeHeroEntry = heroKey ? roster.find((h) => h.hero === heroKey) : null;
+  const activeHeroName = activeHeroEntry ? (activeHeroEntry[lang] ?? activeHeroEntry.en ?? heroKey) : null;
+  const waitCoachLine = (lastStep ? narrateToolStep(coachId, lastStep.tool, lang) : null) ?? undefined;
 
   const [renderGone, setRenderGone] = useState(false);
   useEffect(() => { setRenderGone(false); }, [heroKey]);
@@ -129,6 +137,16 @@ export const ReviewWaitingView: React.FC<ReviewWaitingViewProps> = ({
           })}
         </ol>
       </div>
+      <HeroCoachStage
+        lang={lang}
+        surface="pvp"
+        matchHeroKey={heroKey}
+        matchHeroName={activeHeroName}
+        mood="investigating"
+        speaking={state?.status === 'running'}
+        line={waitCoachLine}
+        compact
+      />
       {/* The replay is parsed and the review is being written: the reader's own deaths, fights and key items, to watch meanwhile. Outside the status region, so a screen reader is not read the whole list as progress. */}
       {hasTrace && heroKey && !parsing && (
         <>

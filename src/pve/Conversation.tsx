@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLang } from '../coach/ui';
+import { useCoachPreferences } from '../coach/coachStore';
+import { narrateToolStep } from '../../lib/agent/coachPersona.js';
 import { ByokKeyBar } from '../coach/OwnModel';
 import { AgentApiError, type AdvisorEvidence, type ToolStep } from '../agent/api';
 import { askOnSurface } from '../agent/advisorClient';
@@ -226,6 +228,7 @@ export function Conversation({
   onExternalPromptConsumed?: () => void;
 }) {
   const { lang, L } = useLang();
+  const { coachId } = useCoachPreferences('pve');
   const [squad, setSquad] = useState<string[]>([]);
   const initialPts = choice?.points ?? defaultPoints ?? DEFAULT_EXCHANGE_POINTS;
   const [setupPoints, setSetupPoints] = useState<number>(initialPts);
@@ -308,6 +311,7 @@ export function Conversation({
     try {
       await askOnSurface('/api/pve/chat', {
         lang, hero: hero.key, question: q, mode: run ? 'review' : 'ask', run, roll,
+        coach: coachId,
         ...(!run && squad.length ? { squad } : {}),
         ...(effectiveChoice ? { choice: effectiveChoice } : {}),
         ...(effectiveProfile ? { profile: effectiveProfile } : {}),
@@ -446,6 +450,10 @@ export function Conversation({
         ))}
         {busy && (steps.length > 0 || draftStream) && (
           <article className="mw-stream-draft">
+            {steps.length > 0 && (() => {
+              const liveQuote = narrateToolStep(coachId, steps[steps.length - 1].tool, lang);
+              return liveQuote ? <p className="hc-live-note">{liveQuote}</p> : null;
+            })()}
             {steps.length > 0 && <div className="mw-steps" role="status">
               {steps.map((s, idx) => (
                 <span key={idx} className="mw-step-chip">
