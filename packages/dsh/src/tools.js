@@ -7,7 +7,7 @@ export { PREFIX, TOOL_NAMES };
 
 const idOrName = (description) => ({ oneOf: [{ type: 'string' }, { type: 'integer' }], ...(description ? { description } : {}) });
 const LANG = { type: 'string', enum: ['en', 'zh', 'ru', 'es'], description: 'Answer language; follow the user (en | zh | ru | es)' };
-const COACH = { type: 'string', enum: ['axe', 'invoker', 'crystal_maiden', 'legion_commander', 'oracle', 'gyrocopter', 'played_hero'], description: 'Optional Dota 2 Hero Digital-Human Coach persona (6 signature mentors or played_hero; omitted falls back to neutral coach)' };
+const COACH = { type: 'string', enum: ['axe', 'invoker', 'crystal_maiden', 'legion_commander', 'oracle', 'gyrocopter', 'played_hero'], description: TOOL_DOCS.replay_ask.params.coach };
 const MATCH = { ...idOrName('Dota 2 match ID'), required: true };
 
 export const DSH_EXTRA_TOOLS = ['player_history', 'player_trends', 'player_coach', 'patch_advisor', 'pve_coach'];

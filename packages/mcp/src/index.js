@@ -98,6 +98,7 @@ export function createMcpServer(options = {}) {
       inputSchema: {
         ...base,
         hero,
+        coach: z.enum(['axe', 'invoker', 'crystal_maiden', 'legion_commander', 'oracle', 'gyrocopter', 'played_hero']).optional().describe(TOOL_DOCS.replay_ask.params.coach),
         question: z.string().min(1).max(500),
         history: z.array(chatHistoryTurnSchema).max(6).optional().describe(TOOL_DOCS.replay_ask.params.history),
       },

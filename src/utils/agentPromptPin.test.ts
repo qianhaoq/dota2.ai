@@ -60,7 +60,7 @@ const SURFACE_PINS = {
   playerCoachVersion: 5,
   playerCoach: '65bb950d575fabb5ecf4ceec74a2a73d6c0cc44965638d0997bf91b8e2503175',
   coachPersona: '03fa8f4cbd390b6fda3520b81364d4d17733d8375e5fc16d09532d44b354c7a9',
-  externalToolDocs: 'd2159df4eb7658053a2870fdd77eab2783c6dddbedd6275cabf13f380d64805f',
+  externalToolDocs: '42402ca66228c50c52192acd5d68a81bb46961fe0449821f3ebb7d16214e94f3',
 };
 
 function promptHash() {

@@ -87,7 +87,8 @@ export function createCoachHandlers(options = {}) {
       const question = String(args.question ?? '').trim();
       if (!question || question.length > 500) throw invalid('question must be 1–500 characters');
       const history = Array.isArray(args.history) ? args.history : undefined;
-      return api.ask(args.match_id, args.hero, question, { lang: args.lang, ...(history ? { history } : {}) });
+      const coach = typeof args.coach === 'string' && args.coach.trim() ? args.coach.trim() : undefined;
+      return api.ask(args.match_id, args.hero, question, { lang: args.lang, ...(coach ? { coach } : {}), ...(history ? { history } : {}) });
     },
     hero_matchup: (args) => api.matchup(args.hero, args.vs, args.rank),
     async wiki_lookup(args) {

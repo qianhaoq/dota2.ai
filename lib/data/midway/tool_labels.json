@@ -51,5 +51,36 @@
     "morphling_automaton_morph_dawnbreaker_starbreaker": "dawnbreaker_fire_wreath",
     "morphling_automaton_windrunner_focus_fire": "windrunner_focusfire",
     "morphling_automaton_morph_windrunner_focus_fire": "windrunner_focusfire"
+  },
+  "dshBossStages": {
+    "pugna": "first",
+    "tidehunter": "first",
+    "life_stealer": "first",
+    "sven": "second",
+    "lich": "second",
+    "morphling": "second"
+  },
+  "dshBossLabels": {
+    "pugna": { "en": "Pugna", "zh": "帕格纳", "ru": "Пугна", "es": "Pugna" },
+    "tidehunter": { "en": "Tidehunter", "zh": "潮汐猎人", "ru": "Тайдхантер", "es": "Tidehunter" },
+    "life_stealer": { "en": "Lifestealer", "zh": "噬魂鬼", "ru": "Лайфстилер", "es": "Lifestealer" },
+    "sven": { "en": "Sven", "zh": "斯温", "ru": "Свен", "es": "Sven" },
+    "lich": { "en": "Lich", "zh": "巫妖", "ru": "Лич", "es": "Lich" },
+    "morphling": { "en": "Morphling", "zh": "变体精灵", "ru": "Морфлинг", "es": "Morphling" },
+    "cogliacci": { "en": "Cogliacci", "zh": "木偶王", "ru": "Кольяччи", "es": "Cogliacci" }
+  },
+  "dshGoalLabels": {
+    "balanced": { "en": "balanced", "zh": "均衡", "ru": "баланс", "es": "equilibrado" },
+    "lives": { "en": "lives", "zh": "生命", "ru": "жизни", "es": "vidas" },
+    "attack": { "en": "attack", "zh": "攻击", "ru": "атака", "es": "ataque" },
+    "spells": { "en": "spells", "zh": "技能", "ru": "способности", "es": "hechizos" },
+    "shop": { "en": "shop", "zh": "商店", "ru": "лавка", "es": "tienda" },
+    "fortune": { "en": "fortune", "zh": "运气", "ru": "удача", "es": "suerte" }
+  },
+  "dshDefaultReviewQ": {
+    "en": "Review this Midway of Madness run and tell me the top concrete changes for my next N5 attempt.",
+    "zh": "复盘这场迷乱奇境对局，告诉我下局打 N5 最优先调整的关键点。",
+    "ru": "Разбери этот забег «Балагана безумия» и подскажи главные правки для следующей попытки N5.",
+    "es": "Analiza esta partida del Circo de la Locura y dime los ajustes prioritarios para mi próximo intento de N5."
   }
 }
