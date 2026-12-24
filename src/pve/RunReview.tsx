@@ -27,7 +27,7 @@ import {
 } from './api';
 import { SouvenirNote, playIt } from './Souvenir';
 
-const PARSE_STAGES = ['queued', 'locating', 'downloading', 'extracting', 'storing'] as const;
+const PARSE_STAGES = ['queued', 'locating', 'downloading', 'extracting', 'building', 'storing'] as const;
 
 const C = {
   verifiedNote: words('The replay confirms the difficulty. The scoreboard and event log cannot establish positioning.', '难度来自已核对的录像。记分板和事件日志无法还原当时的站位。', 'Сложность подтверждена по повтору. Таблица и журнал событий не показывают позицию.', 'La dificultad se verificó en la repetición. El marcador y el registro no establecen tu posición.'),
@@ -83,6 +83,8 @@ const C = {
   demNoDeaths: words('Zero hero deaths recorded in this replay.', '本场录像中零阵亡！', 'Ноль смертей в этом повторе.', 'Cero muertes registradas en este replay.'),
   demRelics: words('Replay souvenirs', '录像归属纪念品', 'Сувениры из повтора', 'Recuerdos del replay'),
   demFailed: words('Could not parse this .dem replay right now. You can upload a local .dem file or continue with scoreboard/notes.', '暂时无法自动解析该 .dem 录像，可上传本地 .dem 文件或继续基于记分板/自述复盘。', 'Не удалось разобрать .dem автоматически. Загрузи локальный .dem или продолжай по таблице и заметкам.', 'No se pudo analizar este .dem automáticamente. Puedes subir tu .dem local o seguir con el marcador y notas.'),
+  demExpired: words('Valve no longer hosts this replay (typically expired after 14 days). Upload your local .dem file or continue with scoreboard/notes.', 'Valve 已不再保留该录像（通常超过 14 天过期），可上传本地 .dem 文件或继续基于记分板/自述复盘。', 'Valve больше не хранит этот повтор (обычно истекает через 14 дней). Загрузи локальный .dem или продолжай по таблице и заметкам.', 'Valve ya no aloja este replay (suele caducar tras 14 días). Sube tu .dem local o sigue con el marcador y notas.'),
+  demRetryWait: words('Replay address not ready yet (a newly finished match may still be uploading). Try again in @s, or upload your local .dem file.', '暂未获取到录像地址（刚结束的对局可能仍在上传），请约 @ 秒后重试，或直接上传本地 .dem 文件。', 'Адрес повтора ещё не готов (свежий матч может загружаться). Повтори через @ сек. или загрузи локальный .dem.', 'La dirección del replay aún no está lista (puede seguir subiéndose). Reintenta en @s o sube tu .dem local.'),
   demDeepReview: words('AI deep review this replay', 'AI 深度复盘本场录像', 'Глубокий ИИ-разбор реплея', 'Revisión IA de este replay'),
   demDeepReviewQ: words('Give a complete live .dem replay review: check verified difficulty, every death and ready-unused defensive save, boss-contact sockets and eldritch penalties, and the 4-hero squad audit. Then tell me the top 3 concrete adjustments for my next N5 run.', '请基于本场已解析的 .dem 录像做完整深度复盘：先一句话点明核心死因/瓶颈，再核对阵亡与未按保命装、开战镶嵌与惩罚词条、以及 4 人全队差距，最后用 3 条极简清单给出下局最优先改法。', 'Сделай полный разбор по разобранному .dem реплею: главная причина проблем, все смерти с готовыми сейвами, гнёзда и штрафы на боссах, аудит 4 игроков и 3 главных вывода на следующий забег.', 'Haz un análisis profundo del replay .dem: causa principal, muertes con defensas sin usar, engarces y penalizaciones en jefes, auditoría de los 4 jugadores y 3 ajustes prioritarios.'),
   teamAudit: words('4-hero squad audit', '4 人全队录像审计', 'Аудит всех 4 героев', 'Auditoría de los 4 héroes'),
@@ -94,6 +96,7 @@ const C = {
   stageLocating: words('Locating', '定位录像', 'Поиск', 'Buscando'),
   stageDownloading: words('Downloading', '下载 .dem', 'Загрузка', 'Descargando'),
   stageExtracting: words('Extracting', '提取时间轴', 'Разбор', 'Extrayendo'),
+  stageBuilding: words('Building', '构建审计', 'Сборка', 'Compilando'),
   stageStoring: words('Saving', '保存完成', 'Сохранение', 'Guardando'),
 };
 
@@ -103,8 +106,21 @@ function localizeStage(stage: string | null, L: (w: ReturnType<typeof words>) =>
   if (stage === 'locating') return L(C.stageLocating);
   if (stage === 'downloading') return L(C.stageDownloading);
   if (stage === 'extracting') return L(C.stageExtracting);
+  if (stage === 'building') return L(C.stageBuilding);
   if (stage === 'storing') return L(C.stageStoring);
   return stage;
+}
+
+function describeParseFailure(
+  reason: string | null | undefined,
+  retryInSec: number | null | undefined,
+  L: (w: ReturnType<typeof words>) => string,
+): string {
+  if (reason === 'replay_gone') return L(C.demExpired);
+  if (reason === 'no_replay_url' && typeof retryInSec === 'number' && Number.isFinite(retryInSec) && retryInSec > 0) {
+    return L(C.demRetryWait).replace('@', String(Math.ceil(retryInSec)));
+  }
+  return L(C.demFailed);
 }
 
 function PlayerSnapshot({
@@ -322,6 +338,7 @@ function LiveReplayBar({
   const pollRef = useRef<number | undefined>(undefined);
 
   useEffect(() => () => { window.clearTimeout(pollRef.current); }, []);
+  useEffect(() => { setStatusMsg(''); }, [id]);
 
   useEffect(() => {
     if (traceState?.status !== 'running') {
@@ -371,9 +388,10 @@ function LiveReplayBar({
       const ac = new AbortController();
       const res = await prepareMidwayTrace(id, lang, ac.signal);
       if (res.status === 'ready' || res.status === 'running') {
-        onRefresh();
+        await onRefresh();
       } else {
-        setStatusMsg(L(C.demFailed));
+        setStatusMsg(describeParseFailure(res.reason, res.retry_in_sec, L));
+        void onRefresh();
       }
     } catch {
       setStatusMsg(L(C.demFailed));
@@ -418,6 +436,9 @@ function LiveReplayBar({
 
   const running = busy || traceState.status === 'running';
   const activeStageIdx = traceState.stage ? PARSE_STAGES.indexOf(traceState.stage as typeof PARSE_STAGES[number]) : -1;
+  const displayedMsg = statusMsg || (!running && traceState.status === 'failed'
+    ? describeParseFailure(traceState.reason, traceState.retry_in_sec, L)
+    : '');
 
   return (
     <div className="mw-dem-bar" data-hero={heroKey}>
@@ -465,7 +486,7 @@ function LiveReplayBar({
           ))}
         </ol>
       )}
-      {statusMsg && <p role="status" className="mw-error">{statusMsg}</p>}
+      {displayedMsg && <p role="status" className="mw-error">{displayedMsg}</p>}
     </div>
   );
 }

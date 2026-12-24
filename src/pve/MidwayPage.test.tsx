@@ -776,4 +776,48 @@ describe('Midway AI Co-Pilot, Run Review & Live .dem Audit', () => {
     expect(axeKpi).toContain(labels.unknown.zh);
     expect(axeKpi).not.toContain('0+');
   });
+
+  it('surfaces reason-specific .dem parse failure messages (backoff countdown, expired) and building stage in LiveReplayBar', async () => {
+    const baseRun = {
+      id: '9163599161', win: false, duration: 469, parsed: false, difficulty: null, canSupplement: false,
+      players: [
+        { hero: 'sniper', level: 8, deaths: 1, spent: 4000, items: null, skills: null, fights: null, purchases: null, souvenirs: null },
+        { hero: 'gyrocopter', level: 8, deaths: 1, spent: 4000, items: null, skills: null, fights: null, purchases: null, souvenirs: null },
+        { hero: 'shredder', level: 8, deaths: 1, spent: 4000, items: null, skills: null, fights: null, purchases: null, souvenirs: null },
+        { hero: 'windrunner', level: 8, deaths: 1, spent: 4000, items: null, skills: null, fights: null, purchases: null, souvenirs: null },
+      ],
+    };
+    transport.mockResolvedValueOnce(Response.json({
+      ...baseRun,
+      replay_trace: {
+        id: '9163599161', status: 'failed', stage: null, reason: 'no_replay_url', retry_in_sec: 45,
+        can_parse: true, can_upload_dem: true, trace: null,
+      },
+    }));
+    mount('lang=zh&tab=review&hero=windrunner&match=9163599161');
+    await screen.findByText(/约 45 秒后重试/);
+
+    cleanup();
+    transport.mockResolvedValueOnce(Response.json({
+      ...baseRun,
+      replay_trace: {
+        id: '9163599161', status: 'failed', stage: null, reason: 'replay_gone', retry_in_sec: null,
+        can_parse: true, can_upload_dem: true, trace: null,
+      },
+    }));
+    mount('lang=zh&tab=review&hero=windrunner&match=9163599161');
+    await screen.findByText(/超过 14 天过期/);
+
+    cleanup();
+    transport.mockResolvedValueOnce(Response.json({
+      ...baseRun,
+      replay_trace: {
+        id: '9163599161', status: 'running', stage: 'building', reason: null, retry_in_sec: null,
+        can_parse: true, can_upload_dem: true, trace: null,
+      },
+    }));
+    mount('lang=zh&tab=review&hero=windrunner&match=9163599161');
+    await screen.findByText('构建审计');
+    expect(element('.mw-parse-stepper li[data-state="active"]').textContent).toBe('构建审计');
+  });
 });

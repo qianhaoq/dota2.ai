@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { classifyGcFailure, createReplaySource } from '../../lib/agent/replaySource.js';
 import { replayUrl, replayUrlIsFor } from '../../lib/matchReview/replayIngest/discovery.js';
 import { createRemotePipeline, createTracePipeline } from '../../lib/agent/tracePipeline.js';
+import { createSteamGcClient } from '../../lib/upstream/steamGc.js';
 
 const ID = 9101399999;
 describe('replay source', () => {
@@ -156,5 +157,71 @@ describe('replay source', () => {
     const got = await src(ID);
     expect(gc.fetchMatch).toHaveBeenCalledTimes(1);
     expect(replayUrl(got)).toBe(`https://replay153.valve.net/570/${ID}_88.dem.bz2`);
+  });
+
+  it('prefers gc.fetchReplayInfo so 4-player Midway of Madness PvE runs resolve Valve replay URLs end-to-end', async () => {
+    const PVE_ID = 9163599161;
+    const logs: string[] = [];
+    const gcClient = createSteamGcClient({
+      baseUrl: 'http://10.140.0.2:5700',
+      secret: 'test-secret-token-for-unit',
+      fetchImpl: (async () => ({
+        ok: true,
+        status: 200,
+        headers: { get: () => null },
+        json: async () => ({
+          match: {
+            match_id: String(PVE_ID),
+            starttime: 1798032958,
+            duration: 469,
+            cluster: 144,
+            replay_salt: 987654321,
+            game_mode: 19,
+            lobby_type: 12,
+            replay_state: 0,
+            players: [
+              { player_slot: 0, hero_id: 35 },
+              { player_slot: 1, hero_id: 72 },
+              { player_slot: 2, hero_id: 98 },
+              { player_slot: 3, hero_id: 21 },
+            ],
+          },
+        }),
+      })) as any,
+    });
+    const src = createReplaySource({
+      getMatchDetail: async () => ({ match_id: PVE_ID, cluster: 144, start_time: 1798032958, duration: 469, game_mode: 19, lobby_type: 12, players: [{}, {}, {}, {}] }),
+      gc: gcClient,
+      log: (m) => logs.push(m),
+    });
+    const resolved = await src(PVE_ID);
+    expect(replayUrl(resolved)).toBe(`http://replay144.valve.net/570/${PVE_ID}_987654321.dem.bz2`);
+    expect(resolved).toMatchObject({ match_id: PVE_ID, cluster: 144, replay_salt: 987654321, start_time: 1798032958, duration: 469, gc_replay_state: 'available' });
+    expect(logs).toEqual([`replay_source match=${PVE_ID} outcome=gc_ok`]);
+
+    // A GC answer whose URL is for a different match or non-Valve host is rejected.
+    const badLogs: string[] = [];
+    const badSrc = createReplaySource({
+      getMatchDetail: async () => ({ match_id: PVE_ID }),
+      gc: { fetchReplayInfo: async () => ({ match_id: PVE_ID, replay_url: `https://evil.example/570/${PVE_ID}_1.dem.bz2` }) },
+      log: (m) => badLogs.push(m),
+    });
+    expect(await badSrc(PVE_ID)).toEqual({ match_id: PVE_ID });
+    expect(badLogs).toEqual([`replay_source match=${PVE_ID} outcome=gc_no_replay`]);
+
+    // Stable error code from steamGc surfaces in logs instead of opaque detail=Error.
+    const errLogs: string[] = [];
+    const downGc = createSteamGcClient({
+      baseUrl: 'http://10.140.0.2:5700',
+      secret: 'test-secret-token-for-unit',
+      fetchImpl: (async () => ({ ok: false, status: 503, headers: { get: () => null } })) as any,
+    });
+    const errSrc = createReplaySource({
+      getMatchDetail: async () => ({ match_id: PVE_ID }),
+      gc: downGc,
+      log: (m) => errLogs.push(m),
+    });
+    await errSrc(PVE_ID);
+    expect(errLogs).toEqual([`replay_source match=${PVE_ID} outcome=gc_unavailable detail=gc_http_503`]);
   });
 });
