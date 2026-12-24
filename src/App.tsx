@@ -4,6 +4,7 @@ import { useVisualViewportHeight } from './app/useVisualViewportHeight';
 import { I18nProvider } from './v2/i18n/I18nProvider';
 import { CoachHome } from './coach/CoachHome';
 import { PanelHistoryProvider } from './coach/panelHistory';
+import { useTheme, type ThemeMode } from './coach/themeStore';
 import { useLang } from './coach/ui';
 import { useDota2AiRuntime } from './runtime/dota2aiRuntime';
 import { trackPageView } from './services/analytics';
@@ -59,15 +60,16 @@ const ROUTE_COPY = {
 
 const RouteFallback: React.FC = () => {
   const { L } = useLang();
+  const theme = useTheme();
   return (
-    <main className="cx cx-route-loading">
+    <main className="cx cx-route-loading" data-theme={theme}>
       <p role="status" aria-live="polite" aria-busy="true">{L(ROUTE_COPY.loading)}</p>
     </main>
   );
 };
 
 class RouteChunkBoundary extends Component<
-  { resetKey: string; title: string; body: string; reloadLabel: string; children: ReactNode },
+  { resetKey: string; theme: ThemeMode; title: string; body: string; reloadLabel: string; children: ReactNode },
   { failed: boolean }
 > {
   state = { failed: false };
@@ -85,7 +87,7 @@ class RouteChunkBoundary extends Component<
   render() {
     if (this.state.failed) {
       return (
-        <main className="cx cx-route-loading">
+        <main className="cx cx-route-loading" data-theme={this.props.theme}>
           <section className="cx-route-error" role="alert">
             <h1>{this.props.title}</h1>
             <p>{this.props.body}</p>
@@ -102,6 +104,7 @@ class RouteChunkBoundary extends Component<
 
 const LazyRoute: React.FC<{ children: ReactNode }> = ({ children }) => {
   const { L } = useLang();
+  const theme = useTheme();
   const { pathname } = useLocation();
   const inDsh = useDota2AiRuntime().surface === 'dsh';
   const body = <Suspense fallback={<RouteFallback />}>{children}</Suspense>;
@@ -109,6 +112,7 @@ const LazyRoute: React.FC<{ children: ReactNode }> = ({ children }) => {
   return (
     <RouteChunkBoundary
       resetKey={pathname}
+      theme={theme}
       title={L(ROUTE_COPY.loadFailedTitle)}
       body={L(ROUTE_COPY.loadFailedBody)}
       reloadLabel={L(ROUTE_COPY.reload)}

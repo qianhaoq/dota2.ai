@@ -1226,7 +1226,7 @@
 .pz-deck-stage-close:hover,
 .pz-deck-stage-close:focus-visible {
   border-color: var(--hero-accent);
-  background: var(--hero-deep);
+  background: var(--panel-3);
   color: var(--text);
 }
 
