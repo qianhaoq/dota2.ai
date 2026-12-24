@@ -57,6 +57,8 @@ export interface HeroCoachStageProps {
   line?: string | null;
   /** Optional explicit text for Web SpeechSynthesis (defaults to `leadIn + line`). */
   speakText?: string | null;
+  /** Fires when browser Web SpeechSynthesis finishes reading the current line naturally (not on cancel). */
+  onSpeechEnd?: (() => void) | null;
   clockText?: string | null;
   onJumpClock?: (() => void) | null;
   compact?: boolean;
@@ -80,6 +82,7 @@ export const HeroCoachStage: React.FC<HeroCoachStageProps> = ({
   leadIn = null,
   line = null,
   speakText = null,
+  onSpeechEnd = null,
   clockText = null,
   onJumpClock = null,
   compact = false,
@@ -108,6 +111,8 @@ export const HeroCoachStage: React.FC<HeroCoachStageProps> = ({
 
   const [ttsActive, setTtsActive] = useState(false);
   const stageRef = useRef<HTMLElement>(null);
+  const onSpeechEndRef = useRef(onSpeechEnd);
+  onSpeechEndRef.current = onSpeechEnd;
 
   const speechSupported = typeof window !== 'undefined'
     && typeof window.speechSynthesis !== 'undefined'
@@ -124,20 +129,26 @@ export const HeroCoachStage: React.FC<HeroCoachStageProps> = ({
       setTtsActive(false);
       return undefined;
     }
+    let cancelled = false;
     try {
       window.speechSynthesis.cancel();
       const utt = new window.SpeechSynthesisUtterance(spokenLine);
       utt.lang = VOICE_LANG[lang] ?? 'en-US';
       utt.pitch = persona.voice?.pitch ?? 1;
       utt.rate = persona.voice?.rate ?? 1;
-      utt.onstart = () => setTtsActive(true);
-      utt.onend = () => setTtsActive(false);
-      utt.onerror = () => setTtsActive(false);
+      utt.onstart = () => { if (!cancelled) setTtsActive(true); };
+      utt.onend = () => {
+        if (cancelled) return;
+        setTtsActive(false);
+        onSpeechEndRef.current?.();
+      };
+      utt.onerror = () => { if (!cancelled) setTtsActive(false); };
       window.speechSynthesis.speak(utt);
     } catch {
       setTtsActive(false);
     }
     return () => {
+      cancelled = true;
       try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
       setTtsActive(false);
     };

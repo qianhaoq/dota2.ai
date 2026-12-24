@@ -43,7 +43,7 @@ export interface HeroBriefingTheaterProps {
   hideVerdictEcho?: boolean;
   evidenceContext?: EvidenceQueryContext;
   onJumpTime?: (sec: number) => void;
-  onSendQuestion?: (question: string) => void;
+  onSendQuestion?: (question: string, ctx?: { label: string; refs: string[] } | null) => void;
   onAsk?: (label: string, refs: string[]) => void;
 }
 
@@ -80,9 +80,15 @@ export const HeroBriefingTheater: React.FC<HeroBriefingTheaterProps> = ({
   const safeIdx = Math.min(sceneIdx, Math.max(0, scenes.length - 1));
   const scene = scenes[safeIdx] ?? null;
 
-  // Gentle 9-second auto-advance when user enables Auto-play.
+  const speechSupported = typeof window !== 'undefined'
+    && typeof window.speechSynthesis !== 'undefined'
+    && typeof window.SpeechSynthesisUtterance !== 'undefined';
+  const voiceDrivesAdvance = autoPlay && prefs.voiceEnabled && speechSupported;
+
+  // Silent auto-advance on a 9s cadence; when browser voice readout is active, wait for `onSpeechEnd`
+  // instead of cutting off longer scenes mid-sentence.
   useEffect(() => {
-    if (!autoPlay || scenes.length <= 1) return undefined;
+    if (!autoPlay || voiceDrivesAdvance || scenes.length <= 1) return undefined;
     const timer = window.setInterval(() => {
       setSceneIdx((prev) => {
         if (prev + 1 >= scenes.length) {
@@ -93,7 +99,28 @@ export const HeroBriefingTheater: React.FC<HeroBriefingTheaterProps> = ({
       });
     }, 9000);
     return () => window.clearInterval(timer);
-  }, [autoPlay, scenes.length]);
+  }, [autoPlay, voiceDrivesAdvance, scenes.length]);
+
+  const speechAdvanceTimerRef = React.useRef<number | null>(null);
+  useEffect(() => () => {
+    if (speechAdvanceTimerRef.current != null) {
+      window.clearTimeout(speechAdvanceTimerRef.current);
+      speechAdvanceTimerRef.current = null;
+    }
+  }, [safeIdx, autoPlay]);
+
+  const handleSpeechEnd = () => {
+    if (!voiceDrivesAdvance) return;
+    if (safeIdx + 1 >= scenes.length) {
+      setAutoPlay(false);
+      return;
+    }
+    if (speechAdvanceTimerRef.current != null) window.clearTimeout(speechAdvanceTimerRef.current);
+    speechAdvanceTimerRef.current = window.setTimeout(() => {
+      speechAdvanceTimerRef.current = null;
+      setSceneIdx((prev) => (prev + 1 < scenes.length ? prev + 1 : prev));
+    }, 800);
+  };
 
   if (!scene) return null;
 
@@ -122,8 +149,11 @@ export const HeroBriefingTheater: React.FC<HeroBriefingTheaterProps> = ({
 
   const askQuick = (question: string) => {
     setAutoPlay(false);
+    const sceneCtx = Array.isArray(scene.refs) && scene.refs.length > 0
+      ? { label: scene.title || scene.badge || question, refs: scene.refs }
+      : null;
     if (onSendQuestion) {
-      onSendQuestion(question);
+      onSendQuestion(question, sceneCtx);
     } else if (onAsk) {
       onAsk(scene.title || question, scene.refs ?? []);
     }
@@ -164,6 +194,7 @@ export const HeroBriefingTheater: React.FC<HeroBriefingTheaterProps> = ({
         badge={scene.badge}
         leadIn={scene.leadIn}
         line={sceneLine}
+        onSpeechEnd={voiceDrivesAdvance ? handleSpeechEnd : null}
         clockText={scene.clockText}
         onJumpClock={jumpSceneClock}
       >

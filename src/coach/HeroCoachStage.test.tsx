@@ -102,11 +102,14 @@ describe('HeroCoachStage & HeroBriefingTheater', () => {
     fireEvent.click(screen.getByRole('button', { name: /跳地图 30:34/ }));
     expect(onJumpTime).toHaveBeenCalledWith(1834);
 
-    // Step to Scene 1 (Key Turning Point) -> shows actionable When -> Do cue & interrupt ask chip
+    // Step to Scene 1 (Key Turning Point) -> shows actionable When -> Do cue & interrupt ask chip with scene refs
     fireEvent.click(screen.getByRole('button', { name: '下一幕' }));
     expect(screen.getByText(/绝不把原始咆哮先手交给前排/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /30:25 这波我第一步具体应该怎么做/ }));
-    expect(onSendQuestion).toHaveBeenCalledWith('30:25 这波我第一步具体应该怎么做？');
+    expect(onSendQuestion).toHaveBeenCalledWith(
+      '30:25 这波我第一步具体应该怎么做？',
+      { label: '大招留给错误目标', refs: ['cast:beastmaster:30:25'] },
+    );
 
     // Step to the final Next-Game Order scene and pin drill locally
     const tabs = screen.getAllByRole('tab');

@@ -20,7 +20,7 @@ export interface ChatContext { label: string; refs: string[] }
 export interface ChatHandle {
   ask: (label: string, refs: string[]) => void;
   /** Ask this question now, as if typed and sent. False when the coach is still answering the last one. */
-  send: (question: string) => boolean;
+  send: (question: string, ctx?: ChatContext | null) => boolean;
   /** Focus the chat composer (queues focus until panel opens when currently closed). */
   focus: () => void;
 }
@@ -395,7 +395,7 @@ export const ChatRail = forwardRef<ChatHandle, {
   }, [turns]);
 
   // The latest `send` for the handle below: it closes over the turns so far.
-  const sendRef = useRef<(text: string) => void>(() => {});
+  const sendRef = useRef<(text: string, ctx?: ChatContext | null) => void>(() => {});
   const busyRef = useRef(false);
   useImperativeHandle(ref, () => ({
     ask: (label, refs) => {
@@ -405,9 +405,9 @@ export const ChatRail = forwardRef<ChatHandle, {
       input.current?.focus();
       input.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
     },
-    send: (question) => {
+    send: (question, ctx = null) => {
       if (busyRef.current) { input.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); return false; }
-      sendRef.current(question);
+      sendRef.current(question, ctx);
       input.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
       return true;
     },
@@ -599,7 +599,13 @@ export const ChatRail = forwardRef<ChatHandle, {
   };
 
   // After every render: the handle above always reaches the turns and the pinned moment as they are now.
-  useEffect(() => { sendRef.current = (text) => { void send(text, false); }; busyRef.current = busy; });
+  useEffect(() => {
+    sendRef.current = (text, ctx = null) => {
+      const hasExplicitCtx = Boolean(ctx && ctx.refs.length > 0);
+      void runTurn({ text, about: hasExplicitCtx, ctx: hasExplicitCtx ? ctx : null });
+    };
+    busyRef.current = busy;
+  });
 
   const activeSuffix = refSuffix(context, true);
   const maxUserChars = Math.max(0, MAX_WIRE_CHARS - activeSuffix.length);

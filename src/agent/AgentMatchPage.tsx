@@ -1026,9 +1026,9 @@ export const AgentMatchPage: React.FC = () => {
             }}
         onJumpTime={showTraceVisuals ? jumpToMapSecond : undefined}
         onAsk={ask}
-        onSendQuestion={(q) => {
+        onSendQuestion={(q, ctx) => {
           setChatOpen(true);
-          chat.current?.send(q);
+          chat.current?.send(q, ctx);
         }}
       />
     );
