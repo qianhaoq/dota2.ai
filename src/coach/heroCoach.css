@@ -11,6 +11,7 @@
   --hc-mood-color: var(--hz-hero-accent, #e4b55c);
   position: relative;
   overflow: hidden;
+  contain: layout paint;
   border-radius: 16px;
   border: 1px solid color-mix(in srgb, var(--hc-mood-color) 28%, rgba(216, 228, 248, 0.14));
   background:
@@ -49,6 +50,7 @@
   min-height: 176px;
   border-radius: 13px;
   overflow: hidden;
+  contain: layout paint;
   background:
     radial-gradient(circle at 50% 34%, color-mix(in srgb, var(--hc-mood-color) 32%, transparent), transparent 64%),
     linear-gradient(180deg, rgba(16, 22, 34, 0.9) 0%, rgba(10, 13, 21, 0.96) 100%);

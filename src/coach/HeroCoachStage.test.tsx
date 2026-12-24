@@ -117,4 +117,58 @@ describe('HeroCoachStage & HeroBriefingTheater', () => {
     expect(getCoachPreferences().drills).toHaveLength(1);
     expect(getCoachPreferences().drills[0].matchId).toBe('9100904020');
   });
+
+  it('speaks persona.greeting via Web SpeechSynthesis when Voice is enabled on a greeting-only stage (PvE/Home)', () => {
+    const speak = vi.fn();
+    const cancel = vi.fn();
+    class FakeUtterance {
+      text: string;
+      lang = '';
+      pitch = 1;
+      rate = 1;
+      constructor(t: string) { this.text = t; }
+    }
+    vi.stubGlobal('speechSynthesis', { speak, cancel });
+    vi.stubGlobal('SpeechSynthesisUtterance', FakeUtterance);
+    try {
+      render(<HeroCoachStage lang="zh" surface="pve" compact />);
+      fireEvent.click(screen.getByRole('button', { name: /语音播报/ }));
+      expect(speak).toHaveBeenCalledTimes(1);
+      expect((speak.mock.calls[0][0] as FakeUtterance).text).toContain('木偶王');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('resolves briefing scene evidence through EvidenceCard (/evidence) with review evidenceContext instead of static model prose', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({
+      ref: 'window:pa:30:34',
+      kind: 'totals',
+      record: { hero: 'phantom_assassin', damage: 8524 },
+      names: { phantom_assassin: '幻影刺客' },
+    }), { status: 200, headers: { 'content-type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      render(
+        <HeroBriefingTheater
+          matchId="9100904020"
+          review={SAMPLE_REVIEW}
+          lang="zh"
+          heroKey="beastmaster"
+          heroName="兽王"
+          evidenceContext={{ model: 'deepseek-flash', version: 166 }}
+        />,
+      );
+      fireEvent.click(screen.getByText(/核对本幕录像原始记录/));
+      fireEvent.click(screen.getByRole('button', { name: /数据|记录|Data|30:34/i }));
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+      const calledUrl = String((fetchMock.mock.calls[0] as unknown[])[0]);
+      expect(calledUrl).toContain('/api/agent/9100904020/evidence');
+      expect(calledUrl).toContain('ref=window%3Apa%3A30%3A34');
+      expect(calledUrl).toContain('model=deepseek-flash');
+      expect(calledUrl).toContain('version=166');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

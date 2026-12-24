@@ -33,6 +33,7 @@ const T = {
   playedHero: { en: 'My Hero', zh: '本局英雄', ru: 'Мой герой', es: 'Mi héroe' },
   voiceOn: { en: 'Voice On', zh: '语音播报已开', ru: 'Озвучка вкл', es: 'Voz activa' },
   voiceOff: { en: 'Voice', zh: '语音播报', ru: 'Озвучка', es: 'Voz' },
+  switchBtn: { en: 'Switch coach', zh: '切换导师', ru: 'Сменить тренера', es: 'Cambiar mentor' },
   jumpMap: { en: 'Map {clock}', zh: '跳地图 {clock}', ru: 'Карта {clock}', es: 'Mapa {clock}' },
 } as const;
 
@@ -60,6 +61,8 @@ export interface HeroCoachStageProps {
   onJumpClock?: (() => void) | null;
   compact?: boolean;
   showSwitcher?: boolean;
+  /** When true, mentor strip starts collapsed behind a header toggle button (defaults to `compact`). */
+  collapsibleSwitcher?: boolean;
   className?: string;
   children?: React.ReactNode;
 }
@@ -81,11 +84,14 @@ export const HeroCoachStage: React.FC<HeroCoachStageProps> = ({
   onJumpClock = null,
   compact = false,
   showSwitcher = true,
+  collapsibleSwitcher,
   className = '',
   children,
 }) => {
   const runtime = useDota2AiRuntime();
   const prefs = useCoachPreferences(surface);
+  const canCollapse = collapsibleSwitcher ?? compact;
+  const [switcherOpen, setSwitcherOpen] = useState(!canCollapse);
   const activeCoachId = (propCoachId ?? prefs.coachId) as CoachPersonaId;
   const selectCoach = (id: CoachPersonaId) => {
     prefs.setCoach(id);
@@ -107,7 +113,8 @@ export const HeroCoachStage: React.FC<HeroCoachStageProps> = ({
     && typeof window.speechSynthesis !== 'undefined'
     && typeof window.SpeechSynthesisUtterance !== 'undefined';
 
-  const spokenLine = (speakText ?? [leadIn, line].filter(Boolean).join(' ')).trim();
+  const effectiveLine = line ?? persona.greeting;
+  const spokenLine = (speakText ?? [leadIn, effectiveLine].filter(Boolean).join(' ')).trim();
 
   // Browser-native Web SpeechSynthesis readout when voice toggle is enabled.
   useEffect(() => {
@@ -157,7 +164,6 @@ export const HeroCoachStage: React.FC<HeroCoachStageProps> = ({
 
   const heroVars = useMemo(() => posterVars(persona.heroKey) as React.CSSProperties, [persona.heroKey]);
   const isSpeaking = speaking || ttsActive;
-  const effectiveLine = line ?? persona.greeting;
 
   return (
     <section
@@ -201,14 +207,23 @@ export const HeroCoachStage: React.FC<HeroCoachStageProps> = ({
         <div className="hc-body">
           <div className="hc-head">
             <div className="hc-identity">
-              <strong className="hc-name">{persona.name}</strong>
-              <span className="hc-archetype">{persona.archetype}</span>
+              <strong className="hc-name">{`${persona.name} · ${persona.archetype}`}</strong>
               {badge && <span className="hc-scene-badge">{badge}</span>}
             </div>
             <div className="hc-head-tools">
               {clockText && onJumpClock && (
                 <button type="button" className="hc-clock-pill" onClick={onJumpClock}>
                   <span>{T.jumpMap[lang].replace('{clock}', clockText)}</span>
+                </button>
+              )}
+              {showSwitcher && canCollapse && (
+                <button
+                  type="button"
+                  className="hc-voice-btn"
+                  aria-expanded={switcherOpen}
+                  onClick={() => setSwitcherOpen((v) => !v)}
+                >
+                  <span>{T.switchBtn[lang]}</span>
                 </button>
               )}
               {speechSupported && (
@@ -235,7 +250,7 @@ export const HeroCoachStage: React.FC<HeroCoachStageProps> = ({
         </div>
       </div>
 
-      {showSwitcher && (
+      {showSwitcher && switcherOpen && (
         <div className="hc-roster" role="group" aria-label={T.mentorStrip[lang]}>
           <span className="hc-roster-label">{T.mentorStrip[lang]}</span>
           {matchHeroKey && (

@@ -5,6 +5,8 @@
  * coaching briefing delivered by the player's chosen Dota 2 Hero Mentor (6 signature
  * mentors + `played_hero` for all 128 heroes), with:
  * - 1-click minimap synchronization (`onJumpTime(scene.clockSec)`)
+ * - Trace-recomputed `<EvidenceCard />` resolution on demand (never displaying raw model
+ *   prose as verified replay facts — AGENTS.md invariant)
  * - 1-click interrupt & ask follow-up chips (`onSendQuestion(q)` / `onAsk(...)`)
  * - 1-click local Next-Game Drill Order pinning (`dota2ai.heroCoach.v1`, zero server PII)
  * - Auto-play stepping & optional browser-native Web SpeechSynthesis readout
@@ -14,7 +16,8 @@ import { buildBriefingScenes } from '../../lib/agent/coachPersona.js';
 import { HeroCoachStage } from '../coach/HeroCoachStage';
 import { useCoachPreferences } from '../coach/coachStore';
 import type { Lang } from '../coach/ui';
-import type { DeepReview } from './api';
+import type { DeepReview, EvidenceItem, EvidenceQueryContext } from './api';
+import { EvidenceCard } from './EvidenceCard';
 
 const T = {
   prev: { en: 'Prev', zh: '上一幕', ru: 'Назад', es: 'Anterior' },
@@ -24,7 +27,7 @@ const T = {
   when: { en: 'Signal', zh: '触发信号', ru: 'Сигнал', es: 'Señal' },
   pinDrill: { en: 'Pin Next-Game Order', zh: '锁定下局军令', ru: 'Закрепить цель', es: 'Fijar orden' },
   pinnedDrill: { en: 'Pinned for Next Game ✓', zh: '已锁定为下局军令 ✓', ru: 'Закреплено на матч ✓', es: 'Fijada para la próxima ✓' },
-  evidenceToggle: { en: 'Verified replay facts ({n})', zh: '查看本幕录像依据（{n}）', ru: 'Факты из реплея ({n})', es: 'Pruebas del replay ({n})' },
+  evidenceToggle: { en: 'Check replay records ({n})', zh: '核对本幕录像原始记录（{n}）', ru: 'Проверить записи реплея ({n})', es: 'Comprobar registros del replay ({n})' },
   scenesLabel: { en: 'Briefing scenes', zh: '互动复盘分幕', ru: 'Сцены разбора', es: 'Escenas del informe' },
 } as const;
 
@@ -35,6 +38,10 @@ export interface HeroBriefingTheaterProps {
   heroKey: string;
   heroName: string;
   won?: boolean | null;
+  degraded?: boolean;
+  /** Avoid repeating the headline verdict verbatim when PosterHeader already renders it directly above. */
+  hideVerdictEcho?: boolean;
+  evidenceContext?: EvidenceQueryContext;
   onJumpTime?: (sec: number) => void;
   onSendQuestion?: (question: string) => void;
   onAsk?: (label: string, refs: string[]) => void;
@@ -47,6 +54,9 @@ export const HeroBriefingTheater: React.FC<HeroBriefingTheaterProps> = ({
   heroKey,
   heroName,
   won = null,
+  degraded = false,
+  hideVerdictEcho = false,
+  evidenceContext,
   onJumpTime,
   onSendQuestion,
   onAsk,
@@ -126,6 +136,22 @@ export const HeroBriefingTheater: React.FC<HeroBriefingTheaterProps> = ({
       }
     : null;
 
+  // When PosterHeader directly above already shows the giant verdict, open with the game-plan takeaway
+  // or mentor opener so Scene 0 never echoes the exact headline verdict word-for-word.
+  const sceneLine = scene.kind === 'opening' && hideVerdictEcho
+    ? ((typeof review?.game_plan?.why === 'string' && review.game_plan.why.trim()) || briefing.coach.greeting)
+    : scene.line;
+
+  // Only surface evidence items that have real trace refs resolved through `EvidenceCard` (never raw LLM text).
+  const resolvableEvidence: EvidenceItem[] = (Array.isArray(scene.evidence) ? scene.evidence : [])
+    .filter((ev: any): ev is EvidenceItem => Boolean(ev && typeof ev === 'object' && Array.isArray(ev.refs) && ev.refs.length > 0))
+    .slice(0, 3);
+
+  const handleEvidenceAsk = (label: string, refs: string[]) => {
+    setAutoPlay(false);
+    onAsk?.(label, refs);
+  };
+
   return (
     <div className="ht-shell">
       <HeroCoachStage
@@ -137,7 +163,7 @@ export const HeroBriefingTheater: React.FC<HeroBriefingTheaterProps> = ({
         speaking={autoPlay}
         badge={scene.badge}
         leadIn={scene.leadIn}
-        line={scene.line}
+        line={sceneLine}
         clockText={scene.clockText}
         onJumpClock={jumpSceneClock}
       >
@@ -175,17 +201,24 @@ export const HeroBriefingTheater: React.FC<HeroBriefingTheaterProps> = ({
           )}
         </div>
 
-        {Array.isArray(scene.evidence) && scene.evidence.length > 0 && (
+        {resolvableEvidence.length > 0 && (
           <details className="ht-ev-details">
-            <summary>{T.evidenceToggle[lang].replace('{n}', String(scene.evidence.length))}</summary>
-            <ul className="ht-ev-list">
-              {scene.evidence.slice(0, 3).map((ev: any, idx: number) => (
-                <li key={idx}>
-                  {ev.clock ? <strong>{ev.clock} </strong> : null}
-                  {ev.fact}
-                </li>
+            <summary>{T.evidenceToggle[lang].replace('{n}', String(resolvableEvidence.length))}</summary>
+            <div className="ht-ev-list">
+              {resolvableEvidence.map((ev, idx) => (
+                <EvidenceCard
+                  key={`${scene.id}-ev-${idx}`}
+                  matchId={matchId}
+                  hero={heroKey}
+                  lang={lang}
+                  item={ev}
+                  onAsk={handleEvidenceAsk}
+                  onJumpTime={degraded ? undefined : onJumpTime}
+                  disableMomentReplay={degraded}
+                  evidenceContext={evidenceContext}
+                />
               ))}
-            </ul>
+            </div>
           </details>
         )}
 

@@ -810,6 +810,7 @@ export const AgentMatchPage: React.FC = () => {
   }
 
   let readySubnav: React.ReactNode = null;
+  let readyHeroTheater: React.ReactNode = null;
   let stageMainContent: React.ReactNode = null;
   let forceWideShell = Boolean(instantChatRail);
 
@@ -963,20 +964,6 @@ export const AgentMatchPage: React.FC = () => {
             <p className="ag-cache-text">{t(T.baselineSnapshotNotRecorded)}</p>
           </aside>
         )}
-        <HeroBriefingTheater
-          matchId={matchId}
-          review={state.review}
-          lang={lang}
-          heroKey={hero.hero}
-          heroName={heroLabel(hero, lang)}
-          won={shareWon}
-          onJumpTime={showTraceVisuals ? jumpToMapSecond : undefined}
-          onAsk={ask}
-          onSendQuestion={(q) => {
-            setChatOpen(true);
-            chat.current?.send(q);
-          }}
-        />
         <ReviewDoc
           matchId={matchId}
           review={state.review}
@@ -1017,6 +1004,33 @@ export const AgentMatchPage: React.FC = () => {
               }}
         />
       </>
+    );
+    readyHeroTheater = (
+      <HeroBriefingTheater
+        matchId={matchId}
+        review={state.review}
+        lang={lang}
+        heroKey={hero.hero}
+        heroName={heroLabel(hero, lang)}
+        won={shareWon}
+        degraded={isDegradedReview}
+        hideVerdictEcho
+        evidenceContext={state.byok
+          ? {
+              snapshot: 'live',
+              localSnapshot: (state.baseline_snapshot as any) ?? null,
+            }
+          : {
+              model: writtenBy,
+              version: Number.isInteger(state.prompt_version) ? (state.prompt_version as number) : null,
+            }}
+        onJumpTime={showTraceVisuals ? jumpToMapSecond : undefined}
+        onAsk={ask}
+        onSendQuestion={(q) => {
+          setChatOpen(true);
+          chat.current?.send(q);
+        }}
+      />
     );
   } else if (working) {
     const waitingStage = hasTrace && heroKey && !parsing ? (
@@ -1140,6 +1154,7 @@ export const AgentMatchPage: React.FC = () => {
     <Shell wide={forceWideShell}>
       {header}
       {studioContextBar}
+      {readyHeroTheater}
       {activeChatRail ? (
         <div className="ag-layout" data-chat-open={chatOpen ? 'true' : 'false'}>
           {readySubnav}

@@ -1110,6 +1110,14 @@
   background: #47d176;
   box-shadow: 0 0 8px rgba(71, 209, 118, 0.75);
 }
+@media (max-width: 560px) {
+  .cx-model-label {
+    display: none;
+  }
+  .cx-model-pill {
+    padding: 4px 8px;
+  }
+}
 .om-modal-backdrop {
   position: fixed;
   inset: 0;
