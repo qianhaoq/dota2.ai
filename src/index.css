@@ -166,6 +166,15 @@ summary {
   transition-duration: 160ms;
 }
 
+/* Snap polarity-inverting tabs and active nav pills immediately so Daylight
+   dark-on-light <-> white-on-accent switches never crossfade through a low-contrast gray midpoint. */
+[role='tab'],
+.ag-subnav-link,
+.pz-deep-tab,
+.pz-stage-seg-btn {
+  transition-property: border-color, box-shadow, transform, opacity;
+}
+
 button {
   user-select: none;
 }
