@@ -20,6 +20,7 @@ import {
 } from './api';
 import {
   deleteLocalByokReview,
+  getByokConfig,
   getByokKey,
   loadLocalByokReview,
   saveLocalByokReview,
@@ -770,6 +771,9 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
       byokRunningBaseRef.current = nextBaseSel;
       stateBaseRef.current = nextBaseSel;
       setState({ status: 'running', steps: [] });
+      const startedByokCfg = getByokConfig();
+      const startedProvider = startedByokCfg?.provider ?? null;
+      const startedModel = startedByokCfg?.model ?? null;
       let gotReady = false;
       let streamErrCode: string | null = null;
       let fallbackToSite = false;
@@ -786,7 +790,18 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
             onReady: (payload) => {
               gotReady = true;
               const localPayload = { ...payload, byok: true };
-              saveLocalByokReview({ matchId, hero: heroKey, lang, sourceMode: reviewSource, promptVersion: localPayload.prompt_version ?? null }, localPayload);
+              saveLocalByokReview(
+                {
+                  matchId,
+                  hero: heroKey,
+                  lang,
+                  sourceMode: reviewSource,
+                  promptVersion: localPayload.prompt_version ?? null,
+                  provider: startedProvider,
+                  model: startedModel,
+                },
+                localPayload,
+              );
               if (reviewSelected.current === askedReview) {
                 stateBaseRef.current = nextBaseSel;
                 setState(localPayload);

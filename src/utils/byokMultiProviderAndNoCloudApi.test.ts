@@ -154,6 +154,16 @@ describe('Multi-provider safe-allowlist Web BYOK (ADR-003 & ADR-008)', () => {
     await dsRuntime.complete({ system: 's', messages: [{ role: 'user', content: 'hi' }], tools: [] });
     expect(created[1]).toEqual({ baseURL: 'https://api.deepseek.com', apiKey: SK_KEY });
     expect(seenBodies[1].thinking).toEqual({ type: 'disabled' });
+    expect(seenBodies[1].max_tokens).toBe(32_768);
+
+    // Provider/model max_tokens clamping (e.g. DashScope qwen-max <= 8192, Zhipu glm-4-plus <= 4095)
+    const qwenRuntime = factory(SK_KEY, { provider: 'dashscope', model: 'qwen-max' });
+    await qwenRuntime.complete({ system: 's', messages: [{ role: 'user', content: 'hi' }], tools: [] });
+    expect(seenBodies[2].max_tokens).toBe(8_192);
+
+    const glmPlusRuntime = factory(ZHIPU_KEY, { provider: 'zhipu', model: 'glm-4-plus' });
+    await glmPlusRuntime.complete({ system: 's', messages: [{ role: 'user', content: 'hi' }], tools: [] });
+    expect(seenBodies[3].max_tokens).toBe(4_095);
   });
 
   it('attributes X-Byok-Api-Key requests to the byok channel in usageStats without reading key text', () => {
