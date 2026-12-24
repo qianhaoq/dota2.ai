@@ -10,6 +10,7 @@ import { posterVars } from '../agent/heroHue';
 import { clockOf, verdictLines } from '../agent/posterText';
 import { shareOrigin, useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { fetchScoreboard } from './api';
+import { useTheme } from './themeStore';
 import type { Bi, CoachReport } from './types';
 import { useLang, type Lang } from './ui';
 import './poster.css';
@@ -122,6 +123,7 @@ async function loadSample(matchId: string, heroKey: string, lang: string, signal
 const SampleCard: React.FC<{ sample: Sample; lang: Lang }> = ({ sample, lang }) => {
   const { matchId, hero, board, verdict } = sample;
   const surface = useDota2AiRuntime().surface;
+  const theme = useTheme();
   const [renderFailed, setRenderFailed] = useState(false);
   const m = board?.match;
   const seat = (Array.isArray(board?.players) ? board.players : []).find(
@@ -140,7 +142,7 @@ const SampleCard: React.FC<{ sample: Sample; lang: Lang }> = ({ sample, lang }) 
   const hasVerdict = lines.length > 0;
   const base = surface === 'dsh' ? shareOrigin() : '';
   const imgSrc = `${base}/renders/${encodeURIComponent(hero.hero)}.webp`;
-  const vars = posterVars(hero.hero);
+  const vars = posterVars(hero.hero, theme);
 
   return (
     <article

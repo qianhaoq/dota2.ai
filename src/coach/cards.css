@@ -37,24 +37,35 @@
   box-shadow: none;
 }
 
-/* Omnibox Input Bar — Chiseled Command Bar */
+/* Omnibox Input Bar — Grok-Style Floating Pill Command Bar */
 .cx-search.hm-ford {
   display: flex;
   align-items: center;
   gap: 8px;
   width: 100%;
   max-width: 44rem;
-  background: var(--ink);
+  background: var(--panel);
   backdrop-filter: none;
   border: 1.5px solid var(--border-strong);
-  border-radius: 14px;
+  border-radius: 18px;
   padding: 6px 6px 6px 18px;
-  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5), var(--shadow-card);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
   transition: border-color 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .cx-search.hm-ford:focus-within {
   border-color: var(--hero-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--hero) 16%, transparent), 0 4px 16px rgba(15, 23, 42, 0.08);
+}
+
+.cx[data-theme='dark'] .cx-search.hm-ford,
+.dota2ai-dsh-host[data-theme='dark'] .cx-search.hm-ford {
+  background: var(--ink);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5), var(--shadow-card);
+}
+
+.cx[data-theme='dark'] .cx-search.hm-ford:focus-within,
+.dota2ai-dsh-host[data-theme='dark'] .cx-search.hm-ford:focus-within {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--hero) 30%, transparent), inset 0 2px 6px rgba(0, 0, 0, 0.4);
 }
 
@@ -83,16 +94,16 @@
 
 .hm-submit {
   flex: 0 0 auto;
-  min-height: 46px;
+  min-height: 44px;
   background: var(--hero);
   color: var(--accent-ink);
-  border: 1px solid color-mix(in srgb, var(--hero-accent) 44%, transparent);
-  border-radius: 10px;
-  padding: 0 24px;
-  font-weight: 800;
-  font-size: 16px;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  padding: 0 22px;
+  font-weight: 700;
+  font-size: 15.5px;
   white-space: nowrap;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 8px 20px -10px color-mix(in srgb, var(--hero) 70%, transparent);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--hero) 28%, transparent);
   transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -1096,8 +1107,8 @@
   color: var(--accent-text);
 }
 .cx-model-pill.is-byok {
-  border-color: color-mix(in oklch, #47d176 55%, var(--line-2));
-  background: color-mix(in oklch, #47d176 12%, var(--panel-2));
+  border-color: color-mix(in oklch, var(--good) 45%, var(--line-2));
+  background: var(--radiant-soft);
 }
 .cx-model-dot {
   width: 7px;
@@ -1107,8 +1118,8 @@
   flex: none;
 }
 .cx-model-pill.is-byok .cx-model-dot {
-  background: #47d176;
-  box-shadow: 0 0 8px rgba(71, 209, 118, 0.75);
+  background: var(--good);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--good) 60%, transparent);
 }
 @media (max-width: 560px) {
   .cx-model-label {
@@ -1122,11 +1133,14 @@
   position: fixed;
   inset: 0;
   z-index: 1200;
-  background: rgba(6, 8, 14, 0.72);
+  background: rgba(15, 23, 42, 0.42);
   backdrop-filter: blur(6px);
   display: grid;
   place-items: center;
   padding: 16px;
+}
+.om-modal-backdrop[data-theme='dark'] {
+  background: rgba(6, 8, 14, 0.72);
 }
 .om-modal {
   width: min(640px, 100%);

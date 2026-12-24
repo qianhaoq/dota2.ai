@@ -10,6 +10,7 @@ import { SafeImg, useLang, type Lang } from './ui';
 import { shareOrigin, useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { AccountMenu } from '../user/AccountMenu';
 import { ModelRuntimeControl } from './OwnModel';
+import { toggleTheme, useTheme } from './themeStore';
 import { useUserState } from '../user/userStore';
 import '../styles/tokens.css';
 import './coach.css';
@@ -27,6 +28,8 @@ const SHELL_UI = {
   myGamesShort: { en: 'My games', zh: '我的比赛', ru: 'Мои игры', es: 'Mis partidas' },
   githubAria: { en: 'GitHub repository (open source)', zh: 'GitHub 开源仓库', ru: 'Репозиторий GitHub (открытый код)', es: 'Repositorio en GitHub (código abierto)' },
   langGroup: { en: 'Language', zh: '语言', ru: 'Язык', es: 'Idioma' },
+  themeToDark: { en: 'Switch to dark mode', zh: '切换深色模式', ru: 'Тёмная тема', es: 'Cambiar a modo oscuro' },
+  themeToLight: { en: 'Switch to light mode', zh: '切换浅色模式', ru: 'Светлая тема', es: 'Cambiar a modo claro' },
   footerLinks: { en: 'Links', zh: '链接', ru: 'Ссылки', es: 'Enlaces' },
   eventFooter: {
     en: 'Fan project unaffiliated with Valve. Event reviews use available match records and your notes.',
@@ -65,6 +68,7 @@ export const Shell: React.FC<{ children: React.ReactNode; wide?: boolean; isHome
   hideMyGames = false,
 }) => {
   const { lang, setLang, L } = useLang();
+  const theme = useTheme();
   const known = useRememberedAccount();
   const inDsh = useDota2AiRuntime().surface === 'dsh';
   const canGoBack = useCanGoBack();
@@ -78,11 +82,22 @@ export const Shell: React.FC<{ children: React.ReactNode; wide?: boolean; isHome
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
+  useEffect(() => {
+    if (inDsh || typeof document === 'undefined') return;
+    if (theme === 'dark') {
+      document.documentElement.dataset.theme = 'dark';
+    } else {
+      delete document.documentElement.dataset.theme;
+    }
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (meta) meta.content = theme === 'dark' ? '#0b0e14' : '#f6f6f3';
+  }, [theme, inDsh]);
 
   const patchLabel = L(SHELL_UI.navPatch).replace('{v}', CURRENT_PATCH.version);
+  const themeLabel = L(theme === 'dark' ? SHELL_UI.themeToLight : SHELL_UI.themeToDark);
 
   return (
-    <div className="cx">
+    <div className="cx" data-theme={theme}>
       <header className={scrolled ? 'cx-top is-scrolled' : 'cx-top'}>
         <div className="cx-top-left">
           {inDsh && canGoBack && (
@@ -172,6 +187,25 @@ export const Shell: React.FC<{ children: React.ReactNode; wide?: boolean; isHome
           )}
           {!inDsh && <ModelRuntimeControl />}
           <AccountMenu />
+          <button
+            type="button"
+            className="cx-theme-btn"
+            aria-label={themeLabel}
+            title={themeLabel}
+            aria-pressed={theme === 'dark'}
+            onClick={() => toggleTheme()}
+          >
+            {theme === 'dark' ? (
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+              </svg>
+            ) : (
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+              </svg>
+            )}
+          </button>
           <div className="cx-lang" role="group" aria-label={L(SHELL_UI.langGroup)}>
             <button type="button" aria-pressed={lang === 'en'} onClick={() => setLang('en')}>EN</button>
             <button type="button" aria-pressed={lang === 'zh'} onClick={() => setLang('zh')}>中文</button>

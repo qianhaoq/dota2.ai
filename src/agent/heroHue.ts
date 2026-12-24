@@ -1,9 +1,10 @@
 /**
- * A colour for every hero (#633, Obsidian Forge 127-Hero Aura): the hue is read once from the hero's portrait
- * (scripts/hero-hues.mjs → heroHues.json), and a complete WCAG-AA guaranteed dark-mode aura palette is worked out
- * from that hue here, so every hero reads crisply on obsidian surfaces whatever its hue. Pure: no DOM, no network.
+ * A colour for every hero (#633, 127-Hero OKLCH Aura): the hue is read once from the hero's portrait
+ * (scripts/hero-hues.mjs → heroHues.json), and a complete WCAG-AA guaranteed palette is computed for
+ * BOTH Daylight Paper (default) and Obsidian Dark modes, so every hero reads crisply whatever its hue
+ * or theme. Pure: no DOM, no network.
  *
- * The colours are made in OKLCH (lightness and chroma that look the same across hues) and handed out as sRGB
+ * Colours are made in OKLCH (uniform perceived lightness and chroma across hues) and handed out as sRGB
  * hex, so nothing depends on a browser's own `oklch()`.
  */
 import hues from './heroHues.json';
@@ -11,20 +12,22 @@ import hues from './heroHues.json';
 /** The hue of a page with no hero on it: Dota 2 ember crimson. */
 export const BRAND_HUE = 24;
 
+export type ThemeMode = 'light' | 'dark';
+
 export type PosterPalette = {
   /** Solid hero fill for buttons & badges. White text (`--accent-ink`) on it reads at 4.8:1 or better. */
   hero: string;
   /** Rich atmospheric hero backdrop behind 3D hero cutouts and dark editorial stages (L≈0.25). */
   heroDeep: string;
-  /** Luminous hero accent text & top rim-light calibrated >= 5.2:1 on both #131823 and #1a2130. */
+  /** Hero accent text calibrated >= 5.2:1 on the active theme's panels and hero-tinted surfaces. */
   heroAccent: string;
-  /** Primary bright ink on obsidian dark surfaces. */
+  /** Primary crisp ink on the active theme's surfaces. */
   ink: string;
-  /** Secondary crisp ink on obsidian dark surfaces. */
+  /** Secondary crisp ink on the active theme's surfaces. */
   ink2: string;
-  /** Deep obsidian page ground subtly tinted with the hero's hue. */
+  /** Page ground subtly tinted with the hero's hue. */
   tint: string;
-  /** Elevated hero-tinted obsidian slate surface. */
+  /** Elevated hero-tinted secondary surface. */
   tint2: string;
 };
 
@@ -88,11 +91,20 @@ export function contrast(a: string, b: string): number {
 }
 
 const WHITE = '#ffffff';
+
+/** Daylight Paper default theme surfaces (Muse / Grok Day inspired). */
+export const DAYLIGHT_BG = '#f6f6f3';
+export const DAYLIGHT_PANEL = '#ffffff';
+export const DAYLIGHT_PANEL_2 = '#efeff0';
+export const DAYLIGHT_INK = '#14171f';
+export const DAYLIGHT_INK_2 = '#434c5b';
+
+/** Obsidian Forge optional dark theme surfaces. */
 export const OBSIDIAN_BG = '#0b0e14';
 export const OBSIDIAN_PANEL = '#131823';
 export const OBSIDIAN_PANEL_2 = '#1a2130';
-const INK = '#eef2f8';
-const INK_2 = '#b2bfd4';
+const DARK_INK = '#eef2f8';
+const DARK_INK_2 = '#b2bfd4';
 
 /**
  * The hue a hero is shown in. Dark yellow drifts muddy-brown and dark yellow-green olive:
@@ -106,14 +118,10 @@ export function shownHue(hueDeg: number): number {
 }
 
 /**
- * The Obsidian Forge dark-mode aura palette for a hue:
- * - `hero`: solid saturated hero fill calibrated so `#ffffff` text hits >= 4.8:1
- * - `heroDeep`: rich atmospheric hero aura surface behind 3D cutouts (L=0.25)
- * - `heroAccent`: luminous hero highlight calibrated >= 5.2:1 on `#131823`, `#1a2130`, `tint2`, and `heroDeep`
- * - `tint` / `tint2`: subtle hero-infused obsidian ground and elevated slate surfaces
- * - `ink` / `ink2`: crisp light inks (`#eef2f8` / `#b2bfd4`)
+ * Compute a WCAG-AA verified 127-hero OKLCH palette for either Daylight Paper (`'light'`, default)
+ * or Obsidian Forge (`'dark'`).
  */
-export function posterPalette(hueDeg: number): PosterPalette {
+export function posterPalette(hueDeg: number, theme: ThemeMode = 'light'): PosterPalette {
   const hue = shownHue(hueDeg);
   let l = 0.6;
   let hero = oklchHex(l, 0.19, hue);
@@ -122,28 +130,59 @@ export function posterPalette(hueDeg: number): PosterPalette {
     hero = oklchHex(l, 0.19, hue);
   }
   const heroDeep = oklchHex(0.25, 0.072, hue);
-  const tint = oklchHex(0.145, 0.016, hue);
-  const tint2 = oklchHex(0.2, 0.022, hue);
 
-  let al = 0.75;
-  let heroAccent = oklchHex(al, 0.14, hue);
+  if (theme === 'dark') {
+    const tint = oklchHex(0.145, 0.016, hue);
+    const tint2 = oklchHex(0.2, 0.022, hue);
+
+    let al = 0.75;
+    let heroAccent = oklchHex(al, 0.14, hue);
+    while (
+      (contrast(heroAccent, OBSIDIAN_PANEL) < 5.8
+        || contrast(heroAccent, OBSIDIAN_PANEL_2) < 5.2
+        || contrast(heroAccent, tint2) < 5.4
+        || contrast(heroAccent, heroDeep) < 5.2)
+      && al < 0.94
+    ) {
+      al += 0.005;
+      heroAccent = oklchHex(al, 0.14, hue);
+    }
+
+    return {
+      hero,
+      heroDeep,
+      heroAccent,
+      ink: DARK_INK,
+      ink2: DARK_INK_2,
+      tint,
+      tint2,
+    };
+  }
+
+  // Daylight Paper (default): calm gallery alabaster subtly infused with the hero's hue,
+  // paired with jewel-toned daylight heroAccent calibrated >= 5.2:1 on paper & secondary surfaces.
+  const tint = oklchHex(0.972, 0.008, hue);
+  const tint2 = oklchHex(0.935, 0.014, hue);
+
+  let al = 0.54;
+  let heroAccent = oklchHex(al, 0.16, hue);
   while (
-    (contrast(heroAccent, OBSIDIAN_PANEL) < 5.8
-      || contrast(heroAccent, OBSIDIAN_PANEL_2) < 5.2
-      || contrast(heroAccent, tint2) < 5.4
-      || contrast(heroAccent, heroDeep) < 5.2)
-    && al < 0.94
+    (contrast(heroAccent, DAYLIGHT_PANEL) < 5.8
+      || contrast(heroAccent, DAYLIGHT_PANEL_2) < 5.2
+      || contrast(heroAccent, DAYLIGHT_BG) < 5.4
+      || contrast(heroAccent, tint2) < 5.2)
+    && al > 0.22
   ) {
-    al += 0.005;
-    heroAccent = oklchHex(al, 0.14, hue);
+    al -= 0.005;
+    heroAccent = oklchHex(al, 0.16, hue);
   }
 
   return {
     hero,
     heroDeep,
     heroAccent,
-    ink: INK,
-    ink2: INK_2,
+    ink: DAYLIGHT_INK,
+    ink2: DAYLIGHT_INK_2,
     tint,
     tint2,
   };
@@ -151,20 +190,21 @@ export function posterPalette(hueDeg: number): PosterPalette {
 
 /**
  * The palette as the custom properties a page about one hero sets on the document (src/agent/usePosterHero.ts).
- * The look's tokens read them (src/styles/tokens.css: `--hero: var(--dota2ai-hero, <the brand's>)`). When no
- * hero is active, the canvas stays pure Obsidian Forge (`#0b0e14` / `#1a2130`) with the ember-crimson brand
- * accent. The names are the app's own, so on a host's document (the DSH plugin) they collide with nothing.
+ * The look's tokens read them (src/styles/tokens.css: `--hero: var(--dota2ai-hero, <the brand's>)`).
+ * Defaults to Daylight Paper (`'light'`); switches cleanly to Obsidian Forge when `theme === 'dark'`.
  */
-export function posterVars(hero: string | null | undefined): Record<string, string> {
+export function posterVars(hero: string | null | undefined, theme: ThemeMode = 'light'): Record<string, string> {
   const known = Boolean(hero && typeof HUES[hero] === 'number' && Number.isFinite(HUES[hero]));
-  const p = posterPalette(heroHue(hero));
+  const p = posterPalette(heroHue(hero), theme);
+  const defaultTint = theme === 'dark' ? OBSIDIAN_BG : DAYLIGHT_BG;
+  const defaultTint2 = theme === 'dark' ? OBSIDIAN_PANEL_2 : DAYLIGHT_PANEL_2;
   return {
     '--dota2ai-hero': p.hero,
     '--dota2ai-hero-deep': p.heroDeep,
     '--dota2ai-hero-accent': p.heroAccent,
     '--dota2ai-hero-ink': p.ink,
     '--dota2ai-hero-ink-2': p.ink2,
-    '--dota2ai-hero-tint': known ? p.tint : OBSIDIAN_BG,
-    '--dota2ai-hero-tint-2': known ? p.tint2 : OBSIDIAN_PANEL_2,
+    '--dota2ai-hero-tint': known ? p.tint : defaultTint,
+    '--dota2ai-hero-tint-2': known ? p.tint2 : defaultTint2,
   };
 }

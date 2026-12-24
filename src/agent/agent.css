@@ -754,9 +754,17 @@
 
 .ag-pick-row button:hover,
 .ag-pick-row button:focus-visible {
-  background: color-mix(in srgb, var(--hero-deep) 55%, var(--panel-3));
+  background: color-mix(in srgb, var(--hero) 10%, var(--panel));
   border-color: var(--hero-accent);
   transform: translateY(-2px);
+  box-shadow: var(--shadow-card);
+}
+
+.cx[data-theme='dark'] .ag-pick-row button:hover,
+.cx[data-theme='dark'] .ag-pick-row button:focus-visible,
+.dota2ai-dsh-host[data-theme='dark'] .ag-pick-row button:hover,
+.dota2ai-dsh-host[data-theme='dark'] .ag-pick-row button:focus-visible {
+  background: color-mix(in srgb, var(--hero-deep) 55%, var(--panel-3));
   box-shadow: 0 12px 24px -14px rgba(0, 0, 0, 0.8), 0 0 0 1px color-mix(in srgb, var(--hero-accent) 28%, transparent);
 }
 
@@ -869,8 +877,14 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  border-color: color-mix(in srgb, var(--hero-accent) 28%, var(--border));
+  border-color: color-mix(in srgb, var(--hero-accent) 24%, var(--border));
   border-top: 3px solid var(--hero-accent);
+  background: linear-gradient(145deg, var(--panel) 0%, color-mix(in srgb, var(--hero) 9%, var(--panel)) 100%);
+}
+
+.cx[data-theme='dark'] .ag-wait-stage,
+.dota2ai-dsh-host[data-theme='dark'] .ag-wait-stage {
+  border-color: color-mix(in srgb, var(--hero-accent) 28%, var(--border));
   background: linear-gradient(145deg, var(--panel) 0%, color-mix(in srgb, var(--hero-deep) 44%, var(--ink-2)) 100%);
 }
 
@@ -1494,9 +1508,9 @@
   gap: 5px;
   padding: 7px 12px;
   border-radius: var(--r-pill);
-  border: 1px solid rgba(228, 181, 92, 0.34);
-  background: rgba(228, 181, 92, 0.1);
-  color: #f0cc80;
+  border: 1px solid color-mix(in srgb, var(--gold) 34%, var(--line));
+  background: var(--gold-soft);
+  color: var(--gold);
   font-size: 13px;
   font-weight: 700;
   text-decoration: none;
@@ -1506,9 +1520,9 @@
 
 .ag-subnav-spectra:hover,
 .ag-subnav-spectra:focus-visible {
-  border-color: rgba(228, 181, 92, 0.68);
-  background: rgba(228, 181, 92, 0.2);
-  color: #fff3d1;
+  border-color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 18%, transparent);
+  color: var(--text);
 }
 
 .ag-subnav-coach {
@@ -2424,9 +2438,9 @@
   min-height: 36px;
   padding: 0 12px;
   border-radius: 999px;
-  border: 1px solid rgba(228, 181, 92, 0.36);
-  background: rgba(228, 181, 92, 0.1);
-  color: #f0cc80;
+  border: 1px solid color-mix(in srgb, var(--gold) 36%, var(--line));
+  background: var(--gold-soft);
+  color: var(--gold);
   font-family: var(--sans);
   font-size: 13px;
   font-weight: 700;
@@ -2438,9 +2452,9 @@
 
 .ag-replay-spectra:hover,
 .ag-replay-spectra:focus-visible {
-  border-color: rgba(228, 181, 92, 0.72);
-  background: rgba(228, 181, 92, 0.2);
-  color: #fff3d1;
+  border-color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 18%, transparent);
+  color: var(--text);
 }
 
 .ag-replay-jump {
@@ -3535,9 +3549,9 @@
   width: 30px;
   height: 30px;
   border-radius: 9px;
-  background: rgba(228, 181, 92, 0.14);
-  border: 1px solid rgba(228, 181, 92, 0.34);
-  color: #f0cc80;
+  background: var(--gold-soft);
+  border: 1px solid color-mix(in srgb, var(--gold) 34%, var(--line));
+  color: var(--gold);
   margin-top: 1px;
 }
 
@@ -4402,13 +4416,13 @@
 
 .ag-turn { display: grid; gap: 10px; }
 
-/* The reader's own words on the hero's deep aura, the coach's on elevated slate. */
+/* The reader's own words on the soft hero-tinted surface, the coach's on neutral elevated fill. */
 .ag-q {
   margin: 0;
   padding: 10px 13px;
-  border: 1px solid color-mix(in srgb, var(--hero-accent) 24%, transparent);
+  border: 1px solid color-mix(in srgb, var(--hero-accent) 20%, transparent);
   border-radius: 16px 16px 6px 16px;
-  background: var(--hero-deep);
+  background: var(--inset);
   color: var(--text);
   line-height: 1.55;
   font-size: 14px;

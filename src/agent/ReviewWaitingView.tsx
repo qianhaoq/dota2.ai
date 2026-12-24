@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Shell } from '../coach/Shell';
 import { HeroCoachStage } from '../coach/HeroCoachStage';
 import { useCoachPreferences } from '../coach/coachStore';
+import { useTheme } from '../coach/themeStore';
 import { OwnModelCallout } from '../coach/OwnModel';
 import { narrateToolStep } from '../../lib/agent/coachPersona.js';
 import { useDota2AiRuntime } from '../runtime/dota2aiRuntime';
@@ -46,6 +47,7 @@ export const ReviewWaitingView: React.FC<ReviewWaitingViewProps> = ({
 }) => {
   const t = (b: Bi) => b[lang] ?? b.en;
   const surface = useDota2AiRuntime().surface;
+  const theme = useTheme();
   const { coachId } = useCoachPreferences('pvp');
   const live = journeyStep(avail, state);
   const steps = [T.s1, T.s2, T.s3, T.s4];
@@ -88,7 +90,7 @@ export const ReviewWaitingView: React.FC<ReviewWaitingViewProps> = ({
     return null;
   };
 
-  const heroStyle = heroKey ? (posterVars(heroKey) as React.CSSProperties) : undefined;
+  const heroStyle = heroKey ? (posterVars(heroKey, theme) as React.CSSProperties) : undefined;
   const mainBody = (
     <>
       <div

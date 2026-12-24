@@ -1,35 +1,35 @@
 /* ── Dota 2 Hero Digital-Human Coach Stage & Interactive Briefing Theater ───
- * Obsidian Forge 2.5D living hero portrait stage powered by existing local
- * `public/renders/<hero>.webp` cutouts + OKLCH hero aura CSS variables
- * (`--hz-hero`, `--hz-hero-deep`, `--hz-hero-accent`). GPU-only transforms;
- * fully respects `prefers-reduced-motion` and narrow DSH sidebars.
+ * Daylight Paper default (Muse / Grok clean floating card) + Obsidian Dark
+ * override. Powered by existing local `public/renders/<hero>.webp` cutouts
+ * and 127-hero OKLCH aura vars (`--dota2ai-hero`, `--dota2ai-hero-accent`).
+ * GPU-only transforms; respects `prefers-reduced-motion` and narrow DSH panels.
  */
 
 .hc-stage {
   --hc-px: 0px;
   --hc-py: 0px;
-  --hc-mood-color: var(--hz-hero-accent, #e4b55c);
+  --hc-mood-color: var(--dota2ai-hero-accent, var(--hero-accent, #8a4f00));
   position: relative;
   overflow: hidden;
   contain: layout paint;
   border-radius: 16px;
-  border: 1px solid color-mix(in srgb, var(--hc-mood-color) 28%, rgba(216, 228, 248, 0.14));
+  border: 1px solid var(--border);
   background:
-    radial-gradient(ellipse 68% 85% at 14% 18%, color-mix(in srgb, var(--hc-mood-color) 24%, transparent), transparent 68%),
-    radial-gradient(ellipse 58% 72% at 88% 82%, color-mix(in srgb, var(--hz-hero-deep, #1a2130) 65%, transparent), transparent 72%),
-    linear-gradient(150deg, #121723 0%, #0c1019 100%);
-  box-shadow: 0 18px 42px rgba(3, 6, 12, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  color: #eef2f8;
-  transition: border-color 280ms ease, background 320ms ease;
+    radial-gradient(ellipse 68% 85% at 14% 18%, color-mix(in srgb, var(--hc-mood-color) 11%, transparent), transparent 68%),
+    radial-gradient(ellipse 58% 72% at 88% 82%, color-mix(in srgb, var(--dota2ai-hero, var(--hero)) 8%, transparent), transparent 72%),
+    var(--panel);
+  box-shadow: var(--shadow-card);
+  color: var(--text);
+  transition: border-color 240ms ease, background-color 260ms ease;
 }
 
-.hc-stage[data-mood='fired_up'] { --hc-mood-color: #f08a3c; }
-.hc-stage[data-mood='stern'] { --hc-mood-color: #e85d56; }
-.hc-stage[data-mood='shocked'] { --hc-mood-color: #ff4f5e; }
-.hc-stage[data-mood='proud'] { --hc-mood-color: #49d17b; }
-.hc-stage[data-mood='analytical'] { --hc-mood-color: #63b3ff; }
-.hc-stage[data-mood='empathetic'] { --hc-mood-color: #7cd4f8; }
-.hc-stage[data-mood='investigating'] { --hc-mood-color: #e4b55c; }
+.hc-stage[data-mood='fired_up'] { --hc-mood-color: #c25710; }
+.hc-stage[data-mood='stern'] { --hc-mood-color: #bc2824; }
+.hc-stage[data-mood='shocked'] { --hc-mood-color: #c62238; }
+.hc-stage[data-mood='proud'] { --hc-mood-color: #0c6e46; }
+.hc-stage[data-mood='analytical'] { --hc-mood-color: #1555ad; }
+.hc-stage[data-mood='empathetic'] { --hc-mood-color: #0c6b78; }
+.hc-stage[data-mood='investigating'] { --hc-mood-color: #8a4f00; }
 
 .hc-stage-grid {
   display: grid;
@@ -52,9 +52,9 @@
   overflow: hidden;
   contain: layout paint;
   background:
-    radial-gradient(circle at 50% 34%, color-mix(in srgb, var(--hc-mood-color) 32%, transparent), transparent 64%),
-    linear-gradient(180deg, rgba(16, 22, 34, 0.9) 0%, rgba(10, 13, 21, 0.96) 100%);
-  border: 1px solid color-mix(in srgb, var(--hc-mood-color) 32%, rgba(255, 255, 255, 0.08));
+    radial-gradient(circle at 50% 34%, color-mix(in srgb, var(--hc-mood-color) 18%, transparent), transparent 68%),
+    linear-gradient(180deg, var(--hero-tint) 0%, var(--panel-2) 100%);
+  border: 1px solid color-mix(in srgb, var(--hc-mood-color) 20%, var(--border));
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -68,7 +68,7 @@
 .hc-avatar-halo {
   position: absolute;
   inset: -18% -14% 12%;
-  background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--hc-mood-color) 38%, transparent), transparent 66%);
+  background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--hc-mood-color) 22%, transparent), transparent 66%);
   filter: blur(18px);
   z-index: 0;
   pointer-events: none;
@@ -87,7 +87,7 @@
   height: 188px;
   object-fit: cover;
   object-position: 50% 14%;
-  filter: drop-shadow(0 12px 22px rgba(0, 0, 0, 0.62));
+  filter: drop-shadow(0 10px 18px rgba(15, 23, 42, 0.22));
   transform: translate3d(var(--hc-px), var(--hc-py), 0);
   animation: hc-breathe 4.6s ease-in-out infinite;
   will-change: transform;
@@ -110,9 +110,9 @@
   place-items: center;
   font-weight: 800;
   font-size: 22px;
-  background: color-mix(in srgb, var(--hc-mood-color) 28%, #151c29);
-  border: 1px solid color-mix(in srgb, var(--hc-mood-color) 55%, transparent);
-  color: #fff;
+  background: color-mix(in srgb, var(--hc-mood-color) 14%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--hc-mood-color) 38%, transparent);
+  color: var(--hc-mood-color);
 }
 
 .hc-avatar-foot {
@@ -127,9 +127,9 @@
   gap: 6px;
   padding: 4px 8px;
   border-radius: 999px;
-  background: rgba(8, 11, 18, 0.78);
+  background: rgba(255, 255, 255, 0.88);
   backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(15, 23, 42, 0.08);
 }
 
 .hc-mood-chip {
@@ -138,9 +138,9 @@
   gap: 5px;
   font-size: 11px;
   line-height: 16px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: color-mix(in srgb, var(--hc-mood-color) 85%, #fff);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--hc-mood-color);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -151,7 +151,6 @@
   height: 6px;
   border-radius: 50%;
   background: var(--hc-mood-color);
-  box-shadow: 0 0 8px var(--hc-mood-color);
   flex: none;
 }
 
@@ -211,8 +210,8 @@
   font-size: 15px;
   line-height: 20px;
   font-weight: 700;
-  color: #f4f7fc;
-  letter-spacing: 0.01em;
+  color: var(--text);
+  letter-spacing: -0.01em;
 }
 
 .hc-archetype {
@@ -221,9 +220,9 @@
   font-weight: 600;
   padding: 2px 8px;
   border-radius: 999px;
-  color: color-mix(in srgb, var(--hc-mood-color) 85%, #fff);
-  background: color-mix(in srgb, var(--hc-mood-color) 16%, rgba(255, 255, 255, 0.04));
-  border: 1px solid color-mix(in srgb, var(--hc-mood-color) 32%, transparent);
+  color: var(--hc-mood-color);
+  background: color-mix(in srgb, var(--hc-mood-color) 10%, var(--panel-2));
+  border: 1px solid color-mix(in srgb, var(--hc-mood-color) 24%, transparent);
 }
 
 .hc-scene-badge {
@@ -231,9 +230,9 @@
   line-height: 16px;
   font-weight: 600;
   padding: 2px 8px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.07);
-  color: #d6e0f0;
+  border-radius: 999px;
+  background: var(--panel-2);
+  color: var(--text-2);
 }
 
 .hc-head-tools {
@@ -242,48 +241,48 @@
   gap: 6px;
 }
 
-.hc-voice-btn {
+.hc-stage .hc-voice-btn {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   padding: 4px 10px;
   border-radius: 999px;
-  border: 1px solid rgba(216, 228, 248, 0.16);
-  background: rgba(255, 255, 255, 0.04);
-  color: #cdd8ea;
+  border: 1px solid var(--border-strong);
+  background: var(--panel);
+  color: var(--text-2);
   font-size: 12px;
   line-height: 16px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 160ms ease, border-color 160ms ease, color 160ms ease;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
 }
 
-.hc-voice-btn:hover {
-  background: rgba(255, 255, 255, 0.09);
-  color: #fff;
+.hc-stage .hc-voice-btn:hover {
+  background: var(--panel-2);
+  color: var(--text);
 }
 
-.hc-voice-btn[aria-pressed='true'] {
-  background: color-mix(in srgb, var(--hc-mood-color) 20%, rgba(16, 22, 34, 0.9));
-  border-color: color-mix(in srgb, var(--hc-mood-color) 55%, transparent);
-  color: #fff;
+.hc-stage .hc-voice-btn[aria-pressed='true'] {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--panel);
 }
 
 .hc-speech {
   margin: 0;
   font-size: 14px;
   line-height: 22px;
-  color: #e9eff8;
+  color: var(--text);
 }
 
 .hc-stage.is-compact .hc-speech {
-  font-size: 13px;
+  font-size: 13.5px;
   line-height: 20px;
 }
 
 .hc-speech-lead {
-  color: color-mix(in srgb, var(--hc-mood-color) 75%, #fff);
-  font-weight: 600;
+  color: var(--hc-mood-color);
+  font-weight: 700;
   margin-right: 4px;
 }
 
@@ -293,20 +292,20 @@
   gap: 5px;
   padding: 3px 9px;
   border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--hc-mood-color) 42%, rgba(255, 255, 255, 0.16));
-  background: color-mix(in srgb, var(--hc-mood-color) 14%, rgba(11, 15, 24, 0.85));
-  color: #f6f9ff;
+  border: 1px solid color-mix(in srgb, var(--hc-mood-color) 32%, var(--border-strong));
+  background: color-mix(in srgb, var(--hc-mood-color) 10%, var(--panel));
+  color: var(--hc-mood-color);
   font-size: 12px;
   line-height: 16px;
-  font-weight: 600;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
-  transition: transform 140ms ease, background 160ms ease;
+  transition: transform 140ms ease, background-color 160ms ease;
 }
 
 .hc-clock-pill:hover {
   transform: translateY(-1px);
-  background: color-mix(in srgb, var(--hc-mood-color) 24%, rgba(11, 15, 24, 0.92));
+  background: color-mix(in srgb, var(--hc-mood-color) 16%, var(--panel));
 }
 
 /* Mentor Switcher Strip */
@@ -316,44 +315,43 @@
   align-items: center;
   gap: 6px;
   padding: 9px 16px 12px;
-  border-top: 1px solid rgba(216, 228, 248, 0.08);
-  background: rgba(8, 11, 18, 0.45);
+  border-top: 1px solid var(--line);
+  background: var(--ink);
 }
 
 .hc-roster-label {
   font-size: 11px;
   line-height: 16px;
   font-weight: 600;
-  color: #93a3bd;
+  color: var(--text-3);
   margin-right: 4px;
 }
 
-.hc-mentor-pill {
+.hc-stage .hc-mentor-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 9px 3px 4px;
+  padding: 3px 10px 3px 4px;
   border-radius: 999px;
-  border: 1px solid rgba(216, 228, 248, 0.12);
-  background: rgba(255, 255, 255, 0.03);
-  color: #c7d3e7;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text-2);
   font-size: 12px;
   line-height: 16px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 
-.hc-mentor-pill:hover {
-  background: rgba(255, 255, 255, 0.09);
-  color: #fff;
+.hc-stage .hc-mentor-pill:hover {
+  background: var(--panel-2);
+  color: var(--text);
 }
 
-.hc-mentor-pill[aria-pressed='true'] {
-  background: color-mix(in srgb, var(--hc-mood-color) 22%, rgba(16, 22, 34, 0.92));
-  border-color: color-mix(in srgb, var(--hc-mood-color) 62%, transparent);
-  color: #fff;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--hc-mood-color) 24%, transparent);
+.hc-stage .hc-mentor-pill[aria-pressed='true'] {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--panel);
 }
 
 .hc-mentor-thumb {
@@ -362,7 +360,7 @@
   border-radius: 50%;
   object-fit: cover;
   object-position: 50% 18%;
-  background: #1a2130;
+  background: var(--panel-2);
   flex: none;
 }
 
@@ -397,25 +395,25 @@
   gap: 5px;
   padding: 4px 10px;
   border-radius: 999px;
-  border: 1px solid rgba(216, 228, 248, 0.14);
-  background: rgba(255, 255, 255, 0.03);
-  color: #a9b8cf;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text-2);
   font-size: 12px;
   line-height: 16px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
 }
 
 .ht-dot:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: #fff;
+  background: var(--panel-2);
+  color: var(--text);
 }
 
 .ht-dot[aria-selected='true'] {
-  background: color-mix(in srgb, var(--hc-mood-color) 22%, rgba(18, 24, 36, 0.95));
-  border-color: color-mix(in srgb, var(--hc-mood-color) 58%, transparent);
-  color: #fff;
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--panel);
 }
 
 .ht-step-btns {
@@ -427,9 +425,9 @@
 .ht-ctrl-btn {
   padding: 4px 10px;
   border-radius: 8px;
-  border: 1px solid rgba(216, 228, 248, 0.15);
-  background: rgba(255, 255, 255, 0.04);
-  color: #d6e1f2;
+  border: 1px solid var(--border-strong);
+  background: var(--panel);
+  color: var(--text-2);
   font-size: 12px;
   line-height: 16px;
   font-weight: 600;
@@ -437,8 +435,8 @@
 }
 
 .ht-ctrl-btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.1);
-  color: #fff;
+  background: var(--panel-2);
+  color: var(--text);
 }
 
 .ht-ctrl-btn:disabled {
@@ -447,15 +445,15 @@
 }
 
 .ht-ctrl-btn.is-primary {
-  background: color-mix(in srgb, var(--hc-mood-color) 24%, rgba(20, 26, 40, 0.94));
-  border-color: color-mix(in srgb, var(--hc-mood-color) 54%, transparent);
-  color: #fff;
+  background: var(--hero);
+  border-color: var(--hero);
+  color: var(--accent-ink);
 }
 
 .ht-cue {
   padding: 10px 12px;
   border-radius: 10px;
-  background: rgba(8, 12, 20, 0.65);
+  background: var(--panel-2);
   border-left: 3px solid var(--hc-mood-color);
   display: flex;
   flex-direction: column;
@@ -465,13 +463,13 @@
 }
 
 .ht-cue-when {
-  color: #9cb0ce;
+  color: var(--text-2);
   font-size: 12px;
   line-height: 18px;
 }
 
 .ht-cue-do {
-  color: #f3f7fe;
+  color: var(--text);
   font-weight: 600;
 }
 
@@ -485,20 +483,19 @@
 .ht-ask-chip {
   padding: 5px 11px;
   border-radius: 999px;
-  border: 1px solid rgba(216, 228, 248, 0.15);
-  background: rgba(255, 255, 255, 0.04);
-  color: #d7e3f5;
+  border: 1px solid var(--border-strong);
+  background: var(--panel);
+  color: var(--text);
   font-size: 12px;
   line-height: 16px;
   cursor: pointer;
   text-align: left;
-  transition: background 150ms ease, border-color 150ms ease;
+  transition: background-color 150ms ease, border-color 150ms ease;
 }
 
 .ht-ask-chip:hover {
-  background: color-mix(in srgb, var(--hc-mood-color) 16%, rgba(255, 255, 255, 0.06));
-  border-color: color-mix(in srgb, var(--hc-mood-color) 42%, transparent);
-  color: #fff;
+  background: var(--panel-2);
+  border-color: var(--hc-mood-color);
 }
 
 .ht-pin-btn {
@@ -507,9 +504,9 @@
   gap: 5px;
   padding: 5px 11px;
   border-radius: 999px;
-  border: 1px solid rgba(73, 209, 123, 0.4);
-  background: rgba(73, 209, 123, 0.12);
-  color: #a4f5c1;
+  border: 1px solid color-mix(in srgb, var(--good) 38%, transparent);
+  background: var(--radiant-soft);
+  color: var(--good);
   font-size: 12px;
   line-height: 16px;
   font-weight: 600;
@@ -517,19 +514,19 @@
 }
 
 .ht-pin-btn[aria-pressed='true'] {
-  background: rgba(73, 209, 123, 0.24);
-  color: #e8fff0;
+  background: var(--good);
+  color: var(--accent-ink);
 }
 
 .ht-ev-details {
   font-size: 12px;
   line-height: 18px;
-  color: #a9b9d2;
+  color: var(--text-2);
 }
 
 .ht-ev-details summary {
   cursor: pointer;
-  color: #c2d1e8;
+  color: var(--text);
   font-weight: 600;
   user-select: none;
 }
@@ -553,9 +550,9 @@
   gap: 6px;
   padding: 3px 9px 3px 4px;
   border-radius: 999px;
-  border: 1px solid rgba(228, 181, 92, 0.3);
-  background: rgba(228, 181, 92, 0.1);
-  color: #f4d898;
+  border: 1px solid color-mix(in srgb, var(--gold) 28%, transparent);
+  background: var(--gold-soft);
+  color: var(--gold);
   font-size: 12px;
   line-height: 16px;
   font-weight: 600;
@@ -566,7 +563,7 @@
   font-size: 12px;
   line-height: 18px;
   font-style: italic;
-  color: #d6c39a;
+  color: var(--gold);
 }
 
 /* Local Pinned Next-Game Drill Orders (Cockpit / DSH Memory Loop) */
@@ -587,8 +584,8 @@
   gap: 10px;
   padding: 9px 11px;
   border-radius: 10px;
-  background: rgba(8, 12, 20, 0.68);
-  border: 1px solid rgba(216, 228, 248, 0.12);
+  background: var(--panel-2);
+  border: 1px solid var(--border);
   border-left: 3px solid var(--hc-mood-color);
 }
 
@@ -604,19 +601,19 @@
   font-size: 13px;
   line-height: 18px;
   font-weight: 700;
-  color: #f3f7fe;
+  color: var(--text);
 }
 
 .hc-drill-when {
   font-size: 12px;
   line-height: 16px;
-  color: #9cb0ce;
+  color: var(--text-2);
 }
 
 .hc-drill-do {
   font-size: 12px;
   line-height: 18px;
-  color: #d6e1f2;
+  color: var(--text);
 }
 
 .hc-drill-ops {
@@ -630,7 +627,7 @@
   font-size: 12px;
   line-height: 16px;
   font-weight: 600;
-  color: color-mix(in srgb, var(--hc-mood-color) 85%, #fff);
+  color: var(--hc-mood-color);
   text-decoration: none;
 }
 
@@ -641,9 +638,9 @@
 .hc-drill-done {
   padding: 4px 9px;
   border-radius: 999px;
-  border: 1px solid rgba(73, 209, 123, 0.35);
-  background: rgba(73, 209, 123, 0.12);
-  color: #a4f5c1;
+  border: 1px solid color-mix(in srgb, var(--good) 35%, transparent);
+  background: var(--radiant-soft);
+  color: var(--good);
   font-size: 11px;
   line-height: 16px;
   font-weight: 600;
@@ -651,8 +648,70 @@
 }
 
 .hc-drill-done:hover {
-  background: rgba(73, 209, 123, 0.24);
-  color: #fff;
+  background: var(--good);
+  color: var(--accent-ink);
+}
+
+/* ── Optional Obsidian Forge Dark Theme Override ────────────────────────── */
+.cx[data-theme='dark'] .hc-stage,
+.dota2ai-dsh-host[data-theme='dark'] .hc-stage {
+  --hc-mood-color: var(--dota2ai-hero-accent, #e4b55c);
+  border-color: color-mix(in srgb, var(--hc-mood-color) 28%, rgba(216, 228, 248, 0.14));
+  background:
+    radial-gradient(ellipse 68% 85% at 14% 18%, color-mix(in srgb, var(--hc-mood-color) 24%, transparent), transparent 68%),
+    radial-gradient(ellipse 58% 72% at 88% 82%, color-mix(in srgb, var(--dota2ai-hero-deep, #1a2130) 65%, transparent), transparent 72%),
+    linear-gradient(150deg, #121723 0%, #0c1019 100%);
+  box-shadow: 0 18px 42px rgba(3, 6, 12, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.cx[data-theme='dark'] .hc-stage[data-mood='fired_up'],
+.dota2ai-dsh-host[data-theme='dark'] .hc-stage[data-mood='fired_up'] { --hc-mood-color: #f08a3c; }
+.cx[data-theme='dark'] .hc-stage[data-mood='stern'],
+.dota2ai-dsh-host[data-theme='dark'] .hc-stage[data-mood='stern'] { --hc-mood-color: #e85d56; }
+.cx[data-theme='dark'] .hc-stage[data-mood='shocked'],
+.dota2ai-dsh-host[data-theme='dark'] .hc-stage[data-mood='shocked'] { --hc-mood-color: #ff4f5e; }
+.cx[data-theme='dark'] .hc-stage[data-mood='proud'],
+.dota2ai-dsh-host[data-theme='dark'] .hc-stage[data-mood='proud'] { --hc-mood-color: #49d17b; }
+.cx[data-theme='dark'] .hc-stage[data-mood='analytical'],
+.dota2ai-dsh-host[data-theme='dark'] .hc-stage[data-mood='analytical'] { --hc-mood-color: #63b3ff; }
+.cx[data-theme='dark'] .hc-stage[data-mood='empathetic'],
+.dota2ai-dsh-host[data-theme='dark'] .hc-stage[data-mood='empathetic'] { --hc-mood-color: #7cd4f8; }
+.cx[data-theme='dark'] .hc-stage[data-mood='investigating'],
+.dota2ai-dsh-host[data-theme='dark'] .hc-stage[data-mood='investigating'] { --hc-mood-color: #e4b55c; }
+
+.cx[data-theme='dark'] .hc-avatar-frame,
+.dota2ai-dsh-host[data-theme='dark'] .hc-avatar-frame {
+  background:
+    radial-gradient(circle at 50% 34%, color-mix(in srgb, var(--hc-mood-color) 32%, transparent), transparent 64%),
+    linear-gradient(180deg, rgba(16, 22, 34, 0.9) 0%, rgba(10, 13, 21, 0.96) 100%);
+  border-color: color-mix(in srgb, var(--hc-mood-color) 32%, rgba(255, 255, 255, 0.08));
+}
+
+.cx[data-theme='dark'] .hc-avatar-img,
+.dota2ai-dsh-host[data-theme='dark'] .hc-avatar-img {
+  filter: drop-shadow(0 12px 22px rgba(0, 0, 0, 0.62));
+}
+
+.cx[data-theme='dark'] .hc-avatar-foot,
+.dota2ai-dsh-host[data-theme='dark'] .hc-avatar-foot {
+  background: rgba(8, 11, 18, 0.78);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.cx[data-theme='dark'] .hc-roster,
+.dota2ai-dsh-host[data-theme='dark'] .hc-roster {
+  background: rgba(8, 11, 18, 0.45);
+}
+
+.cx[data-theme='dark'] .hc-mentor-pill[aria-pressed='true'],
+.cx[data-theme='dark'] .hc-voice-btn[aria-pressed='true'],
+.cx[data-theme='dark'] .ht-dot[aria-selected='true'],
+.dota2ai-dsh-host[data-theme='dark'] .hc-mentor-pill[aria-pressed='true'],
+.dota2ai-dsh-host[data-theme='dark'] .hc-voice-btn[aria-pressed='true'],
+.dota2ai-dsh-host[data-theme='dark'] .ht-dot[aria-selected='true'] {
+  background: color-mix(in srgb, var(--hc-mood-color) 22%, rgba(16, 22, 34, 0.92));
+  border-color: color-mix(in srgb, var(--hc-mood-color) 60%, transparent);
+  color: #ffffff;
 }
 
 /* Keyframes */

@@ -28,8 +28,20 @@
   gap: 18px;
   min-width: 0;
   padding: clamp(28px, 4.4vw, 52px) clamp(22px, 4vw, 48px);
-  border: 1px solid color-mix(in srgb, var(--hero-accent) 26%, var(--border-strong));
+  border: 1px solid var(--border);
   border-radius: var(--r-card);
+  background: linear-gradient(
+    145deg,
+    var(--panel) 0%,
+    var(--hero-tint) 68%,
+    color-mix(in srgb, var(--hero) 8%, var(--panel)) 100%
+  );
+  box-shadow: var(--shadow-float);
+}
+
+.cx[data-theme='dark'] .hp-top,
+.dota2ai-dsh-host[data-theme='dark'] .hp-top {
+  border-color: color-mix(in srgb, var(--hero-accent) 26%, var(--border-strong));
   background: linear-gradient(
     145deg,
     var(--panel) 0%,
@@ -54,6 +66,11 @@
   height: 100%;
   pointer-events: none;
   user-select: none;
+  opacity: 0.28;
+}
+
+.cx[data-theme='dark'] .hp-backdrop,
+.dota2ai-dsh-host[data-theme='dark'] .hp-backdrop {
   opacity: 0.9;
 }
 
@@ -173,7 +190,19 @@
   min-height: 220px;
   padding: 20px 22px;
   border-radius: var(--r-card);
-  border: 1px solid color-mix(in srgb, var(--dota2ai-hero-accent, var(--hero-accent)) 30%, var(--border-strong));
+  border: 1px solid color-mix(in srgb, var(--dota2ai-hero-accent, var(--hero-accent)) 22%, var(--border-strong));
+  background: linear-gradient(
+    145deg,
+    var(--panel) 0%,
+    var(--hero-tint) 66%,
+    color-mix(in srgb, var(--dota2ai-hero, var(--hero)) 10%, var(--panel)) 100%
+  );
+  box-shadow: var(--shadow-card);
+}
+
+.cx[data-theme='dark'] .hp-samples .pz-poster.is-card,
+.dota2ai-dsh-host[data-theme='dark'] .hp-samples .pz-poster.is-card {
+  border-color: color-mix(in srgb, var(--dota2ai-hero-accent, var(--hero-accent)) 30%, var(--border-strong));
   background: linear-gradient(
     145deg,
     var(--panel) 0%,
@@ -188,10 +217,15 @@
   bottom: -10px;
   width: 48%;
   max-width: 240px;
-  opacity: 0.24;
+  opacity: 0.16;
   pointer-events: none;
   user-select: none;
   z-index: 0;
+}
+
+.cx[data-theme='dark'] .hp-card-art,
+.dota2ai-dsh-host[data-theme='dark'] .hp-card-art {
+  opacity: 0.24;
 }
 
 .hp-card-body {
@@ -281,7 +315,7 @@
   margin: 0;
 }
 
-/* A link shared by the guest portal and the personal cockpit. */
+/* A link shared by the guest portal and the personal cockpit (Daylight default + Dark override). */
 .hp-midway {
   position: relative;
   isolation: isolate;
@@ -291,48 +325,50 @@
   justify-content: space-between;
   gap: 14px;
   padding: 16px clamp(16px, 3vw, 30px);
-  border: 1px solid #3f7275;
+  border: 1px solid rgba(12, 107, 94, 0.22);
   border-radius: var(--r-card);
-  color: #fff6e1;
-  background: radial-gradient(ellipse at 75% 20%, #244244, transparent 50%), #0b222c;
+  color: var(--text);
+  background: linear-gradient(100deg, var(--panel) 0%, #f3f9f7 62%, #e6f4ef 100%);
+  box-shadow: var(--shadow-card);
   text-decoration: none;
   margin-top: 18px;
 }
 .hp-midway + .hp-first { padding-top: 18px; }
 .hp-midway:has(+ .hp-midway-codex) { margin-bottom: 0; border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; }
 .hp-midway:not(:has(+ .hp-first)):not(:has(+ .hp-midway-codex)) { margin-bottom: 16px; }
-.hp-midway:hover, .hp-midway:focus-visible { border-color: #77cebf; }
+.hp-midway:hover, .hp-midway:focus-visible { border-color: rgba(12, 107, 94, 0.45); }
 .hp-midway > div { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; }
 .hp-midway img {
   position: absolute;
   z-index: -1;
   inset: 0 0 0 auto;
-  width: min(64%, 750px);
+  width: min(56%, 680px);
   height: 100%;
   object-fit: cover;
-  object-position: 50% 6%;
-  mask-image: linear-gradient(to right, transparent, black 48%, black 80%, transparent);
-  opacity: .96;
+  object-position: 50% 8%;
+  mask-image: linear-gradient(to right, transparent 10%, black 60%, black 88%, transparent);
+  opacity: 0.24;
 }
-.hp-midway-rank { padding: 4px 7px; border: 1px solid #ffd18766; border-radius: 5px; color: #ffd187; font: 700 13px/16px var(--mono); letter-spacing: .05em; }
-.hp-midway strong { font-size: clamp(18px, 2vw, 24px); line-height: 32px; text-shadow: 0 1px 4px #000; }
-.hp-midway-detail { flex-basis: 100%; font-size: 14px; line-height: 22px; color: #c3dcde; text-shadow: 0 1px 3px #000; }
+.hp-midway-rank { padding: 3px 8px; border: 1px solid rgba(138, 79, 0, 0.28); border-radius: 999px; background: rgba(138, 79, 0, 0.08); color: #8a4f00; font: 700 12px/16px var(--mono); letter-spacing: .04em; }
+.hp-midway strong { font-size: clamp(18px, 2vw, 23px); line-height: 30px; color: var(--text); }
+.hp-midway-detail { flex-basis: 100%; font-size: 14px; line-height: 22px; color: var(--text-2); }
 .hp-midway-go {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: 10px;
   flex: none;
-  padding: 10px 16px;
-  border-radius: 9px;
-  font-size: 15px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  font-size: 14px;
   font-weight: 700;
   line-height: 1;
-  color: #0a2821;
-  background: #8ae8d2;
+  color: var(--accent-ink);
+  background: #0c6b5e;
+  transition: background-color 150ms ease;
 }
-.hp-midway-go span:last-child { font-size: 21px; }
-.hp-midway:hover .hp-midway-go { background: #acf6e2; }
+.hp-midway-go span:last-child { font-size: 18px; }
+.hp-midway:hover .hp-midway-go { background: #09574c; }
 .hp-midway-codex {
   display: flex;
   align-items: center;
@@ -340,10 +376,10 @@
   gap: 12px 18px;
   margin-top: 6px;
   padding: 10px clamp(14px, 2.6vw, 26px);
-  border: 1px solid #2b5059;
+  border: 1px solid var(--border);
   border-radius: 8px 8px var(--r-card) var(--r-card);
-  background: linear-gradient(95deg, #0b1b24 0%, #102630 100%);
-  color: #e6f3f4;
+  background: var(--panel);
+  color: var(--text);
 }
 .hp-midway-codex + .hp-first { padding-top: 18px; }
 .hp-midway-codex:not(:has(+ .hp-first)) { margin-bottom: 16px; }
@@ -357,32 +393,32 @@
   line-height: 20px;
 }
 .hp-midway-codex-badge {
-  padding: 2px 7px;
-  border: 1px solid #ffd18759;
+  padding: 2px 8px;
+  border: 1px solid rgba(138, 79, 0, 0.24);
   border-radius: 999px;
-  background: #2b2416;
-  color: #ffd791;
+  background: rgba(138, 79, 0, 0.08);
+  color: #8a4f00;
   font: 700 12px/16px var(--mono);
   letter-spacing: .03em;
   white-space: nowrap;
 }
 .hp-midway-codex-copy strong {
-  color: #fff6e1;
+  color: var(--text);
   font-weight: 700;
   white-space: nowrap;
 }
 .hp-midway-codex-desc {
-  color: #c2dadf;
+  color: var(--text-2);
 }
 .hp-midway-codex-cta {
   flex: none;
   display: inline-flex;
   align-items: center;
-  padding: 7px 13px;
-  border: 1px solid #49878c;
-  border-radius: 8px;
-  background: #14333d;
-  color: #9bf2de;
+  padding: 7px 14px;
+  border: 1px solid rgba(12, 107, 94, 0.30);
+  border-radius: 999px;
+  background: rgba(12, 107, 94, 0.08);
+  color: #0c6b5e;
   font-size: 13px;
   line-height: 18px;
   font-weight: 700;
@@ -392,10 +428,43 @@
 }
 .hp-midway-codex-cta:hover,
 .hp-midway-codex-cta:focus-visible {
-  border-color: #8ae8d2;
-  background: #1c4450;
-  color: #d7fff4;
+  border-color: #0c6b5e;
+  background: #0c6b5e;
+  color: var(--accent-ink);
 }
+
+.cx[data-theme='dark'] .hp-midway,
+.dota2ai-dsh-host[data-theme='dark'] .hp-midway {
+  border-color: #3f7275;
+  color: #fff6e1;
+  background: radial-gradient(ellipse at 75% 20%, #244244, transparent 50%), #0b222c;
+}
+.cx[data-theme='dark'] .hp-midway:hover,
+.dota2ai-dsh-host[data-theme='dark'] .hp-midway:hover { border-color: #77cebf; }
+.cx[data-theme='dark'] .hp-midway img,
+.dota2ai-dsh-host[data-theme='dark'] .hp-midway img { opacity: .96; mask-image: linear-gradient(to right, transparent, black 48%, black 80%, transparent); }
+.cx[data-theme='dark'] .hp-midway-rank,
+.dota2ai-dsh-host[data-theme='dark'] .hp-midway-rank { border-color: #ffd18766; background: transparent; color: #ffd187; }
+.cx[data-theme='dark'] .hp-midway strong,
+.dota2ai-dsh-host[data-theme='dark'] .hp-midway strong { color: #fff6e1; text-shadow: 0 1px 4px #000; }
+.cx[data-theme='dark'] .hp-midway-detail,
+.dota2ai-dsh-host[data-theme='dark'] .hp-midway-detail { color: #c3dcde; text-shadow: 0 1px 3px #000; }
+.cx[data-theme='dark'] .hp-midway-go,
+.dota2ai-dsh-host[data-theme='dark'] .hp-midway-go { color: #0a2821; background: #8ae8d2; }
+.cx[data-theme='dark'] .hp-midway:hover .hp-midway-go,
+.dota2ai-dsh-host[data-theme='dark'] .hp-midway:hover .hp-midway-go { background: #acf6e2; }
+.cx[data-theme='dark'] .hp-midway-codex,
+.dota2ai-dsh-host[data-theme='dark'] .hp-midway-codex { border-color: #2b5059; background: linear-gradient(95deg, #0b1b24 0%, #102630 100%); color: #e6f3f4; }
+.cx[data-theme='dark'] .hp-midway-codex-badge,
+.dota2ai-dsh-host[data-theme='dark'] .hp-midway-codex-badge { border-color: #ffd18759; background: #2b2416; color: #ffd791; }
+.cx[data-theme='dark'] .hp-midway-codex-copy strong,
+.dota2ai-dsh-host[data-theme='dark'] .hp-midway-codex-copy strong { color: #fff6e1; }
+.cx[data-theme='dark'] .hp-midway-codex-desc,
+.dota2ai-dsh-host[data-theme='dark'] .hp-midway-codex-desc { color: #c2dadf; }
+.cx[data-theme='dark'] .hp-midway-codex-cta,
+.dota2ai-dsh-host[data-theme='dark'] .hp-midway-codex-cta { border-color: #49878c; background: #14333d; color: #9bf2de; }
+.cx[data-theme='dark'] .hp-midway-codex-cta:hover,
+.dota2ai-dsh-host[data-theme='dark'] .hp-midway-codex-cta:hover { border-color: #8ae8d2; background: #1c4450; color: #d7fff4; }
 @media (max-width: 740px) {
   .hp-midway { gap: 8px; padding: 13px; margin-top: 12px; }
   .hp-midway + .hp-first, .hp-midway-codex + .hp-first { padding-top: 14px; }

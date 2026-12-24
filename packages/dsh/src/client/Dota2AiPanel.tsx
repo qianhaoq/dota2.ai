@@ -1,6 +1,7 @@
 import React, { Component, useEffect, useRef, type ReactNode } from 'react';
 import { MemoryRouter, useNavigate } from 'react-router-dom';
 import { AppRoutes } from '../../../../src/App';
+import { useTheme } from '../../../../src/coach/themeStore';
 import { I18nProvider, useI18n } from '../../../../src/v2/i18n/I18nProvider';
 import type { LocaleKey } from './locales';
 
@@ -72,6 +73,7 @@ export interface Dota2AiPanelProps {
 
 export const Dota2AiPanel: React.FC<Dota2AiPanelProps> = ({ t, useNav }) => {
   const nav = useNav((s) => s);
+  const theme = useTheme();
   const openLabel = t('open');
   const hostLang: 'en' | 'zh' | 'ru' | 'es' = openLabel.includes('打开')
     ? 'zh'
@@ -83,7 +85,7 @@ export const Dota2AiPanel: React.FC<Dota2AiPanelProps> = ({ t, useNav }) => {
   const initialPath = nav.path || `/?lang=${hostLang}`;
 
   return (
-    <div className="dota2ai-dsh-host" data-testid="dota2ai-dsh-panel">
+    <div className="dota2ai-dsh-host" data-theme={theme} data-testid="dota2ai-dsh-panel">
       <PanelErrorBoundary t={t}>
         <MemoryRouter initialEntries={[initialPath]}>
           <I18nProvider>

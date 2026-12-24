@@ -5,6 +5,7 @@ import { parseMatchInput } from '../v2/parseMatchInput';
 import { extractVanityName, parseAccountInput } from './accountInput';
 import { resolveVanityAccount } from './api';
 import { useUserState } from '../user/userStore';
+import { useTheme } from './themeStore';
 import type { Bi } from './types';
 import { useLang } from './ui';
 
@@ -73,6 +74,7 @@ const T = {
 export const QuickJump: React.FC = () => {
   const { lang, L } = useLang();
   const navigate = useNavigate();
+  const theme = useTheme();
   const uid = useId();
   const titleId = `${uid}-title`;
   const matchTabId = `${uid}-tab-match`;
@@ -247,7 +249,7 @@ export const QuickJump: React.FC = () => {
         <kbd className="cx-kbd" aria-hidden="true">{shortcutLabel}</kbd>
       </button>
       {open && createPortal(
-        <div className="cx-modal-backdrop" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) closeModal(); }}>
+        <div className="cx-modal-backdrop" data-theme={theme} role="presentation" onClick={(e) => { if (e.target === e.currentTarget) closeModal(); }}>
           <div ref={modalRef} className="cx-modal" role="dialog" aria-modal="true" aria-labelledby={titleId} onKeyDown={onModalKeyDown}>
             <div className="cx-modal-head">
               <h2 id={titleId}>{L(T.title)}</h2>

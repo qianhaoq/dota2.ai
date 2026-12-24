@@ -370,9 +370,9 @@ button.pa-own:focus-visible {
 .pa-q {
   margin: 0;
   padding: 10px 14px;
-  border-radius: 14px 14px 4px 14px;
-  background: var(--hero-deep);
-  border: 1px solid color-mix(in srgb, var(--hero-accent) 26%, transparent);
+  border-radius: 16px 16px 4px 16px;
+  background: var(--inset);
+  border: 1px solid color-mix(in srgb, var(--hero-accent) 22%, transparent);
   color: var(--text);
   line-height: 1.55;
   font-size: 14px;

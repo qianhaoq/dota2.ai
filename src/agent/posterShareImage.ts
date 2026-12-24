@@ -263,7 +263,7 @@ export async function renderPosterCanvas(opts: PosterShareOptions): Promise<HTML
   } catch { /* ignore font readiness errors */ }
 
   const lang: PosterLang = opts.lang === 'zh' || opts.lang === 'ru' || opts.lang === 'es' ? opts.lang : 'en';
-  const palette = posterPalette(heroHue(opts.hero));
+  const palette = posterPalette(heroHue(opts.hero), 'dark');
   const heroName = (opts.heroName ?? '').trim() || (opts.review.hero ?? opts.hero).replace(/_/g, ' ');
   const loader = opts.loadImage ?? defaultLoadImage;
   const renderSrc = renderUrl(opts.hero, opts.surface ?? 'web');

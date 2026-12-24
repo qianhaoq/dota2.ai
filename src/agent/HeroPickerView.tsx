@@ -1,5 +1,6 @@
 import React from 'react';
 import { Shell } from '../coach/Shell';
+import { useTheme } from '../coach/themeStore';
 import type { CoachReport } from '../coach/types';
 import { SafeImg } from '../coach/ui';
 import type { AgentHero } from './api';
@@ -41,6 +42,7 @@ export const HeroPickerView: React.FC<HeroPickerViewProps> = ({
   header, banner = null, matchId, lang, roster, board, arrivedBy, hasUnknownHeroParam, onPickHero, onOpenTeamAudit,
 }) => {
   const t = (b: Bi) => b[lang] ?? b.en;
+  const theme = useTheme();
   return (
     <Shell>
       {header}
@@ -85,7 +87,7 @@ export const HeroPickerView: React.FC<HeroPickerViewProps> = ({
                       key={h.hero}
                       type="button"
                       className="pz-own-hero"
-                      style={posterVars(h.hero) as React.CSSProperties}
+                      style={posterVars(h.hero, theme) as React.CSSProperties}
                       onClick={() => onPickHero(h.hero)}
                     >
                       <Portrait hero={h} report={board} />

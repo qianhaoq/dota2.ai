@@ -242,11 +242,11 @@
   color: var(--gold);
 }
 
-/* Topbar secondary route links */
+/* Topbar secondary route links — Muse / Grok borderless calm nav */
 .cx-top-nav {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   margin-left: 10px;
 }
 
@@ -254,9 +254,9 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 5px 10px;
+  padding: 5px 11px;
   border-radius: 999px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--text-2);
   text-decoration: none;
@@ -265,27 +265,28 @@
 }
 
 .cx-top-nav-link.is-pve {
-  color: #75e2ce;
+  color: #0c6b5e;
   font-family: var(--mono);
   letter-spacing: .035em;
 }
 
+.cx-top-nav-link.is-pve:hover,
 .cx-top-nav-link.is-pve.is-active {
-  background: #163332;
-  color: #9af3df;
+  background: rgba(12, 107, 94, 0.10);
+  color: #095247;
 }
 
 .cx-top-nav-link.is-dev {
   color: var(--gold);
-  border-color: rgba(228, 181, 92, 0.32);
-  background: rgba(228, 181, 92, 0.08);
+  border-color: transparent;
+  background: transparent;
 }
 
 .cx-top-nav-link.is-dev:hover,
 .cx-top-nav-link.is-dev.is-active {
-  color: #fff;
-  border-color: rgba(228, 181, 92, 0.65);
-  background: rgba(228, 181, 92, 0.2);
+  color: var(--gold);
+  border-color: transparent;
+  background: var(--gold-soft);
 }
 
 .cx-top-nav-ico {
@@ -296,7 +297,20 @@
 .cx-top-nav-link:hover,
 .cx-top-nav-link.is-active {
   color: var(--text);
-  background: rgba(255, 255, 255, 0.07);
+  background: var(--panel-2);
+}
+
+.cx[data-theme='dark'] .cx-top-nav-link.is-pve,
+.dota2ai-dsh-host[data-theme='dark'] .cx-top-nav-link.is-pve {
+  color: #75e2ce;
+}
+
+.cx[data-theme='dark'] .cx-top-nav-link.is-pve:hover,
+.cx[data-theme='dark'] .cx-top-nav-link.is-pve.is-active,
+.dota2ai-dsh-host[data-theme='dark'] .cx-top-nav-link.is-pve:hover,
+.dota2ai-dsh-host[data-theme='dark'] .cx-top-nav-link.is-pve.is-active {
+  background: #163332;
+  color: #9af3df;
 }
 
 /* Above-the-fold Hero MCP / CLI / DSH quick-access bar */
@@ -304,8 +318,9 @@
   margin-top: 14px;
   padding: 12px 16px;
   border-radius: 12px;
-  background: linear-gradient(180deg, rgba(20, 26, 37, 0.92), rgba(14, 18, 27, 0.96));
-  border: 1px solid rgba(228, 181, 92, 0.24);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -325,8 +340,8 @@
   gap: 6px;
   padding: 5px 11px;
   border-radius: 999px;
-  border: 1px solid var(--line);
-  background: rgba(15, 20, 29, 0.78);
+  border: 1px solid var(--line-2);
+  background: var(--panel-2);
   color: var(--text);
   font-size: 12.5px;
   font-weight: 600;
@@ -338,15 +353,15 @@
   font-family: var(--mono);
   font-size: 11px;
   font-weight: 500;
-  color: #cbd5e1;
+  color: var(--text-2);
   padding: 1px 5px;
   border-radius: 4px;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--panel);
 }
 
 .st-hero-dev-pill.is-mcp {
-  border-color: rgba(228, 181, 92, 0.42);
-  background: rgba(228, 181, 92, 0.1);
+  border-color: color-mix(in srgb, var(--gold) 36%, var(--line));
+  background: var(--gold-soft);
 }
 
 .st-hero-dev-pill.is-mcp .st-hero-dev-sig {
@@ -356,18 +371,18 @@
 }
 
 .st-hero-dev-pill.is-cli {
-  border-color: rgba(96, 165, 250, 0.36);
-  background: rgba(96, 165, 250, 0.08);
+  border-color: color-mix(in srgb, var(--ally) 30%, var(--line));
+  background: color-mix(in srgb, var(--ally) 8%, var(--panel));
 }
 
 .st-hero-dev-pill.is-dsh {
-  border-color: rgba(129, 140, 248, 0.36);
-  background: rgba(129, 140, 248, 0.08);
+  border-color: color-mix(in srgb, var(--hero) 28%, var(--line));
+  background: var(--accent-soft);
 }
 
 .st-hero-dev-pill:hover {
   border-color: var(--gold);
-  background: rgba(228, 181, 92, 0.16);
+  background: var(--gold-soft);
   transform: translateY(-1px);
 }
 
@@ -376,9 +391,9 @@
   margin-top: 28px;
   padding: 22px 24px;
   border-radius: 16px;
-  background: linear-gradient(180deg, rgba(22, 28, 40, 0.94), rgba(14, 18, 27, 0.96));
-  border: 1px solid rgba(228, 181, 92, 0.24);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
 }
 
 .st-agent-access-head {
@@ -411,9 +426,9 @@
   display: inline-flex;
   align-items: center;
   padding: 7px 13px;
-  border-radius: 8px;
-  border: 1px solid rgba(228, 181, 92, 0.35);
-  background: rgba(228, 181, 92, 0.09);
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--gold) 32%, var(--line));
+  background: var(--gold-soft);
   color: var(--gold);
   font-size: 13px;
   font-weight: 600;
@@ -423,7 +438,7 @@
 
 .st-agent-all-link:hover {
   border-color: var(--gold);
-  background: rgba(228, 181, 92, 0.18);
+  background: color-mix(in srgb, var(--gold) 18%, transparent);
 }
 
 .st-agent-grid {
@@ -439,17 +454,17 @@
   min-width: 0;
   padding: 16px;
   border-radius: 12px;
-  background: rgba(11, 15, 23, 0.85);
+  background: var(--ink);
   border: 1px solid var(--line);
   transition: border-color 0.15s ease;
 }
 
-.st-agent-card.is-mcp { border-top: 2px solid rgba(228, 181, 92, 0.75); }
-.st-agent-card.is-cli { border-top: 2px solid rgba(96, 165, 250, 0.75); }
-.st-agent-card.is-dsh { border-top: 2px solid rgba(129, 140, 248, 0.75); }
+.st-agent-card.is-mcp { border-top: 2px solid var(--gold); }
+.st-agent-card.is-cli { border-top: 2px solid var(--ally); }
+.st-agent-card.is-dsh { border-top: 2px solid var(--hero); }
 
 .st-agent-card:hover {
-  border-color: rgba(228, 181, 92, 0.45);
+  border-color: var(--border-strong);
 }
 
 .st-agent-card-top {
@@ -470,9 +485,9 @@
   letter-spacing: 0.03em;
 }
 
-.st-agent-badge.is-mcp { background: rgba(228, 181, 92, 0.15); color: var(--gold); }
-.st-agent-badge.is-cli { background: rgba(96, 165, 250, 0.15); color: #93c5fd; }
-.st-agent-badge.is-dsh { background: rgba(129, 140, 248, 0.16); color: #a5b4fc; }
+.st-agent-badge.is-mcp { background: var(--gold-soft); color: var(--gold); }
+.st-agent-badge.is-cli { background: color-mix(in srgb, var(--ally) 12%, transparent); color: var(--ally); }
+.st-agent-badge.is-dsh { background: var(--accent-soft); color: var(--accent-text); }
 
 .st-agent-endpoint {
   font-family: var(--mono);
@@ -503,8 +518,8 @@
   gap: 8px;
   padding: 8px 10px;
   border-radius: 8px;
-  background: #080b11;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
   min-width: 0;
 }
 
@@ -517,15 +532,15 @@
   font-family: var(--mono);
   font-size: 11.5px;
   line-height: 1.4;
-  color: #e6edf8;
+  color: var(--text);
 }
 
 .st-agent-copy {
   flex: 0 0 auto;
   padding: 4px 9px;
   border-radius: 6px;
-  border: 1px solid rgba(228, 181, 92, 0.35);
-  background: rgba(228, 181, 92, 0.1);
+  border: 1px solid color-mix(in srgb, var(--gold) 35%, var(--line));
+  background: var(--panel);
   color: var(--gold);
   font-size: 11.5px;
   font-weight: 600;
@@ -534,8 +549,8 @@
 }
 
 .st-agent-copy:hover {
-  background: rgba(228, 181, 92, 0.24);
-  color: #fff;
+  background: var(--gold);
+  color: var(--accent-ink);
 }
 
 .st-agent-card-foot {
@@ -561,7 +576,7 @@
 
 .st-agent-link:hover {
   text-decoration: underline;
-  color: #fff;
+  color: var(--text);
 }
 
 @media (max-width: 960px) {

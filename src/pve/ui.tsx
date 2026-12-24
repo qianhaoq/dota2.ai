@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { heroPortraitUrl } from '../agent/dotaAssets';
 import { useLang, SafeImg } from '../coach/ui';
+import { useTheme } from '../coach/themeStore';
 import { useDota2AiRuntime, shareOrigin } from '../runtime/dota2aiRuntime';
 import { posterVars } from '../agent/heroHue';
 import type { Hero } from './api';
@@ -69,11 +70,12 @@ export function Icon({ name, size = 18 }: { name: keyof typeof paths; size?: num
 
 export function Portrait({ hero, large = false }: { hero: Hero; large?: boolean }) {
   const dsh = useDota2AiRuntime().surface === 'dsh';
+  const theme = useTheme();
   const [failed, setFailed] = useState('');
   const src = (dsh ? shareOrigin() : '') + '/renders/' + hero.key + '.webp';
   const headshot = !large && failed !== hero.key && heroPortraitUrl(hero.key);
   return (
-    <span className="mw-portrait" style={posterVars(hero.key)}>
+    <span className="mw-portrait" style={posterVars(hero.key, theme)}>
       {headshot ? <img src={headshot} className="mw-headshot" alt="" loading="lazy" onError={() => setFailed(hero.key)} />
         : <SafeImg src={src} alt="" />}
     </span>

@@ -17,6 +17,7 @@ import {
 import { posterVars } from '../agent/heroHue';
 import { shareOrigin, useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { useCoachPreferences, type CoachPersonaId } from './coachStore';
+import { useTheme } from './themeStore';
 import type { Lang } from './ui';
 import './heroCoach.css';
 
@@ -98,6 +99,7 @@ export const HeroCoachStage: React.FC<HeroCoachStageProps> = ({
   children,
 }) => {
   const runtime = useDota2AiRuntime();
+  const theme = useTheme();
   const prefs = useCoachPreferences(surface);
   const canCollapse = collapsibleSwitcher ?? compact;
   const [switcherOpen, setSwitcherOpen] = useState(!canCollapse);
@@ -183,7 +185,7 @@ export const HeroCoachStage: React.FC<HeroCoachStageProps> = ({
     el.style.setProperty('--hc-py', '0px');
   };
 
-  const heroVars = useMemo(() => posterVars(persona.heroKey) as React.CSSProperties, [persona.heroKey]);
+  const heroVars = useMemo(() => posterVars(persona.heroKey, theme) as React.CSSProperties, [persona.heroKey, theme]);
   const isSpeaking = speaking || ttsActive;
 
   return (

@@ -11,6 +11,7 @@ import {
   useByokKey,
 } from '../agent/byokStore';
 import { DSH_DOWNLOAD_URL, DSH_PACKAGE_NAME, GROK_BOT_URL, dshDesktopPrompt } from './accessSnippets';
+import { useTheme } from './themeStore';
 import { useLang } from './ui';
 import type { Bi } from './types';
 
@@ -326,6 +327,7 @@ export const ByokKeyBar: React.FC<{ onSaved?: () => void }> = ({ onSaved }) => {
  */
 export const ModelRuntimeControl: React.FC = () => {
   const { lang, L } = useLang();
+  const theme = useTheme();
   const runtime = useDota2AiRuntime();
   const { key, providerSpec } = useByokKey();
   const [open, setOpen] = useState(false);
@@ -359,7 +361,7 @@ export const ModelRuntimeControl: React.FC = () => {
   };
 
   const modal = open ? (
-    <div className="om-modal-backdrop" role="presentation" onClick={() => setOpen(false)}>
+    <div className="cx-modal-backdrop om-modal-backdrop" data-theme={theme} role="presentation" onClick={() => setOpen(false)}>
       <div
         className="om-modal"
         role="dialog"

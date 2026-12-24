@@ -1,5 +1,6 @@
 /* ==========================================================================
-   dota2.ai — Obsidian Forge & 127-Hero Aura Design Tokens
+   dota2.ai — Daylight Paper (Default) + Obsidian Forge (Optional Dark)
+   & 127-Hero OKLCH Aura Design Tokens.
    Shared by standalone Web (src/index.css) and the DSH plugin bundle.
    Scoped strictly to dota2.ai roots (never `:root`) so DSH host pages are
    never polluted when the plugin stylesheet is injected into document.head.
@@ -9,40 +10,40 @@
 .cx-modal-backdrop,
 .dota2ai-dsh-host,
 .dota2ai-tool-card {
-  color-scheme: dark;
+  color-scheme: light;
 
-  /* Dynamic 127-hero OKLCH dark aura (set on documentElement by usePosterHero,
-     or default Dota 2 ember crimson / obsidian canvas for pages about no hero). */
+  /* Dynamic 127-hero OKLCH daylight aura (set on documentElement by usePosterHero,
+     or calm gallery alabaster with Dota 2 ember accent for pages about no hero). */
   --hero: var(--dota2ai-hero, #d0373c);
   --hero-deep: var(--dota2ai-hero-deep, #3e1010);
-  --hero-accent: var(--dota2ai-hero-accent, #fa8882);
-  --hero-ink: var(--dota2ai-hero-ink, #eef2f8);
-  --hero-ink-2: var(--dota2ai-hero-ink-2, #b2bfd4);
-  --hero-tint: var(--dota2ai-hero-tint, #0b0e14);
-  --hero-tint-2: var(--dota2ai-hero-tint-2, #1a2130);
+  --hero-accent: var(--dota2ai-hero-accent, #ad3234);
+  --hero-ink: var(--dota2ai-hero-ink, #14171f);
+  --hero-ink-2: var(--dota2ai-hero-ink-2, #434c5b);
+  --hero-tint: var(--dota2ai-hero-tint, #f6f6f3);
+  --hero-tint-2: var(--dota2ai-hero-tint-2, #efeff0);
 
-  /* Obsidian Forge surfaces */
+  /* Daylight Paper surfaces (Muse / Grok Day inspired) */
   --bg: var(--hero-tint);
-  --ink: #070a0f;
-  --ink-2: #111722;
-  --panel: #131823;
-  --panel-2: #1a2130;
-  --panel-3: #222b3e;
+  --ink: #f8f8f6;
+  --ink-2: #f1f2f5;
+  --panel: #ffffff;
+  --panel-2: #efeff0;
+  --panel-3: #e3e5e9;
   --inset: var(--hero-tint-2);
 
-  /* Crisp slate borders */
-  --border: rgba(216, 228, 248, 0.10);
-  --border-strong: rgba(216, 228, 248, 0.20);
-  --edge: rgba(216, 228, 248, 0.22);
-  --line: rgba(216, 228, 248, 0.10);
-  --line-2: rgba(216, 228, 248, 0.16);
-  --line-strong: rgba(216, 228, 248, 0.26);
+  /* Quiet hairline borders */
+  --border: rgba(15, 23, 42, 0.08);
+  --border-strong: rgba(15, 23, 42, 0.15);
+  --edge: rgba(15, 23, 42, 0.18);
+  --line: rgba(15, 23, 42, 0.08);
+  --line-2: rgba(15, 23, 42, 0.13);
+  --line-strong: rgba(15, 23, 42, 0.22);
 
   /* Typography & ink */
   --text: var(--hero-ink);
   --text-2: var(--hero-ink-2);
-  --text-3: #8495b0;
-  --muted: #8495b0;
+  --text-3: #586274;
+  --muted: #586274;
 
   --fs-display: 34px;
   --fs-h: 20px;
@@ -54,51 +55,53 @@
   --serif: 'Cinzel', 'Noto Sans SC', 'Golos Text', serif;
   --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  /* Brand & Dota 2 semantic accents (all WCAG AA verified on #131823 and #1a2130) */
+  /* Brand & Dota 2 semantic accents (all WCAG AA >= 4.5:1 verified on #ffffff, #f6f6f3, #efeff0 & all 127 hero grounds) */
   --accent: var(--hero);
   --accent-bright: var(--hero-accent);
   --accent-text: var(--hero-accent);
-  --accent-soft: color-mix(in srgb, var(--hero) 18%, var(--panel-2));
+  --accent-soft: color-mix(in srgb, var(--hero) 10%, var(--panel-2));
   --accent-ink: #ffffff;
 
-  --gold: #e4b55c;
-  --gold-soft: rgba(228, 181, 92, 0.14);
-  --radiant: #47d176;
-  --radiant-soft: rgba(71, 209, 118, 0.14);
-  --dire: #f06055;
-  --dire-soft: rgba(240, 96, 85, 0.14);
-  --good: #47d176;
-  --bad: #f06055;
-  --warn: #f0b44c;
-  --fix: #f0b44c;
-  --ally: #6db6ff;
+  --gold: #8a4f00;
+  --gold-soft: rgba(138, 79, 0, 0.10);
+  --radiant: #0c6e46;
+  --radiant-soft: rgba(12, 110, 70, 0.10);
+  --dire: #bc2824;
+  --dire-soft: rgba(188, 40, 36, 0.10);
+  --good: #0c6e46;
+  --bad: #bc2824;
+  --warn: #8f4b00;
+  --fix: #8f4b00;
+  --ally: #1555ad;
 
-  /* Chiseled Dota 2 radii, elevation, motion & layout */
+  /* Refined editorial radii, whisper shadows, motion & layout */
   --r-card: 16px;
   --r-inner: 10px;
   --r-pill: 8px;
   --radius-lg: 16px;
   --radius-md: 12px;
   --radius-sm: 8px;
-  --shadow-card: 0 1px 0 rgba(216, 228, 248, 0.05) inset, 0 12px 28px -18px rgba(0, 0, 0, 0.72);
-  --shadow-float: 0 24px 56px -16px rgba(0, 0, 0, 0.82), 0 0 0 1px rgba(216, 228, 248, 0.12);
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -16px rgba(15, 23, 42, 0.10);
+  --shadow-float: 0 16px 38px -14px rgba(15, 23, 42, 0.14), 0 0 0 1px rgba(15, 23, 42, 0.06);
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
   --ag-subnav-top: 57px;
 }
 
 /* ==========================================================================
-   Forged deep-aura surface (`.pz-ink`: turning-point stage & match banner).
-   Uses the hero's deep volcanic backdrop with luminous semantic signals.
+   Forged deep-aura surface (`.pz-ink`: turning-point stage & dark match strip).
+   Always uses the hero's deep volcanic backdrop with luminous semantic signals.
    ========================================================================== */
 .cx .pz-ink,
 .dota2ai-dsh-host .pz-ink {
   color-scheme: dark;
 
+  --ink: #070a0f;
+  --ink-2: #111722;
   --panel: color-mix(in srgb, #eef2f8 6%, var(--hero-deep));
   --panel-2: color-mix(in srgb, #eef2f8 10%, var(--hero-deep));
   --panel-3: color-mix(in srgb, #eef2f8 15%, var(--hero-deep));
-  --inset: var(--ink);
+  --inset: #070a0f;
 
   --border: rgba(216, 228, 248, 0.14);
   --border-strong: rgba(216, 228, 248, 0.26);
@@ -112,10 +115,12 @@
   --text-3: #8c9db8;
   --muted: #8c9db8;
 
-  --accent-bright: var(--hero-accent);
-  --accent-text: var(--hero-accent);
-  --accent-soft: color-mix(in srgb, var(--hero) 24%, var(--ink-2));
+  --accent-bright: #f5c366;
+  --accent-text: #f5c366;
+  --accent-soft: color-mix(in srgb, var(--hero) 24%, #111722);
 
+  --gold: #e4b55c;
+  --gold-soft: rgba(228, 181, 92, 0.16);
   --radiant: #5be088;
   --radiant-soft: rgba(91, 224, 136, 0.16);
   --dire: #ff7c70;
@@ -136,6 +141,92 @@
    ========================================================================== */
 .cx .pz-own-hero,
 .dota2ai-dsh-host .pz-own-hero {
+  --hero: var(--dota2ai-hero, #d0373c);
+  --hero-deep: var(--dota2ai-hero-deep, #3e1010);
+  --hero-accent: var(--dota2ai-hero-accent, #ad3234);
+  --hero-ink: var(--dota2ai-hero-ink, #14171f);
+  --hero-ink-2: var(--dota2ai-hero-ink-2, #434c5b);
+  --hero-tint: var(--dota2ai-hero-tint, #f6f6f3);
+  --hero-tint-2: var(--dota2ai-hero-tint-2, #efeff0);
+
+  --bg: var(--hero-tint);
+  --inset: var(--hero-tint-2);
+  --text: var(--hero-ink);
+  --text-2: var(--hero-ink-2);
+  --accent: var(--hero);
+  --accent-bright: var(--hero-accent);
+  --accent-text: var(--hero-accent);
+  --accent-soft: color-mix(in srgb, var(--hero) 10%, var(--panel-2));
+}
+
+/* ==========================================================================
+   Optional Obsidian Forge Dark Theme (`data-theme="dark"` on app roots).
+   Restores the high-contrast volcanic dark slate system on 1-click toggle.
+   ========================================================================== */
+.cx[data-theme='dark'],
+.cx-modal-backdrop[data-theme='dark'],
+.dota2ai-dsh-host[data-theme='dark'],
+.dota2ai-tool-card[data-theme='dark'] {
+  color-scheme: dark;
+
+  --hero: var(--dota2ai-hero, #d0373c);
+  --hero-deep: var(--dota2ai-hero-deep, #3e1010);
+  --hero-accent: var(--dota2ai-hero-accent, #fa8882);
+  --hero-ink: var(--dota2ai-hero-ink, #eef2f8);
+  --hero-ink-2: var(--dota2ai-hero-ink-2, #b2bfd4);
+  --hero-tint: var(--dota2ai-hero-tint, #0b0e14);
+  --hero-tint-2: var(--dota2ai-hero-tint-2, #1a2130);
+
+  --bg: var(--hero-tint);
+  --ink: #070a0f;
+  --ink-2: #111722;
+  --panel: #131823;
+  --panel-2: #1a2130;
+  --panel-3: #222b3e;
+  --inset: var(--hero-tint-2);
+
+  --border: rgba(216, 228, 248, 0.10);
+  --border-strong: rgba(216, 228, 248, 0.20);
+  --edge: rgba(216, 228, 248, 0.22);
+  --line: rgba(216, 228, 248, 0.10);
+  --line-2: rgba(216, 228, 248, 0.16);
+  --line-strong: rgba(216, 228, 248, 0.26);
+
+  --text: var(--hero-ink);
+  --text-2: var(--hero-ink-2);
+  --text-3: #8495b0;
+  --muted: #8495b0;
+
+  --accent: var(--hero);
+  --accent-bright: var(--hero-accent);
+  --accent-text: var(--hero-accent);
+  --accent-soft: color-mix(in srgb, var(--hero) 18%, var(--panel-2));
+  --accent-ink: #ffffff;
+
+  --gold: #e4b55c;
+  --gold-soft: rgba(228, 181, 92, 0.14);
+  --radiant: #47d176;
+  --radiant-soft: rgba(71, 209, 118, 0.14);
+  --dire: #f06055;
+  --dire-soft: rgba(240, 96, 85, 0.14);
+  --good: #47d176;
+  --bad: #f06055;
+  --warn: #f0b44c;
+  --fix: #f0b44c;
+  --ally: #6db6ff;
+
+  --shadow-card: 0 1px 0 rgba(216, 228, 248, 0.05) inset, 0 12px 28px -18px rgba(0, 0, 0, 0.72);
+  --shadow-float: 0 24px 56px -16px rgba(0, 0, 0, 0.82), 0 0 0 1px rgba(216, 228, 248, 0.12);
+}
+
+.cx[data-theme='dark'] .pz-ink,
+.dota2ai-dsh-host[data-theme='dark'] .pz-ink {
+  --accent-bright: var(--hero-accent);
+  --accent-text: var(--hero-accent);
+}
+
+.cx[data-theme='dark'] .pz-own-hero,
+.dota2ai-dsh-host[data-theme='dark'] .pz-own-hero {
   --hero: var(--dota2ai-hero, #d0373c);
   --hero-deep: var(--dota2ai-hero-deep, #3e1010);
   --hero-accent: var(--dota2ai-hero-accent, #fa8882);

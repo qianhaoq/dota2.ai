@@ -6,6 +6,7 @@
  */
 import React, { useEffect, useState } from 'react';
 import type { CoachReport, Player } from '../coach/types';
+import { useTheme } from '../coach/themeStore';
 import type { AgentHero } from './api';
 import { shareOrigin, useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { DotaItemIcon } from './DotaAssetIcons';
@@ -103,6 +104,7 @@ export function renderUrl(hero: string, surface: string): string {
 export const PosterHeader: React.FC<PosterHeaderProps> = ({ matchId, lang, hero, board, verdict = null, onPickHero, autoSelectedMine = false, extra = null, onJumpTime, card }) => {
   const t = (b: Record<Lang, string>) => b[lang] ?? b.en;
   const surface = useDota2AiRuntime().surface;
+  const theme = useTheme();
   const m = board?.match;
   const players = Array.isArray(board?.players) ? board!.players : [];
   const seat: Player | null = players.find((p) => (hero.hero_id != null && p.hero?.id === hero.hero_id) || p.hero?.slug === hero.hero) ?? null;
@@ -187,7 +189,7 @@ export const PosterHeader: React.FC<PosterHeaderProps> = ({ matchId, lang, hero,
     <Root
       id={card ? undefined : 'review-lead'}
       className={`pz-poster${card ? ' is-card pz-own-hero' : ''}${lines.length ? ' has-verdict' : ''}${isLongVerdict ? ' has-long-verdict' : ''}`}
-      style={card ? (posterVars(hero.hero) as React.CSSProperties) : undefined}
+      style={card ? (posterVars(hero.hero, theme) as React.CSSProperties) : undefined}
       data-hero={hero.hero}
       data-lang={lang}
     >
