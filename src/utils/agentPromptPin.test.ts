@@ -11,6 +11,7 @@ import { trendsPromptNote } from '../../lib/agent/playerTrends.js';
 import { playerHistoryPromptNote } from '../../lib/agent/playerHistory.js';
 import { WEB_SEARCH_TOOL } from '../../lib/agent/webSearch.js';
 import { CHAT_PROMPT_VERSION, chatSystem } from '../../lib/agent/chat.js';
+import { ALL_COACH_IDS, coachPersonaPromptAddendum } from '../../lib/agent/coachPersonaCore.js';
 import { ADVISOR_PROMPT_VERSION, advisorSystem } from '../../lib/patch/advisor.js';
 import { MIDWAY_ADVISOR_VERSION, MIDWAY_TOOLS, buildMidwayRepairMessage, midwaySystem } from '../../lib/agent/midway/advisor.js';
 import { SUBMIT_PVE_GUIDE_TOOL, midwayGuideSystem } from '../../lib/agent/midway/guideAgent.js';
@@ -58,6 +59,7 @@ const SURFACE_PINS = {
   teamAudit: 'a1e4de052570f6cb765cf031a8d056b0d63ea01cce92b9b34bb4063db87fb234',
   playerCoachVersion: 5,
   playerCoach: '65bb950d575fabb5ecf4ceec74a2a73d6c0cc44965638d0997bf91b8e2503175',
+  coachPersona: '03fa8f4cbd390b6fda3520b81364d4d17733d8375e5fc16d09532d44b354c7a9',
   externalToolDocs: 'd2159df4eb7658053a2870fdd77eab2783c6dddbedd6275cabf13f380d64805f',
 };
 
@@ -131,6 +133,16 @@ function externalToolDocsHash() {
   return sha256({ UNTRUSTED_DATA_HINT, TOOL_DOCS, DSH_TOOL_DOCS });
 }
 
+function coachPersonaHash() {
+  const prompts: Record<string, string> = {};
+  for (const lang of ['en', 'zh', 'ru', 'es']) {
+    for (const id of ALL_COACH_IDS) {
+      prompts[`${lang}:${id}`] = coachPersonaPromptAddendum(id, lang, { matchHeroKey: 'beastmaster', matchHeroName: 'Beastmaster' });
+    }
+  }
+  return sha256(prompts);
+}
+
 function playerCoachHash() {
   const prompts: Record<string, string> = {};
   for (const lang of ['en', 'zh', 'ru', 'es']) {
@@ -177,7 +189,7 @@ describe('decoupled surface prompt & tool-doc pins (independent of DEEP_REVIEW_P
       { kind: 'language', text: 'wrong_lang' },
     ];
     expect(sha256({
-      prompts: ['en', 'zh', 'ru', 'es'].map(midwaySystem),
+      prompts: ['en', 'zh', 'ru', 'es'].map((lang) => midwaySystem(lang)),
       guidePrompts: ['en', 'zh', 'ru', 'es'].map(midwayGuideSystem),
       submitGuideTool: stripTool(SUBMIT_PVE_GUIDE_TOOL),
       tools: MIDWAY_TOOLS.map(stripTool),
@@ -194,6 +206,10 @@ describe('decoupled surface prompt & tool-doc pins (independent of DEEP_REVIEW_P
   it('pins playerCoachSystem and playerCoachAskSystem across all 4 languages with PLAYER_COACH_PROMPT_VERSION', () => {
     expect(PLAYER_COACH_PROMPT_VERSION).toBe(SURFACE_PINS.playerCoachVersion);
     expect(playerCoachHash()).toBe(SURFACE_PINS.playerCoach);
+  });
+
+  it('pins Hero Digital-Human Coach persona prompt framing across all coaches and 4 languages', () => {
+    expect(coachPersonaHash()).toBe(SURFACE_PINS.coachPersona);
   });
 
   it('pins external MCP/DSH static tool descriptions (TOOL_DOCS, DSH_TOOL_DOCS, UNTRUSTED_DATA_HINT)', () => {

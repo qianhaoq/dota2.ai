@@ -431,12 +431,13 @@ export async function fetchPlayerDossier(
   }
 }
 
-/** Layer B: Stateless SSE Player-Level Cross-Match Coach (site failover GPT->DeepSeek or Web BYOK). */
+/** Layer B: Stateless SSE Player-Level Cross-Match Coach (site DeepSeek or Web BYOK). */
 export async function runPlayerCoachStream(
   accountId: string,
   body: {
     scope: PlayerCoachScope;
     lang: string;
+    coach?: string;
     mode: 'diagnosis' | 'ask';
     question?: string;
     history?: Array<{ q: string; a: string; turn_manifest?: string }>;
@@ -450,6 +451,7 @@ export async function runPlayerCoachStream(
   const payload = JSON.stringify({
     scope: body.scope,
     lang: body.lang,
+    ...(body.coach ? { coach: body.coach } : {}),
     mode: body.mode,
     ...(body.question ? { question: body.question } : {}),
     ...(body.history?.length ? { history: body.history } : {}),

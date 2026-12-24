@@ -878,6 +878,7 @@ export async function askAgent(
   body: {
     hero: string;
     lang: string;
+    coach?: string;
     question: string;
     history: ChatTurn[];
     model?: string;
