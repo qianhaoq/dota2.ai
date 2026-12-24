@@ -59,6 +59,8 @@ export interface HeroCoachStageProps {
   speakText?: string | null;
   /** Fires when browser Web SpeechSynthesis finishes reading the current line naturally (not on cancel). */
   onSpeechEnd?: (() => void) | null;
+  /** Increment to force re-speaking the current line (e.g. when starting voice-driven autoplay after speech already ended). */
+  speechReplayKey?: number;
   clockText?: string | null;
   onJumpClock?: (() => void) | null;
   compact?: boolean;
@@ -83,6 +85,7 @@ export const HeroCoachStage: React.FC<HeroCoachStageProps> = ({
   line = null,
   speakText = null,
   onSpeechEnd = null,
+  speechReplayKey = 0,
   clockText = null,
   onJumpClock = null,
   compact = false,
@@ -152,7 +155,7 @@ export const HeroCoachStage: React.FC<HeroCoachStageProps> = ({
       try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
       setTtsActive(false);
     };
-  }, [speechSupported, prefs.voiceEnabled, spokenLine, lang, persona.voice?.pitch, persona.voice?.rate]);
+  }, [speechSupported, prefs.voiceEnabled, spokenLine, lang, persona.voice?.pitch, persona.voice?.rate, speechReplayKey]);
 
   // Subtle GPU mouse-move parallax (±5px), skipped if reduced motion is preferred.
   const handlePointerMove = (e: React.PointerEvent<HTMLElement>) => {

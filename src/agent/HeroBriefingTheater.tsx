@@ -70,6 +70,7 @@ export const HeroBriefingTheater: React.FC<HeroBriefingTheaterProps> = ({
   const scenes = briefing.scenes;
   const [sceneIdx, setSceneIdx] = useState(0);
   const [autoPlay, setAutoPlay] = useState(false);
+  const [speechReplayKey, setSpeechReplayKey] = useState(0);
 
   // Reset to Scene 0 when match or hero changes.
   useEffect(() => {
@@ -195,6 +196,7 @@ export const HeroBriefingTheater: React.FC<HeroBriefingTheaterProps> = ({
         leadIn={scene.leadIn}
         line={sceneLine}
         onSpeechEnd={voiceDrivesAdvance ? handleSpeechEnd : null}
+        speechReplayKey={speechReplayKey}
         clockText={scene.clockText}
         onJumpClock={jumpSceneClock}
       >
@@ -299,7 +301,11 @@ export const HeroBriefingTheater: React.FC<HeroBriefingTheaterProps> = ({
                 type="button"
                 className="ht-ctrl-btn"
                 aria-pressed={autoPlay}
-                onClick={() => setAutoPlay((v) => !v)}
+                onClick={() => setAutoPlay((v) => {
+                  const next = !v;
+                  if (next && prefs.voiceEnabled) setSpeechReplayKey((k) => k + 1);
+                  return next;
+                })}
               >
                 {autoPlay ? T.pause[lang] : T.play[lang]}
               </button>
