@@ -4,6 +4,7 @@ import { resolveVanityAccount } from './api';
 import { extractVanityName, parseAccountInput } from './accountInput';
 import { AGENT_CLIENTS, CURSOR_INSTALL, DSH_DOWNLOAD_URL, DSH_INSTALL, DSH_PACKAGE_NAME, MCP_TOOLS, MCP_URL, dshDesktopPrompt } from './accessSnippets';
 import { HomeFeedback } from './HomeFeedback';
+import { HeroCoachStage } from './HeroCoachStage';
 import { PosterHomeLead, SamplePosters } from './PosterHome';
 import { detectSmartInput } from './QuickJump';
 import { Shell, useRememberedAccount } from './Shell';
@@ -480,6 +481,7 @@ export const CoachHome: React.FC = () => {
             <PosterHomeLead />
             {entry}
           </section>
+          <HeroCoachStage lang={lang} surface="pvp" mood="fired_up" compact collapsibleSwitcher={false} />
           {dshRecommendStrip}
           {heroDevBar}
           {!inDsh && <MiniTacticalDemo lang={lang} />}

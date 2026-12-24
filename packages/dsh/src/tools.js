@@ -7,6 +7,7 @@ export { PREFIX, TOOL_NAMES };
 
 const idOrName = (description) => ({ oneOf: [{ type: 'string' }, { type: 'integer' }], ...(description ? { description } : {}) });
 const LANG = { type: 'string', enum: ['en', 'zh', 'ru', 'es'], description: 'Answer language; follow the user (en | zh | ru | es)' };
+const COACH = { type: 'string', enum: ['axe', 'invoker', 'crystal_maiden', 'legion_commander', 'oracle', 'gyrocopter', 'played_hero'], description: 'Optional Dota 2 Hero Digital-Human Coach persona (6 signature mentors or played_hero; omitted falls back to neutral coach)' };
 const MATCH = { ...idOrName('Dota 2 match ID'), required: true };
 
 export const DSH_EXTRA_TOOLS = ['player_history', 'player_trends', 'player_coach', 'patch_advisor', 'pve_coach'];
@@ -49,6 +50,7 @@ export const PARAMETERS = {
     match_id: MATCH,
     hero: { ...idOrName(), required: true },
     lang: LANG,
+    coach: COACH,
     question: { type: 'string', required: true, description: 'The follow-up question (at most 500 characters)' },
     history: {
       type: 'array',
@@ -128,6 +130,7 @@ export const PARAMETERS = {
     scope: { type: 'string', enum: ['standard', 'ranked'], description: 'Match scope: standard (Ranked + Unranked PvP, default) or ranked (Ranked only); Turbo/PVE/Custom always excluded' },
     hero: { type: 'string', description: 'Optional hero key or hero ID to narrow the diagnosis' },
     question: { type: 'string', description: 'Optional specific question (e.g. losing streak or hero pool focus, at most 500 characters)' },
+    coach: COACH,
     lang: LANG,
   },
   patch_advisor: {
@@ -145,6 +148,7 @@ export const PARAMETERS = {
     goal: { type: 'string', enum: ['balanced', 'lives', 'attack', 'spells', 'shop', 'fortune'], description: 'Optional Strange Exchange goal when points is given' },
     notes: { type: 'string', description: 'Optional self-reported run context (souvenirs/augments/what happened; omit names and Steam IDs)' },
     parse_dem: { type: 'boolean', description: 'When true with match_id and no cached .dem trace yet, triggers live Valve .dem replay parsing in the background' },
+    coach: COACH,
     lang: LANG,
   },
 };

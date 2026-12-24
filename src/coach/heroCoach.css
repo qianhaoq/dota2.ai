@@ -569,6 +569,92 @@
   color: #d6c39a;
 }
 
+/* Local Pinned Next-Game Drill Orders (Cockpit / DSH Memory Loop) */
+.hc-drills {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hc-drill-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgba(8, 12, 20, 0.68);
+  border: 1px solid rgba(216, 228, 248, 0.12);
+  border-left: 3px solid var(--hc-mood-color);
+}
+
+.hc-drill-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.hc-drill-title {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 700;
+  color: #f3f7fe;
+}
+
+.hc-drill-when {
+  font-size: 12px;
+  line-height: 16px;
+  color: #9cb0ce;
+}
+
+.hc-drill-do {
+  font-size: 12px;
+  line-height: 18px;
+  color: #d6e1f2;
+}
+
+.hc-drill-ops {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.hc-drill-link {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--hc-mood-color) 85%, #fff);
+  text-decoration: none;
+}
+
+.hc-drill-link:hover {
+  text-decoration: underline;
+}
+
+.hc-drill-done {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(73, 209, 123, 0.35);
+  background: rgba(73, 209, 123, 0.12);
+  color: #a4f5c1;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hc-drill-done:hover {
+  background: rgba(73, 209, 123, 0.24);
+  color: #fff;
+}
+
 /* Keyframes */
 @keyframes hc-breathe {
   0%, 100% {

@@ -34,6 +34,8 @@ import {
 import type { Bi, RecentMatch, RecentMatches } from './types';
 import { computeRankedStreak, effectiveMatchType, formatRankedStreak, matchTypeBadge } from './matchModeUi';
 import { SafeImg, clock, useLang } from './ui';
+import { HeroCoachStage } from './HeroCoachStage';
+import { useCoachPreferences } from './coachStore';
 
 const SAMPLE_REPLAY_MATCH = '9100904020';
 const COCKPIT_RECENT_LIMIT = 6;
@@ -113,6 +115,15 @@ const T = {
   newTag: { en: 'New', zh: '新', ru: 'Новое', es: 'Nueva' },
   ranked: { en: 'Ranked', zh: '天梯', ru: 'Рейтинг', es: 'Clasificatoria' },
   steamFallback: { en: 'Showing Steam fallback list (results & KDA unavailable while OpenDota is down).', zh: 'OpenDota 暂不可用，当前显示 Steam 兜底列表（暂缺胜负与 KDA）。', ru: 'Резервный список Steam (исход и KDA недоступны, пока OpenDota не отвечает).', es: 'Mostrando lista alternativa de Steam (resultados y KDA no disponibles mientras OpenDota está caído).' },
+  drillsTitle: { en: 'Pinned Next-Game Orders ({n})', zh: '你锁定的下局军令（{n}）', ru: 'Закреплённые цели на матч ({n})', es: 'Órdenes fijadas para la próxima partida ({n})' },
+  drillsCheckIn: {
+    en: 'Before you queue: keep your {n} pinned battle order(s) top of mind.',
+    zh: '开下一局前，先把你锁定的 {n} 条实战军令过一遍再排！',
+    ru: 'Перед поиском игры повтори {n} закреплённых боевых правил.',
+    es: 'Antes de buscar partida, repasa tus {n} órdenes de batalla fijadas.',
+  },
+  drillDone: { en: 'Clear', zh: '已完成', ru: 'Готово', es: 'Hecho' },
+  drillSource: { en: 'Match #{id}', zh: '来自比赛 #{id}', ru: 'Матч #{id}', es: 'Partida #{id}' },
 };
 
 type Filter = 'all' | 'unreviewed' | 'ranked' | 'unranked' | 'turbo' | 'pve' | 'custom';
@@ -125,6 +136,7 @@ export const MyCockpit: React.FC<{ accountId: string }> = ({ accountId }) => {
   const runtime = useDota2AiRuntime();
   const navigate = useNavigate();
   const user = useUserState();
+  const coachPrefs = useCoachPreferences('pvp');
   const activeAccount = user.accounts.find((a) => a.accountId === accountId) ?? null;
 
   const [recent, setRecent] = useState<RecentMatches | null>(null);
@@ -384,6 +396,46 @@ export const MyCockpit: React.FC<{ accountId: string }> = ({ accountId }) => {
           </Link>
         </div>
       </div>
+
+      <HeroCoachStage
+        lang={lang}
+        surface="pvp"
+        mood={coachPrefs.drills.length > 0 ? 'fired_up' : 'analytical'}
+        badge={coachPrefs.drills.length > 0 ? L(T.drillsTitle).replace('{n}', String(coachPrefs.drills.length)) : null}
+        line={coachPrefs.drills.length > 0 ? L(T.drillsCheckIn).replace('{n}', String(coachPrefs.drills.length)) : null}
+        compact
+      >
+        {coachPrefs.drills.length > 0 && (
+          <ul className="hc-drills" aria-label={L(T.drillsTitle).replace('{n}', String(coachPrefs.drills.length))}>
+            {coachPrefs.drills.map((d) => (
+              <li key={d.id} className="hc-drill-item">
+                <div className="hc-drill-copy">
+                  <strong className="hc-drill-title">{d.title || d.do}</strong>
+                  {d.when && <span className="hc-drill-when">{d.when}</span>}
+                  {d.title && d.do && d.do !== d.title && <span className="hc-drill-do">{d.do}</span>}
+                </div>
+                <div className="hc-drill-ops">
+                  {d.matchId && (
+                    <Link
+                      to={`/r/${d.matchId}?${d.hero ? `hero=${encodeURIComponent(d.hero)}&` : ''}lang=${lang}`}
+                      className="hc-drill-link"
+                    >
+                      {L(T.drillSource).replace('{id}', d.matchId)}
+                    </Link>
+                  )}
+                  <button
+                    type="button"
+                    className="hc-drill-done"
+                    onClick={() => coachPrefs.unpinDrill(d.id)}
+                  >
+                    {L(T.drillDone)}
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </HeroCoachStage>
 
       <div className="ck-cards">
         {/* Card 1: Latest game */}

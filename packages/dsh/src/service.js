@@ -810,7 +810,15 @@ export function createDshService({
           }))
           .filter((h) => h.q && h.a)
         : [];
-      const out = await agent.chat({ matchId, hero: resolvedHero.hero, lang, question, history: safeHistory, signal });
+      const out = await agent.chat({
+        matchId,
+        hero: resolvedHero.hero,
+        lang,
+        question,
+        history: safeHistory,
+        ...(typeof args?.coach === 'string' && args.coach.trim() ? { coach: args.coach.trim() } : {}),
+        signal,
+      });
       if (out.status !== 'ok') throw Object.assign(new Error('Could not answer from the replay right now'), { code: 'UPSTREAM' });
       const isDegraded = Boolean(!avail.trace && avail.degraded_available) || out.source_mode === 'opendota_parsed_only';
       return {
@@ -894,6 +902,7 @@ export function createDshService({
         hero: args?.hero,
         question: args?.question,
         lang: args?.lang,
+        coach: args?.coach,
         mode: 'diagnosis',
       });
       if (parsed.error) {
@@ -934,6 +943,7 @@ export function createDshService({
         hero: parsed.hero,
         mode: 'diagnosis',
         lang: parsed.lang,
+        ...(parsed.coach ? { coach: parsed.coach } : {}),
         question: parsed.question,
         localHistory,
         signal,
@@ -1167,6 +1177,7 @@ export function createDshService({
         mode,
         hero: heroKey,
         question,
+        ...(typeof args?.coach === 'string' && args.coach.trim() ? { coach: args.coach.trim() } : {}),
         ...(squad?.length ? { squad } : {}),
         ...(choice ? { choice } : {}),
         ...(mode === 'review' ? {

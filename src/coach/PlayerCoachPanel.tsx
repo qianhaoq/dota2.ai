@@ -12,6 +12,8 @@ import {
 } from './api';
 import type { Bi, RecentMatch } from './types';
 import { CoachProse } from './CoachProse';
+import { HeroCoachStage } from './HeroCoachStage';
+import { useCoachPreferences } from './coachStore';
 import { useLang } from './ui';
 
 const T = {
@@ -173,6 +175,7 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
   recentSource = 'opendota',
 }) => {
   const { lang, L } = useLang();
+  const { coachId } = useCoachPreferences('pvp');
   const [scope, setScope] = useState<PlayerCoachScope>('standard');
   const [remoteDossier, setRemoteDossier] = useState<PlayerDossier | null>(null);
   const [running, setRunning] = useState(false);
@@ -269,7 +272,7 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
     try {
       await runPlayerCoachStream(
         accountId,
-        { scope, lang, mode: 'diagnosis' },
+        { scope, lang, mode: 'diagnosis', coach: coachId },
         {
           onStep: (step) => {
             if (ac.signal.aborted) return;
@@ -321,6 +324,7 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
           scope,
           lang,
           mode: 'ask',
+          coach: coachId,
           question: q,
           history: askTurns.slice(-4),
           ...(result?.review ? { diagnosis: result.review } : {}),
@@ -423,6 +427,15 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
           </button>
         </div>
       </div>
+
+      <HeroCoachStage
+        lang={lang}
+        surface="pvp"
+        mood={running || asking ? 'investigating' : st?.kind === 'loss' && st.count >= 2 ? 'stern' : 'analytical'}
+        speaking={running || asking}
+        line={running && stepMsg ? stepMsg : asking && askStepMsg ? askStepMsg : null}
+        compact
+      />
 
       {/* Layer A: Instant in-game causal telemetry strip (0 LLM calls, zero meta-trivia) */}
       {ov.analyzed_games > 0 ? (
