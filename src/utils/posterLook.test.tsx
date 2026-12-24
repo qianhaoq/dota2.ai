@@ -26,6 +26,7 @@ import { POSTER_FONTS_HREF, mountPosterFonts } from '../../packages/dsh/src/clie
 const tokens = readFileSync(resolve(process.cwd(), 'src/styles/tokens.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 const index = readFileSync(resolve(process.cwd(), 'src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 const html = readFileSync(resolve(process.cwd(), 'index.html'), 'utf8');
+const themeInit = readFileSync(resolve(process.cwd(), 'public/theme-init.js'), 'utf8');
 const dshClientEntry = readFileSync(resolve(process.cwd(), 'packages/dsh/src/client/index.tsx'), 'utf8');
 
 /** The declarations of the first rule whose selector list has this text. */
@@ -47,10 +48,13 @@ afterEach(() => {
 });
 
 describe('synchronous Daylight Paper boot, optional dark restore, and typography', () => {
-  it('index.html boots into Daylight Paper mode with light/dark color-scheme, theme restore script, and brand fonts', () => {
+  it('index.html boots into Daylight Paper mode with light/dark color-scheme, CSP-safe same-origin theme restore script, and brand fonts', () => {
     expect(html).toContain('<meta name="color-scheme" content="light dark" />');
     expect(html).toContain(`<meta name="theme-color" content="${DAYLIGHT_BG}" />`);
-    expect(html).toContain("localStorage.getItem('dota2ai.theme')==='dark'");
+    expect(html).toContain('<script src="/theme-init.js"></script>');
+    expect(html).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/);
+    expect(themeInit).toContain("localStorage.getItem('dota2ai.theme') === 'dark'");
+    expect(themeInit).toContain("document.documentElement.dataset.theme = 'dark'");
     expect(html).toContain('Cinzel');
     expect(html).toContain('Plus+Jakarta+Sans');
     expect(html).toContain('Golos+Text');
@@ -73,6 +77,9 @@ describe('synchronous Daylight Paper boot, optional dark restore, and typography
     expect(body.color).toBe(`var(--dota2ai-hero-ink, ${posterPalette(BRAND_HUE, 'light').ink})`);
     expect(body['background-color']).toBe(`var(--dota2ai-hero-tint, ${DAYLIGHT_BG})`);
     expect(index).not.toContain('data-dota2ai-look');
+    // Mobile iOS Safari input auto-zoom safeguard & reduced-motion accessibility safeguard.
+    expect(index).toMatch(/@media \(max-width:\s*640px\)\s*\{[\s\S]*input,\s*textarea,\s*select\s*\{[\s\S]*font-size:\s*16px !important;/);
+    expect(index).toMatch(/@media \(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*animation-duration:\s*0\.01ms !important;[\s\S]*transition-duration:\s*0\.01ms !important;/);
   });
 
   it('DSH plugin mounts the font link in ctx.effect and cleans up without mutating documentElement.dataset', () => {

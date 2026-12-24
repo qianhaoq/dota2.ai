@@ -154,3 +154,56 @@ body {
 :root[data-theme='dark'] ::-webkit-scrollbar-thumb:hover {
   background: rgba(216, 228, 248, 0.32);
 }
+
+/* Smooth interactive transitions */
+button,
+a,
+input,
+textarea,
+summary {
+  transition-property: color, background-color, border-color, box-shadow, transform, opacity, filter;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-duration: 160ms;
+}
+
+button {
+  user-select: none;
+}
+
+*:focus-visible {
+  outline: 2px solid var(--dota2ai-hero-accent, #ad3234);
+  outline-offset: 2px;
+}
+
+@media (hover: none) {
+  button,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+  button:active {
+    transform: scale(0.985);
+  }
+}
+
+/* Prevent iOS Safari input auto-zoom below 16px on small screens */
+@media (max-width: 640px) {
+  html {
+    font-size: 14px;
+  }
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
