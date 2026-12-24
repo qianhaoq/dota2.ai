@@ -393,6 +393,7 @@ export function MidwayPage() {
                   matchHeroName={L(hero)}
                   mood="fired_up"
                   compact
+                  active={view !== 'ask' && view !== 'review'}
                   className="mw-stage-coach"
                 />
               </div>

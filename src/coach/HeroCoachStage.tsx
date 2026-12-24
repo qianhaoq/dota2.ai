@@ -64,6 +64,8 @@ export interface HeroCoachStageProps {
   clockText?: string | null;
   onJumpClock?: (() => void) | null;
   compact?: boolean;
+  /** When false (e.g. mounted inside a hidden tab), suppresses browser SpeechSynthesis so hidden stages never hijack narration. */
+  active?: boolean;
   showSwitcher?: boolean;
   /** When true, mentor strip starts collapsed behind a header toggle button (defaults to `compact`). */
   collapsibleSwitcher?: boolean;
@@ -89,6 +91,7 @@ export const HeroCoachStage: React.FC<HeroCoachStageProps> = ({
   clockText = null,
   onJumpClock = null,
   compact = false,
+  active = true,
   showSwitcher = true,
   collapsibleSwitcher,
   className = '',
@@ -124,9 +127,13 @@ export const HeroCoachStage: React.FC<HeroCoachStageProps> = ({
   const effectiveLine = line ?? persona.greeting;
   const spokenLine = (speakText ?? [leadIn, effectiveLine].filter(Boolean).join(' ')).trim();
 
-  // Browser-native Web SpeechSynthesis readout when voice toggle is enabled.
+  // Browser-native Web SpeechSynthesis readout when voice toggle is enabled and this stage is active/visible.
   useEffect(() => {
     if (!speechSupported) return undefined;
+    if (!active) {
+      setTtsActive(false);
+      return undefined;
+    }
     if (!prefs.voiceEnabled || !spokenLine) {
       window.speechSynthesis.cancel();
       setTtsActive(false);
@@ -155,7 +162,7 @@ export const HeroCoachStage: React.FC<HeroCoachStageProps> = ({
       try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
       setTtsActive(false);
     };
-  }, [speechSupported, prefs.voiceEnabled, spokenLine, lang, persona.voice?.pitch, persona.voice?.rate, speechReplayKey]);
+  }, [speechSupported, active, prefs.voiceEnabled, spokenLine, lang, persona.voice?.pitch, persona.voice?.rate, speechReplayKey]);
 
   // Subtle GPU mouse-move parallax (±5px), skipped if reduced motion is preferred.
   const handlePointerMove = (e: React.PointerEvent<HTMLElement>) => {

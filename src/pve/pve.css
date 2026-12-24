@@ -653,7 +653,7 @@
 .mw-tile-sub { font-size: 12px; color: var(--sub); font-variant-numeric: tabular-nums; line-height: 1.2; }
 .mw .mw-team .mw-tile[aria-pressed='true'] .mw-tile-sub { color: #35270f; font-weight: 650; }
 .mw-composer { display: grid; gap: 6px; }
-.mw-composer-box {
+.mw-talk form.mw-composer-box {
   display: flex;
   align-items: flex-end;
   gap: 8px;
@@ -663,7 +663,7 @@
   background: #081119;
   transition: border-color 160ms var(--ease);
 }
-.mw-composer-box:focus-within { border-color: var(--teal); }
+.mw-talk form.mw-composer-box:focus-within { border-color: var(--teal); }
 .mw .mw-composer-box textarea {
   border: 0;
   background: transparent;

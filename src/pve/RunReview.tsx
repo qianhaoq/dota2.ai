@@ -1111,6 +1111,7 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
             badge={reviewCoachState.badge}
             line={reviewCoachState.line}
             compact
+            active={active}
             className="mw-review-stage"
           />
           <Conversation

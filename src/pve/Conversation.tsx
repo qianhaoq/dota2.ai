@@ -481,8 +481,8 @@ export function Conversation({
           </article>
         )}
       </div>
-      <form className="mw-composer" onSubmit={e => { e.preventDefault(); void send(); }}>
-        <div className="mw-composer-box">
+      <div className="mw-composer">
+        <form className="mw-composer-box" onSubmit={e => { e.preventDefault(); void send(); }}>
           <textarea aria-label={prompt} rows={startReview ? 2 : 2} maxLength={600} placeholder={prompt}
             value={question} onChange={e => setQuestion(e.target.value)} disabled={busy}
             onKeyDown={e => {
@@ -496,12 +496,12 @@ export function Conversation({
           </button> : <button className="mw-primary mw-composer-btn" type="submit" disabled={!startReview && !question.trim()}>
             <Icon name={startReview ? 'review' : 'send'} size={16} />{L(startReview ? C.review : T.submit)}
           </button>}
-        </div>
+        </form>
         <div className="mw-composer-foot">
           <span className="mw-note">{L(C.privacy)}</span>
           <ByokKeyBar onSaved={() => setError('')} />
         </div>
-      </form>
+      </div>
       {!run && !docked && (
         <section className="mw-coach-setup" aria-label={L(C.setupHeading)}>
           <div className="mw-setup-row">
