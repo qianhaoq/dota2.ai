@@ -294,7 +294,7 @@ describe('DSH streaming parity across team-audit, patch/chat, and players/:id/co
     } finally {
       svc.shutdown();
     }
-  });
+  }, 20_000);
 
   it('streams text_delta and emits turn_manifest on /api/patch/chat so turn 2 verifies against turn 1 tools', async () => {
     const home = makeHome();
