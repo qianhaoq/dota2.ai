@@ -1213,3 +1213,30 @@ describe('EvidenceCard poster timeline variant & leading clock deduplication', (
     }
   });
 });
+
+describe('EvidenceCard: the records a line names under a summary (row_refs, #625)', () => {
+  const rec = (ref: string, clock: string) => ({ status: 'ok', ref, kind: 'cast', names: {}, record: { clock, trigger: 'auto', target: null, target_hp: null, target_spell_immune: null, target_stunned_seconds: null, me: null, allies_within_1300: null, enemies_within_1300: null, deaths_within_12s: [] } });
+
+  it('openRefsOf lists the cited records, then the rows — each once', () => {
+    expect(api.openRefsOf({ refs: ['audit:x:roar'] })).toEqual(['audit:x:roar']);
+    expect(api.openRefsOf({ refs: ['audit:x:roar', 'death:x:5'], row_refs: ['death:x:5', 'death:x:9', 'death:x:9', '' as string] })).toEqual(['audit:x:roar', 'death:x:5', 'death:x:9']);
+    expect(api.openRefsOf({ refs: ['audit:x:roar'], row_refs: null as any })).toEqual(['audit:x:roar']);
+    const refs = ['audit:x:roar'];
+    expect(api.openRefsOf({ refs, row_refs: [] })).toBe(refs);
+  });
+
+  it('opens the rows\' records beside the cited one, and asks about all of them', async () => {
+    const spy = vi.spyOn(api, 'fetchEvidence').mockImplementation(async (_m: any, _h: any, _l: any, ref: any) => rec(ref, ref === 'death:x:5' ? '11:03' : '36:05') as any);
+    const onAsk = vi.fn();
+    const item = { refs: ['audit:x:roar'], row_refs: ['death:x:5', 'death:x:9'], fact: '11:03、36:05 两次阵亡时它亮着没放。' };
+    render(<EvidenceCard matchId="1" hero="x" lang="zh" item={item} onAsk={onAsk} />);
+    fireEvent.click(screen.getByRole('button', { name: '数据明细' }));
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(3));
+    expect(spy.mock.calls.map((c) => c[3])).toEqual(['audit:x:roar', 'death:x:5', 'death:x:9']);
+    // Asking about the line hands the chat the same records.
+    await waitFor(() => expect(screen.getAllByText(/11:03|36:05/).length).toBeGreaterThan(0));
+    fireEvent.click(screen.getAllByRole('button').find((b) => /问/.test(b.textContent ?? '')) as HTMLElement);
+    expect(onAsk).toHaveBeenCalledWith('audit:x:roar', ['audit:x:roar', 'death:x:5', 'death:x:9']);
+  });
+});
+

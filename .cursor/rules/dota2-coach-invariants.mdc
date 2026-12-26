@@ -21,7 +21,10 @@ after your diff.
 ## A. What a review may state — CRITICAL
 
 1. **Only what the tools returned in this run.** Every game time and number in a review must be in a
-   tool result of that run; an evidence item may state only what its cited records hold.
+   tool result of that run; an evidence item may state only what its cited records hold. A summary
+   record backs what it states itself, not what its rows' records hold; a line that names a row by
+   its game time under the summary that printed it is held to that row's record as well, and the
+   record ships on the line (`row_refs`) for the reader to open (#625, `rowRefsNamedBy`).
    `verifyReview` (`lib/agent/review/verify.js`) gives the model one repair round and then drops
    what is still unsupported. MUST NOT loosen a tolerance, skip a field or special-case a sentence to
    let text through (#295: a made-up distance passed because it was within 0.5% of an unrelated number).

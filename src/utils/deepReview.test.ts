@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { collectFacts, deepReviewSystem, headingOf, nameHeroes, placeNames, runDeepReview, statedFacts, SUBMIT_REVIEW, suggestChildRefs, verifyReview, verifyText, sightClaims, urlClaims, wordingProblems, DEEP_REVIEW_SCHEMA, TEMPO_PHASES } from '../../lib/agent/deepReview.js';
 import { highlightsOf, tempoCheckOf } from '../../lib/agent/review/verify.js';
-import { keyClockTimes, minuteFieldTimes, summaryFactsOf } from '../../lib/agent/review/factEnvelope.js';
+import { keyClockTimes, minuteFieldTimes, printedRowsOf, summaryFactsOf } from '../../lib/agent/review/factEnvelope.js';
+import { MAX_ROW_REFS, rowRefsNamedBy } from '../../lib/agent/review/verify.js';
 import { ZH_HERO_MISNAMES, findZhHeroMisnames, normalizeZhHeroMisnames } from '../../lib/agent/review/zhHeroNames.js';
 import { KNOWN_ZH_NAMES } from '../../lib/agent/evidence.js';
 import { STATIC_HEROES, heroByKey } from '../../packages/review-engine/src/staticHeroes.js';
@@ -247,8 +248,12 @@ describe('review findings on #233', () => {
     const src = { tool: 'death_context', ref: 'deaths:beastmaster', ref_scope: 'summary', deaths_total: 11, deaths_where: { outside_fights: ['2:51'], three_or_more_enemy_heroes_dealing_damage: ['8:27', '22:06', '25:30', '30:42', '36:05'] }, deaths: [{ ref: 'death:beastmaster:1', t: 47, clock: '0:47' }] };
     const f = (fact: string) => verifyReview({ verdict: 'v', findings: [{ title: 't', claim: 'c', evidence: [{ refs: ['deaths:beastmaster'], fact }] }] }, [src]).problems;
     expect(f('11 次阵亡里有 5 次是被三个以上敌人打死的：8:27、22:06、25:30、30:42、36:05；2:51 那次在团战之外。')).toEqual([]);
-    // A death's own time is in its record, not in the summary: 0:47 is not one the summary lists.
-    expect(f('0:47 那次也是。')).toEqual([{ where: 'finding', index: 0, kind: 'moment', text: '0:47 (not in deaths:beastmaster)' }]);
+    // A death's own time is in its record, not in the summary — and the summary lists that record as a row at
+    // 0:47, so the line that names it there is held to the death's record (#625; below). A time no row is
+    // printed at is still nobody's.
+    expect(f('0:47 那次也是。')).toEqual([]);
+    expect(f('0:57 那次也是。')).toEqual([{ where: 'finding', index: 0, kind: 'moment', text: '0:57 (not in deaths:beastmaster)' }]);
+    expect([...(verifyReview({ verdict: 'v', findings: [] }, [src]).refs as Map<string, any>).get('deaths:beastmaster').times]).not.toContain(47);
   });
 
   it('a summary backs its own rows — the ones with no ref of their own — and still not its child records', () => {
@@ -262,8 +267,12 @@ describe('review findings on #233', () => {
     expect(at(['wards:x'], '0:00–10:00 插了 3 个真眼、没有假眼；上路 10:00 线上金 2369 对 3522。')).toEqual([]);
     // A row's numbers are the summary's; a time no row states is still not.
     expect(at(['wards:x'], '30:00 线上金 2369。')).toEqual(['30:00 (not in wards:x)']);
-    // A placement has its own record: its time and what it holds are not the summary's, as before.
-    expect(at(['wards:x'], '12:34 那个眼旁边有 4821 金。')).toEqual(['12:34 (not in wards:x)', '4821 (not in wards:x)']);
+    // A placement has its own record: its time and what it holds are not the summary's, as before. What it holds
+    // without its time is not backed under the summary; named by its time there, the line is held to the
+    // placement's record (#625; below).
+    expect(at(['wards:x'], '那个眼旁边有 4821 金。')).toEqual(['4821 (not in wards:x)']);
+    expect(at(['wards:x'], '12:44 那个眼旁边有 4821 金。')).toEqual(['12:44 (not in wards:x)', '4821 (not in wards:x)']);
+    expect(at(['wards:x'], '12:34 那个眼旁边有 4821 金。')).toEqual([]);
     expect(at(['wards:x:1'], '12:34 那个眼旁边有 4821 金。')).toEqual([]);
     // What a whole answer backs for text that cites nothing is as it was: lists stay closed there.
     expect([...summaryFactsOf(src).numbers]).not.toContain(2369);
@@ -271,6 +280,74 @@ describe('review findings on #233', () => {
     expect([...summaryFactsOf(src, null, { ownRows: true }).numbers]).toEqual(expect.arrayContaining([2369, 3522]));
     expect([...summaryFactsOf(src, null, { ownRows: true }).times].sort((a, b) => a - b)).toEqual([0, 600, 1200]);
     expect([...summaryFactsOf(src, null, { ownRows: true }).numbers]).not.toContain(4821);
+  });
+
+  it('a line that names a cited summary\'s rows by their clock is held to those rows\' records (#625)', () => {
+    // The audit lists the deaths with the ability ready as rows: each carries its record's ref and its time. A
+    // line may cite three records, so "ready at all four" cannot cite each death.
+    const death = (n: number, t: number, clock: string, hp: number, more: Record<string, unknown> = {}) => ({ ref: `death:x:${n}`, t, clock, hp, ...more });
+    const audit = { tool: 'ability_audit', ref: 'audit:x:roar', ref_scope: 'summary', casts_total: 5555, deaths_with_it_ready_total: 4,
+      deaths_with_it_ready: [death(5, 663, '11:03', 812), death(9, 2165, '36:05', 455, { fight: { ref: 'fight:12', t: 2140, clock: '35:40', gold_swing: 5120 } }), death(10, 2361, '39:21', 903), death(11, 2517, '41:57', 677)],
+      last_cast: { ref: 'cast:x:roar:6', t: 1647, clock: '27:27', damage: 777 },
+      by_phase: { ref: 'phase:x', ref_scope: 'summary', t: 1200, clock: '20:00', casts: 3 } };
+    const run = (refs: string[], fact: string, more: unknown[] = []) => verifyReview(review([{ title: 't', claim: 'c', evidence: [{ refs, fact }], fix: 'f' }], { verdict: 'v', mainline: [] }), [audit, ...more]);
+    const at = (refs: string[], fact: string, more: unknown[] = []) => run(refs, fact, more).problems.map((p: any) => p.text);
+    const known = run(['audit:x:roar'], 'x').refs as Map<string, any>;
+
+    expect(at(['audit:x:roar'], '5555 次施放；11:03、36:05、39:21、41:57 四次阵亡时它亮着没放。')).toEqual([]);
+    // A row in a single field is a row too.
+    expect(at(['audit:x:roar'], '最后一次是 27:27，打了 777。')).toEqual([]);
+    // A clock no row is printed at is nobody's; so is one a minute off a row's.
+    expect(at(['audit:x:roar'], '12:00 那次也是。')).toEqual(['12:00 (not in audit:x:roar)']);
+    expect(at(['audit:x:roar'], '12:03 那次也是。')).toEqual(['12:03 (not in audit:x:roar)']);
+    // What a row's record holds stands at that row's clock, and nowhere else: not at another row's clock, and
+    // not without a clock — the summary itself still backs only what it states.
+    expect(at(['audit:x:roar'], '11:03 那次只剩 812 血。')).toEqual([]);
+    expect(at(['audit:x:roar'], '11:03 那次只剩 455 血。')).toEqual(['455 (not in audit:x:roar)']);
+    expect(at(['audit:x:roar'], '有一次只剩 812 血。')).toEqual(['812 (not in audit:x:roar)']);
+    expect(at(['audit:x:roar'], '打了 777。')).toEqual(['777 (not in audit:x:roar)']);
+    // A record nested inside a row is not a row of the summary, and a summary printed in a summary is not one
+    // moment's record: neither is named.
+    expect(at(['audit:x:roar'], '35:40 那场团战波动 5120。')).toEqual(['35:40 (not in audit:x:roar)', '5120 (not in audit:x:roar)']);
+    expect(at(['audit:x:roar'], '20:00 前放了 3 次。')).toEqual(['20:00 (not in audit:x:roar)']);
+    // Only under a summary that printed the row: another cited record does not open it.
+    expect(at(['cast:x:roar:6'], '27:27 之后，11:03 那次也是。')).toEqual(['11:03 (not in cast:x:roar:6)']);
+
+    // The summary's own facts are what they were; its rows are an index of records by their time.
+    expect([...known.get('audit:x:roar').times]).toEqual([]);
+    expect([...known.get('audit:x:roar').numbers]).not.toContain(812);
+    expect([...known.get('audit:x:roar').rows.keys()]).toEqual(['death:x:5', 'death:x:9', 'death:x:10', 'death:x:11', 'cast:x:roar:6', 'phase:x']);
+    expect(printedRowsOf(audit).map(([ref]: [string, unknown]) => ref)).toEqual(['death:x:5', 'death:x:9', 'death:x:10', 'death:x:11', 'cast:x:roar:6', 'phase:x']);
+    expect(known.get('death:x:5').rows.size).toBe(0);
+
+    // The records a line names, in the order it names them; each once, none it already cites or whose clock a
+    // cited record holds, and no more than MAX_ROW_REFS.
+    expect(rowRefsNamedBy(['36:05', '11:03', '36:05'], ['audit:x:roar'], known)).toEqual(['death:x:9', 'death:x:5']);
+    expect(rowRefsNamedBy(['11:03', '36:05'], ['audit:x:roar', 'death:x:9'], known)).toEqual(['death:x:5']);
+    expect(rowRefsNamedBy(['11:03'], ['death:x:9'], known)).toEqual([]);
+    expect(rowRefsNamedBy(['11:03'], ['audit:x:roar'], null as any)).toEqual([]);
+    const many = { ref: 'deaths:y', ref_scope: 'summary', deaths: Array.from({ length: 12 }, (_, i) => ({ ref: `death:y:${i + 1}`, t: 600 + 60 * i, clock: `${10 + i}:00` })) };
+    const all = verifyReview({ verdict: 'v', findings: [] }, [many]).refs;
+    const clocks = many.deaths.map((d) => d.clock);
+    expect(rowRefsNamedBy(clocks, ['deaths:y'], all)).toEqual(many.deaths.slice(0, MAX_ROW_REFS).map((d) => d.ref));
+    expect(MAX_ROW_REFS).toBe(8);
+    // A ninth moment in one line is not cited for it: the line is a list to split.
+    expect(verifyReview(review([{ title: 't', claim: 'c', evidence: [{ refs: ['deaths:y'], fact: clocks.slice(0, 9).join('、') }], fix: 'f' }], { verdict: 'v', mainline: [] }), [many]).problems.map((p: any) => p.text)).toEqual(['18:00 (not in deaths:y)']);
+  });
+
+  it('a card\'s own text and its big figure stand on the records its lines name (#625)', () => {
+    const audit = { tool: 'ability_audit', ref: 'audit:x:roar', ref_scope: 'summary', casts_total: 5555,
+      deaths_with_it_ready: [{ ref: 'death:x:5', t: 663, clock: '11:03', hp: 812 }, { ref: 'death:x:9', t: 2165, clock: '36:05', hp: 455 }] };
+    const card = (headline: unknown, fact: string) => verifyReview({ verdict: 'v', highlights: [], findings: [{ title: 't', claim: '11:03 那次死的时候大招亮着。', headline, evidence: [{ refs: ['audit:x:roar'], fact }], fix: 'f' }] }, [audit]);
+    const named = card({ value: '812', label: '11:03 阵亡时的血量' }, '11:03 阵亡时它亮着没放。');
+    expect(named.problems.filter((p: any) => !p.soft)).toEqual([]);
+    expect(named.headlines.findings.has(0)).toBe(true);
+    // The figure is one record's: the other death's health is not the 11:03 death's, and a death the line does
+    // not name is not behind the card at all.
+    const spliced = card({ value: '455', label: '11:03 阵亡时的血量' }, '11:03、36:05 两次阵亡时它亮着没放。');
+    expect(spliced.headlines.findings.has(0)).toBe(false);
+    const unnamed = card({ value: '455', label: '阵亡时的血量' }, '11:03 阵亡时它亮着没放。');
+    expect(unnamed.headlines.findings.has(0)).toBe(false);
   });
 
   it('a clock written into a field name, and a minute field, are times the record states', () => {
@@ -888,7 +965,7 @@ describe('runDeepReview', () => {
     expect(s).toContain('phase:<hero>:<n>');
   });
 
-  it('suggests exact child refs for summary-ref moment failures without relaxing verifyReview', async () => {
+  it('suggests exact child refs for summary-ref moment failures; a summary still backs only what it states', async () => {
     const { reviewToolkit } = await import('../../lib/agent/review/toolkit.js');
     const kit: any = reviewToolkit({ trace, hero: 'beastmaster', lang: 'zh' });
     const audit = kit.runTool('ability_audit', { hero: 'beastmaster', ability: 'primal_roar' });
@@ -897,26 +974,29 @@ describe('runDeepReview', () => {
     const deaths = kit.runTool('death_context', { hero: 'beastmaster', index: 9 });
     const allSources = [kit.context, audit, fights, tempo, deaths];
 
-    // 1. verifyReview stays 100% strict: summary refs STILL reject child-event clocks and numbers.
-    const strictCheck = verifyReview({
+    // 1. A summary ref backs what the summary states, not what its child records hold: a cast's stun length said
+    // of no cast in particular, and a clock a minute off any cast, are rejected under the audit.
+    const highlightOf = (text: string) => ({
       verdict: '原始咆哮两次按住法术免疫幻影刺客。',
-      highlights: [{
-        title: '关键咆哮按住魔免幻影刺客',
-        detail: '27:27 吼住开着黑皇杖的幻影刺客 3.4 秒。',
-        evidence: [{ refs: ['audit:beastmaster:primal_roar'], fact: '27:27 吼进黑皇杖，定住 3.4 秒。' }],
-      }],
+      highlights: [{ title: '关键咆哮按住魔免幻影刺客', detail: text, evidence: [{ refs: ['audit:beastmaster:primal_roar'], fact: text }] }],
       findings: [],
-    }, allSources);
+    });
+    const strictCheck = verifyReview(highlightOf('28:27 吼进黑皇杖，定住 3.4 秒。'), allSources);
     expect(strictCheck.ok).toBe(false);
     expect(strictCheck.problems).toEqual([
-      { where: 'highlight_evidence', index: 0, item: 0, kind: 'moment', text: '27:27 (not in audit:beastmaster:primal_roar)' },
+      { where: 'highlight_evidence', index: 0, item: 0, kind: 'moment', text: '28:27 (not in audit:beastmaster:primal_roar)' },
       { where: 'highlight_evidence', index: 0, item: 0, kind: 'moment', text: '3.4 (not in audit:beastmaster:primal_roar)' },
-      { where: 'highlight', index: 0, kind: 'moment', text: '27:27 (not in audit:beastmaster:primal_roar)' },
+      { where: 'highlight', index: 0, kind: 'time', text: '28:27' },
       { where: 'highlight', index: 0, kind: 'moment', text: '3.4 (not in audit:beastmaster:primal_roar)' },
     ]);
+    expect(verifyReview(highlightOf('有一次吼进黑皇杖，定住 3.4 秒。'), allSources).problems.map((p: any) => p.text)).toEqual(expect.arrayContaining(['3.4 (not in audit:beastmaster:primal_roar)']));
+    // Until #625 the same was said of a cast named by its own clock. The audit prints that cast as a row at
+    // 27:27, so the line is now held to the cast's record — which holds the 3.4 s, and not another cast's stun.
+    expect(verifyReview(highlightOf('27:27 吼进黑皇杖，定住 3.4 秒。'), allSources).problems).toEqual([]);
+    expect(verifyReview(highlightOf('27:27 吼进黑皇杖，定住 2.9 秒。'), allSources).problems.map((p: any) => p.text)).toEqual(expect.arrayContaining(['2.9 (not in audit:beastmaster:primal_roar)']));
 
     // 2. suggestChildRefs points strictly to matching child refs within THAT summary's own tool result.
-    expect(suggestChildRefs(strictCheck.problems[0], allSources, strictCheck.refs)).toEqual(['cast:beastmaster:primal_roar:6']);
+    expect(suggestChildRefs({ kind: 'moment', text: '27:27 (not in audit:beastmaster:primal_roar)' }, allSources, strictCheck.refs)).toEqual(['cast:beastmaster:primal_roar:6']);
     expect(suggestChildRefs(strictCheck.problems[1], allSources, strictCheck.refs)).toContain('cast:beastmaster:primal_roar:6');
     // fights:<hero> -> fights:<hero>:6 (12:58, 904 damage = 753 hero + 151 Beastmaster Boar)
     expect(suggestChildRefs({ kind: 'moment', text: '12:58 (not in fights:beastmaster)' }, allSources, strictCheck.refs)).toEqual(['fights:beastmaster:6']);
@@ -943,7 +1023,8 @@ describe('runDeepReview', () => {
         title: '27:27 吼住开着黑皇杖的幻影刺客',
         detail: '27:27 吼住开着黑皇杖的幻影刺客 3.4 秒。',
         evidence: [
-          { refs: ['audit:beastmaster:primal_roar'], fact: '27:27 吼进黑皇杖，定住 3.4 秒。' },
+          // A cast's stun length, said of no cast in particular: not the audit's, and the 27:27 cast holds it.
+          { refs: ['audit:beastmaster:primal_roar'], fact: '吼进黑皇杖，定住 3.4 秒。' },
           { refs: ['audit:beastmaster:primal_roar'], fact: '假数字 98.7 秒。' },
         ],
       }],
@@ -956,12 +1037,13 @@ describe('runDeepReview', () => {
             phase: 'mid',
             should: '团战打足伤害并转推。',
             actual: '12:58 这波团你打出 904 点伤害。',
-            evidence: [{ refs: ['fights:beastmaster'], fact: '12:58 团战打出 904 点伤害。' }],
+            evidence: [{ refs: ['fights:beastmaster'], fact: '有一波团战打出 904 点伤害。' }],
           },
           {
             phase: 'late',
             should: '守住中路高地。',
             actual: '40:13 高地告破。',
+            // 40:13 is inside the phase's record; the summary's row for the phase prints only its span.
             evidence: [{ refs: ['tempo:beastmaster'], fact: '40:13 丢掉中路高地塔。' }],
           },
         ],
@@ -995,13 +1077,11 @@ describe('runDeepReview', () => {
     const r: any = await runDeepReview({ complete: m.complete, trace, hero: 'beastmaster', lang: 'zh' });
     const repairPayload = JSON.parse(m.seen[2].messages.at(-1).content);
     const byText = (prefix: string) => repairPayload.problems.find((p: any) => p.text.startsWith(prefix));
-    expect(byText('27:27 (not in audit:beastmaster:primal_roar)')).toMatchObject({
+    expect(byText('3.4 (not in audit:beastmaster:primal_roar)')).toMatchObject({
       in: 'highlight 1, evidence 1',
       why: expect.stringContaining('suggested_refs'),
-      suggested_refs: ['cast:beastmaster:primal_roar:6'],
     });
     expect(byText('3.4 (not in audit:beastmaster:primal_roar)').suggested_refs).toContain('cast:beastmaster:primal_roar:6');
-    expect(byText('12:58 (not in fights:beastmaster)').suggested_refs).toEqual(['fights:beastmaster:6']);
     expect(byText('904 (not in fights:beastmaster)').suggested_refs).toEqual(['fights:beastmaster:6']);
     expect(byText('40:13 (not in tempo:beastmaster)').suggested_refs).toEqual(['phase:beastmaster:5']);
     // No child holds 98.7 -> suggested_refs is omitted completely.
@@ -1342,13 +1422,19 @@ describe('Phase 1 PR-A: explicit lang, hardened sightClaims, sign inversion, typ
       { verdict: '25:10 这次有 4 人打塔。' },
     );
     expect(verifyReview(siegeRev, siegeDetail, [], { lang: 'zh' }).ok).toBe(true);
-    // Summary ref itself still does NOT inherit child-only counts (must cite the child ref).
-    const siegeSummaryBadCite = review(
-      [{ title: '推进人数', claim: '25:10 这次有 4 人打塔。', evidence: [{ refs: ['sieges:beastmaster'], fact: '25:10 有 4 人打塔。' }], fix: '看清人数再守塔。' }],
+    // Summary ref itself still does NOT inherit child-only counts: said of no push in particular, the count is
+    // not the summary's. (Named by the push's own clock under the summary that lists it, the line is held to
+    // that push's record — #625.)
+    const siegeSummaryCite = (fact: string) => review(
+      [{ title: '推进人数', claim: '25:10 这次有 4 人打塔。', evidence: [{ refs: ['sieges:beastmaster'], fact }], fix: '看清人数再守塔。' }],
       { verdict: '25:10 这次有 4 人打塔。' },
     );
-    expect(verifyReview(siegeSummaryBadCite, siegeDetail, [], { lang: 'zh' }).problems).toContainEqual(
+    expect(verifyReview(siegeSummaryCite('有一次有 4 人打塔。'), siegeDetail, [], { lang: 'zh' }).problems).toContainEqual(
       expect.objectContaining({ where: 'finding', kind: 'moment', text: '4 (not in sieges:beastmaster)' }),
+    );
+    expect(verifyReview(siegeSummaryCite('25:10 有 4 人打塔。'), siegeDetail, [], { lang: 'zh' }).ok).toBe(true);
+    expect(verifyReview(siegeSummaryCite('25:10 有 5 人打塔。'), siegeDetail, [], { lang: 'zh' }).problems).toContainEqual(
+      expect.objectContaining({ where: 'finding', kind: 'moment', text: '5 (not in sieges:beastmaster)' }),
     );
     // `draft_report` / `hero_matchup` `lane_when_they_met` 0-100 percentages (won/even/lost/own_lanes_won/own_lanes_lost)
     // and `hero_info.base.magic_resistance` back `%` claims, while raw `lanes` and `decision_points.even` counts do not.

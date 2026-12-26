@@ -49,9 +49,20 @@ export interface RenderedSlot {
 }
 export interface EvidenceItem {
   refs: string[];
+  /**
+   * The records of the rows this line draws on from a summary it cites ("ready and not cast at 11:03 and 36:05"
+   * under the ability's audit). Added by the review's check, not written by the model; they open beside `refs`.
+   */
+  row_refs?: string[];
   clock?: string;
   fact: string;
   rendered_slots?: RenderedSlot[];
+}
+/** Every record that opens under a line: the ones it cites, then the rows it draws on. Each once. */
+export function openRefsOf(item: Pick<EvidenceItem, 'refs' | 'row_refs'>): string[] {
+  const refs = Array.isArray(item.refs) ? item.refs : [];
+  const rows = Array.isArray(item.row_refs) ? item.row_refs.filter((r) => typeof r === 'string' && r && !refs.includes(r)) : [];
+  return rows.length ? [...refs, ...new Set(rows)] : refs;
 }
 /**
  * A card's one big figure: a number or a clock from the card's own evidence, and what it is in a few words.
