@@ -1,9 +1,9 @@
 {
   "source": "https://wiki.dota2.com.cn",
   "wiki_patch": "7.42a",
-  "fetched": "2026-12-23",
-  "max_update_time": 1798009249,
-  "content_hash": "b017b93b97eb27eeedaf685e15ec5d82d42d2fdad644b67a0948171ba03bb738",
+  "fetched": "2026-12-26",
+  "max_update_time": 1798255890,
+  "content_hash": "81a0c3f25be99d502165fefb8e9f98d1b8ab3fd31b9c517e4820065a2f951b52",
   "counts": {
     "mechanisms": 158,
     "tables": 278,
