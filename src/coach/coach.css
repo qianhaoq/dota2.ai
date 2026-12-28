@@ -491,6 +491,10 @@
   box-shadow: 0 4px 12px rgba(20, 20, 22, 0.22);
 }
 
+/* The match tint can be too light behind a white label in Quick Jump. */
+.cx-modal .cx-primary { background: #c82d16; }
+.cx-modal .cx-primary:hover:not(:disabled) { background: #a82416; }
+
 .cx-primary:disabled {
   opacity: 0.48;
   cursor: not-allowed;
