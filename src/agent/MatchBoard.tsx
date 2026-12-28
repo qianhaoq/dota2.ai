@@ -217,7 +217,7 @@ const Row: React.FC<{ p: Player; me: boolean; spikes: Map<string, number>; lang:
       <span className="ag-kda" title={T.kda[lang]}>{kk ?? '–'} / {d ?? '–'} / {a ?? '–'}</span>
       <span className="ag-row-lh" title={T.lhdn[lang]}>{num(p.last_hits) ? `${p.last_hits} / ${num(p.denies) ? p.denies : '–'}` : ''}</span>
       <span className="ag-row-nw" title={T.worth[lang]}>{num(p.net_worth) ? k(p.net_worth) : ''}</span>
-      <span className="ag-row-gpm" title={num(p.xpm) ? `GPM ${p.gpm} · XPM ${p.xpm}` : T.gpm[lang]}>{num(p.gpm) ? p.gpm : ''}</span>
+      <span className="ag-row-gpm" title={num(p.xpm) && num(p.gpm) ? `GPM ${p.gpm} · XPM ${p.xpm}` : T.gpm[lang]}>{num(p.gpm) ? p.gpm : ''}</span>
       <span className="ag-row-dmg" title={T.dmg[lang]}>{num(p.hero_damage) ? k(p.hero_damage) : ''}</span>
       {hasSubstats && (
         <span className="ag-row-substats">
@@ -314,7 +314,7 @@ export const MatchBoard: React.FC<{ report: CoachReport; hero?: string | null; l
   const sides: boolean[] = me && !me.radiant ? [false, true] : [true, false];
   const m = report.match ?? ({} as CoachReport['match']);
   const winner = typeof m.radiant_win === 'boolean' ? m.radiant_win : null;
-  const score = Array.isArray(m.score) ? m.score : null;
+  const score = Array.isArray(m.score) && m.score.length===2 && m.score.every(num) ? m.score : null;
   const recorded = Array.isArray(report.timeline?.radiant_gold_adv) ? report.timeline!.radiant_gold_adv.filter(num) : [];
   // OpenDota's curve when the match record has it (what the review's tools were told); else the replay's own.
   const adv = recorded.length > 2 ? recorded : Array.isArray(replayLead) ? replayLead.filter(num) : [];
@@ -354,12 +354,13 @@ export const MatchBoard: React.FC<{ report: CoachReport; hero?: string | null; l
       {sides.map((radiant) => {
         const team = teamOf(radiant);
         if (!team.length) return null;
-        const worth = team.reduce((s, p) => s + (num(p.net_worth) ? p.net_worth : 0), 0);
+        const totals = team.map(p=>p.net_worth);
+        const worth = totals.every(num) ? totals.reduce((s,n)=>s+n,0) : null;
         return (
           <div key={String(radiant)} className={`ag-side ${radiant ? 'is-radiant' : 'is-dire'}`}>
             <h3>
               <span className="ag-side-title"><FactionCrest side={radiant ? 'radiant' : 'dire'} size={13} />{radiant ? T.radiant[lang] : T.dire[lang]}{me && me.radiant === radiant ? ` · ${T.yourSide[lang]}` : ''}</span>
-              {worth > 0 && <span className="ag-side-worth">{T.teamWorth[lang]} {thousands(worth)}</span>}
+              {worth != null && worth > 0 && <span className="ag-side-worth">{T.teamWorth[lang]} {thousands(worth)}</span>}
             </h3>
             <ul className="pz-five">{team.map((p) => <Tile key={p.slot} p={p} me={p === me} spikes={spikesBySlot.get(p.slot) ?? new Map()} lang={lang} onAskHero={onAskHero} />)}</ul>
           </div>

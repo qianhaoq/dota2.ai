@@ -18,7 +18,7 @@ type Equipment = { key: string; label?: string | null; sockets: Slot[] | null }[
 export type LiveBattle = {
   boss: Battle['boss'];
   time: number;
-  items: Equipment;
+  items: Equipment | null;
   damage: { source: string | null; label?: string | null; amount: number }[] | null;
   used: { time: number; item: string }[] | null;
 };
@@ -71,7 +71,7 @@ export function Inventory({ items, published = false }: { items: Equipment; publ
   </>;
 }
 
-function Breakdown({ fight }: { fight: LiveBattle }) {
+export function Breakdown({ fight }: { fight: LiveBattle }) {
   const { lang, L } = useLang();
   const [expanded, show] = useState(false);
   const total = fight.damage?.reduce((sum, { amount }) => sum + amount, 0);
@@ -82,8 +82,8 @@ function Breakdown({ fight }: { fight: LiveBattle }) {
     </button>
     {!!total && fight.damage?.slice(0, expanded ? undefined : 2).map(({ source, label, amount: value }, i) => {
       const pct = value / total * 100;
-      const resolvedLabel = label
-        || (source ? (target(source, lang) || source.replace(/^[ais]-/, '').replace(/_/g, ' ')) : L(combat.other));
+      const resolvedLabel = (source && target(source, lang)) || label
+        || (source ? source.replace(/^[ais]-/, '').replace(/_/g, ' ') : L(combat.other));
       return <div className="mw-dmg-line" key={i}>
         <span>{resolvedLabel}</span><span>{value.toLocaleString(lang)}</span>
         <strong>{pct < 0.1 ? '<0.1' : +pct.toFixed(1)}%</strong>
@@ -126,7 +126,7 @@ function Snapshots({ list, reviewStage }: { list: LiveBattle[]; reviewStage?: St
       ))}
     </div>
     {fight && <React.Fragment key={fight.boss}>
-      <Inventory items={fight.items} />
+      {fight.items && <Inventory items={fight.items} />}
       <Breakdown fight={fight} />
     </React.Fragment>}
   </div>;

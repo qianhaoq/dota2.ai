@@ -1,7 +1,9 @@
-import React from 'react';
-import { useNavigate } from 'react-router-dom';
+import { InkScene } from '../coach/InkScene';
+import React, { useEffect, useRef } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AccessModes } from '../coach/HomeBlocks';
 import { HomeFeedback } from '../coach/HomeFeedback';
+import { Sliders } from '../coach/Icons';
 import { ByokKeyPanel } from '../coach/OwnModel';
 import { Shell } from '../coach/Shell';
 import type { Bi } from '../coach/types';
@@ -12,16 +14,16 @@ const EXAMPLE_MATCH = '9091400302';
 
 const T = {
   title: {
-    en: 'Run dota2.ai locally, with your own key, or via MCP & CLI',
-    zh: '桌面端、自有 Key、MCP 与 CLI 接入指南',
-    ru: 'Локальный запуск, свой ключ, MCP и CLI',
-    es: 'Ejecuta dota2.ai en local, con tu clave o vía MCP y CLI',
+    en: 'Connect to dota2.ai',
+    zh: '接入 dota2.ai',
+    ru: 'Подключение к dota2.ai',
+    es: 'Conéctate a dota2.ai',
   },
-  sub: {
-    en: 'Everything you need to run unlimited replay reviews on DeepSeek Harness, configure browser-local DeepSeek BYOK, or connect external AI agents.',
-    zh: '这里汇总了 DeepSeek Harness 桌面插件安装、浏览器本地 DeepSeek BYOK 配置，以及 Claude Code / Codex / CLI / HTTP API 的接入命令。',
-    ru: 'Всё для безлимитных разборов через DeepSeek Harness, настройки своего ключа BYOK или подключения ИИ-агентов через MCP и CLI.',
-    es: 'Todo lo necesario para análisis ilimitados en DeepSeek Harness, BYOK local en tu navegador o conexión por MCP y CLI.',
+  byok: {
+    en: 'Set up a browser API key',
+    zh: '设置浏览器 API Key',
+    ru: 'Настроить API-ключ в браузере',
+    es: 'Configurar la clave API del navegador',
   },
 } satisfies Record<string, Bi>;
 
@@ -29,20 +31,38 @@ export const DevelopersPage: React.FC = () => {
   const { lang, L } = useLang();
   const inDsh = useDota2AiRuntime().surface === 'dsh';
   const navigate = useNavigate();
+  const location = useLocation();
+  const byok = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (location.hash !== '#byok') return;
+    byok.current?.focus({ preventScroll: true });
+    byok.current?.scrollIntoView?.({ block: 'start' });
+  }, [location]);
 
   return (
     <Shell wide>
-      <header className="st-page-head">
-        <h1>{L(T.title)}</h1>
-        <p>{L(T.sub)}</p>
+      <header className="st-page-head ink-mast">
+        <div className="ink-mast-copy">
+          <h1>{L(T.title)}</h1>
+          {!inDsh && (
+            <div className="ink-mast-actions">
+              <Link to={{ search: location.search, hash: '#byok' }} className="st-key-link">
+                <Sliders size={16} /> {L(T.byok)}
+              </Link>
+            </div>
+          )}
+        </div>
+        <InkScene subject="tinkerer" />
       </header>
-      {!inDsh && (
-        <section style={{ marginBottom: '20px' }}>
-          <ByokKeyPanel />
-        </section>
-      )}
       <AccessModes matchId={EXAMPLE_MATCH} onWeb={() => navigate(`/?lang=${lang}`)} />
-      {!inDsh && <HomeFeedback />}
+      {!inDsh && (
+        <>
+          <section className="st-key-panel" id="byok" tabIndex={-1} ref={byok} aria-label={L(T.byok)}>
+            <ByokKeyPanel />
+          </section>
+          <HomeFeedback />
+        </>
+      )}
     </Shell>
   );
 };

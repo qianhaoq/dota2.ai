@@ -47,13 +47,17 @@ export const MATCH_PAGE_COPY = {
   scoreboardInsufficientTitle: { en: 'Match data is not ready yet', zh: '这场比赛的数据还没准备好', ru: 'Данные матча ещё не готовы', es: 'Los datos de la partida aún no están listos' },
   scoreboardInsufficientBody: { en: 'Player data for this match is still incomplete — this is common for a game that just ended. Try again in a minute.', zh: '比赛玩家数据尚未完整返回，刚打完的对局常见此情况。请一分钟后点击重试。', ru: 'Данные игроков ещё не поступили — для только что завершившегося матча это нормально. Повторите через минуту.', es: 'Los datos de los jugadores de esta partida siguen incompletos — algo habitual si acaba de terminar. Inténtalo de nuevo en un minuto.' },
   pick: { en: 'Which hero did you play?', zh: '你玩的是哪个英雄？', ru: 'На каком герое вы играли?', es: '¿Qué héroe jugaste?' },
-  pickSub: { en: 'The review is written for one player: what you could have done differently.', zh: '复盘是写给一个人的：你本可以怎么打。', ru: 'Разбор пишется для одного игрока: что именно вы могли сделать иначе.', es: 'El análisis se escribe para un solo jugador: qué podrías haber hecho diferente.' },
   fromTeam: { en: 'A teammate sent you this game.', zh: '队友把这局发给了你。', ru: 'Тиммейт поделился с вами этим матчем.', es: 'Un compañero de equipo te envió esta partida.' },
   radiant: { en: 'Radiant', zh: '天辉', ru: 'Силы Света', es: 'Radiant' },
   dire: { en: 'Dire', zh: '夜魇', ru: 'Силы Тьмы', es: 'Dire' },
   change: { en: 'Change hero', zh: '换英雄', ru: 'Сменить героя', es: 'Cambiar héroe' },
   goTitle: { en: 'Review this game', zh: '复盘这一局', ru: 'Разобрать этот матч', es: 'Analizar esta partida' },
-  goBody: { en: 'The coach watches the replay — every death, every ultimate, the fights that turned the game, your build — and writes what to change.', zh: '教练会把录像看一遍——每次阵亡、每个大招、转折的团战、你的出装——然后写出该改什么。', ru: 'Тренер изучит реплей — каждую смерть, каждый ульт, переломные драки и сборку — и напишет, что улучшить.', es: 'El entrenador revisa la repetición — cada muerte, cada definitiva, las peleas que cambiaron la partida, tus objetos — y te dice qué corregir.' },
+  goBody: {
+    en: 'The coach finds where the game turned and takes you to that play.',
+    zh: '教练会挑出影响胜负的那一波，带你看当时还有哪些选择。',
+    ru: 'Тренер найдёт поворотный момент и покажет, какие ходы у тебя были.',
+    es: 'El entrenador te lleva al momento clave para ver qué opciones tenías.',
+  },
   goTime: { en: 'About two to three minutes.', zh: '大约两到三分钟。', ru: 'Около двух–трёх минут.', es: 'Unos dos o tres minutos.' },
   goTimeSlow: { en: 'With {m}, expect {t} (as timed on a real game)', zh: '用 {m} 写，预计{t}（按实测）', ru: 'С моделью {m} ожидайте {t} (по реальному замеру)', es: 'Con {m}, espera {t} (medido en una partida real)' },
   goTimeQuick: { en: '; {d} takes {t}.', zh: '；{d} {t}。', ru: '; {d} занимает {t}.', es: '; {d} tarda {t}.' },
@@ -116,10 +120,10 @@ export const MATCH_PAGE_COPY = {
     es: 'Repetición .dem de Valve caducada — análisis solo con datos de OpenDota',
   },
   degradedBannerBody: {
-    en: 'Because Valve removes replays after ~14 days, this analysis reads OpenDota\'s parsed match JSON only (lanes, gold/XP curves, item timings, teamfight summaries, wards, Roshan, buybacks). It has no 1 Hz hero positioning, movement paths, spell cooldowns, control chains, or 2D moment replay. Import a local .dem file via DSH or the CLI to upgrade to a full replay review.',
-    zh: 'Valve 录像通常在约 14 天后失效，因此本次复盘仅基于 OpenDota 解析的对局数据（对线补刀、经济曲线、出装时间、团战汇总、插眼与肉山/买活），缺少 1 Hz 站位走位、技能冷却、控制链与 2D 团战回放。若本机保留有该局 .dem 文件，可通过 DSH 或 CLI 本地导入升级为完整录像复盘。',
-    ru: 'Valve хранит реплеи около 14 дней, поэтому этот разбор использует только разобранные данные OpenDota (лайнинг, графики золота/опыта, тайминги предметов, сводки драк, варды, Рошан, байбэки) — без посекундных позиций, маршрутов, перезарядок, цепочек контроля и 2D-повтора. Импорт локального .dem через DSH или CLI откроет полный разбор.',
-    es: 'Como Valve elimina las repeticiones tras ~14 días, este análisis lee solo el JSON procesado de OpenDota (líneas, curvas de oro/EXP, tiempos de objetos, resúmenes de peleas, wards, Roshan y compras de resurrección). No incluye posiciones de héroes a 1 Hz, rutas de movimiento, tiempos de recarga, cadenas de control ni repetición 2D. Importa un archivo .dem local mediante DSH o el CLI para obtener un análisis completo.',
+    en: 'OpenDota has the draft, farm and purchase times. It can’t tell us where you stood or whether you could cast in time.',
+    zh: 'OpenDota 战报能查阵容、补刀和购买时间。看不到当时的站位，也判断不了来不来得及放技能。',
+    ru: 'В OpenDota есть пики, фарм и время покупок. По этим данным не видно, где ты стоял и успевал ли нажать способность.',
+    es: 'OpenDota registra héroes, farmeo y compras. No muestra tu posición ni si te daba tiempo a lanzar la habilidad.',
   },
   degradedGoTitle: {
     en: 'Review from OpenDota parsed data',
@@ -128,10 +132,10 @@ export const MATCH_PAGE_COPY = {
     es: 'Analizar con datos de OpenDota',
   },
   degradedGoBody: {
-    en: 'The Valve replay expired (>14 days), but OpenDota parsed this match. The coach can review your draft, laning numbers, gold tempo, item timings, wards, Roshan, and teamfight summaries — without 1 Hz positioning or 2D replays.',
-    zh: '本局 Valve 录像已过期（超过 14 天），但 OpenDota 保留了解析数据。教练可围绕阵容、对线数据、经济节奏、出装时间、眼位、肉山与团战汇总生成诚实复盘（不含 1 Hz 走位与 2D 回放）。',
-    ru: 'Реплей Valve истёк (>14 дней), но у OpenDota есть разобранные данные. Тренер разберёт драфт, лайнинг, темп золота, тайминги предметов, варды, Рошана и сводки драк — без посекундных позиций и 2D-повторов.',
-    es: 'La repetición de Valve caducó (>14 días), pero OpenDota analizó esta partida. El entrenador puede revisar tu draft, cifras de línea, ritmo de oro, tiempos de objetos, wards, Roshan y resúmenes de peleas — sin posiciones a 1 Hz ni repeticiones 2D.',
+    en: 'See when the gold lead changed and which objectives fell.',
+    zh: '看看经济差在哪段时间拉开，期间掉了哪些塔。',
+    ru: 'Посмотри, когда изменился перевес по золоту и какие башни упали.',
+    es: 'Mira cuándo cambió la ventaja de oro y qué torres cayeron.',
   },
   degradedGo: {
     en: 'Review with OpenDota data',
@@ -232,10 +236,10 @@ export const MATCH_PAGE_COPY = {
     es: 'Caché local privada de DSH ($DSH_HOME/dota2ai): se guarda en este equipo por héroe, idioma y modelo — volver a abrir carga al instante sin volver a ejecutarse. Los análisis locales son privados y nunca se publican automáticamente en dota2.ai (separados de la caché web; solo pueden reutilizarse las repeticiones procesadas desde dota2.ai).',
   },
   cacheStartWeb: {
-    en: 'Reviews are cached on dota2.ai per hero, language, and model so reopening loads instantly. Separate from local private DSH reviews.',
-    zh: '网页端按英雄、语言与模型云端缓存，再次打开直接命中；与 DSH 本机私有缓存互相独立（仅解析后的录像数据可复用）。',
-    ru: 'Разборы кэшируются на dota2.ai по герою, языку и модели — повторное открытие мгновенно. Отдельно от локального кэша DSH.',
-    es: 'Los análisis se guardan en caché en dota2.ai por héroe, idioma y modelo para cargar al instante al reabrir. Separados de los análisis locales privados de DSH.',
+    en: 'This review is saved on the web. DSH reviews stay on your device.',
+    zh: '网站会保存这份复盘。DSH 私有复盘只留在本机。',
+    ru: 'Разбор сохранится на сайте. Разборы DSH остаются на устройстве.',
+    es: 'Este análisis se guarda en la web. Los de DSH se quedan en tu dispositivo.',
   },
   cacheStartDsh: {
     en: 'Reviews are cached locally in $DSH_HOME/dota2ai per hero, language, and model — private and separate from dota2.ai web cache (parsed replay traces can still be reused).',
@@ -254,20 +258,15 @@ export const MATCH_PAGE_COPY = {
   coachShow: { en: 'Ask coach', zh: '展开问教练', ru: 'Спросить тренера', es: 'Preguntar al entrenador' },
   coachJump: { en: 'Ask coach', zh: '问教练', ru: 'Тренер', es: 'Preguntar' },
   coachFab: { en: 'Ask the coach', zh: '问教练 · 追问本局', ru: 'Спросить ИИ-тренера', es: 'Preguntar al entrenador' },
-  pveTitle: {
-    en: 'AI deep review is disabled for Bot / PVE / Event matches',
-    zh: '人机 / PVE / 活动模式暂不支持 AI 深度复盘',
-    ru: 'ИИ-разбор отключён для матчей с ботами / PVE / событий',
-    es: 'El análisis con IA está desactivado para partidas contra bots / PVE / eventos',
-  },
+  pveTitle: { en:'Match record', zh:'对局记录', ru:'Запись матча', es:'Registro de partida' },
   pveBody: {
-    en: 'This match is classified as {mode}. Replay parsing, solo AI review, party recap, and coach chat are reserved for PvP matches — the full scoreboard is shown below.',
-    zh: '本局识别为「{mode}」。录像解析、单人 AI 深度复盘、开黑复盘与教练追问仅面向玩家对战（PvP）对局，下方仅展示完整战绩面板。',
-    ru: 'Этот матч определён как «{mode}». Разбор реплеев, личный и командный ИИ-анализ и чат с тренером работают только для PvP-матчей — ниже показана полная таблица матча.',
-    es: 'Esta partida se clasificó como «{mode}». El análisis de repeticiones, el informe individual o de grupo y el chat con el entrenador están reservados para partidas PvP; abajo tienes el marcador completo.',
+    en:'Only match records are available in this mode. They cannot show positioning or spell timing.',
+    zh:'这个模式只有战报，看不到当时的站位和技能时机。',
+    ru:'Доступна только статистика. По ней нельзя судить о позициях и времени применения способностей.',
+    es:'Solo hay datos de la partida. No muestran la posición ni cuándo se usaron las habilidades.',
   },
   pveFallbackMode: { en: 'Bot / PVE / Event', zh: '人机 / PVE / 活动', ru: 'Боты / PVE / событие', es: 'Bots / PVE / evento' },
-  pveBadge: { en: 'Scoreboard only', zh: '仅展示战绩面板', ru: 'Только таблица матча', es: 'Solo marcador' },
+
 } as const;
 
 const T = MATCH_PAGE_COPY;
@@ -316,7 +315,8 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   const [availError, setAvailError] = useState(false);
   const [report, setReport] = useState<CoachReport | null | 'failed'>(null);
   const [scoreboardError, setScoreboardError] = useState<{ status?: number; code?: string; retryAfterSec?: number } | null>(null);
-  const [state, setState] = useState<ReviewState | null>(null);
+  // A failed status read must retry the GET even when this tab has a prior review intent.
+  const [state, setState] = useState<(ReviewState & { readError?: true }) | null>(null);
   // The selection (match|hero|lang|plan) the reader said "go" for. Kept as that key, not a flag, so the render in
   // which the selection changes cannot carry one selection's go over to the next.
   const [intentOf, setIntentOf] = useState<string | null>(null);
@@ -555,11 +555,12 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   const canReview = !isPveUnsupported && (hasTrace || degradedAvailable);
   const parse = !isPveUnsupported && avail && !avail.trace ? avail.parse ?? { status: 'none' as const } : null;
 
-  const pickHero = (key: string | null) => {
+  const pickHero = (key: string | null, at?:number) => {
     if (!key) setAutoHeroDismissedFor(matchId);
     const next = new URLSearchParams(search);
     next.delete('p'); next.delete('pos');
     if (key) next.set('hero', key); else next.delete('hero');
+    if (typeof at==='number' && Number.isFinite(at) && at>=0) next.set('t',String(Math.floor(at*10+1e-6)/10));
     setSearch(next, { replace: false });
   };
 
@@ -635,7 +636,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
     } catch (e) {
       if ((e as Error).name === 'AbortError' || reviewSelected.current !== asked) return;
       // A request that failed is not a review that failed: while one is running, keep waiting and ask again.
-      setState((prev) => (prev?.status === 'running' ? prev : { status: 'failed' }));
+      setState((prev) => (prev?.status === 'running' ? prev : { status: 'failed', readError: true }));
     }
     if (reviewSelected.current === asked) setReviewTick((n) => n + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1032,7 +1033,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [matchId]);
 
-  const statusOnly = !intent && canReview && state?.status === 'failed' && !('reason' in state && state.reason);
+  const statusOnly = canReview && state?.status === 'failed' && (state.readError || (!intent && !state.reason));
   const again = () => { if (statusOnly) void loadReview(); else void go(); };
   const ownModel = ownModelFor?.sel === selection ? ownModelFor.kind : null;
   const working = parsing || state?.status === 'running' || (intent && !notice && !wait && (!canReview || state === null || state.status === 'none'));
@@ -1045,6 +1046,6 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
     writer, writtenBy, slow, goTime, workTime, hasTrace, degradedAvailable, canReview, parse, parsing,
     state, intent, notice, wait, waitNotice, ownModel, refreshing, byokKey,
     awaitingReplay, retryingDownload, working, waitShown, selection,
-    pickHero, go, again, retryOpen, clearLocalByok, prepareReplay: sendPrepare, refreshAvailability: loadAvail,
+    pickHero, go, again, statusOnly, retryOpen, clearLocalByok, prepareReplay: sendPrepare, refreshAvailability: loadAvail,
   };
 }

@@ -14,7 +14,7 @@
 //      authenticates via the startup URL (redacting tokens & cookies from logs), verifies
 //      the client bootstrap includes `@qianhaoq/dsh-dota2ai`, calls real authenticated
 //      HTTP RPCs (`dota2ai/getProfile`, `dota2ai/saveProfile`, `dota2ai/request` -> `/api/patch`),
-//      optionally runs headless Playwright UI checks (`--browser`), and verifies plugin
+//      optionally opens the match and checks PA's stun at 27:27.4 in the panel (`--browser`), then verifies plugin
 //      remove + re-add (`unmount/remount`) restores RPC capability cleanly.
 //
 // Usage:
@@ -179,6 +179,8 @@ async function withDshWeb({ env, label }, fn) {
 
 const home = mkdtempSync(join(tmpdir(), 'dsh-dota2ai-smoke-'));
 const env = { ...process.env, DSH_HOME: home };
+// A replay submission in the temporary panel must never charge the developer's model.
+if (browserCheck) delete env.DEEPSEEK_API_KEY;
 // Step 2 loads the plugin into this process, and the plugin reads `process.env`. Without this line it
 // would use the real `~/.dsh` of whoever runs the smoke: empty on a CI runner, so the seeded trace was
 // never found and the replay came from the site; holding an earlier run's review on a developer's machine.
@@ -528,7 +530,7 @@ try {
       const { chromium } = await import('playwright');
       const browser = await chromium.launch({ headless: true });
       try {
-        const page = await browser.newPage();
+        const page = await browser.newPage({ locale: 'en-US' });
         const pageErrors = [];
         page.on('pageerror', (err) => pageErrors.push(err.message));
 
@@ -564,7 +566,20 @@ try {
         // Submit match ID 9100904020 in the embedded SPA to verify in-panel /r/:matchId routing without page errors.
         await searchInput.fill('9100904020');
         await searchInput.press('Enter');
-        await page.waitForTimeout(500);
+        // Resolve the seat via the installed plugin. A silent routing or RPC failure
+        // leaves the page error-free but cannot produce this event from the trace.
+        await panel.locator('.pz-own-hero').filter({ hasText: 'Beastmaster' }).click({ timeout: 15_000 });
+        const desk = panel.locator('.rd-desk');
+        await desk.locator('.rd-clock').click({ timeout: 15_000 });
+        const editor = desk.locator('.rd-clock-edit input');
+        await editor.fill('27:27.4');
+        await editor.press('Enter');
+        await desk.getByRole('button', { name: /^Phantom Assassin ·/ }).click({ timeout: 5_000 });
+        const unit = desk.locator('.rd-unit-view');
+        await unit.waitFor({ state: 'visible', timeout: 5_000 });
+        assert.match(await unit.innerText(), /27:27\.4 · Stun/i, 'PA is already stunned at the selected frame');
+        assert.equal(await desk.getByRole('slider').inputValue(), '1647.4', 'inspecting a unit preserves the replay clock');
+        assert.equal(await desk.locator('.rd-perspective select').inputValue(), 'beastmaster', 'viewpoint stays with Beastmaster');
         assert.deepEqual(pageErrors, [], `no browser pageerror:\n${pageErrors.join('\n')}`);
       } finally {
         await browser.close();
@@ -600,7 +615,7 @@ try {
   });
 
   console.log(
-    `DSH install, typert-loader manifest validation, ${names.length} tools, skill, real dsh web RPCs (getProfile/saveProfile/request), unmount+remount${live ? ', live calls' : ''}${browserCheck ? ', Playwright UI' : ''} passed`,
+    `DSH install, typert-loader manifest validation, ${names.length} tools, skill, real dsh web RPCs (getProfile/saveProfile/request), unmount+remount${live ? ', live calls' : ''}${browserCheck ? ', Playwright UI (Beastmaster, PA stun at 27:27.4)' : ''} passed`,
   );
 } finally {
   await fiber?.dispose();

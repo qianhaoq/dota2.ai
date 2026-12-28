@@ -197,11 +197,33 @@ function citedFight(row: AdvisorEvidence, verifiedId: string | null, hero: Hero,
   });
 }
 
-export function CoachSource({ row, label, hero, verifiedId }: {
-  row: AdvisorEvidence; label: string; hero: Hero; verifiedId: string | null;
+// A verified equipment snapshot answers the question directly. Keep it
+// usable beside the answer, with other records available on demand.
+export function CoachSources({ rows, label, summary, hero, verifiedId }: {
+  rows: AdvisorEvidence[]; label: (kind: AdvisorEvidence['kind']) => string;
+  summary:string; hero: Hero; verifiedId: string | null;
 }) {
-  const { lang, L } = useLang();
-  const fight = citedFight(row, verifiedId, hero, lang);
+  const { lang } = useLang();
+  const kits:React.ReactElement[] = [], records:React.ReactElement[] = [];
+  rows.forEach((row,i)=>{
+    const fight = citedFight(row, verifiedId, hero, lang);
+    const source = <CoachSource key={i} row={row} label={label(row.kind)} fight={fight}/>;
+    if (fight) kits.push(source);
+    else records.push(source);
+  });
+  return <>
+    {kits}
+    {records.length>0 && <details className="mw-citations">
+      <summary>{summary} · {records.length}<Icon name="down" size={15}/></summary>
+      {records}
+    </details>}
+  </>;
+}
+
+function CoachSource({row,label,fight}:{
+  row: AdvisorEvidence; label:string; fight:ReturnType<typeof citedFight>;
+}) {
+  const { L } = useLang();
   const title = <strong>{label} · {row.label}</strong>;
   if (fight) return <div className="mw-ref mw-cited-kit">
     {title}

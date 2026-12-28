@@ -1,0 +1,150 @@
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { describe, expect, it } from 'vitest';
+import { playbackOf } from '../../lib/agent/playback.js';
+import { linkHeroNames } from '../../packages/review-engine/src/trace/index.js';
+import type { DeepReview } from '../agent/api';
+import { towerBearings } from './landmarks';
+import { groupMarks, readClock } from './ReplayTimeline';
+import {
+  activeControl, activeLink, advance, clipFor, coachStops, continuous, cooldownAt, defaultCamera, eventIndex,
+  evidenceTime, fmt, healthRatio, impactAt, linkedStop, parseClock, positionAt, sampleAt, sequenceOf, shareReplay,
+  type Playback, type Shot,
+} from './playback';
+
+const read=()=>linkHeroNames(JSON.parse(gunzipSync(readFileSync(
+  new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz',import.meta.url))).toString()));
+const project=(trace:ReturnType<typeof read>)=>playbackOf(trace,'beastmaster','zh') as Playback;
+const board=project(read());
+
+describe('what a viewer can verify in the full recording',()=>{
+  it('cuts at the ancient and reports the match from the selected hero’s side',()=>{
+    expect(board).toMatchObject({status:'ok',me:'beastmaster',home:'northeast',from:0,end:'ancient',interval:1});
+    expect(board.to).toBeGreaterThanOrEqual(2551);
+    expect(board.to).toBeLessThan(2552);
+    expect(board.heroes).toHaveLength(10);
+    expect(board.heroes.filter(u=>u.side==='ally')).toHaveLength(4);
+    expect(board.heroes.filter(u=>u.side==='enemy')).toHaveLength(5);
+    expect(board.heroes[1]).toMatchObject({hero:'phantom_assassin',side:'enemy'});
+    expect(board.heroes[6]).toMatchObject({hero:'beastmaster',side:'me'});
+    expect(towerBearings(board)).toContainEqual(expect.objectContaining({lane:'top',side:'enemy',down:1505.9}));
+    expect(sampleAt(board,6,board.to+1)).toBeNull();
+    expect(board.names.beastmaster).toBe('兽王');
+    expect(JSON.stringify(board)).not.toMatch(/account_id|steam_id|personaname|chat_logs|chat_wheel|api_key/i);
+  });
+  it('uses the observed cooldown, never the time to a future reset, sale or recording cutoff',()=>{
+    expect(cooldownAt([[35,39,60]],38)).toEqual({cooling:true,seconds:57});
+    expect(cooldownAt([[35,39]],38)).toEqual({cooling:true,seconds:null});
+    expect(cooldownAt([[35,39,60]],39)).toEqual({cooling:false});
+    expect(cooldownAt(null,39)).toBeNull();
+    const bkb=(b:Playback)=>b.heroes[5].items?.find(a=>a.key==='item_black_king_bar')!;
+    expect(cooldownAt(bkb(board).cd,2350)).toEqual({cooling:true,seconds:11});
+    const sparse=read();
+    delete sparse.items[5].item_black_king_bar.cd;
+    expect(bkb(project(sparse)).cd).toBeNull();
+  });
+  it('separates the cast, the sampled state and the next recorded hit',()=>{
+    const e=board.events[eventIndex(board.events,1647.4)];
+    expect(e.t).toBe(1647.4);
+    expect(activeLink(board,1647.4)).toMatchObject({ref:'log:cast:1081',actor:6,target:1,key:'beastmaster_primal_roar'});
+    expect(activeControl(board.heroes[1],1647.4)).not.toContain('stunned');
+    expect(activeControl(board.heroes[1],1647.5)).toContain('stunned');
+    expect(activeControl(board.heroes[1],1650.9)).not.toContain('stunned');
+    expect(board.events.find(e=>e.ref==='log:item_use:722')).toMatchObject({actor:5,t:1653});
+    expect(board.events.find(e=>e.ref==='log:effect:358')).toMatchObject({actor:1,target:6,t:2516.3});
+    expect(continuous(board,1,1651)).toBe(false);
+    expect(continuous(board,5,1653)).toBe(false);
+    expect(positionAt(board,8,1653.3)).toBeNull();
+    expect(healthRatio(board,8,1653.3)).toBeNull();
+    expect(eventIndex(board.events,-1)).toBe(-1);
+  });
+  it('shows the impact timestamp before a sampled flag catches up and withdraws it without the log',()=>{
+    expect(impactAt(board,1,1647.2)).toBeNull();
+    expect(impactAt(board,1,1647.3)).toEqual({t:1647.3,kind:'debuff_immune'});
+    expect(impactAt(board,1,1647.4)).toEqual({t:1647.4,kind:'stunned'});
+    expect(impactAt(board,1,1647.5)).toBeNull();
+    expect(impactAt(board,6,2516.3)).toEqual({t:2516.3,kind:'bash'});
+    expect(impactAt(board,6,2516.5)).toBeNull();
+    expect(board.heroes.flatMap(h=>h.abilities ?? []).map(a=>a.key)).not.toContain('ability_lamp_use');
+    const trace=read();
+    delete trace.modifiers;
+    const sparse=project(trace);
+    expect(impactAt(sparse,6,2516.3)).toBeNull();
+    expect(impactAt(sparse,1,1647.4)).toBeNull();
+  });
+  it('does not bridge missing locations, unobserved ends, or manufacture a zero',()=>{
+    const trace=read(), i=6;
+    const k=1506-trace.t0;
+    trace.states[i].x[k]=null;
+    trace.states[i].hp[k+1]=null;
+    trace.controls[i]={stunned:[[1506,1512,'unobserved_end']]};
+    delete trace.controls[1];
+    delete trace.items[i];
+    delete trace.buildings;
+    const sparse=project(trace);
+    expect(sparse.end).toBe('last_sample');
+    expect(sparse.gaps).toContain('buildings');
+    expect(towerBearings(sparse).every(t=>t.down===null)).toBe(true);
+    expect(sparse.heroes[i].items).toBeNull();
+    expect(sparse.heroes[i].controls).toEqual([]);
+    expect(activeControl(sparse.heroes[1],1506)).toBeNull();
+    expect(positionAt(sparse,i,1506.7)).toBeNull();
+    expect(continuous(sparse,i,1505)).toBe(false);
+    expect(continuous(sparse,i,1506)).toBe(false);
+    expect(healthRatio(sparse,i,1507)).toBeNull();
+    trace.states=[];
+    expect(project(trace).status).toBe('no_positions');
+  });
+  it('uses only a matching verified first reference for fractional seconds',()=>{
+    const evidence={fact:'A',clock:'25:19',refs:['log:cast:1002','log:effect:180']};
+    expect(evidenceTime(evidence,board)).toBe(1519.8);
+    expect(evidenceTime({...evidence,clock:'25:18'},board)).toBe(1518);
+    expect(evidenceTime({...evidence,clock:'-1:01'},board)).toBeNull();
+    expect(sequenceOf([evidence],board,1519.8).map(e=>e.t)).toEqual([1519.8,1520.1]);
+    const review={match_id:9100904020,hero:'beastmaster',story:[
+      {title:'A',detail:'a',clock:'32:21',evidence:[evidence]},
+      {title:'B',detail:'b',evidence:[{fact:'no ref',clock:'05:30',refs:[]}]},
+      {title:'C',detail:'c',evidence:[{fact:'second',clock:'25:06',refs:['state:beastmaster:1506']}]},
+    ]} as unknown as DeepReview;
+    const stops=coachStops(review,board);
+    expect(stops.map(s=>s.t)).toEqual([1519.8,1506]);
+    expect(groupMarks(stops,320,0,board.to)).toEqual([{at:1506,marks:[1,0]}]);
+    expect(coachStops({...review,match_id:9100904021},board)).toEqual([]);
+    expect(coachStops({...review,source_mode:'opendota_parsed_only'},board)).toEqual([]);
+    expect(coachStops({...review,hero:'axe'},board)).toEqual([]);
+  });
+  it('plays one game second per real second and shares a game clock, never question text',()=>{
+    const shot:Shot={time:1646.4,playing:true,rate:1,stop:null,inspect:false,mode:'map',camera:defaultCamera,focus:6};
+    expect(advance(shot,1000,board.to).time).toBeCloseTo(1647.4);
+    expect(advance({...shot,rate:4},500,1647.4)).toMatchObject({playing:false,time:1647.4});
+    expect(advance({...shot,playing:false},3000,board.to).time).toBe(shot.time);
+    expect(fmt(1647.4,true)).toBe('27:27.4');
+    expect(parseClock('27:27.4')).toBe(1647.4);
+    expect(parseClock('27:60')).toBeNull();
+    expect(shareReplay('https://dota2.ai',board,'zh',1647.4)).toBe('https://dota2.ai/r/9100904020?hero=beastmaster&lang=zh&t=1647.4');
+  });
+  it('uses verified events to restore commentary, preferring the exact pause and never snapping adjacent frames',()=>{
+    const stops=[
+      {t:1829,title:'Call',detail:'',evidence:[{refs:['log:cast:1253'],fact:'jump',clock:'30:32'}]},
+      {t:1833,title:'After',detail:'',evidence:[{refs:['log:death:63'],fact:'kill',clock:'30:33'}]},
+    ];
+    expect(linkedStop(stops,board,1832.9)).toBe(0);
+    expect(linkedStop(stops,board,1832.8)).toBe(-1);
+    expect(linkedStop(stops,board,1833.7)).toBe(1);
+    expect(linkedStop([...stops,{...stops[0],t:1832.9}],board,1832.9)).toBe(2);
+    expect(linkedStop([{...stops[0],t:1506}],board,1832.9)).toBe(-1);
+  });
+  it('takes a clock on desktop or a short keypad entry on mobile, within this recording only',()=>{
+    for (const input of ['27:27.4','2727.4','２７：２７．４','2727,4']) expect(readClock(input,0,2551.3)).toBe(1647.4);
+    expect(readClock('439',0,2551.3)).toBe(279);
+    for (const input of ['-', '0:80', '42:31.4', '43:00', '2760', '00:02']) expect(readClock(input,3,2551.3)).toBeNull();
+  });
+  it('never silently joins recordings split at a pause or outside the trace',()=>{
+    const b={...board,clip_windows:[[1501,1518],[1518,1528],[2510,2600]] as [number,number][]};
+    expect(clipFor(board,1519.8)).toBeNull();
+    expect(clipFor(b,1519.8,{from:1512,to:1526})).toBeNull();
+    expect(clipFor(b,1519.8)).toEqual({from:1518,to:1528});
+    expect(clipFor(b,2549)?.to).toBe(board.to);
+    expect(clipFor(b,2559)).toBeNull();
+  });
+});

@@ -1,5 +1,8 @@
+import { InkScene } from '../coach/InkScene';
 import React, { useEffect, useRef, useState } from 'react';
 import { AgentApiError, type ChatTurn, type ToolStep } from '../agent/api';
+import { heroMiniIconUrl } from '../agent/dotaAssets';
+import { SafeImg } from '../coach/ui';
 import { CoachProse } from '../coach/CoachProse';
 import { OwnModelCallout } from '../coach/OwnModel';
 import type { AgentChatTurn } from '../studio/AgentChatEngine';
@@ -7,7 +10,7 @@ import { askAdvisor, fetchPatchOverview, type MoverRow, type PatchOverview } fro
 import './patch.css';
 
 /**
- * The patch advisor on the home page: who moved since the patch (public win
+ * The patch advisor: who moved since the patch (public win
  * rate and pick rate, before and since), and a box to ask about any change.
  * Each question goes to an agent that looks it up in Valve's notes and the
  * numbers before answering; the lookups show as they happen.
@@ -19,7 +22,20 @@ type Bi = Record<Lang, string>;
 const T = {
   title: { en: 'Patch {v} advisor', zh: '{v} 版本顾问', ru: 'Советник по патчу {v}', es: 'Asesor del parche {v}' },
   releases: { en: 'Notes from', zh: '更新日志：', ru: 'Патчноуты:', es: 'Notas de' },
-  sub: { en: 'Ask what {v} changed, how a hero is doing since, or how a mechanic works. Changes are quoted from Valve\'s notes; win and pick rates are public matches before and since the patch; rules and formulas come from Dota 2 Wiki.', zh: '问它 {v} 改了什么、英雄改动后表现如何，或某条机制如何结算。改动逐条引自官方更新日志；胜率和出场率来自补丁前后的路人局；机制与公式来自刀塔百科。', ru: 'Спросите, что изменилось в {v}, как чувствует себя герой или как работает механика. Изменения цитируются из заметок Valve; винрейт и пикрейт — по пабликам до и после патча; механики и формулы — из Dota 2 Wiki.', es: 'Pregunta qué cambió {v}, cómo le va a un héroe desde el parche o cómo funciona una mecánica. Los cambios se citan de las notas de Valve; las tasas de victoria y elección vienen de partidas públicas antes y después del parche; las reglas y fórmulas provienen de Dota 2 Wiki.' },
+  sub: {
+    en: 'Select a hero to ask what changed.',
+    zh: '点英雄，问这次改动。',
+    ru: 'Выберите героя, чтобы спросить об изменениях.',
+    es: 'Elige un héroe para preguntar qué cambió.',
+  },
+  filter: { en: 'Compare heroes by', zh: '对比指标', ru: 'Сравнить героев по', es: 'Comparar héroes por' },
+  all: { en: 'All', zh: '全部', ru: 'Все', es: 'Todo' },
+  win: { en: 'Win rate', zh: '胜率', ru: 'Винрейт', es: 'Victorias' },
+  pick: { en: 'Pick rate', zh: '出场率', ru: 'Пикрейт', es: 'Elecciones' },
+  jump: { en: 'Go to questions', zh: '直接提问', ru: 'К вопросам', es: 'Ir a preguntas' },
+  retry: { en: 'Reload data', zh: '重新加载数据', ru: 'Загрузить снова', es: 'Recargar datos' },
+  loading: { en: 'Loading match data…', zh: '正在加载比赛数据…', ru: 'Загрузка данных матчей…', es: 'Cargando datos de partidas…' },
+  sample: { en: '{b} matches before · {a} since', zh: '补丁前 {b} 场 · 补丁后 {a} 场', ru: '{b} матчей до · {a} после', es: '{b} partidas antes · {a} después' },
   winUp: { en: 'Win rate up', zh: '胜率上升', ru: 'Рост винрейта', es: 'Sube tasa de victoria' }, winDown: { en: 'Win rate down', zh: '胜率下降', ru: 'Падение винрейта', es: 'Baja tasa de victoria' },
   pickUp: { en: 'Picked more', zh: '出场率上升', ru: 'Пикают чаще', es: 'Más elegido' }, pickDown: { en: 'Picked less', zh: '出场率下降', ru: 'Пикают реже', es: 'Menos elegido' },
   hero: { en: 'Hero', zh: '英雄', ru: 'Герой', es: 'Héroe' }, before: { en: 'Before', zh: '补丁前', ru: 'До', es: 'Antes' }, after: { en: 'Since', zh: '补丁后', ru: 'После', es: 'Después' }, change: { en: 'Change', zh: '变化', ru: 'Изм.', es: 'Cambio' },
@@ -81,6 +97,11 @@ export const points = (v: number | null | undefined) => (v == null ? '–' : `${
 /** How many times its earlier pick rate. */
 export const times = (v: number | null | undefined) => (v == null ? '–' : `×${v.toFixed(2)}`);
 
+function HeroIcon({ hero }: { hero: string }) {
+  const icon = heroMiniIconUrl(hero);
+  return icon ? <SafeImg src={icon} alt="" className="pa-hero-icon" /> : null;
+}
+
 const Movers: React.FC<{ title: string; rows: MoverRow[]; by: 'win' | 'pick'; lang: Lang; version: string; onAsk: (q: string) => void; tone: 'up' | 'down' }> = ({ title, rows, by, lang, version, onAsk, tone }) => (
   <div className={`pa-movers is-${tone}`} tabIndex={0} role="region" aria-label={title}>
     <table>
@@ -89,7 +110,13 @@ const Movers: React.FC<{ title: string; rows: MoverRow[]; by: 'win' | 'pick'; la
       <tbody>
         {rows.map((r) => (
           <tr key={r.hero}>
-            <th scope="row"><button type="button" className="pa-hero" title={T.askAbout[lang].replace('{h}', r.name)} onClick={() => onAsk(T.askHero[lang].replace('{v}', version).replace('{h}', r.name))}>{r.name}</button></th>
+            <th scope="row">
+              <button type="button" className="pa-hero" title={T.askAbout[lang].replace('{h}', r.name)}
+                onClick={() => onAsk(T.askHero[lang].replace('{v}', version).replace('{h}', r.name))}>
+                <HeroIcon hero={r.hero} />
+                {r.name}
+              </button>
+            </th>
             <td>{pct(by === 'win' ? r.win_rate_before : r.pick_rate_before)}</td>
             <td>{pct(by === 'win' ? r.win_rate_after : r.pick_rate_after)}</td>
             <td className={`pa-delta is-${tone}`}>{by === 'win' ? points(r.win_rate_change_in_points) : times(r.pick_rate_times)}</td>
@@ -102,7 +129,12 @@ const Movers: React.FC<{ title: string; rows: MoverRow[]; by: 'win' | 'pick'; la
 
 type Turn = AgentChatTurn;
 
-export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: string }> = ({ lang, version: shipped, notesUrl: shippedNotes }) => {
+export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: string; pageHeading?: boolean }> = ({
+  lang, version: shipped, notesUrl: shippedNotes, pageHeading = false,
+}) => {
+  const Title = pageHeading ? 'h1' : 'h2';
+  const [filter, setFilter] = useState<'all' | 'win' | 'pick'>('all');
+  const [attempt, setAttempt] = useState(0);
   const [data, setData] = useState<PatchOverview | null | 'failed'>(null);
   // The server's notes follow Valve's newest release (7.42a); the version this build shipped with until it answers.
   const overview = data && data !== 'failed' ? data : null;
@@ -114,8 +146,7 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState('');
   const [note, setNote] = useState<string | null>(null);
-  // The page's one input is the match box. The advisor's own box opens when the reader asks for it, or once a
-  // conversation is under way.
+  // Keep the example questions usable before people open the composer.
   const [open, setOpen] = useState(false);
   const abort = useRef<AbortController | null>(null);
   const abortReason = useRef<'stop' | 'reset' | null>(null);
@@ -128,9 +159,11 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
   useEffect(() => {
     const ac = new AbortController();
     setData(null);
-    fetchPatchOverview(lang, ac.signal).then(setData).catch((e) => { if ((e as Error).name !== 'AbortError') setData('failed'); });
+    fetchPatchOverview(lang, ac.signal)
+      .then(value => { if (!ac.signal.aborted) setData(value); })
+      .catch(() => { if (!ac.signal.aborted) setData('failed'); });
     return () => ac.abort();
-  }, [lang]);
+  }, [lang, attempt]);
   // Leaving the page (or switching language, which starts another conversation) cancels the answer being worked on.
   useEffect(() => () => {
     reqIdRef.current += 1;
@@ -243,9 +276,18 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
     abortReason.current = 'stop';
     abort.current?.abort();
   };
+  const scrollToChat = () => {
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    chatRef.current?.scrollIntoView?.({ behavior: reduce ? 'instant' : 'smooth', block: 'nearest' });
+  };
+  const openQuestion = () => {
+    setOpen(true);
+    input.current?.focus({ preventScroll: true });
+    scrollToChat();
+  };
   const ask = (q: string, fromMover = false) => {
     if (fromMover && typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 960px)').matches) {
-      chatRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+      scrollToChat();
     }
     if (busy) { input.current?.focus(); return; }
     void send(q);
@@ -253,42 +295,63 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
   const askMover = (q: string) => ask(q, true);
   const showForm = open || turns.length > 0;
 
-  const ready = data && data !== 'failed' ? data : null;
+  const ready = overview;
   const w = ready?.numbers;
   return (
     <section className="pa" aria-labelledby="pa-title">
-      <header className="pa-head">
-        {/* The version in the body face: the display face sets every letter as a capital, and 7.42a is not 7.42A. */}
-        <h2 id="pa-title">{T.title[lang].split(/(\{v\})/).map((part, i) => (part === '{v}' ? <span key={i} className="pa-ver">{version}</span> : part))}</h2>
-        <p>{t(T.sub)}</p>
-        {releases.length > 1 && (
-          <p className="pa-muted pa-releases">
-            {t(T.releases)}{' '}
-            {releases.map((r, i) => (
-              <React.Fragment key={r.version}>
-                {i > 0 && ' + '}
-                <a href={r.url} target="_blank" rel="noreferrer">{r.version} ↗</a>
-              </React.Fragment>
-            ))}
-          </p>
-        )}
+      <header className="pa-head ink-mast">
+        <div className="ink-mast-copy pa-intro">
+          <Title id="pa-title">{T.title[lang].split(/(\{v\})/).map((part, i) => (part === '{v}' ? <span key={i} className="pa-ver">{version}</span> : part))}</Title>
+          <button className="pa-jump" type="button" onClick={openQuestion}>
+            {t(T.jump)} <span aria-hidden="true">↓</span>
+          </button>
+          <p>{t(T.sub)}</p>
+          {releases.length > 1 && (
+            <p className="pa-muted pa-releases">
+              {t(T.releases)}{' '}
+              {releases.map((r, i) => (
+                <React.Fragment key={r.version}>
+                  {i > 0 && ' + '}
+                  <a href={r.url} target="_blank" rel="noreferrer">{r.version} ↗</a>
+                </React.Fragment>
+              ))}
+            </p>
+          )}
+        </div>
+        <InkScene subject="magus" />
       </header>
       <div className="pa-body">
         <div className="pa-data">
-          {data === 'failed' && <p className="pa-muted" role="status">{t(T.noData)}</p>}
+          {data === null && <p className="pa-muted" role="status">{t(T.loading)}</p>}
+          {data === 'failed' && (
+            <div className="pa-failed">
+              <p role="status">{t(T.noData)}</p>
+              <button className="pa-btn" type="button" onClick={() => setAttempt(n => n + 1)}>{t(T.retry)}</button>
+            </div>
+          )}
           {ready && (
             <>
+              {w?.numbers_patch && ready.major_patch && w.numbers_patch !== ready.major_patch && (
+                <p className="pa-old-numbers">{t(T.oldNumbers).replace('{n}', w.numbers_patch).replace('{m}', ready.major_patch)}</p>
+              )}
+              <div className="pa-toolbar">
+                <div className="pa-filters" role="group" aria-label={t(T.filter)}>
+                  {(['all', 'win', 'pick'] as const).map(key => (
+                    <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)}>{t(T[key])}</button>
+                  ))}
+                </div>
+                {w?.matches?.before_the_patch != null && w.matches.since_the_patch != null && (
+                  <span>{t(T.sample).replace('{b}', w.matches.before_the_patch.toLocaleString(lang)).replace('{a}', w.matches.since_the_patch.toLocaleString(lang))}</span>
+                )}
+              </div>
               <div className="pa-grid">
-                <Movers title={t(T.winUp)} rows={ready.win_rate_rose_most} by="win" tone="up" lang={lang} version={version} onAsk={askMover} />
-                <Movers title={t(T.winDown)} rows={ready.win_rate_fell_most} by="win" tone="down" lang={lang} version={version} onAsk={askMover} />
-                <Movers title={t(T.pickUp)} rows={ready.pick_rate_rose_most} by="pick" tone="up" lang={lang} version={version} onAsk={askMover} />
-                <Movers title={t(T.pickDown)} rows={ready.pick_rate_fell_most} by="pick" tone="down" lang={lang} version={version} onAsk={askMover} />
+                {filter !== 'pick' && <Movers title={t(T.winUp)} rows={ready.win_rate_rose_most} by="win" tone="up" lang={lang} version={version} onAsk={askMover} />}
+                {filter !== 'pick' && <Movers title={t(T.winDown)} rows={ready.win_rate_fell_most} by="win" tone="down" lang={lang} version={version} onAsk={askMover} />}
+                {filter !== 'win' && <Movers title={t(T.pickUp)} rows={ready.pick_rate_rose_most} by="pick" tone="up" lang={lang} version={version} onAsk={askMover} />}
+                {filter !== 'win' && <Movers title={t(T.pickDown)} rows={ready.pick_rate_fell_most} by="pick" tone="down" lang={lang} version={version} onAsk={askMover} />}
               </div>
               {w && (
                 <p className="pa-muted">
-                  {w.numbers_patch && ready.major_patch && w.numbers_patch !== ready.major_patch && (
-                    <><strong className="pa-old-numbers">{t(T.oldNumbers).replace('{n}', w.numbers_patch).replace('{m}', ready.major_patch)}</strong>{' '}</>
-                  )}
                   {t(T.windows).replace('{b0}', w.before_the_patch.from).replace('{b1}', w.before_the_patch.to).replace('{bd}', String(w.before_the_patch.days)).replace('{a0}', w.since_the_patch.from).replace('{a1}', w.since_the_patch.to).replace('{ad}', String(w.since_the_patch.days))}
                   {' '}<a href="https://stratz.com" target="_blank" rel="noreferrer">{t(T.credit)}</a> · <a href={notesUrl} target="_blank" rel="noreferrer">{t(T.notes)} ↗</a> · <a href="https://wiki.dota2.com.cn" target="_blank" rel="noreferrer">{t(T.wiki)} ↗</a>
                 </p>

@@ -1,9 +1,8 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
+import { moveSelection } from './selectionKeys';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { parseMatchInput } from '../v2/parseMatchInput';
-import { extractVanityName, parseAccountInput } from './accountInput';
-import { resolveVanityAccount } from './api';
+import { useGameLookup } from './useGameLookup';
 import { useUserState } from '../user/userStore';
 import { useTheme } from './themeStore';
 import type { Bi } from './types';
@@ -23,28 +22,7 @@ export function isApplePlatform(): boolean {
   return /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || '');
 }
 
-export type SmartInput =
-  | { kind: 'empty' }
-  | { kind: 'match'; id: string }
-  | { kind: 'account'; id: string }
-  | { kind: 'vanity' }
-  | { kind: 'invalid' };
-
-/**
- * Unambiguously classifies a single pasted string into a match or Steam account.
- * Pure digits within match-id range resolve as a match; 17-digit SteamID64,
- * [U:1:n] and Steam/OpenDota/Dotabuff/STRATZ player links resolve as an account.
- */
-export function detectSmartInput(raw: string): SmartInput {
-  const trimmed = raw.trim();
-  if (!trimmed) return { kind: 'empty' };
-  const matchId = parseMatchInput(trimmed);
-  if (matchId) return { kind: 'match', id: matchId };
-  const acct = parseAccountInput(trimmed);
-  if (acct.ok) return { kind: 'account', id: acct.accountId };
-  if (acct.reason === 'vanity') return { kind: 'vanity' };
-  return { kind: 'invalid' };
-}
+export { detectSmartInput, type SmartInput } from './useGameLookup';
 
 const T = {
   trigger: { en: 'Jump to match or player', zh: '查比赛 / 好友码', ru: 'Матч / ID игрока', es: 'Ir a partida o jugador' },
@@ -55,6 +33,7 @@ const T = {
   accountTab: { en: 'Steam friend code', zh: 'Steam 好友码', ru: 'Код друга Steam', es: 'Código de amigo de Steam' },
   matchPlaceholder: { en: 'Match ID or OpenDota / Dotabuff / STRATZ link', zh: '比赛 ID，或 OpenDota / Dotabuff / STRATZ 链接', ru: 'ID матча или ссылка OpenDota / Dotabuff / STRATZ', es: 'ID de partida o enlace de OpenDota / Dotabuff / STRATZ' },
   accountPlaceholder: { en: 'Friend code, SteamID64 or profile link', zh: '好友码、SteamID64 或个人资料链接', ru: 'Код друга, SteamID64 или ссылка на профиль', es: 'Código de amigo, SteamID64 o enlace de perfil' },
+  resolving: { en: 'Looking up…', zh: '查询中…', ru: 'Поиск…', es: 'Buscando…' },
   goMatch: { en: 'Open review', zh: '打开复盘', ru: 'Открыть разбор', es: 'Abrir análisis' },
   goAccount: { en: 'Show recent games', zh: '查看最近比赛', ru: 'Недавние матчи', es: 'Ver partidas recientes' },
   detectedMatch: { en: 'Match #{id}', zh: '识别为比赛 #{id}', ru: 'Матч #{id}', es: 'Partida #{id}' },
@@ -81,31 +60,18 @@ export const QuickJump: React.FC = () => {
   const accountTabId = `${uid}-tab-account`;
   const panelId = `${uid}-panel`;
   const [open, setOpen] = useState(false);
-  const [mode, setMode] = useState<'match' | 'account'>('match');
-  const [value, setValue] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [resolvingVanity, setResolvingVanity] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const { mode, setMode, value, setValue, error, busy, account, detected, inputRef, submit, cancel } =
+    useGameLookup(() => setOpen(false));
   const triggerRef = useRef<HTMLButtonElement>(null);
   const modalRef = useRef<HTMLDivElement>(null);
-  const matchTabRef = useRef<HTMLButtonElement>(null);
-  const accountTabRef = useRef<HTMLButtonElement>(null);
   const wasOpenRef = useRef(false);
-  const vanityAcRef = useRef<AbortController | null>(null);
   const known = useUserState().primaryAccountId;
   const shortcutLabel = isApplePlatform() ? '⌘K' : 'Ctrl K';
 
   const closeModal = () => {
-    vanityAcRef.current?.abort();
-    vanityAcRef.current = null;
-    setResolvingVanity(false);
+    cancel();
     setOpen(false);
   };
-
-  useEffect(() => () => {
-    vanityAcRef.current?.abort();
-    vanityAcRef.current = null;
-  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -124,19 +90,19 @@ export const QuickJump: React.FC = () => {
   useEffect(() => {
     if (open) {
       wasOpenRef.current = true;
-      setError(null);
-      const timer = window.setTimeout(() => inputRef.current?.focus(), 20);
+      // Honor an immediate Tab, pointer or arrow-key choice during mount.
+      const timer = window.setTimeout(() => {
+        if (!modalRef.current?.contains(document.activeElement)) inputRef.current?.focus();
+      }, 20);
       return () => window.clearTimeout(timer);
     }
-    vanityAcRef.current?.abort();
-    vanityAcRef.current = null;
-    setResolvingVanity(false);
+    cancel();
     if (wasOpenRef.current) {
       wasOpenRef.current = false;
       triggerRef.current?.focus();
     }
     return undefined;
-  }, [open]);
+  }, [open, cancel]);
 
   const onModalKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== 'Tab') return;
@@ -159,83 +125,9 @@ export const QuickJump: React.FC = () => {
     }
   };
 
-  const switchMode = (next: 'match' | 'account', focusTab = false) => {
+  const switchMode = (next: 'match' | 'account') => {
     setMode(next);
-    setError(null);
-    if (focusTab) {
-      (next === 'match' ? matchTabRef : accountTabRef).current?.focus();
-    } else {
-      inputRef.current?.focus();
-    }
-  };
-
-  const onTabKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-      e.preventDefault();
-      switchMode(mode === 'match' ? 'account' : 'match', true);
-    } else if (e.key === 'Home') {
-      e.preventDefault();
-      switchMode('match', true);
-    } else if (e.key === 'End') {
-      e.preventDefault();
-      switchMode('account', true);
-    }
-  };
-
-  const detected = mode === 'match' ? detectSmartInput(value) : null;
-
-  const tryVanity = async (raw: string) => {
-    const vanity = extractVanityName(raw);
-    if (!vanity) { setError(L(T.vanity)); return; }
-    vanityAcRef.current?.abort();
-    const ac = new AbortController();
-    vanityAcRef.current = ac;
-    setResolvingVanity(true);
-    try {
-      const id = await resolveVanityAccount(vanity, ac.signal);
-      if (ac.signal.aborted) return;
-      if (id) {
-        setOpen(false);
-        setValue('');
-        navigate(`/p/${id}?lang=${lang}`);
-        return;
-      }
-      setError(L(T.vanity));
-    } finally {
-      if (vanityAcRef.current === ac) vanityAcRef.current = null;
-      if (!ac.signal.aborted) setResolvingVanity(false);
-    }
-  };
-
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (resolvingVanity) return;
-    if (mode === 'account') {
-      const r = parseAccountInput(value);
-      if (!r.ok) {
-        if (r.reason === 'vanity') { void tryVanity(value); return; }
-        setError(L(T.invalidAccount));
-        return;
-      }
-      setOpen(false);
-      setValue('');
-      navigate(`/p/${r.accountId}?lang=${lang}`);
-      return;
-    }
-    const r = detectSmartInput(value);
-    if (r.kind === 'match') {
-      setOpen(false);
-      setValue('');
-      navigate(`/r/${r.id}?lang=${lang}`);
-    } else if (r.kind === 'account') {
-      setOpen(false);
-      setValue('');
-      navigate(`/p/${r.id}?lang=${lang}`);
-    } else if (r.kind === 'vanity') {
-      void tryVanity(value);
-    } else {
-      setError(L(T.invalidMatch));
-    }
+    inputRef.current?.focus();
   };
 
   return (
@@ -258,9 +150,8 @@ export const QuickJump: React.FC = () => {
                 <button type="button" className="cx-modal-close" onClick={closeModal} aria-label={L(T.close)}>✕</button>
               </div>
             </div>
-            <div className="cx-qj-modes" role="tablist" aria-label={L(T.title)} onKeyDown={onTabKeyDown}>
+            <div className="cx-qj-modes" role="tablist" aria-label={L(T.title)} onKeyDown={e => moveSelection(e, ['match', 'account'] as const, setMode)}>
               <button
-                ref={matchTabRef}
                 id={matchTabId}
                 type="button"
                 role="tab"
@@ -272,7 +163,6 @@ export const QuickJump: React.FC = () => {
                 {L(T.matchTab)}
               </button>
               <button
-                ref={accountTabRef}
                 id={accountTabId}
                 type="button"
                 role="tab"
@@ -297,21 +187,23 @@ export const QuickJump: React.FC = () => {
                     inputMode="text"
                     placeholder={L(mode === 'match' ? T.matchPlaceholder : T.accountPlaceholder)}
                     aria-label={L(mode === 'match' ? T.matchPlaceholder : T.accountPlaceholder)}
-                    onChange={(e) => { setValue(e.target.value); setError(null); }}
+                    aria-invalid={Boolean(error)}
+                    aria-describedby={error ? `${uid}-error` : undefined}
+                    onChange={(e) => setValue(e.target.value)}
                   />
                   {value.length > 0 && (
                     <button
                       type="button"
                       className="cx-input-clear"
                       aria-label={L(T.clear)}
-                      onClick={() => { setValue(''); setError(null); inputRef.current?.focus(); }}
+                      onClick={() => { setValue(''); inputRef.current?.focus(); }}
                     >
                       ✕
                     </button>
                   )}
                 </div>
-                <button type="submit" className="cx-primary">
-                  {mode === 'account' || detected?.kind === 'account' ? L(T.goAccount) : L(T.goMatch)}
+                <button type="submit" className="cx-primary" disabled={busy}>
+                  {busy ? L(T.resolving) : account ? L(T.goAccount) : L(T.goMatch)}
                 </button>
               </form>
               {mode === 'match' && detected?.kind === 'match' && (
@@ -320,7 +212,7 @@ export const QuickJump: React.FC = () => {
               {mode === 'match' && detected?.kind === 'account' && (
                 <p className="cx-detect-pill is-account">{L(T.detectedAccount).replace('{id}', detected.id)}</p>
               )}
-              {error && <p className="cx-err" role="alert">{error}</p>}
+              {error && <p className="cx-err" role="alert" id={`${uid}-error`}>{L(T[error])}</p>}
             </div>
             <div className="cx-qj-links">
               {known && (

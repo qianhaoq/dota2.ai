@@ -1,40 +1,27 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import {
-  CoachApiError,
-  fetchPlayerProfile,
-  fetchPlayerTrends,
-  fetchRecentMatches,
-  type PlayerTrends,
-  type PlayerTrendsMetrics,
-  type TrendTrajectoryKey,
-} from './api';
+import { InkScene } from './InkScene';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { getStaticHero } from '../../packages/review-engine/src/staticHeroes.js';
+import { heroPortraitUrl } from '../agent/dotaAssets';
+import { useReviewIntent } from './reviewIntent';
+import { usePlayerHistory } from './usePlayerHistory';
+import type { PlayerTrendsMetrics } from './api';
 import { reviewedMatches } from './accountInput';
 import { computeRankedStreak, effectiveMatchType, formatRankedStreak, matchTypeBadge } from './matchModeUi';
 import { PlayerCoachPanel } from './PlayerCoachPanel';
 import { Shell } from './Shell';
-import {
-  TREND_CARD_LABELS,
-  formatTrajectoryBadge,
-  hasDisplayableTrendMetrics,
-  heldNote,
-  perGame,
-  sampleNote,
-  type FormattedTrajectoryBadge,
-} from './trendDisplay';
-import type { Bi, RecentMatch, RecentMatches } from './types';
+import { hasDisplayableTrendMetrics, trendCardsFor } from './trendDisplay';
+import type { Bi, RecentMatch } from './types';
 import { SafeImg, clock, useLang } from './ui';
 import { formatRankTier } from '../user/rankTier';
-import { MAX_LINKED_ACCOUNTS, type PlayerProfile } from '../user/types';
+import { MAX_LINKED_ACCOUNTS } from '../user/types';
 import {
   bindAccount,
-  getUserState,
   isMyAccount,
   markAccountSeen,
   removeAccount,
   seenUntilForAccount,
   switchPrimaryAccount,
-  updateAccountProfile,
   useUserState,
 } from '../user/userStore';
 
@@ -42,6 +29,17 @@ const UI = {
   accountInvalid: { en: 'That is not a friend code. In Dota 2 or Steam, open your profile: the friend code is the number under your name.', zh: '这不是好友码。在 Dota 2 或 Steam 里打开你的个人资料，名字下面那串数字就是好友码。', ru: 'Это не код друга. Откройте профиль в Dota 2 или Steam — число под ником и есть код друга.', es: 'Eso no es un código de amigo. Abre tu perfil en Dota 2 o Steam: el código de amigo es el número debajo de tu nombre.' },
   recentTitle: { en: 'Your recent games', zh: '你最近的比赛', ru: 'Ваши недавние игры', es: 'Tus partidas recientes' },
   recentSub: { en: 'Pick a game — the review opens on your hero.', zh: '选一场，复盘会直接打开你的英雄。', ru: 'Выберите игру — разбор откроется сразу для вашего героя.', es: 'Elige una partida — el análisis se abrirá en tu héroe.' },
+  history: { en: 'Recent matches', zh: '最近对局', ru: 'Последние матчи', es: 'Partidas recientes' },
+  profile: { en: 'Player profile', zh: '玩家档案', ru: 'Профиль игрока', es: 'Perfil de jugador' },
+  choose: {
+    en: 'Open a game to review it. If the player’s slot is missing, choose the hero.',
+    zh: '点开比赛进入复盘。没有玩家位置记录时，先选择英雄。',
+    ru: 'Откройте матч для разбора. Если слот игрока неизвестен, выберите героя.',
+    es: 'Abre una partida para analizarla. Si se desconoce la posición del jugador, elige un héroe.',
+  },
+  expand: { en: 'Show all {n} games', zh: '查看全部 {n} 场', ru: 'Показать все матчи ({n})', es: 'Ver las {n} partidas' },
+  reset: { en: 'Clear filters', zh: '清除筛选', ru: 'Сбросить фильтры', es: 'Borrar filtros' },
+  coach: { en: 'Review several games ↓', zh: '跨场复盘 ↓', ru: 'Разбор нескольких матчей ↓', es: 'Análisis de varias partidas ↓' },
   statGames: { en: 'Matches', zh: '最近场次', ru: 'Матчи', es: 'Partidas' },
   statRecord: { en: 'Win rate', zh: '近期胜率', ru: 'Винрейт', es: 'Tasa de victoria' },
   statWl: { en: '{w}W – {l}L', zh: '{w}胜 – {l}负', ru: '{w}В – {l}П', es: '{w}V – {l}D' },
@@ -49,15 +47,6 @@ const UI = {
   trendsTitle: { en: 'Recent habits snapshot', zh: '近期习惯快照', ru: 'Срез игровых привычек', es: 'Resumen de hábitos recientes' },
   trendsBasedOn: { en: 'Based on {n} parsed replays', zh: '基于已解析的 {n} 场录像', ru: 'На основе {n} разобранных реплеев', es: 'Basado en {n} repeticiones analizadas' },
   trendsSmallSample: { en: 'Parse 3+ recent matches for stable multi-game patterns.', zh: '再复盘至 3 场以上，跨场趋势会更稳定。', ru: 'Разберите 3+ недавних матча для стабильных трендов.', es: 'Analiza 3 o más partidas recientes para obtener tendencias estables.' },
-  trendsLaneCs: TREND_CARD_LABELS.laneCs,
-  trendsEarlyDeaths: TREND_CARD_LABELS.earlyDeaths,
-  trendsIdle: TREND_CARD_LABELS.idle,
-  trendsLaneShare: TREND_CARD_LABELS.laneShare,
-  trendsFightPart: TREND_CARD_LABELS.fightPart,
-  trendsPostFightObj: TREND_CARD_LABELS.postFightObj,
-  trendsObsMed: TREND_CARD_LABELS.obsMed,
-  trendsBkb: TREND_CARD_LABELS.bkb,
-  trendsLateNoBb: TREND_CARD_LABELS.lateNoBb,
   trendsDirHigher: { en: '↑ Higher is better', zh: '↑ 越高越好', ru: '↑ Выше — лучше', es: '↑ Cuanto más alto, mejor' },
   trendsDirLower: { en: '↓ Lower is better', zh: '↓ 越低越好', ru: '↓ Ниже — лучше', es: '↓ Cuanto más bajo, mejor' },
   trendsRoleLabel: { en: 'Filter habits by role', zh: '按位置筛选习惯', ru: 'Фильтр привычек по роли', es: 'Filtrar hábitos por rol' },
@@ -102,6 +91,12 @@ const UI = {
   loss: { en: 'Loss', zh: '负', ru: 'Поражение', es: 'Derrota' },
   ranked: { en: 'Ranked', zh: '天梯', ru: 'Рейтинг', es: 'Clasificatoria' },
   loading: { en: 'Reading the match…', zh: '正在读取比赛…', ru: 'Загрузка матча…', es: 'Leyendo la partida…' },
+  invalidHistory: {
+    en: 'The match list could not be read. Try again or open a match by ID.',
+    zh: '没能读取这份比赛记录。可以重试，或回首页用比赛 ID 复盘。',
+    ru: 'Не удалось прочитать список матчей. Повторите попытку или откройте матч по ID.',
+    es: 'No pudimos leer la lista de partidas. Vuelve a intentarlo o abre una partida con su ID.',
+  },
   upstream: { en: 'OpenDota did not answer in time. Try again in a moment.', zh: 'OpenDota 暂时没有响应，请稍后重试。', ru: 'OpenDota не ответила вовремя. Попробуйте чуть позже.', es: 'OpenDota no respondió a tiempo. Inténtalo de nuevo en un momento.' },
   rateLimited: { en: 'Slow down a little — too many requests from your network.', zh: '请求太频繁了，请稍等。', ru: 'Слишком много запросов с вашей сети — подождите немного.', es: 'Ve un poco más despacio — demasiadas solicitudes desde tu red.' },
   network: { en: 'Could not reach dota2.ai. Check your connection and try again.', zh: '连不上 dota2.ai，请检查网络后重试。', ru: 'Нет связи с dota2.ai. Проверьте подключение и повторите.', es: 'No se pudo conectar con dota2.ai. Revisa tu conexión e inténtalo de nuevo.' },
@@ -114,7 +109,8 @@ type RecentFilter = 'all' | 'unreviewed' | 'ranked' | 'unranked' | 'turbo' | 'pv
 const ErrorBlock: React.FC<{ text: string; onRetry?: () => void }> = ({ text, onRetry }) => {
   const { lang, L } = useLang();
   return (
-    <div className="cx-error">
+    <div className="cx-error" role="alert">
+      <h1>{L(UI.profile)}</h1>
       <p>{text}</p>
       <div className="cx-error-actions">
         {onRetry && <button type="button" onClick={onRetry}>{L(UI.retry)}</button>}
@@ -142,6 +138,7 @@ export const PlayerHub = CoachPlayerPage;
 const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
   const { lang, L } = useLang();
   const navigate = useNavigate();
+  const { hash } = useLocation();
   const user = useUserState();
   const isOwner = isMyAccount(accountId, user);
   const isPrimary = user.primaryAccountId === accountId;
@@ -149,49 +146,27 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
   const linkedMeta = user.accounts.find((a) => a.accountId === accountId) ?? null;
   const canAddMore = user.accounts.length < MAX_LINKED_ACCOUNTS;
 
-  const [data, setData] = useState<RecentMatches | null>(null);
-  const [profile, setProfile] = useState<PlayerProfile | null>(null);
-  const [trends, setTrends] = useState<PlayerTrends | null>(null);
   const [trendRole, setTrendRole] = useState<'all' | 'core' | 'support'>('all');
-  const [error, setError] = useState<CoachApiError | null>(null);
   const [bindNotice, setBindNotice] = useState<string | null>(null);
   const [filter, setFilter] = useState<RecentFilter>('all');
   const [heroFilter, setHeroFilter] = useState<number | null>(null);
+  const [showAll, setShowAll] = useState(false);
   const [seen] = useState(() => (isMyAccount(accountId) ? seenUntilForAccount(accountId) : null));
   const [reviewed] = useState(() => reviewedMatches());
   const valid = /^[1-9]\d{0,9}$/.test(accountId) && Number(accountId) <= 2 ** 32 - 1;
 
-  const load = useCallback(async (signal?: AbortSignal) => {
-    if (!valid) return;
-    setError(null); setData(null); setProfile(null); setTrends(null); setTrendRole('all');
-    void Promise.resolve(fetchPlayerTrends(accountId, signal)).then((tr) => { if (!signal?.aborted) setTrends(tr ?? null); }).catch(() => {});
-    void Promise.resolve(fetchPlayerProfile(accountId, signal)).then((pr) => {
-      if (signal?.aborted || !pr) return;
-      setProfile(pr);
-      if (isMyAccount(accountId)) updateAccountProfile(accountId, pr);
-    }).catch(() => {});
-    try {
-      const r = await fetchRecentMatches(accountId, signal);
-      if (signal?.aborted) return;
-      setData(r);
-      if (r.matches.length) {
-        const curUser = getUserState();
-        const mine = isMyAccount(accountId, curUser);
-        if (mine) {
-          markAccountSeen(accountId, Math.max(...r.matches.map((x) => x.start_time ?? 0)));
-        }
-      }
-    } catch (e) {
-      if ((e as Error).name === 'AbortError') return;
-      setError(e instanceof CoachApiError ? e : new CoachApiError('network', String(e), 0));
-    }
-  }, [accountId, valid]);
-
+  const request = useReviewIntent('account',accountId);
+  const { recent: data, profile, trends, error, retry } = usePlayerHistory(accountId, valid);
   useEffect(() => {
-    const ac = new AbortController();
-    void load(ac.signal);
-    return () => ac.abort();
-  }, [load]);
+    if (!data || !isOwner) return;
+    const starts = data.matches.flatMap((m) => typeof m.start_time === 'number' && Number.isFinite(m.start_time) ? [m.start_time] : []);
+    if (starts.length) markAccountSeen(accountId, Math.max(...starts));
+  }, [accountId, data, isOwner]);
+
+  // A direct link back from a match can arrive before the player data does.
+  useEffect(() => {
+    if (data && hash === '#player-coach') document.getElementById('player-coach')?.scrollIntoView?.({ block: 'start' });
+  }, [data, hash]);
 
   const topHeroes = useMemo(() => {
     if (!data) return [];
@@ -218,19 +193,19 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
     [data],
   );
 
-  const modeScopedMatches = useMemo(() => {
-    if (!data) return [];
-    if (filter === 'all' || filter === 'unreviewed') return data.matches;
-    return data.matches.filter((m) => effectiveMatchType(m) === filter);
-  }, [data, filter]);
+  const filtered = useMemo(() => (data?.matches ?? []).filter((m) => {
+    if (filter === 'unreviewed' && reviewed.has(String(m.match_id))) return false;
+    if (filter !== 'all' && filter !== 'unreviewed' && effectiveMatchType(m) !== filter) return false;
+    return heroFilter == null || m.hero.id === heroFilter;
+  }), [data, filter, heroFilter, reviewed]);
 
   const stats = useMemo(() => {
-    if (!data || modeScopedMatches.length === 0) return null;
-    const decided = modeScopedMatches.filter((m) => typeof m.won === 'boolean');
+    if (!data || filtered.length === 0) return null;
+    const decided = filtered.filter((m) => typeof m.won === 'boolean');
     const wins = decided.filter((m) => m.won === true).length;
     const losses = decided.length - wins;
     const winPct = decided.length > 0 ? Math.round((wins / decided.length) * 100) : null;
-    const withKda = modeScopedMatches.filter((m): m is RecentMatch & { kda: [number, number, number] } => Array.isArray(m.kda) && m.kda.length === 3);
+    const withKda = filtered.filter((m): m is RecentMatch & { kda: [number, number, number] } => Array.isArray(m.kda) && m.kda.length === 3 && m.kda.every(Number.isFinite));
     let kdaRatio: string | null = null;
     if (withKda.length > 0) {
       const sumK = withKda.reduce((s, m) => s + m.kda[0], 0);
@@ -238,22 +213,24 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
       const sumA = withKda.reduce((s, m) => s + m.kda[2], 0);
       kdaRatio = ((sumK + sumA) / Math.max(1, sumD)).toFixed(2);
     }
-    return { total: modeScopedMatches.length, decided: decided.length, wins, losses, winPct, kdaRatio };
-  }, [data, modeScopedMatches]);
+    return { total: filtered.length, decided: decided.length, wins, losses, winPct, kdaRatio };
+  }, [data, filtered]);
 
   if (!valid) return <Shell hideMyGames><ErrorBlock text={L(UI.accountInvalid)} /></Shell>;
   if (error) {
-    const text = error.status === 429 ? L(UI.rateLimited) : error.code === 'network' ? L(UI.network) : L(UI.upstream);
-    return <Shell hideMyGames><ErrorBlock text={text} onRetry={() => void load()} /></Shell>;
+    const text = error.status === 429 ? L(UI.rateLimited) : error.code === 'network' ? L(UI.network)
+      : error.code === 'invalid_history' ? L(UI.invalidHistory) : L(UI.upstream);
+    return <Shell hideMyGames><ErrorBlock text={text} onRetry={retry} /></Shell>;
   }
   if (!data) return <Shell hideMyGames><Skeleton label={L(UI.loading)} /></Shell>;
 
-  const filtered = data.matches.filter((m) => {
-    if (filter === 'unreviewed' && reviewed.has(String(m.match_id))) return false;
-    if (filter !== 'all' && filter !== 'unreviewed' && effectiveMatchType(m) !== filter) return false;
-    if (heroFilter != null && m.hero.id !== heroFilter) return false;
-    return true;
-  });
+  const visible = showAll ? filtered : filtered.slice(0, 8);
+  const filtersOn = filter !== 'all' || heroFilter != null;
+  const clearFilters = () => {
+    setHeroFilter(null);
+    setFilter('all');
+    setShowAll(false);
+  };
 
   const displayName = profile?.name ?? linkedMeta?.personaName ?? null;
   const avatarUrl = profile?.avatar ?? linkedMeta?.avatarUrl ?? null;
@@ -268,9 +245,6 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
       }
       return;
     }
-    if (data.matches.length) {
-      markAccountSeen(accountId, Math.max(...data.matches.map((x) => x.start_time ?? 0)));
-    }
   };
 
   const handleRemoveAccount = () => {
@@ -280,52 +254,60 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
   };
 
   return (
-    <Shell hideMyGames={isOwner}>
+    <Shell wide hideMyGames={isOwner}>
       <section className="cx-recent">
-        <div className="cx-recent-head">
-          <div className="pl-ident">
-            {avatarUrl && <SafeImg src={avatarUrl} alt="" className="pl-avatar" />}
-            <div>
-              <h1 className="cx-h2">{displayName ?? L(UI.recentSub)}</h1>
-              <p className="pl-meta-line">
-                <span>{L(UI.recentTitle)}</span>
-                <span className="pl-meta-sep" aria-hidden="true">·</span>
-                <span className="pl-meta-id">#{accountId}</span>
-                <span className="pl-meta-sep" aria-hidden="true">·</span>
-                <span className={`pl-meta-owner ${isOwner ? 'is-mine' : 'is-public'}`}>
-                  {L(isOwner ? (isPrimary ? UI.myPrimaryTag : UI.myAltTag) : UI.publicViewTag)}
-                </span>
-                {rankLabel && (
-                  <>
-                    <span className="pl-meta-sep" aria-hidden="true">·</span>
-                    <span className="pl-meta-rank">{rankLabel}</span>
-                  </>
+        <div className="cx-recent-head ink-mast">
+          <div className="ink-mast-copy">
+            <div className="pl-ident">
+              {avatarUrl && <SafeImg src={avatarUrl} alt="" className="pl-avatar" />}
+              <div>
+                <h1 className="cx-h2">{displayName ?? L(UI.profile)}</h1>
+                <p className="pl-meta-line">
+                  <span className="pl-meta-id">#{accountId}</span>
+                  <span className="pl-meta-sep" aria-hidden="true">·</span>
+                  <span className={`pl-meta-owner ${isOwner ? 'is-mine' : 'is-public'}`}>
+                    {L(isOwner ? (isPrimary ? UI.myPrimaryTag : UI.myAltTag) : UI.publicViewTag)}
+                  </span>
+                  {rankLabel && (
+                    <>
+                      <span className="pl-meta-sep" aria-hidden="true">·</span>
+                      <span className="pl-meta-rank">{rankLabel}</span>
+                    </>
+                  )}
+                </p>
+                {data.matches.length > 0 && (
+                  <p className="pl-sub-note">{L(data.matches.some((m) => m.slot == null) ? UI.choose : UI.recentSub)}</p>
                 )}
-              </p>
-              {displayName && <p className="pl-sub-note">{L(UI.recentSub)}</p>}
+              </div>
+            </div>
+            <div className="pl-head-actions ink-mast-actions">
+              {data.matches.length > 0 && <a className="pl-coach-link" href="#player-coach">{L(UI.coach)}</a>}
+              {isOwner ? (
+                <>
+                  {!isPrimary && (
+                    <button type="button" className="cx-ghost" onClick={() => switchPrimaryAccount(accountId)}>
+                      {L(UI.makePrimary)}
+                    </button>
+                  )}
+                  <button type="button" className="cx-ghost" onClick={handleRemoveAccount}>
+                    {L(user.accounts.length <= 1 ? UI.notMe : UI.removeAccount)}
+                  </button>
+                </>
+              ) : canAddMore ? (
+                <button type="button" className="pl-bind-btn" onClick={handleBindAccount}>
+                  {L(hasAnyBound ? UI.addAsAlt : UI.setAsMine)}
+                </button>
+              ) : (
+                <span className="pl-limit-note">{L(UI.accountLimitHint).replace('{max}', String(MAX_LINKED_ACCOUNTS))}</span>
+              )}
             </div>
           </div>
-          <div className="pl-head-actions">
-            {isOwner ? (
-              <>
-                {!isPrimary && (
-                  <button type="button" className="cx-ghost" onClick={() => switchPrimaryAccount(accountId)}>
-                    {L(UI.makePrimary)}
-                  </button>
-                )}
-                <button type="button" className="cx-ghost" onClick={handleRemoveAccount}>
-                  {L(user.accounts.length <= 1 ? UI.notMe : UI.removeAccount)}
-                </button>
-              </>
-            ) : canAddMore ? (
-              <button type="button" className="pl-bind-btn" onClick={handleBindAccount}>
-                {L(hasAnyBound ? UI.addAsAlt : UI.setAsMine)}
-              </button>
-            ) : (
-              <span className="pl-limit-note">{L(UI.accountLimitHint).replace('{max}', String(MAX_LINKED_ACCOUNTS))}</span>
-            )}
-          </div>
+          <InkScene subject="rift" />
         </div>
+        {data.matches.length > 0 && (
+          <PlayerCoachPanel key={request?.ticket ?? accountId} accountId={accountId} recentMatches={data.matches}
+            recentSource={data.source} initialQuestion={request?.question}/>
+        )}
         {bindNotice && <p className="cx-err" role="alert">{bindNotice}</p>}
 
         {stats && (stats.winPct != null || stats.kdaRatio != null) && (
@@ -352,7 +334,7 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
                 <b className="pl-stat-v">{stats.kdaRatio}</b>
               </div>
             )}
-            {rankedStreak && (
+            {rankedStreak && !filtersOn && (
               <div className={`pl-stat pl-stat--streak is-${rankedStreak.kind}`}>
                 <span className="pl-stat-k">{L(UI.statRankedStreak)}</span>
                 <b className="pl-stat-v pl-stat-v--streak">{formatRankedStreak(rankedStreak, lang)}</b>
@@ -362,229 +344,204 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
           </div>
         )}
 
-        {trends && trends.games_parsed > 0 && (() => {
-          const coreBucket = trends.by_role?.core ?? trends.by_role_group?.core ?? null;
-          const supportBucket = trends.by_role?.support ?? trends.by_role_group?.support ?? null;
-          const hasAnyDisplayable = hasDisplayableTrendMetrics(trends)
-            || hasDisplayableTrendMetrics(coreBucket)
-            || hasDisplayableTrendMetrics(supportBucket);
-          if (!hasAnyDisplayable) return null;
-          const coreGames = trends.role_counts?.core ?? coreBucket?.games_parsed ?? 0;
-          const supportGames = trends.role_counts?.support ?? supportBucket?.games_parsed ?? 0;
-          const hasBothRoles = coreGames > 0 && supportGames > 0;
-          const hasRoleBuckets = Boolean((coreBucket?.games_parsed ?? 0) > 0 || (supportBucket?.games_parsed ?? 0) > 0);
-          const effectiveRole: 'all' | 'core' | 'support' = trendRole === 'core' && !coreBucket
-            ? 'all'
-            : trendRole === 'support' && !supportBucket
-              ? 'all'
-              : trendRole;
-          const scope: PlayerTrendsMetrics = effectiveRole === 'core' && coreBucket
-            ? coreBucket
-            : effectiveRole === 'support' && supportBucket
-              ? supportBucket
-              : trends;
-          const hideRoleArrows = effectiveRole === 'all' && hasBothRoles;
-          const trajOf = (key: TrendTrajectoryKey): FormattedTrajectoryBadge | null =>
-            formatTrajectoryBadge(key, scope.trajectory?.[key], lang);
-          const cards: { k: string; v: string; sub: string; dir?: 'higher' | 'lower'; traj?: FormattedTrajectoryBadge | null }[] = [];
-          const secU = lang === 'zh' ? '秒' : lang === 'ru' ? 'с' : 's';
-          const minU = lang === 'zh' ? '分' : lang === 'ru' ? 'м' : 'm';
-          if (scope.laning.avg_last_hits_at_10) {
-            cards.push({ k: L(UI.trendsLaneCs), v: String(scope.laning.avg_last_hits_at_10.value), sub: sampleNote(lang, scope.laning.avg_last_hits_at_10.sample_games), ...(!hideRoleArrows ? { dir: 'higher' as const } : {}), traj: trajOf('lh_10m') });
-          }
-          if (scope.laning.avg_deaths_before_10) {
-            cards.push({ k: L(UI.trendsEarlyDeaths), v: String(scope.laning.avg_deaths_before_10.value), sub: sampleNote(lang, scope.laning.avg_deaths_before_10.sample_games), dir: 'lower', traj: trajOf('deaths_before_10') });
-          }
-          if (scope.farm_tempo.avg_idle_10_to_20_s) {
-            cards.push({ k: L(UI.trendsIdle), v: `${scope.farm_tempo.avg_idle_10_to_20_s.value}${secU}`, sub: sampleNote(lang, scope.farm_tempo.avg_idle_10_to_20_s.sample_games), ...(!hideRoleArrows ? { dir: 'lower' as const } : {}), traj: trajOf('idle_10_to_20_s') });
-          }
-          if (scope.farm_tempo.avg_lane_gold_share_after_10) {
-            cards.push({ k: L(UI.trendsLaneShare), v: `${Math.round(scope.farm_tempo.avg_lane_gold_share_after_10.value * 100)}%`, sub: sampleNote(lang, scope.farm_tempo.avg_lane_gold_share_after_10.sample_games) });
-          }
-          if (scope.fights_and_objectives.fight_participation_rate) {
-            const fp = scope.fights_and_objectives.fight_participation_rate;
-            cards.push({ k: L(UI.trendsFightPart), v: `${Math.round(fp.value * 100)}%`, sub: sampleNote(lang, fp.sample_games, { what: 'fights', count: fp.sample_fights }), ...(!hideRoleArrows ? { dir: 'higher' as const } : {}), traj: trajOf('fight_participation_rate') });
-          }
-          if (scope.fights_and_objectives.post_won_fight_objective_rate) {
-            const pf = scope.fights_and_objectives.post_won_fight_objective_rate;
-            cards.push({ k: L(UI.trendsPostFightObj), v: `${Math.round(pf.value * 100)}%`, sub: sampleNote(lang, pf.sample_games, { what: 'won_fights', count: pf.sample_fights }), dir: 'higher' });
-          }
-          if (scope.wards) {
-            cards.push({ k: L(UI.trendsObsMed), v: `${scope.wards.median_observer_lifespan_s}${secU}`, sub: sampleNote(lang, scope.wards.sample_games, { what: 'observers', count: scope.wards.sample_observers }), dir: 'higher', traj: trajOf('obs_median_lifespan_s') });
-          }
-          const bkb = scope.key_items?.black_king_bar;
-          if (bkb && bkb.sample_games > 0) {
-            cards.push({
-              k: L(UI.trendsBkb),
-              v: `${Math.round(bkb.hold_rate * 100)}%${bkb.median_first_held_min != null ? ` · ${bkb.median_first_held_min}${minU}` : ''}`,
-              sub: heldNote(lang, bkb.held_games, bkb.sample_games),
-            });
-          }
-          if (scope.buyback_discipline.late_deaths_without_buyback_per_late_game) {
-            const lb = scope.buyback_discipline.late_deaths_without_buyback_per_late_game;
-            cards.push({ k: L(UI.trendsLateNoBb), v: perGame(lang, lb.value), sub: sampleNote(lang, lb.sample_games), dir: 'lower', traj: trajOf('late_deaths_no_buyback_rate') });
-          }
-          return (
-            <section className="pl-trends" aria-label={L(UI.trendsTitle)}>
-              <div className="pl-trends-head">
-                <h2 className="pl-sec-title">{L(UI.trendsTitle)}</h2>
-                <div className="pl-trends-controls">
-                  {hasRoleBuckets && (
-                    <div className="cx-filter-bar pl-role-pills pl-trends-roles" role="group" aria-label={L(UI.trendsRoleLabel)}>
+        <div className="pl-columns">
+          <div className="pl-games">
+            {data.matches.length === 0 ? (
+              <div className="cx-recent-empty">
+                <p>{L(UI.recentEmpty)}</p>
+                <button type="button" className="cx-ghost" onClick={retry}>{L(UI.retry)}</button>
+              </div>
+            ) : (
+              <>
+                {data.source === 'steam_web_api' && <p className="cx-notice" role="status">{L(UI.recentLimited)}</p>}
+                <div className="pl-list-head">
+                  <h2 className="pl-sec-title" id="player-history">{L(UI.history)} <span aria-live="polite">{filtered.length}</span></h2>
+                  {filtersOn && <button type="button" className="cx-linkbtn" onClick={clearFilters}>{L(UI.reset)}</button>}
+                </div>
+                <div className="cx-recent-controls">
+                  <div className="cx-filter-bar" role="group" aria-label={L(UI.recentTitle)}>
+                    {([
+                      ['all', UI.recentFilterAll, true],
+                      ['unreviewed', UI.recentFilterUnreviewed, true],
+                      ['ranked', UI.recentFilterRanked, true],
+                      ['unranked', UI.recentFilterUnranked, modeCounts.unranked > 0],
+                      ['turbo', UI.recentFilterTurbo, modeCounts.turbo > 0],
+                      ['pve', UI.recentFilterPve, modeCounts.pve > 0],
+                      ['custom', UI.recentFilterCustom, modeCounts.custom > 0],
+                    ] as const).filter(([, , show]) => show).map(([id, label]) => (
                       <button
+                        key={id}
                         type="button"
-                        className={`pl-role-pill ${effectiveRole === 'all' ? 'is-on' : ''}`}
-                        aria-pressed={effectiveRole === 'all'}
-                        onClick={() => setTrendRole('all')}
+                        className={`cx-filter-pill ${filter === id ? 'is-on' : ''}`}
+                        aria-pressed={filter === id}
+                        onClick={() => { setFilter(id); setShowAll(false); }}
                       >
-                        {L(UI.trendsRoleAll)}
+                        {L(label)}
                       </button>
-                      {coreBucket && coreBucket.games_parsed > 0 && (
+                    ))}
+                  </div>
+                  {topHeroes.length > 1 && (
+                    <div className="cx-hero-filters" role="group" aria-label={lang === 'zh' ? '按英雄筛选' : lang === 'ru' ? 'Фильтр по герою' : lang === 'es' ? 'Filtrar por héroe' : 'Hero filter'}>
+                      {topHeroes.map(({ hero, count }) => (
                         <button
+                          key={hero.id}
                           type="button"
-                          className={`pl-role-pill ${effectiveRole === 'core' ? 'is-on' : ''}`}
-                          aria-pressed={effectiveRole === 'core'}
-                          onClick={() => setTrendRole('core')}
+                          className={`cx-hero-chip ${heroFilter === hero.id ? 'is-on' : ''}`}
+                          aria-pressed={heroFilter === hero.id}
+                          data-count={count > 1 ? `×${count}` : undefined}
+                          onClick={() => { setHeroFilter((cur) => (cur === hero.id ? null : hero.id)); setShowAll(false); }}
                         >
-                          {L(UI.trendsRoleCore).replace('{n}', String(coreGames))}
+                          {hero.icon && <SafeImg src={hero.icon} alt="" />}
+                          <span>{hero[lang] ?? hero.en}</span>
                         </button>
-                      )}
-                      {supportBucket && supportBucket.games_parsed > 0 && (
-                        <button
-                          type="button"
-                          className={`pl-role-pill ${effectiveRole === 'support' ? 'is-on' : ''}`}
-                          aria-pressed={effectiveRole === 'support'}
-                          onClick={() => setTrendRole('support')}
-                        >
-                          {L(UI.trendsRoleSupport).replace('{n}', String(supportGames))}
-                        </button>
-                      )}
+                      ))}
                     </div>
                   )}
-                  <span className="pl-trends-meta">{L(UI.trendsBasedOn).replace('{n}', String(scope.games_parsed))}</span>
                 </div>
-              </div>
-              {cards.length > 0 ? (
-                <div className="pl-trends-grid">
-                  {cards.map((c) => (
-                    <div key={c.k} className="pl-trend-item">
-                      <span className="pl-stat-k">{c.k}</span>
-                      <b className="pl-trend-v">{c.v}</b>
-                      <div className="pl-trend-foot">
-                        <small className="pl-stat-sub">{c.sub}</small>
-                        {c.traj ? (
-                          <small className={`pl-traj-badge is-${c.traj.direction}`} title={c.traj.title}>
-                            {c.traj.label}
-                          </small>
-                        ) : c.dir ? (
-                          <small className={`pl-trend-dir is-${c.dir}`}>
-                            {L(c.dir === 'higher' ? UI.trendsDirHigher : UI.trendsDirLower)}
-                          </small>
-                        ) : null}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="cx-muted pl-trends-empty">{L(UI.trendsRoleEmpty)}</p>
-              )}
-              {cards.length > 0 && !scope.enough_sample && <p className="cx-muted">{L(UI.trendsSmallSample)}</p>}
-            </section>
-          );
-        })()}
 
-        {data.matches.length > 0 && (
-          <PlayerCoachPanel accountId={accountId} recentMatches={data.matches} recentSource={data.source} />
-        )}
-
-        {data.matches.length === 0 ? (
-          <p className="cx-recent-empty">{L(UI.recentEmpty)}</p>
-        ) : (
-          <>
-            {data.source === 'steam_web_api' && <p className="cx-notice" role="status">{L(UI.recentLimited)}</p>}
-            <div className="cx-recent-controls">
-              <div className="cx-filter-bar" role="group" aria-label={L(UI.recentTitle)}>
-                {([
-                  ['all', UI.recentFilterAll, true],
-                  ['unreviewed', UI.recentFilterUnreviewed, true],
-                  ['ranked', UI.recentFilterRanked, true],
-                  ['unranked', UI.recentFilterUnranked, modeCounts.unranked > 0],
-                  ['turbo', UI.recentFilterTurbo, modeCounts.turbo > 0],
-                  ['pve', UI.recentFilterPve, modeCounts.pve > 0],
-                  ['custom', UI.recentFilterCustom, modeCounts.custom > 0],
-                ] as const).filter(([, , show]) => show).map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    className={`cx-filter-pill ${filter === id ? 'is-on' : ''}`}
-                    aria-pressed={filter === id}
-                    onClick={() => setFilter(id)}
-                  >
-                    {L(label)}
+                {filtered.length === 0 ? (
+                  <p className="cx-recent-empty">{L(UI.recentFilterEmpty)}</p>
+                ) : (
+                  <ul className="cx-recent-list">
+                    {visible.map((m) => {
+                      const badge = matchTypeBadge(m, lang);
+                      const portrait = m.hero.icon || heroPortraitUrl(m.hero.slug ?? getStaticHero(m.hero.id)?.internalSlug);
+                      return (
+                        <li key={m.match_id}>
+                          <Link
+                            to={`/r/${m.match_id}?${m.slot != null ? `p=${m.slot}&` : ''}lang=${lang}`}
+                            state={{ fromPlayer: accountId }}
+                            className="cx-recent-row"
+                          >
+                            {portrait ? <SafeImg src={portrait} alt="" className="cx-recent-icon" /> : <span className="cx-recent-icon" />}
+                            <span className="cx-recent-hero">
+                              {m.hero[lang] ?? m.hero.en}
+                              {badge && badge.kind !== 'ranked' && (
+                                <span className={`cx-tag cx-tag--mode is-${badge.kind}`}>{badge.label}</span>
+                              )}
+                              {seen != null && isOwner && (m.start_time ?? 0) > seen && <span className="cx-tag cx-tag--new">{L(UI.newTag)}</span>}
+                              {(isOwner || !hasAnyBound) && reviewed.has(String(m.match_id)) && <span className="cx-tag">{L(UI.reviewedTag)}</span>}
+                            </span>
+                            <span className={`cx-recent-result ${m.won ? 'is-win' : m.won === false ? 'is-loss' : ''}`}>
+                              {m.won == null ? '—' : L(m.won ? UI.win : UI.loss)}
+                            </span>
+                            <span className="cx-recent-kda">{m.kda ? m.kda.join('/') : '—'}</span>
+                            <span className="cx-recent-meta">
+                              {[
+                                m.mode ? L(m.mode) : null,
+                                m.ranked ? L(UI.ranked) : null,
+                                m.duration != null ? clock(m.duration) : null,
+                                m.start_time ? new Date(m.start_time * 1000).toLocaleDateString(lang === 'zh' ? 'zh-CN' : lang === 'ru' ? 'ru-RU' : lang === 'es' ? 'es-ES' : 'en-US') : null,
+                              ].filter(Boolean).join(' · ')}
+                            </span>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                {visible.length < filtered.length && (
+                  <button type="button" className="cx-ghost pl-show-all" onClick={() => setShowAll(true)}>
+                    {L(UI.expand).replace('{n}', String(filtered.length))}
                   </button>
-                ))}
-              </div>
-              {topHeroes.length > 1 && (
-                <div className="cx-hero-filters" role="group" aria-label={lang === 'zh' ? '按英雄筛选' : lang === 'ru' ? 'Фильтр по герою' : lang === 'es' ? 'Filtrar por héroe' : 'Hero filter'}>
-                  {topHeroes.map(({ hero, count }) => (
-                    <button
-                      key={hero.id}
-                      type="button"
-                      className={`cx-hero-chip ${heroFilter === hero.id ? 'is-on' : ''}`}
-                      aria-pressed={heroFilter === hero.id}
-                      data-count={count > 1 ? `×${count}` : undefined}
-                      onClick={() => setHeroFilter((cur) => (cur === hero.id ? null : hero.id))}
-                    >
-                      {hero.icon && <SafeImg src={hero.icon} alt="" />}
-                      <span>{hero[lang] ?? hero.en}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {filtered.length === 0 ? (
-              <p className="cx-recent-empty">{L(UI.recentFilterEmpty)}</p>
-            ) : (
-              <ul className="cx-recent-list">
-                {filtered.map((m) => {
-                  const badge = matchTypeBadge(m, lang);
-                  return (
-                    <li key={m.match_id}>
-                      <Link
-                        to={`/r/${m.match_id}?${m.slot != null ? `p=${m.slot}&` : ''}lang=${lang}`}
-                        state={{ fromPlayer: accountId }}
-                        className="cx-recent-row"
-                      >
-                        {m.hero.icon ? <SafeImg src={m.hero.icon} alt="" className="cx-recent-icon" /> : <span className="cx-recent-icon" />}
-                        <span className="cx-recent-hero">
-                          {m.hero[lang] ?? m.hero.en}
-                          {badge && badge.kind !== 'ranked' && (
-                            <span className={`cx-tag cx-tag--mode is-${badge.kind}`}>{badge.label}</span>
-                          )}
-                          {seen != null && isOwner && (m.start_time ?? 0) > seen && <span className="cx-tag cx-tag--new">{L(UI.newTag)}</span>}
-                          {(isOwner || !hasAnyBound) && reviewed.has(String(m.match_id)) && <span className="cx-tag">{L(UI.reviewedTag)}</span>}
-                        </span>
-                        <span className={`cx-recent-result ${m.won ? 'is-win' : m.won === false ? 'is-loss' : ''}`}>
-                          {m.won == null ? '—' : L(m.won ? UI.win : UI.loss)}
-                        </span>
-                        <span className="cx-recent-kda">{m.kda ? m.kda.join('/') : '—'}</span>
-                        <span className="cx-recent-meta">
-                          {[
-                            m.mode ? L(m.mode) : null,
-                            m.ranked ? L(UI.ranked) : null,
-                            m.duration != null ? clock(m.duration) : null,
-                            m.start_time ? new Date(m.start_time * 1000).toLocaleDateString(lang === 'zh' ? 'zh-CN' : lang === 'ru' ? 'ru-RU' : lang === 'es' ? 'es-ES' : 'en-US') : null,
-                          ].filter(Boolean).join(' · ')}
-                        </span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
+                )}
+              </>
             )}
-          </>
-        )}
+          </div>
+          {trends && trends.games_parsed > 0 && (() => {
+            const coreBucket = trends.by_role?.core ?? trends.by_role_group?.core ?? null;
+            const supportBucket = trends.by_role?.support ?? trends.by_role_group?.support ?? null;
+            const hasAnyDisplayable = hasDisplayableTrendMetrics(trends)
+              || hasDisplayableTrendMetrics(coreBucket)
+              || hasDisplayableTrendMetrics(supportBucket);
+            if (!hasAnyDisplayable) return null;
+            const coreGames = trends.role_counts?.core ?? coreBucket?.games_parsed ?? 0;
+            const supportGames = trends.role_counts?.support ?? supportBucket?.games_parsed ?? 0;
+            const hasBothRoles = coreGames > 0 && supportGames > 0;
+            const hasRoleBuckets = Boolean((coreBucket?.games_parsed ?? 0) > 0 || (supportBucket?.games_parsed ?? 0) > 0);
+            const effectiveRole: 'all' | 'core' | 'support' = trendRole === 'core' && !coreBucket
+              ? 'all'
+              : trendRole === 'support' && !supportBucket
+                ? 'all'
+                : trendRole;
+            const scope: PlayerTrendsMetrics = effectiveRole === 'core' && coreBucket
+              ? coreBucket
+              : effectiveRole === 'support' && supportBucket
+                ? supportBucket
+                : trends;
+            const hideRoleArrows = effectiveRole === 'all' && hasBothRoles;
+            const cards = trendCardsFor(scope, lang, hideRoleArrows);
+            return (
+              <section className="pl-trends" aria-label={L(UI.trendsTitle)}>
+                <div className="pl-trends-head">
+                  <h2 className="pl-sec-title">{L(UI.trendsTitle)}</h2>
+                  <div className="pl-trends-controls">
+                    {hasRoleBuckets && (
+                      <div className="cx-filter-bar pl-role-pills pl-trends-roles" role="group" aria-label={L(UI.trendsRoleLabel)}>
+                        <button
+                          type="button"
+                          className={`pl-role-pill ${effectiveRole === 'all' ? 'is-on' : ''}`}
+                          aria-pressed={effectiveRole === 'all'}
+                          onClick={() => setTrendRole('all')}
+                        >
+                          {L(UI.trendsRoleAll)}
+                        </button>
+                        {coreBucket && coreBucket.games_parsed > 0 && (
+                          <button
+                            type="button"
+                            className={`pl-role-pill ${effectiveRole === 'core' ? 'is-on' : ''}`}
+                            aria-pressed={effectiveRole === 'core'}
+                            onClick={() => setTrendRole('core')}
+                          >
+                            {L(UI.trendsRoleCore).replace('{n}', String(coreGames))}
+                          </button>
+                        )}
+                        {supportBucket && supportBucket.games_parsed > 0 && (
+                          <button
+                            type="button"
+                            className={`pl-role-pill ${effectiveRole === 'support' ? 'is-on' : ''}`}
+                            aria-pressed={effectiveRole === 'support'}
+                            onClick={() => setTrendRole('support')}
+                          >
+                            {L(UI.trendsRoleSupport).replace('{n}', String(supportGames))}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    <span className="pl-trends-meta">{L(UI.trendsBasedOn).replace('{n}', String(scope.games_parsed))}</span>
+                  </div>
+                </div>
+                {cards.length > 0 ? (
+                  <div className="pl-trends-grid">
+                    {cards.map((c) => (
+                      <div key={c.k} className="pl-trend-item">
+                        <span className="pl-stat-k">{c.k}</span>
+                        <b className="pl-trend-v">{c.v}</b>
+                        <div className="pl-trend-foot">
+                          <small className="pl-stat-sub">{c.sub}</small>
+                          {c.traj ? (
+                            <small className={`pl-traj-badge is-${c.traj.direction}`} title={c.traj.title}>
+                              {c.traj.label}
+                            </small>
+                          ) : c.dir ? (
+                            <small className={`pl-trend-dir is-${c.dir}`}>
+                              {L(c.dir === 'higher' ? UI.trendsDirHigher : UI.trendsDirLower)}
+                            </small>
+                          ) : null}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="cx-muted pl-trends-empty">{L(UI.trendsRoleEmpty)}</p>
+                )}
+                {cards.length > 0 && !scope.enough_sample && <p className="cx-muted">{L(UI.trendsSmallSample)}</p>}
+              </section>
+            );
+          })()}
+        </div>
+
+
       </section>
     </Shell>
   );

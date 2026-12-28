@@ -615,6 +615,9 @@ describe('Midway AI Co-Pilot, Run Review & Live .dem Audit', () => {
     fireEvent.submit(element('.mw-review .mw-talk form'));
     await screen.findByText(advice);
     expect(document.querySelectorAll('.mw-cited-kit')).toHaveLength(1);
+    expect(element('.mw-cited-kit').closest('details')).toBeNull();
+    expect(element('.mw-talk .mw-citations').hasAttribute('open')).toBe(false);
+    expect(element('.mw-talk .mw-citations > summary').textContent).toContain('3');
     expect(element('.mw-cited-kit .mw-socket-list').textContent).toContain('阿哈利姆神杖');
 
     cleanup();

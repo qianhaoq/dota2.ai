@@ -17,70 +17,45 @@
 
 ---
 
-**dota2.ai** es un coach de replays de Dota 2 nativo de IA (`v168`). En lugar de adivinar a partir del KDA final, descarga y analiza tu archivo **`.dem`** real de Valve / Perfect World, consulta **23 herramientas de consulta** junto con mecánicas exactas de habilidades y objetos del parche y **verifica en código cada marca de tiempo, número y referencia** antes de mostrarte **qué salió mal en ESTA partida y exactamente cómo jugar y armarte para ganar** — en **Español, English, 简体中文 y Русский**.
+**dota2.ai** es un entrenador de Dota 2 que repasa tus partidas (`v168`). Pregúntale «¿Me daba tiempo a usar el rugido contra PA?» o pega solo el ID. Tiene **23 herramientas de consulta** para revisar las composiciones, las líneas, la economía, los objetos, las habilidades y las peleas antes de elegir qué decisiones enseñarte.
 
----
+## Repasa la partida con el entrenador
 
-## Qué te muestra dota2.ai
+1. Pulsa `/` en [Inicio](https://dota2.ai/?lang=es) y escribe `9100904020 Jugué con Beastmaster, ¿por qué irnos después de la torre?` También puedes pegar un enlace de OpenDota, Dotabuff o STRATZ. Si no dices con quién jugaste, elige tu héroe. Mencionar a PA como objetivo no la selecciona.
+2. Tu pregunta tiene prioridad. Si no preguntas nada, el entrenador elige por dónde empezar. Reproduce la jugada, comprueba las pruebas, avanza a otra pelea, mira el nivel, la vida y las habilidades de un héroe y pregunta «¿Y aquí?». Pulsa el tiempo junto a la pregunta para volver a ese héroe y a ese instante.
+3. El mapa táctico y la reconstrucción 3D comparten el reloj. Las posiciones se registran cada segundo. Los lanzamientos y efectos siguen el registro de combate. La vista global no permite saber qué veías. La web solo genera clips del cliente si hay una grabación autorizada, anonimizada y sincronizada con la partida.
+4. Abre **Análisis y pruebas** para ver las composiciones, la gráfica de oro, las peleas y el marcador. El enlace a un instante lleva solo el ID, héroe, idioma y tiempo. Cada visita empieza una conversación nueva. Los recordatorios fijados y las partidas recientes se guardan en tu dispositivo.
 
-[**Circo de la Locura · Rey Marioneta (N5)**](https://dota2.ai/pve?lang=es) está encima del buscador o de tu panel en la página de inicio, acompañado de una recomendación hacia la enciclopedia comunitaria [Miluan Tujian (`miluantujian.com`)](https://miluantujian.com/en/) para catálogos estáticos y plaza de builds. Filtra los 31 héroes por dificultad de aprendizaje y marca tus victorias en este dispositivo.
+Si caducó la repetición, puedes elegir un análisis con datos procesados de OpenDota. El marcador final por sí solo no permite determinar tu recorrido, si podías lanzar una habilidad ni cuándo debías dejar la línea.
 
-- **Ficha visual N5 por Agente (`25.790+` partidas N5, caché en servidor y adaptación en vivo).** Sin muros de texto: la vista principal de cada héroe (`/api/pve/guide`, `submit_pve_guide`) muestra una **ficha visual N5 legible en 10 segundos** redactada y verificada por el agente PvE: veredicto en una línea, tarjetas con iconos de recuerdos iniciales y trampas, **parrilla visual de 6 objetos finales con puntos de ranuras (2–8 ranuras) y etiquetas de mejoras por objeto** (Potencia de mejoras, Atributos, Carga extra Legendaria y prioridad de herramientas), iconos de habilidades Nv 1–6 y mejoras clave, más fichas del Intercambio y 3–4 reglas rápidas contra Cogliacci / Bis. Las fichas base se almacenan en caché por `(héroe, idioma, versión)`; marcar 3 recuerdos (con **alertas deterministas de antisinergias letales**) o ajustar puntos `40/80` / etapa reescribe toda la ficha. La telemetría bruta queda en un cajón desplegable abajo. El análisis de replays (`/pve?tab=review`) adopta una Intelligence UI nativa de IA más limpia: cabecera compacta en una línea y barra de ajustes plegable, a la izquierda tira compacta de 4 héroes, resumen unificado de métricas/6 objetos, barra de 6 pasos para el análisis `.dem` con avisos por motivo de fallo y línea temporal abierta de muertes, y a la derecha el héroe entrenador digital con diagnóstico reactivo, chips de acción prioritarios y envío directo con Enter (cuando cambian archivos de Valve, se muestra el inglés original o **valores en revisión**).
-- **Centro «En partida» en 3 pestañas limpias.** Alterna sin desorden en [En partida](https://dota2.ai/pve?lang=es&tab=points) entre **Jefes y Cogliacci** (jefes de Actos I–II con cálculo de supervivencia por golpe, 8 esquemas de Cogliacci/Bis, 26+6 salas y 4 objetos defensivos), **NPC, herramientas y trampas** (4 herramientas de engarce con precios exactos, 4 mejoras de objeto con trampas 0%/+1, 15 NPC y 5 antisinergias letales) e **Intercambio y tienda** (planificador 0–146 puntos, calculadora de refrescos y reglas clave).
-- **Copiloto IA PvE y auditoría en vivo de replays `.dem`.** Un **Copiloto IA PvE lateral fijo** (o pestaña completa en móvil/DSH) se sincroniza en vivo con tu héroe, puntos (`40/80`), modo solitario/grupo, punto de atasco y recuerdos marcados, respaldado por 15 herramientas verificadas sobre telemetría real N5, archivos de Valve, decisiones en partida, historial personal y auditoría `.dem` de jefes, muertes y equipo (p. ej. [análisis de Sniper](https://dota2.ai/pve?lang=es&tab=review&hero=sniper&match=9142103400)). [Novedades](https://dota2.ai/pve?lang=es&tab=updates) actualiza anuncios de Valve, vídeos y muestras bajo demanda. [Fuentes y actualización](docs/MIDWAY.md).
-- **Empieza por tus propias partidas.** Introduce tu código de amigo de Steam en la [pestaña de análisis](https://dota2.ai/pve?lang=es&tab=review) y la página lista todas tus partidas del evento del registro público (héroe, resultado, duración, muertes). Los héroes que has jugado sin ganar todavía aparecen primero, llevan su cuenta en la lista de héroes y abren su última derrota en el análisis con un clic. El registro público no incluye la dificultad, así que una victoria de la lista nunca marca un N5 superado; el código se queda en tu dispositivo.
-- **Mira qué gana en N5.** Bajo los dos inicios recomendados de un héroe, abre la [muestra N5](https://dota2.ai/pve?lang=es&hero=axe): cuántas partidas N5 empezaron con cada recuerdo inicial y cuántas se ganaron. Cada fila lleva su propio número de partidas y un porcentaje solo se marca si se aparta del total del héroe más de lo que explica el azar. El entrenador recibe la misma tabla y la cita con su tamaño de muestra; es una referencia, no una regla.
-- **Mira qué héroes son difíciles para todos.** En «Mis partidas», cada héroe con el que has jugado sin ganar muestra su porcentaje general en N5 junto a tu propio recuento: la proporción de partidas N5 ganadas por equipos que lo llevaban. El entrenador recibe la misma tabla para una escuadra o para los 31 héroes, junto al nivel de ejecución de la guía, que mide la exigencia del héroe y no coincide con el porcentaje de victorias.
-- **Quién te mató, con el nombre del juego.** En el análisis de una partida, el enemigo que te mató, lo que usó y lo que llevabas aparecen con el nombre que les da el juego (Hoplita, no `frog melee creep`), y las mecánicas de Cogliacci y jefes autómatas sin texto en el cliente usan los títulos localizados de las fichas y encuentros (p. ej., Filas de ruedas, Pelotas y aturdimiento): en tu idioma si existe traducción y en inglés si no; solo las claves desconocidas se muestran tal cual.
-- **Pregunta por qué no ganas con un héroe.** Con un código de amigo de Steam en «Mis partidas», el entrenador puede leer tu propio historial: cuántas partidas has jugado y ganado con cada héroe, con cuáles aún no has ganado y cómo fueron tus últimas partidas con un héroe. De una partida cuya repetición ya está analizada sabe además la dificultad, a qué jefes llegaste, cuáles cayeron y cuántas veces moriste dentro y fuera de los combates contra jefes. «Preguntar al entrenador por qué», junto a un héroe con el que no has ganado, lo pregunta con un clic. El registro público no incluye la dificultad, así que una victoria ahí no cuenta como N5; el entrenador recibe héroes, resultados y recuentos, nunca tu cuenta ni el ID de una partida.
-- **Pregunta qué héroe intentar ahora.** Cuando marcas héroes en la lista «Desafío de todos los héroes» (N5) de la parte superior de la página, el entrenador sabe cuáles están marcados y cuáles faltan: junto a cada héroe pendiente aparece su porcentaje general en N5 y, si has introducido tu código de amigo, tu propio recuento con él. El registro público no distingue una victoria en N5 de una en una dificultad menor, así que solo esta lista dice por dónde vas. «¿Qué héroe sigue?» lo pregunta con un clic. Las marcas son tuyas y se quedan en tu dispositivo; el entrenador las trata como tales, y un héroe sin marcar es solo eso.
+### Empezar por un jugador
 
-Diseñado para cómo los jugadores de Dota 2 revisan de verdad una derrota o una partida cerrada — interfaz minimalista **Daylight Paper** clara por defecto (al estilo Muse / Grok Bot, con **cambio en 1 clic entre modo claro y oscuro Obsidian Forge** en la barra superior), **iluminación OKLCH para los 128 héroes** e íconos reales de héroes, objetos y habilidades de Valve en toda la página:
+Usa **Código de amigo** para consultar partidas públicas. Pregunta «¿Suelo entrar demasiado pronto?» y el entrenador podrá elegir partidas estándar pertinentes. Puede intentar recuperar hasta dos repeticiones que falten por pregunta e indicar las lagunas. Consultar un perfil no vincula la cuenta.
 
-- **Héroe Entrenador Digital 2.5D de Dota 2 y Teatro Interactivo de Repetición**: elige entre **6 héroes mentores** (`Axe`, `Invoker`, `Crystal Maiden`, `Legion Commander`, `Oracle`, `Gyrocopter`) o cambia en 1 clic a **`played_hero`** (el héroe exacto que jugaste entre los 128 héroes). Cada análisis abre con un **teatro interactivo de 3–5 escenas** con iluminación OKLCH por estado de ánimo, lectura de voz opcional en el navegador, saltos en 1 clic al minimapa, preguntas rápidas en vivo, narración de herramientas en `/r/:matchId` y `/pve`, y fijado local de la orden para la próxima partida.
-- **Inicio enfocado, Foro de la comunidad y Monitor de uso**: portada ligera (`/`) con demo táctica 2D sin red y tarjetas de conexión rápida **MCP / CLI / DeepSeek Harness**, rutas dedicadas `/patch`, `/developers`, `/community` (foro anónimo sin registro con enlaces a IDs de partida y héroes) y `/stats` (panel público sin PII con visitas, usos, usuarios únicos y DAU en Web, BYOK, DSH, MCP remoto/local, CLI y API HTTP), **Copilot en vivo desde el segundo 0** y **selector de los 10 héroes en 1 clic**.
-- **Veredicto adaptativo, revelación progresiva y guía accionable (`v166`)**: veredicto con ajuste tipográfico para conclusiones largas y saltos clicables al minuto exacto, recorte 3D y tus 6 objetos finales con minuto de compra; **guía accionable** en cuadrícula horizontal de ancho completo (`Cuándo` / `Qué hacer` + íconos de objetos a la vista y explicación `Por qué funciona` plegable), aciertos compactos y tarjeta horizontal de 3 fases `tempo_check` con pruebas secundarias plegables, línea causal `story` en panel plegable de ancho completo (abierto por defecto si falta `tempo_check`) y **escenario táctico 2D de 2 columnas** con consulta por clic.
-- **Punto de inflexión, panel de 3 pestañas y señales Trace v5/v6**: **curva de oro**, **barra de peleas**, pestañas **Plan 5v5 / 10 jugadores y referencias / Mapa táctico 1 Hz** y telemetría Trace v5/v6 (ranuras 16/17 de artefactos y encantamientos neutrales, modificadores incondicionales de Break/Anti-Heal/Save 7.40–7.42a, causalidad de Smoke, daño/Fragmento del Tormentador, TPs interrumpidos y `exposed_to_enemy` estrictamente cuando `extractor.visibility_verified === true`).
-- **Player Coach entre partidas sin PII, Resumen grupal SSE v4 y póster PNG**: diagnostica hasta 30 partidas PvP estándar con separación por rol (Core 1–3 vs Support 4–5) y plan para ganar (`dota2.ai/player-review@2`) con traspaso sin `accountId` en la URL hacia `/r/:matchId`; **Resumen grupal agéntico por SSE v4** (`.dem` completo y modo degradado OpenDota), asesor de parche y exportación de **póster PNG `1200×900`**.
-- En `/community`, al reintentar la misma publicación, respuesta o voto tras un fallo, se conserva el identificador de la operación. Si `/stats` no puede leer el periodo seleccionado, muestra un error y permite volver a intentarlo con **Actualizar**. Su embudo de análisis cuenta navegadores distintos en cada paso (una estimación con los mismos bocetos sin datos personales que los usuarios diarios) junto al número de eventos, e incluye dos pasos más: rechazado por un límite o por el cupo diario, y volvió otro día. Un día registrado antes de llevar esta cuenta solo muestra eventos: no se sabe cuántos navegadores hubo, y no se muestra como cero. Los dos pasos nuevos y la página del evento (`/pve`) tampoco se muestran, en lugar de aparecer como cero, hasta que se haya registrado un día completo.
+### Análisis PvE
 
----
+Pega el ID de una partida de Midway of Madness o abre el [análisis PvE](https://dota2.ai/pve?lang=es&tab=review). Elige un jefe o una muerte. Si hay datos, verás equipo, engarces, fuentes de daño directo y objetos defensivos. La comparación entre peleas usa tu propio daño directo a cada jefe. El registro de bajas no identifica por sí solo la habilidad letal. Los datos pendientes aparecen como «valores en revisión».
 
-## Una partida real: de `.dem` al veredicto
+[Parche](https://dota2.ai/patch?lang=es) muestra cambios de héroes y objetos. En [Comunidad](https://dota2.ai/community?lang=es) se comentan las jugadas. El menú Más lleva a la guía de integración y las estadísticas. Hay modos claro y oscuro en español, inglés, chino y ruso.
 
-Todo lo siguiente sale directamente de una partida real incluida en este repositorio — **[Partida `#9100904020` (Beastmaster · Parche 7.42 · 42:31)](https://dota2.ai/r/9100904020?lang=es&hero=beastmaster)** — calculado directamente desde su traza `.dem`:
+## ¿Cuándo se puede aprovechar el rugido?
 
-- **Lo que el KDA oculta**: **16 de 16 peleas en equipo asistidas**, ventaja de **+3,565 de oro al 25:00**, un Primal Roar decisivo a través de BKB sobre Phantom Assassin al **27:27** (`3.4 s` de aturdimiento → baja al **27:38**) y una pelea limpia de **1 por 3 al 33:23**. Aun así, Dire perdió al **42:31**.
-- **Lo que demostraron las herramientas del replay** (`immunity_windows` en la pelea clave de `30:26–30:48`):
+El repositorio incluye [la partida 9100904020 de Beastmaster](https://dota2.ai/r/9100904020?hero=beastmaster&lang=es). Prueba a parar justo antes de iniciar.
 
-```json
-{
-  "ref": "immune:phantom_assassin:3:beastmaster-primal_roar",
-  "hero": "phantom_assassin",
-  "modifier": "black_king_bar_immune",
-  "clock": "30:34",
-  "seconds": 7,
-  "watched": {
-    "state": "on_cooldown",
-    "cooldown_left": 66,
-    "last_cast": { "clock": "30:25", "target": "necrolyte", "seconds_before": 9.1 },
-    "distance": 914
-  }
-}
-```
+- **25:06** Cae la segunda torre de arriba. Sven está abajo y Sky acaba de gastar la ulti. Beastmaster puede avisar «Torre y fuera. Guardo el rugido para cubrir a Undying». Cubrir la retirada y quedarse a pelear son dos decisiones distintas.
+- **27:21** Sven empieza el TP. En **27:27** el rugido atraviesa la BKB de PA, pero ella salta sobre Sky antes de que entre Sven con la Daga. Para matarla, el rugido llegó pronto. Sven puede pedir que esperen a su salto cuando empieza el TP, antes de que Sky use Atos.
+- **33:27** Beastmaster ruge a Axe, Sky encadena la ulti y Axe cae. Aquí sí llega el daño. Guardar siempre el rugido para PA dejaría escapar esta oportunidad.
+- **41:55** Compara el salto y el aturdimiento. Una posición por segundo no basta para calcular en qué fotograma podías lanzar el rugido.
 
-- **Al `30:34`**, PA activó una **Black King Bar de 7 segundos** a `914` unidades e infligió **8,524 de daño a héroes** mientras el único aturdimiento de Dire que atraviesa BKB tenía **66 s** de enfriamiento (gastado en Necrophos `9.1 s` antes, al `30:25`).
-- **Al `36:05`** (`death:beastmaster:9`), Beastmaster murió con **2,915 HP** y Primal Roar listo sin usar (3 muertes en total con Roar disponible; solo **4 de 10** Roars impactaron a PA).
-- **De `19:00–29:00`** (`window:beastmaster:2`), Dire convirtió solo **1 de 6** peleas ganadas (`22:57`) en una estructura dentro de los 120 segundos y terminó sin Blink Dagger ni Black King Bar.
+La demostración local usa respuestas preparadas con consultas y verificaciones reales. No necesita clave del modelo.
 
-> [!TIP]
-> **Prueba esta misma demo en local en 10 segundos — sin claves API y sin red:**
-> ```bash
-> git clone https://github.com/qianhaoq/dota2.ai.git && cd dota2.ai
-> npm ci && npm run build && npm run preview:mock
-> # Abre http://localhost:4180/r/9100904020?lang=es&hero=beastmaster
-> ```
-> O ábrela en vivo en **[dota2.ai/r/9100904020?lang=es&hero=beastmaster](https://dota2.ai/r/9100904020?lang=es&hero=beastmaster)** (y compara **[Partida `#9091400302` Tidehunter](https://dota2.ai/r/9091400302?lang=es&hero=tidehunter)**).
+~~~sh
+npm ci
+npm run build
+npm run preview:coach
+~~~
+
+Abre [Inicio local](http://127.0.0.1:4180/?lang=es) y escribe `9100904020 Jugué con Beastmaster`. Mira [la pelea de Night Stalker y Slark en el 15:40](http://127.0.0.1:4180/r/9080127650?hero=night_stalker&lang=es&t=940). Para PvE prueba `9142103400 Jugué con Sniper`. Consulta [reproducción y clips](docs/REPLAY_DESK.md) y [evaluación](evals/coach/README.md).
 
 ---
 
@@ -125,11 +100,11 @@ Un único motor de revisión impulsa cuatro superficies en **Español (`es`), En
 
 ### 1. Web (`https://dota2.ai`)
 
-Abre **[https://dota2.ai/?lang=es](https://dota2.ai/?lang=es)** y pega cualquier ID de partida de Dota 2, enlace de OpenDota / Dotabuff / STRATZ o código de amigo de Steam. Elige tu héroe, explora MatchStudio en 3 pestañas con Copilot desde el segundo 0 o guarda un póster de batalla PNG oscuro de `1200×900`.
+En la [web](https://dota2.ai/?lang=es) pega el ID, el enlace de la partida o un código de amigo. Puedes añadir tu pregunta en la misma línea. Elige héroe, pregunta, reproduce la jugada o comparte el informe completo.
 
 ### 2. DeepSeek Harness Desktop (`@qianhaoq/dsh-dota2ai`)
 
-Ejecuta la interfaz completa integrada de `dota2.ai` y **11 herramientas locales de DSH** dentro de **[DeepSeek Harness](https://www.deepseek.com/harness/)** usando tu propia clave de API de DeepSeek — **sin terminal, sin colas, sin límite diario y con caché local privado (`$DSH_HOME/dota2ai`)**:
+Ejecuta la interfaz completa integrada de `dota2.ai` y **12 herramientas locales de DSH** dentro de **[DeepSeek Harness](https://www.deepseek.com/harness/)** usando tu propia clave de API de DeepSeek — **sin terminal, sin colas, sin límite diario y con caché local privado (`$DSH_HOME/dota2ai`)**:
 
 1. **Descarga y abre [DeepSeek Harness](https://www.deepseek.com/harness/)** (macOS / Windows) e inicia sesión o añade tu **DeepSeek API Key**.
 2. **Pega este mensaje** en cualquier chat (instala automáticamente `@qianhaoq/dsh-dota2ai` desde npm / npmmirror):
@@ -139,7 +114,7 @@ Ejecuta la interfaz completa integrada de `dota2.ai` y **11 herramientas locales
 3. **Haz clic en `dota2.ai` en la barra lateral izquierda** para abrir la interfaz completa — o pregunta en el chat: *«Revisa mi partida de Dota 2 9100904020 — jugué Beastmaster.»* Las tarjetas del chat muestran vistas previas localizadas de la base de mecánicas (con insignias de parche y conflictos), veredictos de Player Coach (`#player-coach`) y enlaces directos a `/patch` y `/r/:matchId`.
 
 <details>
-<summary><b>Instalación en Linux / terminal (<code>dsh web</code>) y las 11 herramientas locales de DSH</b></summary>
+<summary><b>Instalación en Linux / terminal (<code>dsh web</code>) y las 12 herramientas locales de DSH</b></summary>
 
 Requiere **Node 24.9+** y DSH `0.2.x`:
 

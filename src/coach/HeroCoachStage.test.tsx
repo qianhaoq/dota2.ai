@@ -175,3 +175,34 @@ describe('HeroCoachStage & HeroBriefingTheater', () => {
     }
   });
 });
+
+describe('compact review walkthrough', () => {
+  const compact = (review: DeepReview) => (
+    <HeroBriefingTheater matchId="9100904020" review={review} lang="zh"
+      heroKey="beastmaster" heroName="兽王" collapsible />
+  );
+
+  it('opens the final cue in one step and unmounts the coach again on collapse', () => {
+    const { container } = render(compact(SAMPLE_REVIEW));
+    const next = screen.getByRole('button', { name: '下局怎么练' });
+    const panel = document.getElementById(next.getAttribute('aria-controls')!)!;
+    expect(panel.hidden).toBe(true);
+    expect(panel.childElementCount).toBe(0);
+    fireEvent.click(next);
+    expect(panel.hidden).toBe(false);
+    expect(next.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: '锁定下局军令' }));
+    expect(getCoachPreferences().drills[0].do).toBe(SAMPLE_REVIEW.findings[0].actions![0].do);
+    fireEvent.click(screen.getByRole('button', { name: '已保存到本机' }));
+    expect(panel.hidden).toBe(true);
+    expect(container.querySelector('[role="tablist"]')).toBeNull();
+  });
+
+  it('does not advertise a drill when the review has no action or plan', () => {
+    render(compact({ ...SAMPLE_REVIEW, findings: [], game_plan: undefined }));
+    expect(screen.queryByRole('button', { name: '下局怎么练' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /听教练讲这局/ }));
+    expect(screen.getByText(/斧王看完录像了/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '锁定下局军令' })).toBeNull();
+  });
+});

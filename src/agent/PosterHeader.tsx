@@ -4,12 +4,15 @@
  * It stands where the match banner and the review's lead stood. It states only what the scoreboard holds: a
  * field the scoreboard lacks is left out, never filled in.
  */
+import { Check, Copy, Swap } from '../coach/Icons';
 import React, { useEffect, useState } from 'react';
 import type { CoachReport, Player } from '../coach/types';
+import { InkScene } from '../coach/InkScene';
 import { useTheme } from '../coach/themeStore';
 import type { AgentHero } from './api';
 import { shareOrigin, useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { DotaItemIcon } from './DotaAssetIcons';
+import { heroRenderPath } from './dotaAssets';
 import { posterVars } from './heroHue';
 import { clockOf, verdictLines } from './posterText';
 import { splitClockSegments } from './reviewShareCard';
@@ -98,7 +101,7 @@ export interface PosterHeaderProps {
 /** Where a hero's render is served: the site's own static files (the public site when hosted elsewhere). */
 export function renderUrl(hero: string, surface: string): string {
   const base = surface === 'dsh' ? shareOrigin() : '';
-  return `${base}/renders/${encodeURIComponent(hero)}.webp`;
+  return base + heroRenderPath(hero);
 }
 
 export const PosterHeader: React.FC<PosterHeaderProps> = ({ matchId, lang, hero, board, verdict = null, onPickHero, autoSelectedMine = false, extra = null, onJumpTime, card }) => {
@@ -188,12 +191,12 @@ export const PosterHeader: React.FC<PosterHeaderProps> = ({ matchId, lang, hero,
   return (
     <Root
       id={card ? undefined : 'review-lead'}
-      className={`pz-poster${card ? ' is-card pz-own-hero' : ''}${lines.length ? ' has-verdict' : ''}${isLongVerdict ? ' has-long-verdict' : ''}`}
+      className={`pz-poster pz-match${card ? ' is-card pz-own-hero' : ''}${lines.length ? ' has-verdict' : ''}${isLongVerdict ? ' has-long-verdict' : ''}`}
       style={card ? (posterVars(hero.hero, theme) as React.CSSProperties) : undefined}
       data-hero={hero.hero}
       data-lang={lang}
     >
-      <div className="pz-glow" aria-hidden="true" />
+      <InkScene subject="rift" className="pz-landscape" />
       {!renderGone && (
         <img className="pz-render" src={renderUrl(hero.hero, surface)} alt="" decoding="async" onError={() => setRenderGone(true)} />
       )}
@@ -286,11 +289,12 @@ export const PosterHeader: React.FC<PosterHeaderProps> = ({ matchId, lang, hero,
           {card ? card.action : (
             <>
               {verdict && (
-                <button type="button" className="pz-btn" onClick={copyVerdict}>
+                <button type="button" className="pz-utility" onClick={copyVerdict}>
+                  {copied ? <Check size={16} /> : <Copy size={16} />}
                   <span aria-live="polite">{t(copied ? T.copied : T.copy)}</span>
                 </button>
               )}
-              {onPickHero && <button type="button" className="pz-btn is-light" onClick={() => onPickHero(null)}>{t(T.change)}</button>}
+              {onPickHero && <button type="button" className="pz-utility" onClick={() => onPickHero(null)}><Swap size={17} />{t(T.change)}</button>}
               {extra}
             </>
           )}

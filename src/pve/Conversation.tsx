@@ -5,7 +5,7 @@ import { narrateToolStep } from '../../lib/agent/coachPersona.js';
 import { ByokKeyBar } from '../coach/OwnModel';
 import { AgentApiError, type AdvisorEvidence, type ToolStep } from '../agent/api';
 import { askOnSurface } from '../agent/advisorClient';
-import { CoachReply, CoachSource } from './CoachReply';
+import { CoachReply, CoachSources } from './CoachReply';
 import { combat, counters, defense, encounters, rooms, type AttackTopic } from './combat';
 import { choicesFor, clearsFor, drillFor, drills, exchange, heroDrillsFor, heroes, inrun, labels, moveKeys, n5Meta, tactics, timeOf, type Move } from './guide';
 import { DEFAULT_EXCHANGE_POINTS, POINT_PRESETS, type PointChoice } from './InRunHub';
@@ -31,7 +31,7 @@ const C = {
   question: words('Describe your choices, squad or boss problem…', '说说你刷到的纪念品、阵容，或卡在哪一招…', 'Опиши сувениры, команду или атаку босса…', 'Describe tus recuerdos, equipo o el ataque que te cuesta…'),
   follow: words('Ask a follow-up…', '继续追问…', 'Задать ещё вопрос…', 'Sigue preguntando…'),
   review: words('Review this run', '复盘这局', 'Разобрать забег', 'Analizar partida'),
-  prompt: words('What should I change on my next N5 attempt with this hero?', '结合这局，我用这个英雄再打 N5，最值得调整什么？', 'Что изменить в следующем забеге на N5 этим героем?', '¿Qué cambio me conviene hacer en el próximo intento de N5 con este héroe?'),
+  prompt: words('Which play mattered most in this run?', '这局哪一波最值得回看？', 'Какой момент стоит пересмотреть?', '¿Qué jugada merece otra mirada?'),
   reset: words('Clear chat', '清空对话', 'Очистить чат', 'Borrar chat'),
   thinking: words('Checking the guide and available records…', '正在对照攻略和已有记录…', 'Сопоставляю гайд с записями…', 'Consultando la guía y los registros…'),
   guide: words('Guide', '攻略建议', 'Гайд', 'Guía'),
@@ -79,13 +79,6 @@ const C = {
   chipEarlyBossQ: words('Which Act I and Act II boss attacks deal the highest burst and which save item stops them?', '第一、二幕首领哪些高伤技能最容易暴毙，分别该交什么保命装怎么躲？', 'Какие атаки боссов I и II актов наносят больше всего урона и каким сейвом их контрить?', '¿Qué ataques de los jefes del Acto I y II hacen más daño y con qué objeto defensivo se contrarrestan?'),
   chipEncore: words('Cogliacci & Encore', '木偶王与安可要点', 'Кольяччи и «На бис»', 'Cogliacci y Bis'),
   chipEncoreQ: words('What causes most wipes on Cogliacci Grand Finale and Encore, and how should this hero react?', '打木偶王终场和安可最容易团灭的机制是什么，这个英雄具体怎么应对？', 'Из-за каких механик чаще всего гибнут на Кольяччи и «На бис», и как действовать этим героем?', '¿Qué mecánicas causan más derrotas en Cogliacci y Bis, y cómo debe reaccionar este héroe?'),
-  revFull: words('Full replay audit', '全面复盘本场', 'Полный разбор матча', 'Análisis completo'),
-  revDeaths: words('Deaths & ready saves', '死亡与未交保命装审计', 'Смерти и неиспользованные сейвы', 'Muertes y defensas sin usar'),
-  revDeathsQ: words('Audit every death in this run: what killed me, what damage type was it, and where did I die with a defensive save off cooldown?', '逐条排查我本场每次阵亡：是被什么伤害类型击杀的，哪些时候保命装已经转好却没按？', 'Разбери каждую мою смерть в этом забеге: от какого типа урона я погиб и где умер с готовым сейвом?', 'Audita cada muerte de esta partida: qué me mató, qué tipo de daño fue y dónde morí con una defensa lista sin usar.'),
-  revTeam: words('4-hero team & penalties', '4 人全队与惩罚词条审计', 'Аудит отряда и штрафов', 'Auditoría de equipo y penalizaciones'),
-  revTeamQ: words('Audit all 4 players in this replay: boss damage shares, deaths, empty sockets, eldritch penalties, and what held the squad back.', '审计本场 4 名队友的首领伤害占比、死亡次数、空插孔和诡异惩罚词条，找出全队最主要的卡点。', 'Разбери всех 4 игроков из реплея: доли урона по боссам, смерти, пустые гнёзда, жуткие штрафы и главное слабое место команды.', 'Audita a los 4 jugadores del replay: porcentaje de daño al jefe, muertes, huecos vacíos, penalizaciones y el mayor cuello de botella.'),
-  revClearDiff: words('Diff vs N5 clear', '对照 N5 通关差距', 'Сравнение с победой N5', 'Diferencia vs victoria N5'),
-  revClearDiffQ: words('Compare my run against this hero’s N5 guide and verified N5 clear: what are the top 3 concrete fixes for my next attempt?', '把本场出装、保命装和强化对照该英雄的攻略和 N5 通关实录，给出下局最优先改的三件事。', 'Сравни мой забег с гайдом героя и подтверждённой победой на N5: какие 3 конкретных изменения сделать в следующей попытке?', 'Compara mi partida con la guía y una victoria verificada de N5: ¿cuáles son los 3 cambios prioritarios para el próximo intento?'),
   setupHeading: words('Tailor my N5 clear plan', '定制我的 N5 通关方案', 'Настроить план на N5', 'Personaliza tu plan N5'),
   setupPoints: words('Strange Exchange pts', '奇异交易所点数', 'Очки обменника', 'Puntos de intercambio'),
   setupQueue: words('Queue', '游玩方式', 'Режим', 'Modo'),
@@ -214,17 +207,17 @@ function errorCopy(code: string) {
 }
 
 export function Conversation({
-  hero, run, roll, topic, choice, defaultPoints, pointsValid = true, docked = false,
+  hero, run, runHeading, roll, topic, choice, defaultPoints, pointsValid = true, docked = false,
   queueMode: propQueue, stuckFocus: propStuck, setupTouched: propTouched,
   onSetupTouched, onSelectPoints, onSelectQueue, onSelectStuck,
-  build, verifiedId, hasLiveTrace, externalPrompt, onExternalPromptConsumed,
+  build, verifiedId, externalPrompt, onExternalPromptConsumed,
 }: {
-  hero: Hero; run?: Run; roll?: string[]; build?: string | null; topic?: Move | AttackTopic | null; choice?: PointChoice;
+  hero: Hero; run?: Run; runHeading?: React.ReactNode; roll?: string[]; build?: string | null; topic?: Move | AttackTopic | null; choice?: PointChoice;
   defaultPoints?: number; pointsValid?: boolean; docked?: boolean;
   queueMode?: QueueMode; stuckFocus?: StuckFocus; setupTouched?: boolean;
   onSetupTouched?: () => void; onSelectPoints?: (points: number) => void;
   onSelectQueue?: (q: QueueMode) => void; onSelectStuck?: (s: StuckFocus) => void;
-  verifiedId?: string | null; hasLiveTrace?: boolean; externalPrompt?: { id: number; hero: string; text: string } | null;
+  verifiedId?: string | null; externalPrompt?: { id: number; hero: string; text: string } | null;
   onExternalPromptConsumed?: () => void;
 }) {
   const { lang, L } = useLang();
@@ -317,19 +310,19 @@ export function Conversation({
         ...(effectiveProfile ? { profile: effectiveProfile } : {}),
         ...(build ? { build } : {}),
         // The account bound under "My runs": the coach can then read the reader's own runs from the public record.
-        ...(account ? { account } : {}),
+        ...(!run && account ? { account } : {}),
         // Nothing ticked is not sent: a reader who never used the checklist has not said "none cleared".
-        ...(cleared.length ? { cleared } : {}),
+        ...(!run && cleared.length ? { cleared } : {}),
         history: turns.slice(-4).map(({ q, a, turn_manifest }) => ({ q, a, ...(turn_manifest ? { turn_manifest } : {}) })),
       }, {
         onStep: step => { if (!ac.signal.aborted) setSteps(prev => [...prev, step]); },
         onDelta: delta => {
           answer += delta;
-          if (!ac.signal.aborted) setDraftStream(answer);
+          if (!run && !ac.signal.aborted) setDraftStream(answer);
         },
         onReplace: text => {
           answer = text;
-          if (!ac.signal.aborted) setDraftStream(answer);
+          if (!run && !ac.signal.aborted) setDraftStream(answer);
         },
         onText: text => { answer = text; },
         onEvidence: rows => { evidence = rows; },
@@ -371,18 +364,10 @@ export function Conversation({
     ) return;
     lastExternalId.current = externalPrompt.id;
     onConsumedRef.current?.();
+    setQuestion(externalPrompt.text);
     void sendRef.current(externalPrompt.text);
   }, [externalPrompt, hero.key, busy]);
-  const promptChips = run
-    ? [
-        { label: L(C.revFull), text: L(C.prompt) },
-        ...(hasLiveTrace ? [
-          { label: L(C.revDeaths), text: L(C.revDeathsQ) },
-          { label: L(C.revTeam), text: L(C.revTeamQ) },
-        ] : []),
-        { label: L(C.revClearDiff), text: L(C.revClearDiffQ) },
-      ]
-    : [
+  const promptChips = [
         // Only with an account bound: without one the coach has no record of the reader to look at.
         ...(account ? [{ label: L(C.chipMine), text: L(C.chipMineQ) }] : []),
         // Only with something ticked and something left: otherwise the checklist has nothing to choose between.
@@ -406,9 +391,9 @@ export function Conversation({
   };
   return (
     <div className={run ? 'mw-talk is-review-talk' : docked ? 'mw-talk mw-talk-docked' : 'mw-body mw-talk'}>
-      {(!run || turns.length > 0) && (
+      {(runHeading || !run || turns.length > 0) && (
         <div className="mw-row mw-talk-head">
-          <h3><Icon name="ask" size={17} />{L(run ? C.review : docked ? C.copilotTitle : C.ask)} · {L(hero)}</h3>
+          {runHeading ?? <h3><Icon name="ask" size={17} />{L(run ? C.review : docked ? C.copilotTitle : C.ask)} · {L(hero)}</h3>}
           {turns.length > 0 && <button type="button" className="mw-text" disabled={busy} onClick={() => { setTurns([]); setError(''); setQuestion(''); }}>{L(C.reset)}</button>}
         </div>
       )}
@@ -437,13 +422,13 @@ export function Conversation({
       </details>}
       {(topic || choice) && suggested !== question && <button type="button" className="mw-text" disabled={busy}
         onClick={() => setQuestion(suggested)}>{suggested}</button>}
-      {!busy && !turns.length && !topic && !choice && (
+      {!run && !busy && !turns.length && !topic && !choice && (
         <div className="mw-chips" role="group" aria-label={L(C.chipsLabel)}>
-          {promptChips.map((chip, idx) => (
+          {promptChips.map((chip) => (
             <button
               key={chip.label}
               type="button"
-              className={'mw-chip' + (run && idx === 0 ? ' is-primary-chip' : '')}
+              className="mw-chip"
               onClick={() => void send(chip.text)}
             >
               {chip.label}
@@ -455,17 +440,15 @@ export function Conversation({
         {turns.map(({ q, a, evidence }, i) => (
           <article key={i}>
             <p className="mw-question">{q}</p>
-            <p className="mw-tag">{L(T.coach)}</p>
+            {!run && <p className="mw-tag">{L(T.coach)}</p>}
             <CoachReply answer={a} />
-            <details open={!!run}>
-              <summary>{L(C.refs)} · {evidence.length}<Icon name="down" size={15} /></summary>
-              {evidence.map((row, idx) => <CoachSource key={idx} row={row} label={L(C[row.kind])} hero={hero}
-                verifiedId={verifiedId && verifiedId === run?.id ? verifiedId : null} />)}
-            </details>
+            {evidence.length>0 && <CoachSources rows={evidence} label={kind=>L(C[kind])} summary={L(C.refs)}
+              hero={hero} verifiedId={verifiedId && verifiedId === run?.id ? verifiedId : null} />}
           </article>
         ))}
-        {busy && (steps.length > 0 || draftStream) && (
+        {busy && (steps.length > 0 || draftStream || run) && (
           <article className="mw-stream-draft">
+            {run && !steps.length && <span role="status">{L(C.checking)}…</span>}
             {steps.length > 0 && (() => {
               const liveQuote = narrateToolStep(coachId, steps[steps.length - 1].tool, lang);
               return liveQuote ? <p className="hc-live-note">{liveQuote}</p> : null;

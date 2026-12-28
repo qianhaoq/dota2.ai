@@ -1,17 +1,20 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { moveSelection } from './selectionKeys';
 import { useLang } from './ui';
 import { accessSnippets, agentAsk, agentPrompt, dshDesktopPrompt, DSH_DOWNLOAD_URL, DSH_RELEASE_URL, DSH_SETUP, GROK_BOT_URL, type AccessMode } from './accessSnippets';
 
 const T = {
-  waysTitle: { en: 'Use it anywhere', zh: '在哪里都能用', ru: 'Используйте где угодно', es: 'Úsalo donde quieras' },
+  waysTitle: { en: 'Use it anywhere', zh: '选择接入方式', ru: 'Используйте где угодно', es: 'Úsalo donde quieras' },
   waysSub: {
-    en: 'Web includes 2 free reviews/day. For unlimited reviews on your own model, paste your DeepSeek API key or use DeepSeek Harness — or connect via Grok Bot, CLI, and MCP.',
-    zh: '网页版每人每日免费 2 次复盘；想用自己的模型不限次复盘，可填入自己的 DeepSeek Key 或下载 DeepSeek Harness，也可通过 Grok Bot、CLI 或 MCP 接入。',
-    ru: 'В вебе доступно 2 бесплатных разбора в день. Для разборов без лимита на своей модели используйте свой ключ DeepSeek или DeepSeek Harness — также доступны Grok Bot, CLI и MCP.',
-    es: 'La web incluye 2 análisis gratuitos al día. Para análisis ilimitados con tu propio modelo, pega tu clave de DeepSeek o usa DeepSeek Harness; también puedes conectarte por Grok Bot, CLI o MCP.',
+    en: 'The web includes 2 free reviews a day. Choose a client below to see setup instructions.',
+    zh: '网页每天可免费复盘 2 次。选择常用工具，查看安装步骤或复制命令。',
+    ru: 'На сайте доступны 2 бесплатных разбора в день. Выберите инструмент для настройки.',
+    es: 'La web incluye 2 análisis gratuitos al día. Elige una herramienta para ver cómo configurarla.',
   },
   grokInline: { en: 'Open Grok Bot', zh: '打开 Grok Bot', ru: 'Открыть Grok Bot', es: 'Abrir Grok Bot' },
+  openWeb: { en: 'Review a game on the web', zh: '前往首页复盘', ru: 'Разобрать матч на сайте', es: 'Analizar una partida en la web' },
+  copyFailed: { en: 'Select the text and copy it manually.', zh: '请选中文字手动复制。', ru: 'Выделите текст и скопируйте его вручную.', es: 'Selecciona el texto y cópialo manualmente.' },
   copy: { en: 'Copy', zh: '复制', ru: 'Копировать', es: 'Copiar' },
   copied: { en: 'Copied', zh: '已复制', ru: 'Скопировано', es: 'Copiado' },
   promptTitle: { en: 'Or send this to any AI agent', zh: '或者，把这段话发给任意 AI Agent', ru: 'Или отправьте это любому ИИ-агенту', es: 'O envía esto a cualquier agente de IA' },
@@ -66,20 +69,39 @@ async function copyText(text: string): Promise<boolean> {
 
 const CopyButton: React.FC<{ text: string; label: string }> = ({ text, label }) => {
   const { L } = useLang();
-  const [done, setDone] = useState(false);
+  const [status, setStatus] = useState<'done' | 'failed' | null>(null);
+  const request = useRef(0);
+  useEffect(() => {
+    setStatus(null);
+    return () => { request.current++; };
+  }, [text]);
+  useEffect(() => {
+    if (status !== 'done') return;
+    const timer = setTimeout(() => setStatus(null), 1600);
+    return () => clearTimeout(timer);
+  }, [status]);
+  async function copy() {
+    const id = ++request.current;
+    setStatus(null);
+    const success = await copyText(text);
+    if (request.current === id) setStatus(success ? 'done' : 'failed');
+  }
   return (
-    <button type="button" className="hm-copy" aria-label={`${L(T.copy)} ${label}`}
-      onClick={async () => { if (await copyText(text)) { setDone(true); setTimeout(() => setDone(false), 1600); } }}>
-      {done ? L(T.copied) : L(T.copy)}
-    </button>
+    <>
+      <button type="button" className="hm-copy" aria-label={`${L(T.copy)} ${label}`} onClick={copy}>
+        <span role="status">{status === 'done' ? L(T.copied) : L(T.copy)}</span>
+      </button>
+      {status === 'failed' && <p className="hm-copy-failed" role="alert">{L(T.copyFailed)}</p>}
+    </>
   );
 };
-
 
 /** Web / DSH plugin / Agent (MCP) / CLI / HTTP, each with commands that work as written, plus a prompt for any agent. */
 export const AccessModes: React.FC<{ matchId: string; onWeb: () => void }> = ({ matchId, onWeb }) => {
   const { lang, L } = useLang();
-  const { hash } = useLocation();
+  const { hash, search } = useLocation();
+  const navigate = useNavigate();
+  const internalHash = useRef('');
   const modes = accessSnippets(matchId, undefined, lang);
   const sectionRef = useRef<HTMLElement>(null);
   // DSH first by default; `#ways`, `#ways-dsh`, `#ways-mcp`, `#ways-cli`, `#ways-http`, `#ways-web` select the matching tab.
@@ -93,7 +115,11 @@ export const AccessModes: React.FC<{ matchId: string; onWeb: () => void }> = ({ 
       '#ways-web': 'web',
     };
     const applyHash = (h: string) => {
+      if (h === '#ways') setMode('dsh');
       if (h in HASH_MODE) setMode(HASH_MODE[h]);
+      const selectedHere = h === internalHash.current;
+      internalHash.current = '';
+      if (selectedHere) return;
       if (h === '#ways' || h in HASH_MODE) {
         const target = h === '#ways-dsh' ? sectionRef.current?.querySelector('#ways-dsh') ?? sectionRef.current : sectionRef.current;
         target?.scrollIntoView?.({ block: 'start' });
@@ -104,6 +130,13 @@ export const AccessModes: React.FC<{ matchId: string; onWeb: () => void }> = ({ 
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, [hash]);
+  const choose = (next: AccessMode) => {
+    setMode(next);
+    const anchor = '#ways-' + next;
+    if (hash === anchor) return;
+    internalHash.current = anchor;
+    navigate({ search, hash: anchor }, { replace: true });
+  };
   const cur = modes.find((m) => m.mode === mode)!;
   const [clientId, setClientId] = useState(cur.clients?.[0]?.id ?? '');
   const client = cur.clients?.find((c) => c.id === clientId) ?? cur.clients?.[0] ?? null;
@@ -119,15 +152,16 @@ export const AccessModes: React.FC<{ matchId: string; onWeb: () => void }> = ({ 
           <a href={GROK_BOT_URL} target="_blank" rel="noopener noreferrer">{L(T.grokInline)} ↗</a>
         </p>
       </div>
-      <div className="hm-ways-tabs" role="tablist" aria-label={L(T.waysTitle)}>
+      <div className="hm-ways-tabs" role="tablist" aria-label={L(T.waysTitle)} onKeyDown={e => moveSelection(e, modes, m => choose(m.mode))}>
         {modes.map((m) => (
-          <button key={m.mode} type="button" role="tab" aria-selected={mode === m.mode} className={mode === m.mode ? 'is-on' : ''}
-            onClick={() => { setMode(m.mode); if (m.mode === 'web') onWeb(); }}>
+          <button key={m.mode} type="button" id={'ways-tab-' + m.mode} role="tab" aria-controls="ways-panel"
+            aria-selected={mode === m.mode} tabIndex={mode === m.mode ? 0 : -1}
+            className={mode === m.mode ? 'is-on' : ''} onClick={() => choose(m.mode)}>
             {L(m.label)}
           </button>
         ))}
       </div>
-      <div className="hm-ways-panel" role="tabpanel">
+      <div className="hm-ways-panel" role="tabpanel" id="ways-panel" aria-labelledby={'ways-tab-' + mode} tabIndex={0}>
         {mode === 'dsh' ? (
           <div className="hm-dsh-guide">
             <p className="hm-dsh-pitch">{L(T.dshPitch)}</p>
@@ -211,6 +245,7 @@ export const AccessModes: React.FC<{ matchId: string; onWeb: () => void }> = ({ 
             )}
             {client && <p className="hm-say"><span>{L(T.thenSay)}</span> <q>{agentAsk(lang)}</q></p>}
             <p className="hm-ways-note">{L(cur.note)}{cur.links && <> {cur.links.map((l) => <a key={l.href} href={l.href}>{l.label}</a>)}</>}</p>
+            {mode === 'web' && <button type="button" className="hm-dsh-btn" onClick={onWeb}>{L(T.openWeb)} →</button>}
           </>
         )}
       </div>

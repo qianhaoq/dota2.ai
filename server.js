@@ -47,6 +47,7 @@ import { createSlidingWindowLimiter } from './lib/rateLimiter.js';
 import { heroInfo } from './lib/agent/scoreboard.js';
 import { replayReview } from './lib/agent/replayTool.js';
 import { createAgentRouter } from './lib/agent/router.js';
+import { createReplayClips } from './lib/replayClips.js';
 import {
   createGrokChannelAuth,
   GROK_DEFAULT_CHAT_DAILY_MAX,
@@ -920,6 +921,7 @@ const byokChatGuard = byokFactory ? createByokConcurrencyGuard({ perCallerMax: 4
 const byokAuthFailLimiter = byokFactory ? createSlots({ limit: 5, windowMs: 600_000 }) : null;
 const agentRouter = createAgentRouter({
   checkReviewReserve: (model) => balanceMonitor?.checkReserve(model ?? agentOffer.default) ?? false,
+  clips: createReplayClips(),
   service: agentService,
   getMatchDetail,
   mapError: mapOpenDotaFetchError,

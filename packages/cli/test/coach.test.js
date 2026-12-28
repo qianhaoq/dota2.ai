@@ -129,3 +129,16 @@ describe('dota2ai scoreboard', () => {
     expect(seenHeaders[1]['X-Dota2ai-Client']).toBe('local_mcp');
   });
 });
+
+it('does not turn missing scoreboard fields into a score or a loss',()=>{
+  const raw={match_id:9080127650,players:Array.from({length:10},(_,i)=>({
+    hero_id:i+1,player_slot:i<5?i:128+i-5,kills:0,assists:3,
+  }))};
+  const partial=buildScoreboard(raw);
+  const team=renderScoreboard(partial,null,'en');
+  expect(team).not.toMatch(/victory|0–0|0:00|null|undefined/);
+  expect(team).toContain('0/—/3');
+  const seat=renderScoreboard(partial,0,'zh');
+  expect(seat).not.toMatch(/0–0|胜利|负|null|undefined/);
+  expect(seat).toContain('GPM/XPM: —/—');
+});

@@ -370,8 +370,37 @@
 
 /* ── Interactive Briefing Theater ───────────────────────────────────────── */
 
-.ht-shell {
-  margin-bottom: 18px;
+.ht-shell { margin-bottom: 4px; }
+.ht-entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 0 4px;
+}
+.ht-entry:has([aria-expanded="true"]) { margin-bottom: 10px; }
+.ht-entry button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 4px 8px;
+  color: var(--text);
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font: 750 14px/1.45 var(--heading);
+}
+.ht-entry button:hover { background: var(--panel); }
+.ht-entry button > span { color: var(--text-3); font-weight: 500; }
+.ht-entry button + button, .ht-entry svg:first-child { color: var(--accent-text); }
+.ht-entry [aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
+@media (max-width: 600px) {
+  .ht-entry { gap: 2px 6px; padding: 0; }
+  .ht-entry button { font-size: 13px; padding-inline: 4px; gap: 5px; }
+  .ht-entry button > span { display: none; }
 }
 
 .ht-nav-row {
@@ -762,4 +791,84 @@
   .hc-avatar-img {
     transform: none !important;
   }
+}
+
+/* Replay references and the optional walkthrough share one toolbar. */
+.ri-bar { min-width: 0; scroll-margin-top: calc(var(--ag-subnav-top) + 8px); }
+.ri-strip, .ri-times, .ri-times > span, .ri-seconds, .ri-notes { display: flex; align-items: center; }
+.ri-strip { flex-wrap: wrap; justify-content: space-between; gap: 0 20px; }
+.ri-times {
+  gap: 12px;
+  max-width: 100%;
+  flex: 1 1 26rem;
+  min-width: 0;
+  color: var(--text);
+  font: 750 14px/1.3 var(--heading);
+}
+.ri-times > span { flex: none; gap: 7px; color: var(--brand-text); }
+.ri-seconds {
+  gap: 4px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  padding: 4px;
+}
+.ri-seconds button {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 9px;
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+  font: 650 14px/1 var(--mono);
+  min-height: 36px;
+  cursor: pointer;
+}
+.ri-seconds button:hover { border-color: var(--brand-text); color: var(--brand-text); }
+.ri-seconds button[aria-expanded=true] { background: var(--brand); border-color: var(--brand); color: white; }
+.ri-stage:not([hidden]) {
+  margin: 6px 0 24px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  padding: 6px clamp(10px, 2vw, 24px) 12px;
+}
+.ri-stage .ri-notes { align-items: flex-start; gap: 8px; padding: 8px 0; }
+.ri-stage .pz-ev-list { list-style: none; padding: 0; margin: 0; flex: 1; min-width: 0; }
+.ri-stage .pz-ev-fact { font-size: 17px; line-height: 1.55; margin: 0; color: var(--text); }
+.ri-stage .pz-ev:first-child { border-top: 0; }
+.ri-stage .ag-replay {
+  max-width: none;
+  padding: 14px 0 0;
+  border: none;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+}
+@container replay (min-width: 850px) {
+  .ri-stage .ag-replay-layout { grid-template-columns: minmax(330px, 36%) minmax(0, 1fr); gap: 28px; }
+  .ri-stage .ag-replay-deaths { max-height: 280px; }
+  .ri-stage .ag-replay-event-btn { padding-block: 7px; }
+}
+.ri-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--text-2);
+  width: 40px;
+  height: 40px;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+}
+.ri-close:hover { background: var(--inset); color: var(--text); }
+.ri-strip .ht-entry { padding: 0; }
+.ri-strip .ht-entry button > span { display: none; }
+@media (max-width: 860px) {
+  .ri-stage .pz-ev-fact { font-size: 15px; }
+  .ri-strip .ht-entry { flex: auto; }
+  .ri-times { gap: 6px; flex-basis: 100%; font-size: 13px; }
+  .ri-seconds button { padding-inline: 8px; min-height: 38px; font-size: 13px; }
 }

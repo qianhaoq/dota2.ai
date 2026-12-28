@@ -142,7 +142,9 @@ describe('the poster', () => {
 
   it('hosted elsewhere (DSH) the render comes from the public site', () => {
     expect(renderUrl('beastmaster', 'web')).toBe('/renders/beastmaster.webp');
+    expect(renderUrl('vengeful_spirit', 'web')).toBe('/renders/vengefulspirit.webp');
     configureDota2AiRuntime({ surface: 'dsh' });
+    expect(renderUrl('anti_mage', 'dsh')).toBe('https://dota2.ai/renders/antimage.webp');
     expect(renderUrl('beastmaster', 'dsh')).toBe('https://dota2.ai/renders/beastmaster.webp');
     const { poster } = mount();
     expect(poster.querySelector('img.pz-render')!.getAttribute('src')).toBe('https://dota2.ai/renders/beastmaster.webp');

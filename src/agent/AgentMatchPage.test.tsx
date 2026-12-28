@@ -1087,7 +1087,7 @@ describe('AgentMatchPage', () => {
     page('/r/9100904020?hero=beastmaster&lang=en&model=glm-5.3');
     expect(await screen.findByRole('heading', { name: 'Review this game' })).toBeTruthy();
     expect(screen.queryByRole('radiogroup', { name: 'Which model writes it?' })).toBeNull();
-    expect(screen.getByText(/and writes what to change\. About two to three minutes\./)).toBeTruthy();
+    expect(screen.getByText(/^The coach finds where the game turned and takes you to that play\. About two to three minutes\.$/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Review my game' }));
     await waitFor(() => expect(calls.some((c) => c.init?.method === 'POST')).toBe(true));
     expect(JSON.parse(String(calls.find((c) => c.url.endsWith('/review') && c.init?.method === 'POST')!.init!.body))).toEqual({ hero: 'beastmaster', lang: 'en' });
@@ -1099,7 +1099,7 @@ describe('AgentMatchPage', () => {
     const calls = mockFetch({ 'ref=overview': overview, '/review?': { status: 'none' }, '/api/agent/9100904020': { trace: true, model_configured: true, heroes, models: ['kimi-k3.1-pro'], default_model: 'kimi-k3.1-pro', model_meta: { 'kimi-k3.1-pro': { label: 'Kimi K3.1 Pro', minutes: [13, 13] } } } });
     page('/r/9100904020?hero=beastmaster&lang=en');
     expect(await screen.findByRole('heading', { name: 'Review this game' })).toBeTruthy();
-    expect(screen.getByText(/and writes what to change\. With Kimi K3\.1 Pro, expect about 13 minutes \(as timed on a real game\)\.$/)).toBeTruthy();
+    expect(screen.getByText(/^The coach finds where the game turned and takes you to that play\. With Kimi K3\.1 Pro, expect about 13 minutes \(as timed on a real game\)\.$/)).toBeTruthy();
     expect(screen.queryByText(/two to three/)).toBeNull();
     expect(calls.some((c) => c.url.includes('model='))).toBe(false);
   });
@@ -2398,11 +2398,14 @@ describe('AgentMatchPage', () => {
 
       // Even with ?hero=axe or ?mode=team in the URL, PVE never opens the hero picker or team audit.
       page('/r/9200004444?hero=axe&lang=zh');
-      expect(await screen.findByRole('heading', { level: 1, name: /人机 \/ PVE \/ 活动模式暂不支持 AI 深度复盘/ })).toBeTruthy();
+      expect(await screen.findByRole('heading', { level: 1, name: /合作人机 · 对局记录/ })).toBeTruthy();
+      expect(screen.getByText('这个模式只有战报，看不到当时的站位和技能时机。')).toBeTruthy();
+      expect(screen.queryByRole('combobox', { name: '按英雄查看' })).toBeNull();
       expect(screen.getAllByText(/合作人机/).length).toBeGreaterThanOrEqual(1);
       expect(screen.getByRole('region', { name: '记分板' })).toBeTruthy();
       expect(screen.queryByRole('button', { name: /开始复盘/ })).toBeNull();
       expect(screen.queryByRole('tab', { name: /开黑复盘局/ })).toBeNull();
+      expect(screen.queryByRole('button', { name: /开黑复盘局/ })).toBeNull();
       expect(calls.some((c) => c.init?.method === 'POST')).toBe(false);
       expect(calls.some((c) => c.url.includes('/review') || c.url.includes('/prepare') || c.url.includes('/team-audit'))).toBe(false);
     });

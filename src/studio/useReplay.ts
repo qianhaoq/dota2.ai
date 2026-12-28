@@ -1,0 +1,199 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { Playhead } from '../agent/ChatRail';
+import { advance, clipFor, defaultCamera, fetchPlayback, fmt, limit, linkedStop, evidenceTime, sequenceOf, type Playback, type Lang, type Shot, type Stop } from './playback';
+
+export function usePlayback(matchId: string, hero: string | null, lang: Lang) {
+  const key=hero ? [matchId,hero,lang].join('/') : '';
+  const [value,setValue]=useState<{key:string; board: Playback | null} | null>(null);
+  useEffect(()=>{
+    if (!key || !hero) { setValue(null); return; }
+    const ac=new AbortController();
+    const timer=setTimeout(()=>ac.abort(),15000);
+    let active=true;
+    void fetchPlayback(matchId,hero,lang,ac.signal).then(
+      board=>{ if(active) setValue({key,board}); },
+      ()=>{ if(active) setValue({key,board:null}); },
+    ).finally(()=>clearTimeout(timer));
+    return ()=>{active=false; clearTimeout(timer); ac.abort();};
+  },[key,matchId,hero,lang]);
+  // undefined while loading, null when no spatial reconstruction can be drawn.
+  return !key ? null : value?.key===key ? value.board : undefined;
+}
+
+// Owned by one mounted match page, scoped to the exact seat and entry link.
+// A language switch loads new labels. Only the camera and clock travel with it.
+export type ReplayBookmark = {
+  current?: Pick<Shot,'time'|'rate'|'camera'|'inspect'> & {
+    focusHero: string; mode: 'map' | 'depth'; stopAt?: number;
+  };
+};
+
+export function useReplay(b: Playback, stops: Stop[], initial: number | null, question: string, bookmark: ReplayBookmark) {
+  const [resume]=useState(()=>{
+    const prev=bookmark.current;
+    if (!prev || question || prev.time<b.from || prev.time>b.to) return null;
+    const focus=b.heroes.findIndex(u=>u.hero===prev.focusHero);
+    return focus<0 ? null : {...prev,focus};
+  });
+  const start=resume?.time ?? initial;
+  const me=b.heroes.findIndex(u=>u.side==='me');
+  const clamp=(n:number)=>limit(n,b.from,b.to);
+  const hasStart=start!=null && Number.isFinite(start) && start>=b.from && start<=b.to;
+  const auto=useRef(!question);
+  const [shot,setShot]=useState<Shot>(()=>({
+    time:hasStart?start:b.from, rate:resume?.rate ?? 1, playing:false,
+    focus:resume?.focus ?? me, inspect:resume?.inspect ?? false,
+    stop:null, mode:resume?.mode ?? 'map', camera:resume?.camera ?? defaultCamera,
+  }));
+  useLayoutEffect(()=>{
+    // Seat indices and translated chapter order need not survive reloading a trace.
+    // A client clip is never automatically requested again.
+    bookmark.current={
+      time:shot.time, rate:shot.rate, mode:shot.mode==='depth'?'depth':'map',
+      focusHero:b.heroes[shot.focus].hero, inspect:shot.inspect, camera:shot.camera,
+      stopAt:shot.stop!=null ? stops[shot.stop]?.t : undefined,
+    };
+  },[bookmark,b,shot,stops]);
+  const [stack,setStack]=useState<Shot[]>([]);
+  const [chatting,setChatting]=useState(false);
+  const lastStop=useRef(0);
+  const request=useRef<{changed:boolean} | null>(null);
+  const recent=useRef(shot); recent.current=shot;
+  function interrupt() {
+    if(request.current) request.current.changed=true;
+    auto.current=false;
+  }
+  function remember() {
+    const here=recent.current;
+    setStack(prev=>prev.at(-1)===here?prev:[...prev.slice(-19),{...here,playing:false}]);
+  }
+  function back(){
+    interrupt();
+    const prev=stack.at(-1);
+    setChatting(false);
+    if(prev) {
+      setShot(prev);
+      if(prev.stop!=null) lastStop.current=prev.stop;
+      setStack(s=>s.slice(0,-1));
+    }
+  }
+  function seek(time:number, store=false) {
+    if (!Number.isFinite(time)) return;
+    const {range}=recent.current;
+    if (range && time>=range.from && time<=range.to) {
+      interrupt();
+      setShot(s=>({...s,time,playing:false}));
+      return;
+    }
+    if (store || recent.current.stop!=null || range) remember();
+    interrupt();
+    setShot(s=>({...s,time:clamp(time),playing:false,stop:null,range:null}));
+  }
+  function choose(i:number, store=true) {
+    const stop=stops[i];
+    if(!stop) return;
+    if(store) remember();
+    interrupt();
+    setChatting(false);
+    lastStop.current=i;
+    setShot(s=>({...s,stop:i,time:stop.t,range:null,focus:me,inspect:false,playing:false}));
+  }
+  useLayoutEffect(()=>{
+    if (!auto.current || !stops.length) return;
+    if (!hasStart) { choose(0,false); return; }
+    auto.current=false;
+    const index=linkedStop(stops,b,resume?.stopAt ?? start);
+    if (index<0) return;
+    lastStop.current=index;
+    setShot(s=>({...s,stop:index}));
+  },[stops,b,start,hasStart,resume]);
+  useEffect(()=>{
+    if (!shot.playing || shot.mode==='video') return;
+    let last=performance.now(), frame=0;
+    const run=(now:number)=>{
+      const delta=now-last;
+      if (delta>=1000/30) {
+        last=now;
+        setShot(s=>advance(s,delta,s.range?.to??b.to));
+      }
+      frame=requestAnimationFrame(run);
+    };
+    const hide=()=>{ if(document.hidden) setShot(s=>({...s,playing:false})); };
+    document.addEventListener('visibilitychange',hide);
+    frame=requestAnimationFrame(run);
+    return ()=>{cancelAnimationFrame(frame);document.removeEventListener('visibilitychange',hide);};
+  },[shot.playing,shot.mode,b.to]);
+  // Returning to a position outside the rendered clip must never keep a stale frame on screen.
+  useLayoutEffect(()=>{
+    if (shot.mode==='video' && (!shot.clip || shot.time<shot.clip.from || shot.time>shot.clip.to)) {
+      setShot(s=>({...s,mode:'map',clip:null,playing:false}));
+    }
+  },[shot.mode,shot.clip,shot.time]);
+  function toggle(){
+    if (shot.range) {
+      interrupt();
+      setShot(s=>({...s,playing:!s.playing,time:s.range && s.time>=s.range.to-.01 ? s.range.from : s.time}));
+      return;
+    }
+    if (recent.current.stop!=null) remember();
+    interrupt();
+    setShot(s=>({...s,playing:!s.playing,time:s.time>=b.to?b.from:s.time,stop:null}));
+  }
+  function video() {
+    const s=recent.current, clip=clipFor(b,s.time);
+    if (!clip || s.mode==='video') return;
+    interrupt();
+    setShot({...s,mode:'video',clip,range:clip,inspect:false,playing:false});
+  }
+  function watch(allowVideo=true) {
+    const s=recent.current, stop=s.stop==null?null:stops[s.stop];
+    if(!stop) return;
+    interrupt();
+    if(!s.range) remember();
+    const anchors=stop.evidence.map(e=>evidenceTime(e,b)).filter((t):t is number=>t!=null && Math.abs(t-stop.t)<=20);
+    anchors.push(...sequenceOf(stop.evidence,b,stop.t).map(e=>e.t));
+    const range={from:clamp(Math.min(stop.t,...anchors)-7),to:clamp(Math.max(stop.t,...anchors)+6)};
+    const clip=allowVideo ? clipFor(b,stop.t,range) : null;
+    setShot({...s,range,mode:clip?'video':s.mode==='video'?'map':s.mode,clip,time:range.from,playing:true,inspect:false});
+  }
+  // Compare actions inside this beat without discarding its evidence panel.
+  function cue(time:number) {
+    if (!Number.isFinite(time) || time<b.from || time>b.to) return;
+    interrupt();
+    setShot(s=>({...s,time,playing:false,inspect:false,
+      range:s.range && time>=s.range.from && time<=s.range.to ? s.range : null}));
+  }
+  function whole(){
+    interrupt();
+    setShot(s=>({...s,playing:false,range:null,clip:null,mode:s.mode==='video'?'map':s.mode}));
+  }
+  function inspect(index:number){
+    interrupt();
+    setShot(s=>({...s,focus:index,inspect:true,playing:false}));
+  }
+  function patch(change: Partial<Shot>) {
+    auto.current=false;
+    if (request.current) request.current.changed=true;
+    setShot(s=>({...s,...change}));
+  }
+  // The clock belongs to the question at send time. Only a verified answer to
+  // an untouched initial question may choose a different frame automatically.
+  function onStart(){
+    auto.current=false;
+    request.current={changed:false};
+    setShot(s=>({...s,playing:false,inspect:false}));
+    setChatting(true);
+  }
+  function onAnswer(time: number | undefined, at: Playhead | undefined){
+    if (!request.current || request.current.changed || at || time == null ||
+        !Number.isFinite(time) || time<b.from || time>b.to) return;
+    if (recent.current.stop!=null) remember();
+    setShot(s=>({...s,time,stop:null,range:null,playing:false}));
+  }
+  const cursor=()=>({time:Math.floor(recent.current.time*10+1e-6)/10,focus:b.heroes[recent.current.focus].hero});
+  return {me,shot,stack,chatting,choose,back,watch,video,whole,cue,seek,toggle,patch,inspect,cursor,onStart,onAnswer,
+    next:()=>choose(((shot.stop ?? lastStop.current)+1)%stops.length),
+    resume:()=>choose(lastStop.current), setChatting, dismiss:()=>{
+      request.current=null; setChatting(false);
+    }, currentClock:fmt(shot.time)};
+}

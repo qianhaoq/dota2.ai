@@ -12,6 +12,7 @@
  */
 
 import express from 'express';
+import { LANE_MATCH } from './coach-lane-study.mjs';
 import { attachMcp } from '@dota2ai/mcp';
 import { LLMS_TXT } from '../lib/llmsTxt.js';
 import { replayReview } from '../lib/agent/replayTool.js';
@@ -20,6 +21,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { staticNotFound } from '../lib/staticNotFound.js';
+import { studyComplete } from './coach-study.mjs';
+import { createReplayClips } from '../lib/replayClips.js';
 import { createMockAgent } from './mock-agent.mjs';
 import { createMockPatch } from './mock-patch.mjs';
 import { equipmentRun, exampleRun, mockMidwayRouter } from './mock-midway.mjs';
@@ -40,15 +43,26 @@ const extraMatches = new Map([
   [equipmentRun.match_id, equipmentRun],
   [9091400302, JSON.parse(readFileSync(path.join(ROOT, 'src/fixtures/coach/match9091400302.parsed.json'), 'utf8'))],
 ]);
+const study = process.env.COACH_STUDY === '1' || process.argv.includes('--coach-study');
+const extraTraces = new Map();
+if (study) {
+  const fixture=file=>readFileSync(path.join(ROOT,'evals/coach',file));
+  extraMatches.set(LANE_MATCH,JSON.parse(fixture('match'+LANE_MATCH+'.public.json').toString()));
+  extraTraces.set(LANE_MATCH,fixture('trace-'+LANE_MATCH+'.json.gz'));
+}
 const mockAgent = createMockAgent({
+  syntheticIds: !study,
+  extraTraces,
   root: ROOT,
+  clips: createReplayClips(),
+  ...(study ? { completion: studyComplete } : {}),
   resolveClientIp: (req) => req.ip || 'local',
   extraMatches,
   mapError: mapOpenDotaFetchError,
 });
 
 app.use(mockAgent.router);
-app.use(mockMidwayRouter(mockAgent.getMatchDetail));
+app.use(mockMidwayRouter(mockAgent.getMatchDetail, { study }));
 app.use(createMockPatch({ resolveClientIp: (req) => req.ip || 'local' }).router);
 
 attachMcp(app, {
@@ -64,6 +78,28 @@ app.get('/api/health', (_req, res) => {
 app.post('/api/events', (_req, res) => {
   res.status(202).json({ ok: true });
 });
+
+if (study) {
+  // A cold link opens on the same verified material, including from a fresh browser.
+  for (const lang of ['en','zh','ru','es']) {
+    await mockAgent.service.start('9100904020', 'beastmaster', lang);
+    await mockAgent.service.start('9100904020', 'sven', lang);
+    await mockAgent.service.start(String(LANE_MATCH), 'night_stalker', lang);
+    await mockAgent.service.start(String(LANE_MATCH), 'slark', lang);
+    await mockAgent.service.start(String(LANE_MATCH), 'witch_doctor', lang);
+  }
+  const studyHead = `<meta name="dota2ai:showcase" content="9100904020:beastmaster ${LANE_MATCH}:night_stalker"><style>
+    .cx-brand::after {content:'Scripted demo';font:600 11px/1.35 system-ui;color:inherit;opacity:.85}
+    .cx-brand:lang(zh)::after {content:'预录讲解'}
+    .cx-brand:lang(ru)::after {content:'Демо'}
+    .cx-brand:lang(es)::after {content:'Demo guiada'}
+    @media(max-width:750px){.cx-brand::after{content:'Demo';font-size:10px}}
+  </style>`;
+  app.get(['/', '/index.html','/r/:id','/pve','/p/:id'], (_req,res,next) => {
+    try { res.type('html').send(readFileSync(path.join(DIST, 'index.html'),'utf8').replace('</head>',studyHead+'</head>')); }
+    catch (err) { next(err); }
+  });
+}
 
 app.use(express.static(DIST));
 // A missing build file 404s instead of becoming index.html (lib/staticNotFound.js).

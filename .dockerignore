@@ -17,6 +17,7 @@ docs
 e2e
 tests
 eval
+evals/coach/
 infra
 playwright-report
 test-results
@@ -71,3 +72,8 @@ data/**/*.jsonl
 
 # Separate service with its own image (services/steam-retriever/Dockerfile)
 services
+
+# Original captures are operator data. Never bake them into a deployment.
+*.mp4
+*.dem
+*.dem.bz2

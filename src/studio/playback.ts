@@ -1,0 +1,219 @@
+import { modifierImpact } from '../../packages/review-engine/src/trace/modifierImpact.js';
+import type { DeepReview, EvidenceItem } from '../agent/api';
+import { runtimeFetch } from '../runtime/dota2aiRuntime';
+
+export type Lang = DeepReview['lang'];
+export type Sample = [number, number, number | null, number | null, number | null, number | null, number | null];
+type Spans = [number,number,number?][] | null;
+export type Unit = {
+  hero: string; side: 'ally' | 'enemy' | 'me'; icon: string | null;
+  samples: (Sample | null)[]; controls: [number,number,string][] | null;
+  items: { key: string; held: Spans; cd: Spans }[] | null;
+  abilities: { key: string; levels: [number,number][]; ultimate: boolean; cd: Spans }[] | null;
+};
+export type ReplayEvent = {
+  t: number; kind: 'cast' | 'item' | 'death' | 'revive' | 'effect' | 'building' | 'roshan';
+  actor?: number | null; target?: number | null; key?: string | null;
+  lane?: string; side?: string; ref: string;
+};
+export type Playback = {
+  status: 'ok'; match_id: string; me: string; from: number; to: number; half: number;
+  home?: 'southwest' | 'northeast';
+  clip_windows?: [number,number][];
+  end: 'ancient' | 'last_sample'; interval: 1; names: Record<string,string>;
+  heroes: Unit[]; events: ReplayEvent[]; gaps: string[];
+};
+
+export async function fetchPlayback(id: string, hero: string, lang: Lang, signal: AbortSignal): Promise<Playback> {
+  const response = await runtimeFetch('/api/agent/' + encodeURIComponent(id) + '/playback?' +
+    new URLSearchParams({ hero, lang }), { signal });
+  if (!response.ok) throw new Error('playback_unavailable');
+  const b: Playback = await response.json();
+  if (b.status !== 'ok' || b.match_id !== id || b.me !== hero || b.interval !== 1 ||
+      !Number.isSafeInteger(b.from) || !Number.isFinite(b.to) || b.to <= b.from ||
+      !Number.isFinite(b.half) || b.half <= 0 || !Array.isArray(b.heroes) ||
+      !b.heroes?.some(h => h.hero === hero && h.side === 'me') || !Array.isArray(b.events) ||
+      !b.heroes.every(h => Array.isArray(h.samples))) throw new Error('invalid_playback');
+  return b;
+}
+
+export const limit = (t: number, a: number, b: number) => Math.max(a, Math.min(b,t));
+export const fmt = (t: number, fine = false) => {
+  const d = Math.floor(t * 10 + .00001);
+  return String(Math.floor(d / 600)).padStart(2,'0') + ':' +
+    String(Math.floor(d / 10) % 60).padStart(2,'0') + (fine ? '.' + d % 10 : '');
+};
+export function parseClock(s?: string | null) {
+  const m = /^(\d{1,4}):([0-5]\d(?:\.\d+)?)$/.exec(s ?? '');
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+}
+export const eventIndex = (events: ReplayEvent[], t: number) => {
+  let a = 0, b = events.length;
+  while (a < b) {
+    const m = (a + b) >>> 1;
+    if (events[m].t <= t) a = m + 1;
+    else b = m;
+  }
+  return a - 1;
+};
+export const atTime = (spans: Spans, t: number) => spans?.find(([a,b])=>a<=t && t<b);
+export function cooldownAt(spans: Spans, t: number) {
+  if (!spans) return null;
+  const interval = atTime(spans,t);
+  if (!interval) return { cooling:false };
+  const [from,,timer] = interval;
+  const left = timer == null ? null : timer - (t - from);
+  return { cooling:true, seconds:left != null && left > 0 ? Math.ceil(left - 1e-6) : null };
+}
+export const activeControl = (u: Unit, t: number) =>
+  u.controls?.filter(([a,b])=> a<=t && b>t).map(row => row[2]) ?? null;
+export const sampleAt = (b: Playback, i: number, t: number) =>
+  t >= b.from && t <= b.to ? b.heroes[i]?.samples[Math.floor(t) - b.from] ?? null : null;
+
+/**
+ * A modifier landing can precede the corresponding sampled flag. For a
+ * brief flash show the timestamped event itself, never an inferred duration.
+ * A newer observed state takes over as soon as it arrives.
+ */
+export function impactAt(b: Playback, i: number, time: number) {
+  for (let j = eventIndex(b.events, time); j >= 0 && b.events[j].t > time - .5; j--) {
+    const e = b.events[j];
+    if (e.target !== i) continue;
+    if (e.kind === 'death' || e.kind === 'revive') break;
+    const kind = e.kind === 'effect' ? modifierImpact(e.key) : null;
+    if (!kind) continue;
+    if (b.heroes[i].controls?.some(([a]) => a > e.t && a <= time)) break;
+    return { t: e.t, kind } as const;
+  }
+  return null;
+}
+
+const discontinuities = new WeakMap<Playback, Set<string>>();
+function cuts(b: Playback) {
+  let result = discontinuities.get(b);
+  if (result) return result;
+  result = new Set<string>();
+  for (const event of b.events) {
+    if (event.kind === 'death' || event.kind === 'revive') result.add(event.target + '/' + Math.floor(event.t));
+    if (event.actor == null || !/blink|teleport|tpscroll|phantom_strike|time_walk|waveform|ball_lightning|reality|astral_step|swashbuckle/.test(event.key ?? '')) continue;
+    for (let s = Math.floor(event.t); s <= Math.floor(event.t) + (event.key?.includes('tpscroll') ? 6 : 1); s++) {
+      result.add(event.actor + '/' + s);
+    }
+  }
+  discontinuities.set(b,result);
+  return result;
+}
+
+/** Only a rendering convenience between contiguous samples. HUDs read sampleAt.
+ * Never draw a trail across a loss of data, a death, a blink, a TP or a large step. */
+export function continuous(b: Playback, i: number, s: number) {
+  const a = sampleAt(b,i,s), c = sampleAt(b,i,s+1);
+  return Boolean(a && c && a[2] === 1 && c[2] === 1 &&
+    Math.hypot(a[0]-c[0],a[1]-c[1]) < 640 && !cuts(b).has(i + '/' + s));
+}
+export function positionAt(b: Playback,i: number,t: number): [number,number] | null {
+  const s = Math.floor(t), p = sampleAt(b,i,t);
+  if (!p || p[2] !== 1) return null;
+  if (recentDeath(b,i,t)) return null;
+  if (t === s || !continuous(b,i,s)) return [p[0],p[1]];
+  const q = sampleAt(b,i,s+1)!;
+  return [p[0]+(q[0]-p[0])*(t-s), p[1]+(q[1]-p[1])*(t-s)];
+}
+
+// The review verifier prints only whole seconds. Restore a fraction only from
+// that same first log reference, in that same second, in this playback.
+export function evidenceTime(e: EvidenceItem, b: Playback) {
+  const at = parseClock(e.clock);
+  if (at == null || at < b.from || at > b.to) return null;
+  const row = b.events.find(event => event.ref === e.refs?.[0]);
+  return row && Math.floor(row.t) === at ? row.t : at;
+}
+
+export function sequenceOf(evidence: EvidenceItem[], b: Playback, at: number) {
+  const refs = new Set(evidence.flatMap(e => e.refs));
+  return b.events.filter(e => refs.has(e.ref) && Math.abs(e.t - at) <= 20);
+}
+
+/** Recover the relevant commentary on a shared frame without moving the playhead.
+ * A matching pause has priority over mentions of that event in other chapters. */
+export function linkedStop(stops: Stop[], b: Playback, t: number) {
+  const exact = stops.findIndex(s => s.t === t);
+  if (exact >= 0) return exact;
+  return stops.findIndex(s => Math.abs(t-s.t) <= 20 && (
+    sequenceOf(s.evidence,b,s.t).some(e=>e.t === t) ||
+    s.evidence.some(e=>evidenceTime(e,b) === t)
+  ));
+}
+
+export function activeLink(b: Playback, time: number) {
+  for (let j = eventIndex(b.events, time); j >= 0 && b.events[j].t > time - 1.05; j--) {
+    const e = b.events[j];
+    if ((e.kind === 'cast' || e.kind === 'item') && e.actor != null && e.target != null && e.actor !== e.target) return e;
+  }
+  return null;
+}
+
+export function recentDeath(b: Playback, i: number, t: number) {
+  const s = Math.floor(t);
+  for (let j = eventIndex(b.events, t); j >= 0 && b.events[j].t > s; j--) {
+    if (b.events[j].target === i && (b.events[j].kind === 'death' || b.events[j].kind === 'revive')) return b.events[j];
+  }
+  return null;
+}
+
+export function healthRatio(b: Playback, i: number, time: number) {
+  const p = sampleAt(b, i, time);
+  return p && p[2] === 1 && p[3] != null && p[4] != null && p[4] > 0 && !recentDeath(b,i,time)
+    ? limit(p[3] / p[4], 0, 1) : null;
+}
+
+export type Stop = { t: number; title: string; detail: string; evidence: EvidenceItem[] };
+/** Preserve the coach's reading order. Only a verified evidence clock can move the board. */
+export function coachStops(review: DeepReview | null, b: Playback) {
+  if (!review || String(review.match_id) !== b.match_id || review.hero !== b.me || review.source_mode === 'opendota_parsed_only') return [];
+  const stops: Stop[] = [];
+  const add = (title: string, detail: string, items: EvidenceItem[] = []) => {
+    const evidence = items.filter(e => e.refs?.length && e.fact?.trim());
+    const first = evidence.map(e => evidenceTime(e,b)).find(t => t != null && t >= b.from && t <= b.to);
+    if (first == null || stops.some(s=>s.t === first)) return;
+    stops.push({ t: first, title, detail, evidence });
+  };
+  for (const s of review.story ?? []) add(s.title,s.detail,s.evidence);
+  for (const f of review.findings ?? []) add(f.title,f.claim,f.evidence);
+  for (const h of review.highlights ?? []) add(h.title,h.detail,h.evidence);
+  if (review.game_plan?.why) add(review.verdict,review.game_plan.why,review.game_plan.evidence);
+  for (const s of review.game_plan?.tempo_check ?? []) add(s.should,s.actual,s.evidence);
+  return stops;
+}
+
+export interface Clip { from: number; to: number }
+
+/** Never request footage beyond a contiguous interval of game time. */
+export function clipFor(board: Playback, time:number, range?:Clip): Clip | null {
+  const window=board.clip_windows?.find(([a,z])=>Number.isFinite(a) && Number.isFinite(z) && a<=time && time<z);
+  if(!window || time<board.from || time>board.to) return null;
+  if(range && (range.from<window[0] || range.to>window[1])) return null;
+  const from=Math.max(board.from,window[0],range?.from ?? time-7);
+  const to=Math.min(board.to,window[1],range?.to ?? time+12);
+  return to-from>=1 && to-from<=24 ? {from,to} : null;
+}
+
+export type Camera = { yaw: number; pitch: number; zoom: number };
+export const defaultCamera: Camera = { yaw: -.46, pitch: .79, zoom: 1 };
+export type Shot = {
+  time: number; playing: boolean; rate: number; mode: 'map' | 'depth' | 'video';
+  clip?: Clip | null;
+  // A temporary display/transport range. Clocks remain absolute in every view.
+  range?: Clip | null;
+  camera: Camera; focus: number; stop: number | null; inspect: boolean;
+};
+export const advance = (shot: Shot, elapsedMs: number, end: number): Shot => {
+  if (!shot.playing || elapsedMs <= 0) return shot;
+  const time = Math.min(shot.time + elapsedMs / 1000 * shot.rate, end);
+  return { ...shot, time, playing: time < end };
+};
+export function shareReplay(origin: string, b: Playback, lang: Lang, time: number) {
+  const url = new URL('/r/' + b.match_id, origin);
+  url.search = new URLSearchParams({ hero: b.me, lang, t: String(Math.floor(time * 10 + 1e-6) / 10) }).toString();
+  return url.toString();
+}

@@ -82,9 +82,12 @@ export function heroSlugForAssets(key: string | null | undefined): string | null
   const direct = heroByKey(raw);
   if (direct?.internalSlug) return direct.internalSlug;
   const normalized = raw.toLowerCase().replace(/^npc_dota_hero_/, '').replace(/[\s'-]+/g, '_');
-  const alias = HERO_ASSET_ALIASES[normalized];
-  if (alias) return alias;
-  return null;
+  return Object.hasOwn(HERO_ASSET_ALIASES, normalized) ? HERO_ASSET_ALIASES[normalized] : null;
+}
+
+/** The replay entity class and the bundled filename can differ by word boundaries or an old Valve name. */
+export function heroRenderPath(key: string): string {
+  return `/renders/${encodeURIComponent(heroSlugForAssets(key) ?? key)}.webp`;
 }
 
 /** 16:9 Valve hero portrait (`256×144`), or `null` when `key` is not a known Dota 2 hero. */

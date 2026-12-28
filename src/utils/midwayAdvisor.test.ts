@@ -215,7 +215,9 @@ describe('AI-Native PvE advisor input & tool boundary', () => {
     expect(sniper.out.status).toBe('ok');
     expect(sniper.payload.match.difficulty_verified).toBe('N5');
     expect(sniper.payload.match.verified_replay_battles).toHaveLength(3);
-    expect(sniper.payload.match.verified_replay_battles[2].direct_damage[0]).toMatchObject({ source: '暗杀', amount: 47864 });
+    const fights = sniper.payload.match.verified_replay_battles;
+    expect(fights[2].direct_damage[0]).toMatchObject({ source: '暗杀', amount: 47864, share_of_direct_pct: 83 });
+    expect(fights[1].direct_damage).toContainEqual({ source: '暗杀', amount: 2874, share_of_direct_pct: 23.2 });
     // Preserves exact equipmentRecord label + detail so CoachSource renders interactive socket Inventory!
     expect(sniper.out.evidence.some((e: any) => e.kind === 'match' && e.label.includes('#9142103400') && e.detail.includes('镶嵌未记录'))).toBe(true);
 

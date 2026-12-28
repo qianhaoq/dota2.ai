@@ -942,6 +942,11 @@ export function midwayTeamAudit(trace) {
   const fights = Array.isArray(trace.boss_fights) ? trace.boss_fights : [];
   const heroesList = Array.isArray(trace.heroes) ? trace.heroes : [];
   const gaps = [];
+  // A partial extract still supports individual observations. Its subtotal
+  // cannot be used as the denominator of a four-player damage share.
+  const roster = new Set(heroesList.map(h => normalizeMidwayHeroName(h?.hero)).filter(Boolean));
+  const completeRoster = heroesList.length === 4 && roster.size === 4;
+  if (!completeRoster) gaps.push('incomplete_squad_roster');
   if (!hasCombatEvents) gaps.push('combat_events_missing_damage_and_deaths_unknown');
   if (fights.length === 0) gaps.push('no_boss_fights_recorded_in_trace');
   if (trace.difficulty == null) gaps.push('difficulty_not_in_replay_rules');
@@ -955,7 +960,8 @@ export function midwayTeamAudit(trace) {
   const bossProgression = fights.map((/** @type {any} */ f) => {
     const fHeroes = Array.isArray(f.heroes) ? f.heroes : [];
     let teamDeaths = null;
-    if (hasCombatEvents && fHeroes.length > 0) {
+    const present = new Set(fHeroes.map(h => normalizeMidwayHeroName(h?.hero)).filter(key => roster.has(key)));
+    if (hasCombatEvents && completeRoster && present.size === 4 && fHeroes.length === 4) {
       const counts = fHeroes.map((/** @type {any} */ h) => h?.deaths_in_fight).filter((/** @type {any} */ n) => typeof n === 'number');
       if (counts.length === fHeroes.length) {
         teamDeaths = counts.reduce((a, b) => a + b, 0);
@@ -1109,7 +1115,7 @@ export function midwayTeamAudit(trace) {
     };
   });
 
-  const allHeroesDealtComplete = rawRows.length > 0 && rawRows.every((r) => typeof r.total_boss_damage_dealt === 'number');
+  const allHeroesDealtComplete = completeRoster && rawRows.every((r) => typeof r.total_boss_damage_dealt === 'number');
   const teamBossDamageDealt = allHeroesDealtComplete
     ? rawRows.reduce((s, r) => s + /** @type {number} */ (r.total_boss_damage_dealt), 0)
     : null;
@@ -1130,6 +1136,7 @@ export function midwayTeamAudit(trace) {
     difficulty_number: trace.difficulty ?? null,
     win: trace.win ?? null,
     duration_sec: trace.duration_sec ?? null,
+    complete_roster: completeRoster,
     team_boss_damage_dealt: teamBossDamageDealt,
     observed_team_boss_damage_dealt: observedTeamBossDamageDealt,
     boss_progression: bossProgression,

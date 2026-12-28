@@ -22,6 +22,9 @@ const NavControls: React.FC = () => {
       <button type="button" onClick={() => navigate('/p/123456?lang=en')}>go-player</button>
       <button type="button" onClick={() => navigate('/p/123456?lang=zh', { replace: true })}>replace-lang</button>
       <button type="button" onClick={() => navigate('/r/9100904020#review-whole')}>go-hash</button>
+      <button type="button" onClick={() => navigate('?hero=axe&lang=en')}>pick-axe</button>
+      <button type="button" onClick={() => navigate('?hero=axe&lang=zh')}>change-language</button>
+      <button type="button" onClick={() => navigate('?hero=axe&mode=team')}>team</button>
       <button type="button" onClick={() => navigate(-1)}>go-back</button>
     </div>
   );
@@ -57,11 +60,13 @@ describe('App routes', () => {
 
   it('/ shows the coach home', () => {
     renderRoute('/');
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('How did that game');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('How do we win this game?');
     expect(screen.getByPlaceholderText('Match ID or OpenDota / Dotabuff / STRATZ link')).toBeTruthy();
     expect(screen.getAllByRole('textbox')).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Review' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: '9091400302' })).toBeTruthy();
+    const example=screen.getByRole('button', { name: '9100904020' });
+    expect(example.getAttribute('type')).toBe('button');
+    expect(example.hasAttribute('disabled')).toBe(false);
     expect(document.querySelector('meta[name="robots"]')).toBeNull();
   });
 
@@ -81,7 +86,7 @@ describe('App routes', () => {
 
   it('unknown routes fall back to the coach home', () => {
     renderRoute('/totally/unknown');
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('How did that game');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('How do we win this game?');
     expect(screen.queryByTestId('legacy-shell')).toBeNull();
   });
 
@@ -134,6 +139,20 @@ describe('App routes', () => {
     fireEvent.click(screen.getByRole('button', { name: 'go-back' }));
     await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/p/123456?lang=zh'));
     expect(scrollToSpy).not.toHaveBeenCalled();
+  });
+
+  it('starts a chosen perspective at the top, keeping language-only navigation and Back in place', async () => {
+    renderRoute('/r/9100904020?lang=en', { withControls: true });
+    fireEvent.click(screen.getByRole('button', { name: 'pick-axe' }));
+    expect(scrollToSpy).toHaveBeenCalledTimes(1);
+    expect(scrollToSpy).toHaveBeenCalledWith(0, 0);
+    fireEvent.click(screen.getByRole('button', { name: 'change-language' }));
+    expect(scrollToSpy).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'team' }));
+    expect(scrollToSpy).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole('button', { name: 'go-back' }));
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/r/9100904020?hero=axe&lang=zh'));
+    expect(scrollToSpy).toHaveBeenCalledTimes(2);
   });
 
   it('ScrollManager resets .dota2ai-dsh-host > .cx scrollTop instead of window in DSH surface', async () => {

@@ -167,7 +167,12 @@ export function accessSnippets(matchId: string, hero = 'tidehunter', lang: Lang 
       mode: 'web',
       label: { en: 'Web', zh: '网页', ru: 'Веб', es: 'Web' },
       lines: [],
-      note: { en: 'Paste a match ID, a match link or your friend code in the box above.', zh: '在上面的输入框里粘贴比赛 ID、对局链接或好友码。', ru: 'Вставьте ID матча, ссылку на матч или код друга в поле выше.', es: 'Pega un ID de partida, un enlace de partida o tu código de amigo en el cuadro de arriba.' },
+      note: {
+        en: 'On the home page, paste a match ID or link. Use the friend code option to choose from recent games.',
+        zh: '在首页输入比赛 ID 或比赛链接。选择好友码，可以从最近对局里挑选一场。',
+        ru: 'На главной вставьте ID матча или ссылку. По коду друга можно выбрать матч из недавних игр.',
+        es: 'Introduce el ID o el enlace de una partida en el inicio. Usa el código de amigo para elegir una de tus últimas partidas.',
+      },
     },
     {
       mode: 'mcp',

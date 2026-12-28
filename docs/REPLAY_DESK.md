@@ -1,0 +1,77 @@
+# Replay desk
+
+The player can arrive with a question or with just a game. Keep the investigation on the same clock as the replay. A reader should be able to challenge an interpretation, move to another fight and come back.
+
+## Try it locally
+
+```sh
+npm ci
+npm run build
+npm run preview:coach
+```
+
+Open [the entry page](http://127.0.0.1:4180/?lang=zh&internal=1). The study server uses two recorded PvP traces and PvE fixtures, scripted commentary in four languages and the actual tools, verifier and web routes. No paid model, provider key or client application is needed. Only the sample commentary is scripted. It is outside the production bundle. The normal test server remains `npm run preview:mock`. For live inference configure the provider and storage as described in [the pipeline](AGENT_PIPELINE.md).
+
+- Paste `9100904020 我玩兽王`. Open the evidence at 25:06. The tower has fallen and the damage dealers are split. Look at the casts near 25:19, then compare who can follow at 33:27.
+- Open [27:27.4](http://127.0.0.1:4180/r/9100904020?lang=zh&hero=beastmaster&t=1647.4). The attack target and the player's perspective are independent. Check PA at 27:27.3, then step forward a tenth. Sven's Blink comes later. In 3D, drag to orbit, pinch to zoom or use the keyboard and zoom buttons.
+- Switch to [Sven at 27:38.2](http://127.0.0.1:4180/r/9100904020?lang=zh&hero=sven&t=1658.2). PA just died. Check whether Scythe landed before Storm Hammer, how many heroes the stun caught and where Sven went after the cast.
+- Pause [at 30:29](http://127.0.0.1:4180/r/9100904020?lang=zh&hero=beastmaster&t=1829). Axe has already caught Sven in Call. PA jumps Sky before Axe dies. Rewind to [30:25](http://127.0.0.1:4180/r/9100904020?lang=zh&hero=beastmaster&t=1825). What can the team still change when Beastmaster spends Roar? Compare attacking under silence with changing targets while taunted.
+- Compare [33:27.4](http://127.0.0.1:4180/r/9100904020?lang=zh&hero=beastmaster&t=2007.4) with [39:10](http://127.0.0.1:4180/r/9100904020?lang=zh&hero=beastmaster&t=2350). Same target, different reinforcements. Inspect Sven and Sky before playing each clip. Neither this example nor any ordering of topics is required of the agent.
+- Paste `9100904020 我玩兽王，最后一波来得及吼幻刺吗？`. A verified clock can take the player to the relevant moment. Drag away before an answer finishes to keep control of the camera. A late answer must not move it.
+- Watch [Night Stalker at 4:30](http://127.0.0.1:4180/r/9080127650?lang=zh&hero=night_stalker&t=270). Was his lane partner absent? Check when Witch Doctor died and whether the curse was still ticking. Compare [8:10](http://127.0.0.1:4180/r/9080127650?lang=zh&hero=night_stalker&t=490) with [15:40](http://127.0.0.1:4180/r/9080127650?lang=zh&hero=night_stalker&t=940). Switch to [Slark](http://127.0.0.1:4180/r/9080127650?lang=zh&hero=slark&t=940) and check Shadow Dance at 15:42. A completed cooldown says nothing about silence. [At 7:04](http://127.0.0.1:4180/r/9080127650?lang=zh&hero=witch_doctor&t=424) Witch Doctor's ward uses alone cannot establish vision.
+- Open [the Sniper run](http://127.0.0.1:4180/pve?lang=zh&tab=review&match=9142103400&hero=sniper). Inspect the previous boss and the final boss. A percentage refers to the same player's direct damage to that boss. The scoreboard-only example `9139904700` cannot settle a specific survival window.
+
+## Routes and state
+
+`/r/:matchId?hero=beastmaster&lang=zh&t=1647.4` selects an absolute game second. Default language is English. A shared link, reload, language change or player switch does not initiate a paid review. A fresh submitted question takes precedence over a general review. When a verified pause or event matches the shared time, the desk restores its commentary at that exact frame. An explicit self-identification can select a hero. Otherwise the player picks a seat. When switching languages in the same visit, the desk pauses on the current frame with the selected unit, speed and 3D camera intact. It rechecks the chapter against the new language’s evidence. A reload starts at the shared frame. The submission ticket is single-use. The question stays out of links, browser history state and persistent storage.
+
+- In `GET /api/agent/:matchId/scoreboard`, a missing outcome, elapsed time or numeric statistic is `null`. Score and K/D/A remain ordered tuples with nullable entries. A zero that was present in the source stays zero. Do not use sums of player kills for an absent team score or publish a net worth subtotal as the total of the team.
+- `GET /api/agent/:matchId/playback?hero=...&lang=...` projects a stored, name-linked trace from the selected side. It contains the roster, sparse position and stat samples, available status intervals, landmarks and whitelisted log events. The endpoint drops identities and raw trace data. Missing positions or a scoreboard alone cannot open this viewer. A separate report remains available via `view=report`.
+- Play runs at game speed. Watching a play zooms the ruler to its evidence window. Replay a finished window from its start or choose **Full game** to expand the ruler at the current position. Use left/right arrows on the slider for tenths of a second, Shift with arrows for five seconds, or select the clock and enter `2727.4` or `27:27.4`. Enter submits. Escape cancels. Nearby stops share a menu on a narrow timeline. The chapter count offers direct access in the coach's chosen order.
+- A failed status read retries the existing review with a GET. An interrupted review can be started again explicitly. Internal errors, absent models and unavailable services keep the clock, map and unit inspector accessible even when no new review can start.
+- Only a verified reference can establish a stop. Fractional times require the exact corresponding event in the same second. Traces record positions once per second. Short continuous paths are interpolated for display. Gaps, deaths, blinks, TPs and large steps break trails. An event can precede the sampled status indicator. Ground markings, tower bearings, hero pieces and the targeting line are schematic. They cannot establish actual vision, camera direction, map elevation, paths, cast range or reaction time.
+- `POST /api/agent/:matchId/chat` accepts an optional `playhead: { time, focus }`. A follow-up reads that selection at send time. The question can be about an opponent without changing the player's seat. Selecting the time beside a question restores both the selected unit and the game clock to tenths of a second. The inspector occupies the reading pane, keeping the map clear. A response clock is checked against tool results from the turn. Previously verified clocks can be revisited without asking again.
+- The player page reads public candidates. Only an active coach turn can request a missing trace via `inspect_match_replay` with `fetch_if_missing: true`. Up to two distinct candidates per turn use the existing parse path and its limits. Concurrent requests for a game share the attempt. A wait is capped at 60 seconds. A cancelled reader stops waiting and starts no more work. A shared worker may still finish. Results are scoped to that dossier and seat. No cross-match account memory or provider key is stored on the server.
+- For PvE, run snapshots, the final scoreboard and a parsed combat trace answer different questions. An incomplete roster cannot establish a team share or rank. Bot games can show available records. Unsupported custom modes must not inherit a ranked PvP diagnosis.
+
+## Optional client footage
+
+The site cuts a short clip from an approved existing spectator recording. A `.dem` or a trace alone has no video stream. This version does not start Steam, run Dota, automate a spectator camera or turn arbitrary match IDs into new recordings. The DSH/local map also works without the clip service.
+
+To enable cuts, provide an operator-owned, read-only directory **outside the repository and static roots**. Use only recordings cleared for public review with all identities and chat redacted. No private accounts, credentials or game-client process belong in the web service. The manifest is a trusted operator attestation. The encoder cannot verify consent, redaction, match content or the clock visually.
+
+1. Install FFmpeg with the VP9 encoder, or build the optional image using `docker build --build-arg WITH_REPLAY_CLIPS=1 -t dota2ai:clips .`. The default build omits FFmpeg.
+2. Mount the directory read-only, accessible to the runtime user. Set `DOTA2AI_REPLAY_CLIPS_DIR` to its absolute path. `DOTA2AI_FFMPEG` optionally selects the executable. Leave the directory unset to disable the endpoint.
+3. Supply regular files `<matchId>.mp4` and `<matchId>.json`. Use a continuous 1× mapping for each window. Start a separate interval after every pause, speed change, camera cut that skips time, or seek. Split or omit material that cannot be aligned. Publish the manifest last.
+
+This example uses a hypothetical cleared recording. All times are in seconds.
+
+```json
+{
+  "schema": "dota-client/v1",
+  "match_id": "9100904020",
+  "approved_for_public_review": true,
+  "identities_redacted": true,
+  "windows": [
+    {"from": 1635, "to": 1661, "offset": 52.5},
+    {"from": 2500, "to": 2520, "offset": 125}
+  ]
+}
+```
+
+The first game second in a window corresponds to `offset` in the source video. For this example 1647.4 maps to 64.9. Check alignment near both ends against combat log events before approval. Match numbers are canonical strings. The JSON is at most 32 KiB and contains at most 256 ordered, non-overlapping game windows.
+
+The playback response exposes only window boundaries. Same-origin `POST /api/agent/:matchId/clip` takes `{"from":1641,"to":1654}`. Only intervals of 1–24 seconds fully inside one window are accepted. Output is a silent, metadata-stripped VP9 WebM with a maximum frame size of 1280×720. No client-supplied source path or URL is accepted. The server allows two encoders per process, enforces request limits, kills an encoder after 45 seconds or on disconnect and removes its temporary directory. Clients reject time mismatches over 150 ms and return to the map on error. Monitor failures separately from unavailable traces.
+
+## Verification
+
+The [independent study deck](../evals/coach/README.md) distinguishes evidence coverage, blind evaluation and transfer to a new decision. Offline examples are useful for checking interactions and reference integrity. They cannot measure model improvements.
+
+```sh
+node scripts/eval-coach.mjs
+node scripts/eval-pve.mjs
+npx tsc -p evals/coach/tsconfig.json --noEmit
+npx vitest run src/studio/playback.test.ts src/utils/coachStudy.test.ts src/utils/replayClips.test.ts src/utils/coachBlind.test.ts src/utils/coachMaterial.test.ts
+node scripts/eval-coach-blind.mjs read ../first-read
+npm run test:e2e
+```

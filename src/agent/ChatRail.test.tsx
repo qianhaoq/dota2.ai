@@ -120,6 +120,7 @@ describe('ChatRail PR-E upgrades', () => {
       const ref = useRef<ChatHandle>(null);
       handle = {
         ask: (l, r) => ref.current?.ask(l, r),
+        prefill: q => ref.current?.prefill(q),
         send: (q) => ref.current?.send(q) ?? false,
         focus: () => ref.current?.focus(),
       };
@@ -167,6 +168,7 @@ describe('ChatRail PR-E upgrades', () => {
       const ref = useRef<ChatHandle>(null);
       handle = {
         ask: (l, r) => ref.current?.ask(l, r),
+        prefill: q => ref.current?.prefill(q),
         send: (q) => ref.current?.send(q) ?? false,
         focus: () => ref.current?.focus(),
       };
@@ -204,6 +206,7 @@ describe('ChatRail PR-E upgrades', () => {
       const ref = useRef<ChatHandle>(null);
       handle = {
         ask: (l, r) => ref.current?.ask(l, r),
+        prefill: q => ref.current?.prefill(q),
         send: (q) => ref.current?.send(q) ?? false,
         focus: () => ref.current?.focus(),
       };
@@ -243,6 +246,7 @@ describe('ChatRail PR-E upgrades', () => {
       const ref = useRef<ChatHandle>(null);
       handle = {
         ask: (l, r) => ref.current?.ask(l, r),
+        prefill: q => ref.current?.prefill(q),
         send: (q) => ref.current?.send(q) ?? false,
         focus: () => ref.current?.focus(),
       };
@@ -274,6 +278,7 @@ describe('ChatRail PR-E upgrades', () => {
       const ref = useRef<ChatHandle>(null);
       handle = {
         ask: (l, r) => ref.current?.ask(l, r),
+        prefill: q => ref.current?.prefill(q),
         send: (q) => ref.current?.send(q) ?? false,
         focus: () => ref.current?.focus(),
       };
@@ -397,7 +402,7 @@ describe('ChatRail PR-E upgrades', () => {
     expect(screen.queryByRole('complementary', { name: 'Ask the coach' })).toBeNull();
   });
 
-  it('persists verified turns + server-signed turn_manifest in sessionStorage across remount and echoes them on follow-up', async () => {
+  it('keeps a signed follow-up in the current review only, with no disclosure on remount', async () => {
     const sentBodies: any[] = [];
     let call = 0;
     stubChatFetch((_url, init) => {
@@ -420,12 +425,7 @@ describe('ChatRail PR-E upgrades', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'How did I die?' }));
     await screen.findByText('At 36:05 you had 2915 HP.');
-    unmount();
-
-    // Remounting restores prior turn from sessionStorage and echoes turn_manifest on Turn 2
-    render(
-      <ChatRail matchId="9100904020" hero="beastmaster" lang="en" suggestions={['What was my HP?']} />,
-    );
+    expect(sessionStorage.getItem('dota2ai.chat.v1:9100904020|beastmaster|en|')).toBeNull();
     expect(screen.getByText('At 36:05 you had 2915 HP.')).toBeTruthy();
     const box = screen.getByRole('textbox', { name: 'Ask the coach' }) as HTMLTextAreaElement;
     fireEvent.change(box, { target: { value: 'Confirm my HP at 36:05?' } });
@@ -434,6 +434,13 @@ describe('ChatRail PR-E upgrades', () => {
     expect(sentBodies[1].history).toEqual([
       { q: 'How did I die?', a: 'At 36:05 you had 2915 HP.', clean: true, turn_manifest: 'v1.turn1.sig1' },
     ]);
+    unmount();
+    render(<ChatRail matchId="9100904020" hero="beastmaster" lang="en" suggestions={['New review']} />);
+    expect(screen.queryByText('At 36:05 you had 2915 HP.')).toBeNull();
+    expect(screen.queryByText('Yes, 2915 HP before Axe jumped.')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'New review' }));
+    await screen.findByText('Yes, 2915 HP before Axe jumped.');
+    expect(sentBodies[2].history).toEqual([]);
   });
 
   it('isolates sessionStorage when switching matchId without leaking match A turns into match B', async () => {
@@ -453,6 +460,6 @@ describe('ChatRail PR-E upgrades', () => {
     );
     expect(screen.queryByText('Match A answer.')).toBeNull();
     expect(sessionStorage.getItem('dota2ai.chat.v1:2222222222|beastmaster|en|')).toBeNull();
-    expect(sessionStorage.getItem('dota2ai.chat.v1:1111111111|beastmaster|en|')).toContain('v1.matchA.sigA');
+    expect(sessionStorage.getItem('dota2ai.chat.v1:1111111111|beastmaster|en|')).toBeNull();
   });
 });

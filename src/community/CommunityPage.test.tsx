@@ -48,6 +48,26 @@ describe('CommunityPage (/community & /community/:topicId)', () => {
     vi.unstubAllGlobals();
   });
 
+  it('retries a failed list and keeps the draft and focus when the composer is dismissed', async () => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(Response.json({}, { status: 503 }))
+      .mockResolvedValue(Response.json({ storage: 'file', counts: { all: 0 }, total: 0, items: [] })));
+    renderCommunity();
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull());
+    const trigger = screen.getByRole('button', { name: /\+ New topic/ });
+    fireEvent.click(trigger);
+    const field = screen.getByLabelText(/Title/);
+    expect(document.activeElement).toBe(field);
+    fireEvent.change(field, { target: { value: 'My unfinished question' } });
+    fireEvent.keyDown(field, { key: 'Escape' });
+    expect(document.activeElement).toBe(trigger);
+    expect(screen.queryByLabelText(/Title/)).toBeNull();
+    fireEvent.click(trigger);
+    expect(screen.getByDisplayValue('My unfinished question')).toBeTruthy();
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
   it('ignores an old page even when the transport resolves after cancellation', async () => {
     let finish!: (response: Response) => void;
     const late = new Promise<Response>((resolve) => { finish = resolve; });

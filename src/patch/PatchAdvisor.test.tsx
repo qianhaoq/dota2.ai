@@ -46,6 +46,29 @@ describe('PatchAdvisor', () => {
     expect(screen.getByRole('link', { name: new RegExp(`Valve's ${o.patch.replace('.', '\\.')} notes`) }).getAttribute('href')).toBe(o.notes);
   });
 
+  it('can recover the local comparison and change metrics without requesting an answer', async () => {
+    const data = overview('en');
+    let first = true;
+    const calls = mockFetch({ '/api/patch?': () => {
+      if (!first) return data;
+      first = false;
+      return refuse(503, 'unavailable');
+    } });
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Reload data' }));
+    const { before_the_patch, since_the_patch } = data.numbers.matches;
+    expect(await screen.findByText(`${before_the_patch.toLocaleString('en')} matches before · ${since_the_patch.toLocaleString('en')} since`)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Win rate' }));
+    expect(screen.getAllByRole('table')).toHaveLength(2);
+    expect(screen.queryByRole('table', { name: 'Picked more' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Pick rate' }));
+    expect(screen.getByRole('table', { name: 'Picked more' })).toBeTruthy();
+    expect(screen.queryByRole('table', { name: 'Win rate up' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'All' }));
+    expect(screen.getAllByRole('table')).toHaveLength(4);
+    expect(calls).toHaveLength(2);
+  });
+
   it('a question shows the lookups, then the answer; what could not be checked is said; the next turn carries the history', async () => {
     let n = 0;
     const calls = mockFetch({

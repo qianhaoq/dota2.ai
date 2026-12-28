@@ -21,6 +21,8 @@ export interface ChatHandle {
   ask: (label: string, refs: string[]) => void;
   /** Ask this question now, as if typed and sent. False when the coach is still answering the last one. */
   send: (question: string, ctx?: ChatContext | null) => boolean;
+  /** User must confirm a change from replay evidence to public match records. */
+  prefill: (question: string) => void;
   /** Focus the chat composer (queues focus until panel opens when currently closed). */
   focus: () => void;
 }
@@ -161,61 +163,27 @@ interface Turn {
   unverified?: string[];
   refused?: 'refused' | 'daily' | 'caller_daily';
   context?: ChatContext | null;
+  playhead?: Playhead;
+  replayTime?: number;
   about?: boolean;
 }
 
-const SESSION_CHAT_PREFIX = 'dota2ai.chat.v1:';
-const MAX_PERSISTED_TURNS = 6;
+/** Lives only inside the mounted match and the current hero/language/model.
+ * Switching between the board and the evidence view is still the same visit. */
+export type MatchConversation = { turns?:Turn[]; draft?:string };
 
-function loadSessionTurns(key: string): Turn[] {
-  try {
-    if (typeof sessionStorage === 'undefined') return [];
-    const raw = sessionStorage.getItem(`${SESSION_CHAT_PREFIX}${key}`);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter((x) => x && typeof x.q === 'string' && typeof x.a === 'string' && x.q && x.a && x.verified === true)
-      .slice(-MAX_PERSISTED_TURNS)
-      .map((x, idx) => ({
-        id: Number.isInteger(x.id) && x.id > 0 ? x.id : idx + 1,
-        q: x.q,
-        a: x.a,
-        steps: [],
-        pending: false,
-        verified: true,
-        ...(typeof x.turn_manifest === 'string' && x.turn_manifest ? { turn_manifest: x.turn_manifest } : {}),
-        ...(Array.isArray(x.unverified) && x.unverified.length ? { unverified: x.unverified.filter((u: unknown) => typeof u === 'string') } : {}),
-        ...(x.context && typeof x.context.label === 'string' && Array.isArray(x.context.refs) ? { context: x.context } : {}),
-        ...(typeof x.about === 'boolean' ? { about: x.about } : {}),
-      }));
-  } catch {
-    return [];
-  }
+export interface Playhead {
+  time: number;
+  focus: string;
 }
-
-function saveSessionTurns(key: string, turns: Turn[]): void {
-  try {
-    if (typeof sessionStorage === 'undefined') return;
-    const completed = turns
-      .filter((x) => x.a && !x.error && !x.pending && x.verified === true)
-      .slice(-MAX_PERSISTED_TURNS)
-      .map((x) => ({
-        id: x.id,
-        q: x.q,
-        a: x.a,
-        verified: true,
-        ...(x.turn_manifest ? { turn_manifest: x.turn_manifest } : {}),
-        ...(x.unverified?.length ? { unverified: x.unverified } : {}),
-        ...(x.context ? { context: x.context } : {}),
-        ...(typeof x.about === 'boolean' ? { about: x.about } : {}),
-      }));
-    const fullKey = `${SESSION_CHAT_PREFIX}${key}`;
-    if (completed.length === 0) sessionStorage.removeItem(fullKey);
-    else sessionStorage.setItem(fullKey, JSON.stringify(completed));
-  } catch {
-    // Ignore storage quota or private-mode errors.
-  }
+export interface ReplayChat {
+  cursor: () => Playhead | undefined;
+  onStart: () => void;
+  onAnswer: (time: number | undefined, at: Playhead | undefined) => void;
+  onDismiss: () => void;
+  describe: (at:Playhead) => string;
+  revisit: (at:Playhead) => void;
+  placeholder: string;
 }
 
 export const ChatRail = forwardRef<ChatHandle, {
@@ -223,6 +191,9 @@ export const ChatRail = forwardRef<ChatHandle, {
   hero: string;
   lang: Lang;
   suggestions: string[];
+  replay?: ReplayChat;
+  visit?: MatchConversation;
+  sourceNote?: string;
   /** The model that wrote the review on screen, when not the default: it answers the questions too. */
   model?: string | null;
   /** Whether the server supports Web BYOK (`X-DeepSeek-Api-Key`). */
@@ -242,6 +213,9 @@ export const ChatRail = forwardRef<ChatHandle, {
   hero,
   lang,
   suggestions,
+  replay,
+  visit,
+  sourceNote,
   model = null,
   byokSupported = true,
   byokReview = null,
@@ -256,17 +230,22 @@ export const ChatRail = forwardRef<ChatHandle, {
   const sessionKey = `${matchId}|${hero}|${lang}|${model ?? ''}`;
   const [sessionTurns, setSessionTurns] = useState<{ key: string; items: Turn[] }>(() => ({
     key: sessionKey,
-    items: loadSessionTurns(sessionKey),
+    items: visit?.turns ?? [],
   }));
   const turns = sessionTurns.key === sessionKey ? sessionTurns.items : [];
   const setTurns = (updater: Turn[] | ((prev: Turn[]) => Turn[])) => {
     setSessionTurns((prev) => {
-      const base = prev.key === sessionKey ? prev.items : loadSessionTurns(sessionKey);
+      const base = prev.key === sessionKey ? prev.items : [];
       const next = typeof updater === 'function' ? updater(base) : updater;
       return { key: sessionKey, items: next };
     });
   };
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState(visit?.draft ?? '');
+  useEffect(()=>{
+    if (!visit || sessionTurns.key!==sessionKey) return;
+    visit.turns=turns.filter(turn=>!turn.pending);
+    visit.draft=draft;
+  },[visit,sessionTurns,sessionKey,turns,draft]);
   const [context, setContext] = useState<ChatContext | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const abort = useRef<AbortController | null>(null);
@@ -288,7 +267,7 @@ export const ChatRail = forwardRef<ChatHandle, {
   const prevSessionRef = useRef(sessionKey);
 
   // Isolate chat session across match, hero, language, and model changes:
-  // abort any in-flight SSE, bump monotonic reqId so late frames/errors are ignored, and restore sessionStorage state.
+  // abort any in-flight SSE, bump monotonic reqId so late frames/errors are ignored, and discard the old conversation.
   useEffect(() => {
     if (prevSessionRef.current === sessionKey) return;
     prevSessionRef.current = sessionKey;
@@ -296,18 +275,11 @@ export const ChatRail = forwardRef<ChatHandle, {
     abortReason.current = 'reset';
     abort.current?.abort();
     abort.current = null;
-    const restored = loadSessionTurns(sessionKey);
-    turnIdRef.current = restored.reduce((max, x) => Math.max(max, x.id), turnIdRef.current);
-    setSessionTurns({ key: sessionKey, items: restored });
+    setSessionTurns({ key: sessionKey, items: [] });
+    setDraft('');
     setContext(null);
     setNote(null);
   }, [sessionKey]);
-
-  // Persist completed verified turns (with server-signed turn_manifest tokens, zero PII/keys) in tab-scoped sessionStorage.
-  useEffect(() => {
-    if (sessionTurns.key !== sessionKey) return;
-    saveSessionTurns(sessionKey, sessionTurns.items);
-  }, [sessionKey, sessionTurns]);
 
   // Leaving the page cancels any answer being worked on so the server stops lookups & model calls.
   useEffect(() => () => {
@@ -405,6 +377,7 @@ export const ChatRail = forwardRef<ChatHandle, {
       input.current?.focus();
       input.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
     },
+    prefill: question => { setDraft(question); setNote(null); },
     send: (question, ctx = null) => {
       if (busyRef.current) { input.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); return false; }
       sendRef.current(question, ctx);
@@ -445,10 +418,13 @@ export const ChatRail = forwardRef<ChatHandle, {
     const suffix = refSuffix(usedContext, opts.about);
     const maxChars = Math.max(0, MAX_WIRE_CHARS - suffix.length);
     if (question.length > maxChars) {
+      setDraft(question);
       setNote(usedContext ? t(T.tooLongWithRef).replace('{n}', String(maxChars)) : t(T.tooLong));
       return;
     }
     setNote(null);
+    const playhead = opts.replaceTurnId == null ? replay?.cursor() : turns.find(x=>x.id===opts.replaceTurnId)?.playhead;
+    replay?.onStart();
     // That a question was asked, never what: no text leaves in the event.
     trackEvent('chat_asked', { matchId, lang, hero });
     // The agent resolves the moment from the ref; the reader sees only their own words.
@@ -476,12 +452,14 @@ export const ChatRail = forwardRef<ChatHandle, {
       patchTurn(turnId, (x) => ({
         ...x,
         q: question,
+        playhead,
         a: '',
         steps: [],
         pending: true,
         verified: false,
         error: undefined,
         unverified: undefined,
+        replayTime: undefined,
         refused: undefined,
         context: usedContext,
         about: opts.about,
@@ -490,7 +468,7 @@ export const ChatRail = forwardRef<ChatHandle, {
       turnId = ++turnIdRef.current;
       setTurns((prev) => [
         ...prev,
-        { id: turnId, q: question, a: '', steps: [], pending: true, verified: false, context: usedContext, about: opts.about },
+        { id: turnId, q: question, playhead, a: '', steps: [], pending: true, verified: false, context: usedContext, about: opts.about },
       ]);
       if (opts.about) { setDraft(''); setContext(null); }
     }
@@ -506,6 +484,7 @@ export const ChatRail = forwardRef<ChatHandle, {
         hero,
         lang,
         question: sent,
+        ...(playhead ? { playhead } : replay ? { resolve_replay_time: true } : {}),
         history,
         coach: coachId,
         ...(model ? { model } : {}),
@@ -526,6 +505,9 @@ export const ChatRail = forwardRef<ChatHandle, {
         onText: (a, unverified) => {
           if (reqIdRef.current !== myReqId) return;
           patchTurn(turnId, (x) => ({ ...x, a, unverified: unverified.map((u) => u.text) }));
+        },
+        onReplayTime: (replayTime) => {
+          if (reqIdRef.current === myReqId) patchTurn(turnId, (x) => ({...x,replayTime}));
         },
         onManifest: (manifest) => {
           if (reqIdRef.current !== myReqId) return;
@@ -607,6 +589,13 @@ export const ChatRail = forwardRef<ChatHandle, {
     busyRef.current = busy;
   });
 
+  const answered = useRef<Turn | null>(null);
+  const last = turns.at(-1);
+  useEffect(() => {
+    if (!last || !last.verified || last.pending || last.error || answered.current === last) return;
+    answered.current = last;
+    if (!last.unverified?.length) replay?.onAnswer(last.replayTime, last.playhead);
+  }, [last, replay]);
   const activeSuffix = refSuffix(context, true);
   const maxUserChars = Math.max(0, MAX_WIRE_CHARS - activeSuffix.length);
   const remaining = maxUserChars - draft.length;
@@ -616,7 +605,10 @@ export const ChatRail = forwardRef<ChatHandle, {
       {drawer && open && onCollapse && (
         <div className="ag-chat-backdrop" aria-hidden="true" onClick={onCollapse} />
       )}
-      <aside ref={asideRef} id="coach-rail" className={`ag-chat${drawer ? ' is-drawer' : ''}`} aria-label={t(T.title)}>
+      <aside ref={asideRef} id="coach-rail" className={`ag-chat${drawer ? ' is-drawer' : ''}${replay ? ' rd-rail' : ''}`} aria-label={t(T.title)}>
+        {replay && open && <button type="button" className="rd-dismiss ag-chat-collapse" onClick={replay.onDismiss}>
+          ← {{en:'Back to the replay',zh:'回到录像',ru:'К повтору',es:'Volver a la repetición'}[lang]}
+        </button>}
         <header>
           <div className="ag-chat-head-row">
             <div className="ag-chat-title-wrap">
@@ -657,9 +649,9 @@ export const ChatRail = forwardRef<ChatHandle, {
               )}
             </div>
           </div>
-          <p>{t(waitingReview ? T.subWaiting : T.sub)}</p>
+          <p>{sourceNote ?? t(waitingReview ? T.subWaiting : T.sub)}</p>
         </header>
-        <div ref={logRef} className="ag-chat-log" role="log" tabIndex={0} aria-label={t(T.title)} aria-live="polite">
+        <div ref={logRef} hidden={Boolean(replay && !open)} className="ag-chat-log" role="log" tabIndex={0} aria-label={t(T.title)} aria-live="polite">
           {turns.length === 0 && suggestions.length > 0 && (
             <div className="ag-suggest">
               <p>{t(T.suggest)}</p>
@@ -668,16 +660,22 @@ export const ChatRail = forwardRef<ChatHandle, {
           )}
           {turns.map((turn) => (
             <div key={turn.id} className="ag-turn">
-              <p className="ag-q"><span>{t(T.you)}</span>{turn.q}</p>
+              <p className="ag-q"><span>{t(T.you)}</span>
+                {turn.playhead && (replay || onJumpTime) && <button type="button" className="rd-stamp"
+                  onClick={()=>replay ? replay.revisit(turn.playhead!) : onJumpTime?.(turn.playhead!.time)}>
+                  {replay ? replay.describe(turn.playhead) : Math.floor(turn.playhead.time/60)+':'+String(Math.floor(turn.playhead.time%60)).padStart(2,'0')}
+                </button>}
+                {turn.q}</p>
               <div className="ag-a">
                 <span>{t(T.coach)}</span>
-                {turn.pending && turn.steps.length > 0 && (() => {
+                {replay && turn.pending && <p className="rd-query" role="status">{turn.steps.length ? stepLabel(turn.steps[turn.steps.length-1],lang) : t(T.thinking)}</p>}
+                {!replay && turn.pending && turn.steps.length > 0 && (() => {
                   const liveQuote = narrateToolStep(coachId, turn.steps[turn.steps.length - 1].tool, lang);
                   return liveQuote ? <p className="hc-live-note">{activePersona.name}: {liveQuote}</p> : null;
                 })()}
                 {turn.steps.length > 0 && <ol className="ag-steps">{turn.steps.map((s, j) => <li key={j} className={turn.pending && j === turn.steps.length - 1 ? 'is-live' : ''}>{stepLabel(s, lang)}</li>)}</ol>}
-                {turn.pending && !turn.a && turn.steps.length === 0 && <p className="ag-none">{t(T.thinking)}</p>}
-                {turn.a && (
+                {!replay && turn.pending && !turn.a && turn.steps.length === 0 && <p className="ag-none">{t(T.thinking)}</p>}
+                {turn.a && (!replay || turn.verified) && (
                   <div className="ag-answer">
                     <CoachProse text={turn.a} onJumpTime={onJumpTime} lang={lang} />
                   </div>
@@ -720,9 +718,9 @@ export const ChatRail = forwardRef<ChatHandle, {
           <textarea
             ref={input}
             value={draft}
-            rows={3}
+            rows={replay ? 1 : 3}
             maxLength={600}
-            placeholder={t(T.placeholder)}
+            placeholder={replay?.placeholder ?? t(T.placeholder)}
             aria-label={t(T.title)}
             onChange={(e) => { setDraft(e.target.value); if (note) setNote(null); }}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(draft); } }}
@@ -730,7 +728,7 @@ export const ChatRail = forwardRef<ChatHandle, {
           {note && <p className="ag-warn" role="alert">{note}</p>}
           <div className="ag-chat-form-foot">
             <span
-              className={`ag-chat-count${remaining < 0 ? ' is-over' : remaining <= 60 ? ' is-low' : ''}`}
+              hidden={Boolean(replay && remaining > 60)} className={`ag-chat-count${remaining < 0 ? ' is-over' : remaining <= 60 ? ' is-low' : ''}`}
               aria-live="off"
             >
               {remaining >= 0

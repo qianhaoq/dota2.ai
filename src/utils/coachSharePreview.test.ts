@@ -283,3 +283,27 @@ describe('GET /r/:matchId', () => {
     expect(await (await fetch(`${base}/?lang=zh`)).text()).toBe('spa-fallback');
   });
 });
+
+it('keeps missing data distinct from zero across the scoreboard and shared previews',()=>{
+  const raw=fixture();
+  delete raw.radiant_score;
+  raw.dire_score=0;
+  delete raw.radiant_win;
+  delete raw.duration;
+  delete raw.players[0].deaths;
+  delete raw.players[0].xp_per_min;
+  raw.players[0].kills=0;
+  const partial=buildScoreboard(raw);
+  expect(partial.match).toMatchObject({score:[null,0],radiant_win:null,duration:null});
+  expect(partial.players[0].kda.slice(0,2)).toEqual([0,null]);
+  expect(partial.players[0].xpm).toBeNull();
+  for (const lang of ['zh','en','es','ru'] as const) {
+    for(const slot of [0,null]) {
+      const {title,description}=previewMeta(partial,{url:'https://dota2.ai/',lang,slot});
+      expect(title+' '+description).not.toMatch(/0–0|00:00|0:00|null|undefined|胜|负|victory|loss|derrota|поражение/);
+    }
+  }
+  raw.radiant_score=0;
+  raw.radiant_win=false;
+  expect(previewMeta(buildScoreboard(raw),{url:'https://dota2.ai/'}).title).toContain('Dire victory 0–0');
+});

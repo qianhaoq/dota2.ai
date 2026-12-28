@@ -1441,6 +1441,9 @@ export function createDshService({
         if (MATCH_ID.test(id) && query.model != null && query.model !== '') await models.refresh();
         return reply(await agentHandlers.evidence(id, query));
       }
+      if (m === 'GET' && (match = path.match(/^\/api\/agent\/([^/]+)\/playback$/))) {
+        return reply(await agentHandlers.playback(decodeURIComponent(match[1]), queryObj()));
+      }
       if (m === 'GET' && (match = path.match(/^\/api\/agent\/([^/]+)\/moment$/))) {
         return reply(await agentHandlers.moment(decodeURIComponent(match[1]), queryObj()));
       }
@@ -1606,6 +1609,7 @@ export function createDshService({
           hero: body.hero,
           localHistory,
           enrichDetailFallback: true,
+          prepareForInspection: (id) => agentHandlers.prepare(id),
           signal,
         });
         const dossier = bundle?.dossier ?? null;
@@ -1716,6 +1720,7 @@ export function createDshService({
             ...(body.coach ? { coach: body.coach } : {}),
             model,
             question: body.question,
+            ...(body.playhead ? { playhead: body.playhead } : {}),
             history: body.history,
             signal,
             onEvent: (e) => {
@@ -1728,10 +1733,11 @@ export function createDshService({
           yield frame;
         }
         if (out?.status === 'ok') {
-          const manifestField = out.turn_manifest ? { turn_manifest: out.turn_manifest } : {};
+          const manifestField = { ...(out.turn_manifest ? { turn_manifest: out.turn_manifest } : {}),
+            ...(parsed?.resolve_replay_time === true && out.replay_time != null ? { replay_time: out.replay_time } : {}) };
           if (sentDelta) {
             if (!out.stream_matches) yield { replace_text: out.text, ...(out.unverified?.length ? { unverified: out.unverified } : {}), ...manifestField };
-            else if (out.turn_manifest) yield manifestField;
+            else if (Object.keys(manifestField).length) yield manifestField;
           } else {
             yield { text: out.text, ...(out.unverified?.length ? { unverified: out.unverified } : {}), ...manifestField };
           }

@@ -117,14 +117,14 @@ export interface Player {
   account_id?: number | null;
   role?: Role | null;
   rank_tier: number | null;
-  kda: [number, number, number];
-  last_hits: number;
-  denies: number;
-  gpm: number;
-  xpm: number;
-  net_worth: number;
-  hero_damage: number;
-  tower_damage: number;
+  kda: [number | null, number | null, number | null];
+  last_hits: number | null;
+  denies: number | null;
+  gpm: number | null;
+  xpm: number | null;
+  net_worth: number | null;
+  hero_damage: number | null;
+  tower_damage: number | null;
   level: number | null;
   /** Engine >= 1.3.0; null before a parse. */
   obs_placed?: number | null;
@@ -138,7 +138,7 @@ export interface CoachReport {
   schema: string;
   engine?: string;
   match: {
-    id: number; duration: number; radiant_win: boolean; score: [number, number]; patch: string | null;
+    id: number; duration: number | null; radiant_win: boolean | null; score: [number | null, number | null]; patch: string | null;
     /** replay_available: a parse can be requested (false only when the GC says the match has no replay). */
     game_mode?: number | null; lobby_type?: number | null; mode: Bi; ranked: boolean; start_time: number | null; parsed: boolean; replay_available: boolean; turbo: boolean;
     /** Canonical match-type classification (lib/agent/matchType.js). */

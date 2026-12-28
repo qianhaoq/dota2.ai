@@ -750,6 +750,7 @@ export interface ChatEvents {
   onText: (text: string, unverified: { kind: string; text: string }[]) => void;
   onDelta?: (delta: string) => void;
   onReplace?: (text: string, unverified: { kind: string; text: string }[]) => void;
+  onReplayTime?: (time: number) => void;
   onManifest?: (manifest: string) => void;
   onEvidence?: (rows: AdvisorEvidence[]) => void;
   onGuideSpec?: (spec: any) => void;
@@ -776,6 +777,7 @@ export async function readChatStream(res: Response, ev: ChatEvents): Promise<voi
       if (!frame.startsWith('data: ')) continue;
       let msg: any;
       try { msg = JSON.parse(frame.slice(6)); } catch { continue; }
+      if (typeof msg.replay_time === 'number' && Number.isFinite(msg.replay_time)) ev.onReplayTime?.(msg.replay_time);
       if (typeof msg.turn_manifest === 'string' && msg.turn_manifest) {
         ev.onManifest?.(msg.turn_manifest);
       }
@@ -881,6 +883,8 @@ export async function askAgent(
     coach?: string;
     question: string;
     history: ChatTurn[];
+    playhead?: { time: number; focus: string };
+    resolve_replay_time?: boolean;
     model?: string;
     byok_review?: DeepReview;
     byok_review_sig?: string;

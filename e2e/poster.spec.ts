@@ -29,8 +29,13 @@ async function review(page: Page, lang: 'zh' | 'en' | 'es' = 'zh') {
   const startLabel = lang === 'zh' ? '开始复盘' : lang === 'es' ? 'Analizar mi partida' : 'Review my game';
   const start = page.getByRole('button', { name: startLabel });
   const doc = page.locator('.pz-doc');
-  await expect(start.or(doc).first()).toBeVisible();
+  const report = page.locator('.rd-details button').filter({ hasText: /查看整局分析与证据|Match notes and evidence|Análisis y pruebas/ });
+  await expect(page.locator('.rd-desk')).toBeVisible();
+  await expect(start.or(report).first()).toBeVisible({ timeout: 30_000 });
   if (await start.isVisible()) await start.click();
+  await expect(report).toBeVisible({ timeout: 30_000 });
+  await report.click();
+  await expect(page).toHaveURL(/view=report/);
   await expect(doc).toBeVisible({ timeout: 30_000 });
   await page.evaluate(() => document.fonts.ready);
 }
@@ -48,8 +53,10 @@ async function passesAxe(page: Page, scope = '.cx') {
 
 test('the home: one big sentence, one box, 2D tactical demo, real reviews as posters, and focused /developers + /patch routes', async ({ page }) => {
   await page.goto('/?lang=zh');
-  await expect(page.locator('h1.hp-big span')).toHaveText(['这局怎么输的？', '一句话告诉你。']);
+  await expect(page.locator('h1.hp-big span')).toHaveText(['这盘，', '怎么赢？']);
   await expect(page.locator('h1')).toHaveCount(1);
+  await expect(page.locator('h1')).toHaveText('这盘，怎么赢？');
+  await expect(page.locator('.hp-sub')).toHaveText('贴比赛号，想问的写在后面。');
   // No un-dismissible top banner above navigation, no decorative brand subtitle pill.
   await expect(page.locator('.om-banner')).toHaveCount(0);
   await expect(page.locator('.cx-brand-sub')).toHaveCount(0);
@@ -73,7 +80,7 @@ test('the home: one big sentence, one box, 2D tactical demo, real reviews as pos
   // The samples are posters of games the site holds, each in its hero's colour, each one a link to its review.
   // (Whether one carries a verdict or its hero's name goes by whether its review has been written yet.)
   const samples = page.locator('.hp-samples');
-  await expect(samples.getByRole('heading', { name: '一份复盘长这样' })).toBeVisible();
+  await expect(samples.getByRole('heading', { name: '复盘示例' })).toBeVisible();
   const posters = samples.locator('.pz-poster');
   await expect(posters).toHaveCount(2);
   await expect(posters.nth(0).getByRole('link', { name: '打开这份复盘' })).toHaveAttribute('href', `/r/${MATCH}?hero=beastmaster&lang=zh`);
@@ -329,7 +336,8 @@ test('the states in the look: picking a hero, a replay that is gone, and from no
     if (!a.trace && a.parse.status === 'none') id = candidate;
   }
   expect(id).not.toBe('');
-  await page.goto(`/r/${id}?lang=zh`);
+  // The expanded report keeps the detailed fetch steps, fights and scoreboard.
+  await page.goto(`/r/${id}?lang=zh&view=report`);
   await page.getByRole('button', { name: /兽王/ }).click();
   // About one hero now: the poster carries the page's heading, the state under it is titled one level down.
   const poster = page.locator('.cx-main .pz-poster').first();

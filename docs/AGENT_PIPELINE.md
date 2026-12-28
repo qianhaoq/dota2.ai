@@ -1,16 +1,23 @@
 # Review agent: from a match ID to a review
 
 ```text
-/r/:matchId  →  pick a hero  →  one click
+paste a match and optional question  →  resolve the player's hero  →  /r/:matchId
   POST /api/agent/:id/prepare    replay → trace          (the worker)
   POST /api/agent/:id/review     trace → verified review (the model)
-  POST /api/agent/:id/chat       questions, answered from the replay
+  GET  /api/agent/:id/playback   selected side, samples and indexed events
+  POST /api/agent/:id/chat       question with optional {time,focus} playhead
+  POST /api/agent/:id/clip       optional bounded cut of an approved recording
   POST /api/agent/:id/feedback   a reader's word on one finding (no model)
 ```
 
 Code: `lib/agent/` (pipeline, stores, service, router, agent, verifier),
 `packages/review-engine/src/trace/` (the trace and its query tools),
 `scripts/trace-worker.mjs` (the worker), `src/agent/` (the page).
+
+A fresh submission can start a review or ask a question. Direct links and reloads
+are read-only until the player requests more. The map can be used as soon as a
+trace with positions is available. [Replay desk](REPLAY_DESK.md) covers the
+clock, client recordings, the player dossier and how to test the boundaries.
 
 ## What runs where
 

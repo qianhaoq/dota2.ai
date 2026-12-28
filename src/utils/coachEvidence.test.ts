@@ -1,10 +1,18 @@
 import { it, expect, describe } from 'vitest';
+import { checkCoachSources, checkCoachStudy } from '../../scripts/eval-coach.mjs';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { abilityAudit, linkHeroNames } from '../../packages/review-engine/src/trace/index.js';
 
 const readTrace = () => linkHeroNames(JSON.parse(gunzipSync(readFileSync('packages/review-engine/test/fixtures/trace-9100904020.json.gz')).toString()));
 describe('review evidence, independent of a preferred coaching answer', () => {
+  it('checks the whole offline deck and names each outstanding study', () => {
+    expect(checkCoachSources()).toEqual({ prompts: 27, probes: 26, failed: [], pending: ['D17'], fullPvPReplays: 2 });
+  });
+  it('D17 only fetches chosen public matches, with an independent read and a fallback', async () => {
+    expect(await checkCoachStudy()).toEqual({ prompts:27, probes:27, failed:[], pending:[], fullPvPReplays:2 });
+  });
+
   it('separates a shared stun interval from Roar and withdraws its duration when samples vanish', () => {
     const trace = readTrace();
     const hit = () => {

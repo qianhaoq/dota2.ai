@@ -146,6 +146,23 @@ describe('MatchBoard', () => {
     }
   });
 
+  it('does not show partial team totals or give missing scores to the other team',()=>{
+    const partial=structuredClone(report);
+    partial.match.score=[0,null];
+    const side=partial.players[0].radiant;
+    partial.players[0].net_worth=null;
+    render(<MatchBoard report={partial} lang="en"/>);
+    expect(document.querySelector('.ag-board-score')).toBeNull();
+    const sides=[...document.querySelectorAll('.ag-side')].filter(el=>el.querySelector('h3'));
+    expect(document.querySelectorAll('.pz-board-full .ag-side')).toHaveLength(2);
+    expect(sides).toHaveLength(2);
+    for (const team of sides) {
+      const total=team.querySelector('.ag-side-worth');
+      if (team.classList.contains('is-radiant')===side) expect(total).toBeNull();
+      else expect(total).toBeTruthy();
+    }
+  });
+
   it('a scoreboard with little in it still shows who played, and no made-up numbers', () => {
     const bare = { match: { patch: '7.42' }, players: [{ slot: 0, radiant: true, kda: [4, 12, 14], hero: { id: 2, en: 'Axe', zh: '斧王', slug: 'axe', img: null } }] } as unknown as CoachReport;
     render(<MatchBoard report={bare} lang="en" />);

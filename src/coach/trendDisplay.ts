@@ -146,3 +146,57 @@ export function hasDisplayableTrendMetrics(scope: PlayerTrendsMetrics | null | u
     || scope.buyback_discipline?.late_deaths_without_buyback_per_late_game,
   );
 }
+
+export interface TrendCard {
+  k: string;
+  v: string;
+  sub: string;
+  dir?: 'higher' | 'lower';
+  traj?: FormattedTrajectoryBadge | null;
+}
+
+/** Home and the public profile must give each habit the same sample and units.
+ * Old snapshots can contain only a subset of the metric groups. */
+export function trendCardsFor(scope: PlayerTrendsMetrics, lang: Lang, hideRoleArrows: boolean): TrendCard[] {
+  const trajOf = (key: TrendTrajectoryKey): FormattedTrajectoryBadge | null =>
+    formatTrajectoryBadge(key, scope.trajectory?.[key], lang);
+  const cards: TrendCard[] = [];
+  const secU = lang === 'zh' ? '秒' : lang === 'ru' ? 'с' : 's';
+  const minU = lang === 'zh' ? '分' : lang === 'ru' ? 'м' : 'm';
+  if (scope.laning?.avg_last_hits_at_10) {
+    cards.push({ k: TREND_CARD_LABELS.laneCs[lang], v: String(scope.laning.avg_last_hits_at_10.value), sub: sampleNote(lang, scope.laning.avg_last_hits_at_10.sample_games), ...(!hideRoleArrows ? { dir: 'higher' as const } : {}), traj: trajOf('lh_10m') });
+  }
+  if (scope.laning?.avg_deaths_before_10) {
+    cards.push({ k: TREND_CARD_LABELS.earlyDeaths[lang], v: String(scope.laning.avg_deaths_before_10.value), sub: sampleNote(lang, scope.laning.avg_deaths_before_10.sample_games), dir: 'lower', traj: trajOf('deaths_before_10') });
+  }
+  if (scope.farm_tempo?.avg_idle_10_to_20_s) {
+    cards.push({ k: TREND_CARD_LABELS.idle[lang], v: `${scope.farm_tempo.avg_idle_10_to_20_s.value}${secU}`, sub: sampleNote(lang, scope.farm_tempo.avg_idle_10_to_20_s.sample_games), ...(!hideRoleArrows ? { dir: 'lower' as const } : {}), traj: trajOf('idle_10_to_20_s') });
+  }
+  if (scope.farm_tempo?.avg_lane_gold_share_after_10) {
+    cards.push({ k: TREND_CARD_LABELS.laneShare[lang], v: `${Math.round(scope.farm_tempo.avg_lane_gold_share_after_10.value * 100)}%`, sub: sampleNote(lang, scope.farm_tempo.avg_lane_gold_share_after_10.sample_games) });
+  }
+  if (scope.fights_and_objectives?.fight_participation_rate) {
+    const fp = scope.fights_and_objectives.fight_participation_rate;
+    cards.push({ k: TREND_CARD_LABELS.fightPart[lang], v: `${Math.round(fp.value * 100)}%`, sub: sampleNote(lang, fp.sample_games, { what: 'fights', count: fp.sample_fights }), ...(!hideRoleArrows ? { dir: 'higher' as const } : {}), traj: trajOf('fight_participation_rate') });
+  }
+  if (scope.fights_and_objectives?.post_won_fight_objective_rate) {
+    const pf = scope.fights_and_objectives.post_won_fight_objective_rate;
+    cards.push({ k: TREND_CARD_LABELS.postFightObj[lang], v: `${Math.round(pf.value * 100)}%`, sub: sampleNote(lang, pf.sample_games, { what: 'won_fights', count: pf.sample_fights }), dir: 'higher' });
+  }
+  if (scope.wards) {
+    cards.push({ k: TREND_CARD_LABELS.obsMed[lang], v: `${scope.wards.median_observer_lifespan_s}${secU}`, sub: sampleNote(lang, scope.wards.sample_games, { what: 'observers', count: scope.wards.sample_observers }), dir: 'higher', traj: trajOf('obs_median_lifespan_s') });
+  }
+  const bkb = scope.key_items?.black_king_bar;
+  if (bkb && bkb.sample_games > 0) {
+    cards.push({
+      k: TREND_CARD_LABELS.bkb[lang],
+      v: `${Math.round(bkb.hold_rate * 100)}%${bkb.median_first_held_min != null ? ` · ${bkb.median_first_held_min}${minU}` : ''}`,
+      sub: heldNote(lang, bkb.held_games, bkb.sample_games),
+    });
+  }
+  if (scope.buyback_discipline?.late_deaths_without_buyback_per_late_game) {
+    const lb = scope.buyback_discipline.late_deaths_without_buyback_per_late_game;
+    cards.push({ k: TREND_CARD_LABELS.lateNoBb[lang], v: perGame(lang, lb.value), sub: sampleNote(lang, lb.sample_games), dir: 'lower', traj: trajOf('late_deaths_no_buyback_rate') });
+  }
+  return cards;
+}

@@ -142,9 +142,9 @@ describe('lib/chatLog', () => {
       expect(rec).toBeTruthy();
       expect(emitted).toHaveLength(1);
       const parsedEmit = JSON.parse(emitted[0]);
-      expect(parsedEmit).toMatchObject({ type: 'chat_log', schema: CHAT_LOG_SCHEMA, question: '36 分钟那波怎么死的？' });
+      expect(parsedEmit).toMatchObject({ type: 'chat_log', schema: CHAT_LOG_SCHEMA, question: null, answer_preview: null });
       const stored = await store.get(chatLogKey(rec!));
-      expect(stored).toMatchObject({ id: rec!.id, question: '36 分钟那波怎么死的？', tools: ['death_context'] });
+      expect(stored).toMatchObject({ id: rec!.id, question: null, answer_preview: null, tools: ['death_context'] });
 
       // Store failure is swallowed cleanly and logged.
       const warns: string[] = [];
@@ -249,7 +249,7 @@ describe('lib/chatLog', () => {
 });
 
 describe('router chatLog integration (match_chat, mcp_ask, patch_chat)', () => {
-  it('records user questions from /api/agent/:matchId/chat and MCP ask without storing client IP', async () => {
+  it('records operational metadata only for match and MCP questions', async () => {
     const logged: any[] = [];
     const emitted: string[] = [];
     const logger = createChatLogger({
@@ -310,8 +310,9 @@ describe('router chatLog integration (match_chat, mcp_ask, patch_chat)', () => {
         lang: 'zh',
         plan: null,
         turn: 2,
-        question: '36 分钟那次怎么死的？',
-        refs: ['death:beastmaster:9'],
+        question: null,
+        answer_preview: null,
+        refs: [],
         status: 'ok',
         tools: ['death_context'],
         tool_details: [{ name: 'death_context', ok: true, had_gaps: expect.any(Boolean) }],
@@ -326,7 +327,7 @@ describe('router chatLog integration (match_chat, mcp_ask, patch_chat)', () => {
         hero: 'beastmaster',
         lang: 'en',
         turn: 1,
-        question: 'How did I die at 36:05?',
+        question: null, answer_preview: null,
         status: 'ok',
         tools: ['death_context'],
         tool_details: [{ name: 'death_context', ok: true, had_gaps: expect.any(Boolean) }],
@@ -334,6 +335,10 @@ describe('router chatLog integration (match_chat, mcp_ask, patch_chat)', () => {
         unverified_kinds: ['language'],
         internal: false,
       });
+      for (const secret of ['36 分钟那次', 'How did I die', 'death:beastmaster:9', '你满血 2915']) {
+        expect(JSON.stringify(logged)).not.toContain(secret);
+        expect(emitted.join('')).not.toContain(secret);
+      }
       expect(JSON.stringify(logged)).not.toContain('203.0.113.77');
       expect(emitted.join('\n')).not.toContain('203.0.113.77');
     } finally {

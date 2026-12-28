@@ -30,6 +30,8 @@ const DEFAULT_HERO_KEY = 'legion_commander';
 const C = {
   switchHero: words('All 31 heroes', '切换英雄 (31)', 'Все 31 героя', 'Los 31 héroes'),
   quickPicks: words('Top N5 win-rate heroes', 'N5 高胜率榜', 'Топ N5 по % побед', 'Top % victoria N5'),
+  rewards: words('N5 rewards', '通关奖励', 'Награды N5', 'Premios de N5'),
+  mentor: words('Hero coach and voice', '英雄导师与语音', 'Тренер и озвучка', 'Entrenador y voz'),
   runConfig: words('My N5 setup', '我的局前配置', 'Мои настройки N5', 'Mi ajuste N5'),
   points: words('Exchange pts', '局外点数', 'Очки обменника', 'Puntos'),
   ptsInvalid: words('0–146', '填 0–146', '0–146', '0–146'),
@@ -46,10 +48,50 @@ const C = {
   runsWord: words('runs', '局', 'игр', 'part.'),
 };
 
+// The DSH panel can be narrow on a wide desktop. Keep the first item choice
+// in reach and start voice only while this coaching surface is visible.
+function GuideCoach({ hero, active }: { hero: Hero; active: boolean }) {
+  const { lang, L } = useLang();
+  const panel = useRef<HTMLDivElement>(null);
+  const [narrow, setNarrow] = useState(typeof ResizeObserver !== 'undefined');
+  const [expanded, setExpanded] = useState(false);
+  React.useLayoutEffect(() => {
+    if (!panel.current || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry.contentRect.width > 0) setNarrow(entry.contentRect.width < 500);
+    });
+    observer.observe(panel.current);
+    return () => observer.disconnect();
+  }, []);
+  const visible = !narrow || expanded;
+  return (
+    <div ref={panel} className="mw-mentor">
+      {narrow && (
+        <button type="button" className="mw-mentor-toggle" aria-expanded={expanded}
+          aria-controls="mw-mentor-body" onClick={() => setExpanded(value => !value)}>
+          {L(C.mentor)} <Icon name={expanded ? 'up' : 'down'} size={15} />
+        </button>
+      )}
+      <div id="mw-mentor-body" hidden={!visible}>
+        {visible && <HeroCoachStage lang={lang} surface="pve"
+          matchHeroKey={hero.key} matchHeroName={L(hero)} mood="fired_up"
+          compact active={active} className="mw-stage-coach" />}
+      </div>
+    </div>
+  );
+}
+
 function RosterDrawer({ hero, completed, open, onToggle, onSelect }: {
   hero: Hero; completed: Set<number>; open: boolean; onToggle: () => void; onSelect: (h: Hero) => void;
 }) {
   const { lang, L } = useLang();
+  const searchBox = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (open) {
+      searchBox.current?.focus({ preventScroll: true });
+      searchBox.current?.select();
+    }
+  }, [open]);
   const mine = useMyRuns(useRunsAccount());
   const tried = new Map(mine.status === 'ready' ? unbeaten(mine.data).map(({ key, row }) => [key, row] as const) : []);
   const [search, setSearch] = useState('');
@@ -69,13 +111,18 @@ function RosterDrawer({ hero, completed, open, onToggle, onSelect }: {
     if (open) onToggle();
   };
   return (
-    <aside className="mw-roster" aria-label={L(T.choose)}>
+    <aside className="mw-roster" aria-label={L(T.choose)} onKeyDown={e => {
+      if (e.key === 'Escape' && !e.nativeEvent.isComposing && open) {
+        e.preventDefault();
+        onToggle();
+      }
+    }}>
       <div className={'mw-pick' + (open ? ' is-open' : '')} id="mw-roster-list">
         <div className="mw-roster-head">
           <div className="mw-filters">
             <div className="mw-search">
               <Icon name="search" />
-              <input type="search" value={search} aria-label={L(T.search)} placeholder={L(T.search)}
+              <input ref={searchBox} type="search" value={search} aria-label={L(T.search)} placeholder={L(T.search)}
                 onChange={e => setSearch(e.target.value)} onKeyDown={e => {
                   if (e.key === 'Enter' && !e.nativeEvent.isComposing && roster.length === 1) pick(roster[0]);
                 }} />
@@ -250,7 +297,7 @@ export function MidwayPage() {
 
   return (
     <Shell wide>
-      <div className="mw" ref={rootRef} lang={lang}>
+      <div className="mw" ref={rootRef} lang={lang} data-run={view === 'review' && !!params.get('match') ? '' : undefined}>
         <header className={'mw-banner' + (view === 'review' ? ' is-compact' : '')}>
           <MidwayArt />
           <div className="mw-banner-copy">
@@ -258,8 +305,8 @@ export function MidwayPage() {
               <h1>{title}</h1>
               <span className="mw-subtitle">PVE · N5 · {difficulty}</span>
               <div className="mw-banner-links">
-                <SourceLink href={refs.achievement}>{L(T.reward)}</SourceLink>
-                <SourceLink href={refs.codex}>{L(C.codexLink)} (miluantujian.com)</SourceLink>
+                <SourceLink href={refs.achievement}><span title={L(T.reward)}>{L(C.rewards)}</span></SourceLink>
+                <SourceLink href={refs.codex}>{L(C.codexLink)}</SourceLink>
               </div>
             </div>
             <div className="mw-progress">
@@ -306,7 +353,7 @@ export function MidwayPage() {
                 {L(T.next)} <Icon name="next" size={14} />
               </button>}
               {view !== 'review' && (
-                <button type="button" className="mw-runbar-toggle" aria-expanded={runbarOpen}
+                <button type="button" className="mw-runbar-toggle" aria-expanded={runbarOpen} aria-controls="mw-setup"
                   onClick={() => setRunbarOpen(v => !v)}>
                   <span>{choice.points} · {queueLabel} · {stuckLabel}</span>
                   <Icon name={runbarOpen ? 'up' : 'down'} size={14} />
@@ -319,7 +366,7 @@ export function MidwayPage() {
             onToggle={() => { setRosterOpen(v => !v); toggleBtn.current?.focus({ preventScroll: true }); }}
             onSelect={select} />
 
-          <div className={'mw-runbar' + (runbarOpen ? ' is-open' : '')} hidden={view === 'review'}>
+          <div id="mw-setup" className={'mw-runbar' + (runbarOpen ? ' is-open' : '')} hidden={view === 'review'}>
             <div className="mw-runbar-group">
               <span className="mw-runbar-label">{L(C.points)}</span>
               <div className="mw-seg" role="group" aria-label={L(C.points)}>
@@ -386,16 +433,7 @@ export function MidwayPage() {
                   </div>
                 </div>
 
-                <HeroCoachStage
-                  lang={lang}
-                  surface="pve"
-                  matchHeroKey={hero.key}
-                  matchHeroName={L(hero)}
-                  mood="fired_up"
-                  compact
-                  active={view !== 'ask' && view !== 'review'}
-                  className="mw-stage-coach"
-                />
+                <GuideCoach hero={hero} active={view !== 'ask' && view !== 'review'} />
               </div>
 
               {view === 'guide' && (

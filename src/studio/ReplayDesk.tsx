@@ -1,0 +1,255 @@
+import React, { forwardRef, lazy, Suspense, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import type { DeepReview } from '../agent/api';
+import { heroRenderPath } from '../agent/dotaAssets';
+import { ChatRail, type ChatHandle } from '../agent/ChatRail';
+import { CoachProse } from '../coach/CoachProse';
+import { useTheme } from '../coach/themeStore';
+import { Check, Copy, ChevronDown, ArrowRight, ChevronLeft, CirclePlay } from '../coach/Icons';
+import { shareOrigin, useDota2AiRuntime } from '../runtime/dota2aiRuntime';
+import { clipFor, coachStops, defaultCamera, fmt, limit, evidenceTime, sequenceOf, shareReplay, type Playback, type Lang } from './playback';
+import { eventText, label, mapName } from './replayCopy';
+import { useReplay, type ReplayBookmark } from './useReplay';
+import { ClientClip } from './ClientClip';
+import { InkMap } from './InkMap';
+import { ReplayTimeline, EventLine, UnitPanel } from './ReplayTimeline';
+import './desk.css';
+
+const BattleView = lazy(()=>import('./BattleView'));
+type Props = {
+  bookmark: ReplayBookmark;
+  report: (time:number)=>void; hasChat:boolean;
+  board: Playback; lang: Lang; review: DeepReview | null;
+  chatting: React.ReactElement<React.ComponentProps<typeof ChatRail>> | null;
+  chat: React.RefObject<ChatHandle>; question: string; initialTime: number | null;
+  won: boolean | null; onPlayer: (hero:string,time:number)=>void; start: ()=>void;
+  working: boolean; disabled: boolean; status?: React.ReactNode;
+  team: React.ReactNode; problem?: string; startLabel: string | null; onQuestionSent?: () => void;
+};
+export type DeskHandle = { jump: (time:number)=>void; ask: ()=>void };
+
+export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
+  board:b,lang,review,bookmark,chatting,chat,question,initialTime,won,onPlayer,working,
+  disabled,start,startLabel,team,report,hasChat,status,problem,onQuestionSent,
+},ref){
+  const theme=useTheme();
+  const base=useDota2AiRuntime().surface==='dsh'?shareOrigin():'';
+  const root=useRef<HTMLElement>(null);
+  const t=label(lang);
+  const stops=useMemo(()=>coachStops(review,b),[b,review]);
+  const startAt = initialTime != null && initialTime >= b.from && initialTime <= b.to ? initialTime : null;
+  const player=useReplay(b,stops,startAt,question,bookmark);
+  const {shot,choose,seek,patch,inspect,toggle}=player;
+  const [copied,setCopied]=useState(false);
+  const [plainLink,setPlainLink]=useState('');
+  const [noClip,setNoClip]=useState(false);
+  const showClip=shot.mode==='video' || (!noClip && !!clipFor(b,shot.time));
+  const [noDepth,setNoDepth]=useState(false);
+  const [lineup,setLineup]=useState(false);
+  const [facts,setFacts]=useState(false);
+  const [conversation,setConversation]=useState(hasChat);
+  const initial=useRef(false);
+  const sendingInitial=useRef(false);
+  const current=shot.stop!=null?stops[shot.stop]:null;
+  const guided=Boolean(current);
+  const sequence = useMemo(()=>current ? sequenceOf(current.evidence,b,current.t) : [],[current,b]);
+  const focused=b.heroes[shot.focus];
+  const pauseHere=()=>patch({ playing:false });
+  const intoView=()=>root.current?.scrollIntoView({block:'start',behavior:'instant'});
+  const goTo=(time:number)=>{
+    if (time<b.from || time>b.to) return;
+    seek(time,true);
+    intoView();
+  };
+  const back=()=>{player.back(); setFacts(false);};
+  useImperativeHandle(ref,()=>({
+    jump:goTo, ask:()=>{player.setChatting(true); patch({playing:false,inspect:false}); intoView();},
+  }));
+  const askNow=Boolean(question && chatting && !initial.current);
+  useEffect(()=>{
+    if (!askNow || initial.current || !chat.current) return;
+    // In StrictMode the first mount is torn down before an async turn can start.
+    const timeout=setTimeout(()=>{
+      if (!chat.current) return;
+      sendingInitial.current=true;
+      initial.current=chat.current.send(question);
+      if (initial.current) onQuestionSent?.();
+      sendingInitial.current=false;
+    },0);
+    return ()=>clearTimeout(timeout);
+  },[askNow,chat,question,onQuestionSent]);
+  useEffect(()=>{
+    if (!copied) return;
+    const timer=setTimeout(()=>setCopied(false),2000);
+    return ()=>clearTimeout(timer);
+  },[copied]);
+  useEffect(()=>{ setFacts(false); },[shot.stop]);
+  const share=async()=>{
+    const url=shareReplay(base || window.location.origin,b,lang,shot.time);
+    try { await navigator.clipboard.writeText(url); setCopied(true); setPlainLink(''); }
+    catch {setPlainLink(url);}
+  };
+  const jumpMarker=(i:number)=>{choose(i); setFacts(false);};
+  const previous=player.stack.length>0;
+  const next=shot.stop!=null ? stops[shot.stop+1] : null;
+  const canStart=!review&&!working;
+  const reset=()=>{ seek(b.from,true); player.setChatting(false); patch({focus:player.me,inspect:false,range:null,stop:null,clip:null,mode:shot.mode==='video'?'map':shot.mode}); };
+  const title=current?.title ?? (review && !stops.length ? review.verdict : working ? t('drag') : t('manual'));
+  const explanation=current?.detail ?? (review && !stops.length ? review.game_plan?.why : '');
+  const chapter=shot.stop===null ? null : shot.stop+1;
+  const plan=review?.draft_blueprint?.win_condition || review?.game_plan?.why;
+  const menuFocus=useRef(false);
+  const menu=useRef<HTMLSelectElement>(null);
+  useEffect(()=>{
+    if(menuFocus.current) { menu.current?.focus({preventScroll:true}); menuFocus.current=false; }
+  },[shot.stop]);
+  const chatVisible=player.chatting && Boolean(chatting) && !shot.inspect;
+  const closeUnit=()=>{
+    patch({inspect:false});
+    root.current?.querySelector<HTMLElement>('.rd-scene [aria-pressed="true"].rd-unit, .rd-tags button[aria-pressed="true"]:not([hidden])')
+      ?.focus({preventScroll:true});
+  };
+  const active=chatting && React.cloneElement(chatting, {
+    drawer:false, open:chatVisible, suggestions:[], onCollapse:undefined, onJumpTime:goTo,
+    replay:{
+      cursor:()=>sendingInitial.current && startAt==null ? undefined : player.cursor(),
+      onStart:()=>{setConversation(true); player.onStart();}, onAnswer:player.onAnswer,
+      onDismiss:player.dismiss,
+      describe:at=>fmt(at.time,at.time%1!==0)+' · '+mapName(b,at.focus,lang),
+      revisit:at=>{
+        const i=b.heroes.findIndex(u=>u.hero===at.focus);
+        goTo(at.time);
+        if(i>=0) patch({focus:i,inspect:false});
+      },
+      placeholder:(focused.side==='me'?t('here'):t('about').replace('{hero}',mapName(b,focused.hero,lang)))+
+        ' · '+fmt(shot.time,!shot.playing && Math.floor(shot.time*10+1e-6)%10!==0),
+    },
+  });
+  return <section ref={root} className="rd-desk" lang={lang} aria-label={t('field')} data-mode={shot.mode}
+    onKeyDown={e=>{
+      const input=(e.target as HTMLElement).closest('input,textarea,button,select,summary,a,[role="button"]');
+      if(e.key==='Escape'){
+        if(shot.inspect)closeUnit();
+        else if(lineup)setLineup(false);
+        else if(chatVisible)player.dismiss();
+        else if(previous)back();
+      } else if(!input && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        if(e.key===' '){e.preventDefault(); toggle();}
+        if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault(); seek(shot.time+(e.key==='ArrowLeft'?-5:5));}
+      }
+    }}>
+    <header className="rd-head">
+      <div className="rd-id">
+        <div className="rd-perspective">
+          <img src={base + heroRenderPath(b.me)} alt=""/>
+          <b>{b.names[b.me]}</b><ChevronDown size={14}/>
+          <select aria-label={t('angle')} value={b.me} onChange={e=>onPlayer(e.target.value,shot.time)}>
+            {(['ally','enemy'] as const).map(side=><optgroup label={t(side)} key={side}>
+              {b.heroes.filter(u=>(u.side==='enemy')===(side==='enemy')).map(u=>
+                <option key={u.hero} value={u.hero}>{b.names[u.hero]}</option>)}
+            </optgroup>)}
+          </select>
+        </div>
+        <span>#{b.match_id}</span>
+        {won!=null && <span className={won?'is-win':''}>{t(won?'win':'loss')}</span>}
+      </div>
+      <div className="rd-tools">
+        <button type="button" aria-expanded={lineup} onClick={()=>{setLineup(!lineup);pauseHere();}}>{t('lineup')}</button>
+        {team}
+        <button type="button" onClick={share} aria-label={copied?t('copied'):t('share')} title={t('share')}>
+          {copied?<Check size={16}/>:<Copy size={16}/>}
+        </button>
+      </div>
+    </header>
+    {plainLink && <input className="rd-share" aria-label={t('share')} readOnly value={plainLink} onFocus={e=>e.target.select()} />}
+    {lineup&&<div className="rd-lineup">
+      {(['ally','enemy'] as const).map(side=><div key={side}><strong>{t(side)}</strong>
+        {b.heroes.map((u,i)=>(u.side==='enemy')===(side==='enemy')&&<button key={u.hero}
+          type="button" aria-pressed={i===shot.focus} onClick={()=>{inspect(i);setLineup(false);}}>
+          <img alt="" src={base + heroRenderPath(u.hero)}/><span>{b.names[u.hero]}</span>
+        </button>)}</div>)}
+      {plan && <CoachProse text={plan} lang={lang} onJumpTime={t=>{setLineup(false); goTo(t);}}/>}
+    </div>}
+    <div className="rd-stage">
+      <div className="rd-reading">
+        {chatVisible && <h1 className="rd-heading-hidden">{b.names[b.me]} · {t('ask')}</h1>}
+        {shot.inspect && <>
+          <h1 className="rd-heading-hidden">{b.names[focused.hero]} · {fmt(shot.time,true)}</h1>
+          <UnitPanel key={focused.hero} b={b} lang={lang} shot={shot} close={closeUnit} portrait={base + heroRenderPath(focused.hero)}/>
+        </>}
+        {!chatVisible && !shot.inspect && <div className="rd-chapter" key={shot.stop ?? 'manual'}>
+          <div className="rd-kicker">
+            {previous&&<button type="button" className="rd-back" onClick={back}><ChevronLeft size={14}/>{t('back')}</button>}
+            <time>{fmt(current?.t??shot.time, !!current && current.t%1!==0)}</time>
+            {chapter!=null && stops.length>1 && <label className="rd-menu">
+              {chapter} / {stops.length}<ChevronDown size={14}/>
+              <select aria-label={t('moments')} ref={menu} value={shot.stop??0}
+                onChange={e=>{menuFocus.current=true;jumpMarker(Number(e.target.value));}}>
+                {stops.map((s,i)=><option key={s.t} value={i}>{fmt(s.t)}　{s.title}</option>)}
+              </select>
+            </label>}
+            {shot.stop==null && <span>{b.names[focused.hero]}</span>}
+          </div>
+          <h1>{title}</h1>
+          {explanation && explanation!==title && <CoachProse text={explanation} onJumpTime={goTo} lang={lang}/>}
+          {current && <button type="button" className="rd-source" aria-expanded={facts} onClick={()=>setFacts(!facts)}>
+            {t('basis')} <ChevronDown size={13}/>
+          </button>}
+          {facts&&current && <ul className="rd-facts">{current.evidence.map((ev,i)=>{
+            const when=evidenceTime(ev,b);
+            return <li key={i}>{when!=null && when>=b.from && when<=b.to &&
+              <button type="button" onClick={()=>player.cue(when)}>{fmt(when,when%1!==0)}</button>}{ev.fact}</li>;
+          })}</ul>}
+          {current && facts && sequence.length>0 && <div className="rd-sequence" role="group" aria-label={t('fight')}>
+            {sequence.map(event=><button type="button" key={event.ref} onClick={()=>player.cue(event.t)}
+              aria-pressed={Math.abs(shot.time-event.t)<.05}>
+              <time>{fmt(event.t,true)}</time><span>{eventText(b,event,lang)}</span>
+            </button>)}
+          </div>}
+          {problem && <p role="status">{problem}</p>}
+          <div className="rd-actions">
+            {canStart && startLabel && <button type="button" className="rd-primary" disabled={disabled} onClick={start}>{startLabel}<ArrowRight size={16}/></button>}
+            {guided && <>
+              <button type="button" className="rd-primary" onClick={()=>player.watch(!noClip && shot.mode!=='depth')}><CirclePlay size={18}/>{t('watch')}</button>
+              {next && <button type="button" className="rd-follow" onClick={player.next}
+                title={t('more')+' · '+fmt(next.t)+' '+next.title}>
+                <time>{fmt(next.t)}</time><span>{next.title || t('more')}</span><ArrowRight size={16}/>
+              </button>}
+            </>}
+            {!guided && stops.length>0 && <button type="button" className="rd-primary" onClick={player.resume}>{t('guide')}<ArrowRight size={16}/></button>}
+            {(!next || !guided) && shot.time!==b.from && <button type="button" onClick={reset}>{t('start')}</button>}
+            {conversation && <button type="button" onClick={()=>{player.setChatting(true); pauseHere();}}>{t('ask')}</button>}
+          </div>
+          {status}
+        </div>}
+        {active}
+      </div>
+      <div className="rd-scene" data-mode={shot.mode} tabIndex={0} role="group" aria-label={t('field')}>
+        <div className="rd-perspectives">
+          <button type="button" aria-pressed={shot.mode==='map'} onClick={()=>patch({mode:'map',clip:null})}>{t('field')}</button>
+          <button type="button" aria-pressed={shot.mode==='depth'} disabled={noDepth} onClick={()=>patch({mode:'depth',clip:null})}>{t('depth')}</button>
+          {showClip && <button type="button" aria-pressed={shot.mode==='video'} onClick={player.video}>{t('video')}</button>}
+        </div>
+        <div className="rd-art" style={{backgroundImage:'url('+base+'/brand/rift'+(theme==='dark'?'-night':'')+'.webp)'}}/>
+        {shot.mode==='video' && shot.clip ? <ClientClip
+          key={shot.clip.from+'/'+shot.clip.to} match={b.match_id} clip={shot.clip} shot={shot} lang={lang}
+          update={patch} failed={()=>{setNoClip(true);patch({mode:'map',playing:false,clip:null});}}/>
+          : shot.mode==='depth'?<Suspense fallback={<span className="rd-loading">{t('loading')}</span>}>
+          <BattleView board={b} shot={shot} lang={lang} onSelect={inspect}
+            onMove={camera=>patch({camera,playing:false})} onLost={()=>{setNoDepth(true);patch({mode:'map'});}}/>
+          <div className="rd-orbit">
+            <button aria-label={t('in')} type="button" onClick={()=>patch({camera:{...shot.camera,zoom:limit(shot.camera.zoom*1.3,.45,3.4)}})}>+</button>
+            <button aria-label={t('out')} type="button" onClick={()=>patch({camera:{...shot.camera,zoom:limit(shot.camera.zoom/1.3,.45,3.4)}})}>−</button>
+            <button aria-label={t('reset')} type="button" onClick={()=>patch({camera:defaultCamera})}>↺</button>
+          </div>
+        </Suspense>:<InkMap board={b} shot={shot} lang={lang} onSelect={inspect}/>}
+        <p className="rd-note">{shot.mode==='video'?t('footage'):shot.mode==='depth'?t('tilt')+' · '+t('note'):noClip?t('noClip'):noDepth?t('unavailable'):t('note')}</p>
+      </div>
+      <EventLine b={b} shot={shot} lang={lang} pause={pauseHere} jump={v=>seek(v,true)}/>
+      <ReplayTimeline b={b} shot={shot} lang={lang} stops={stops} jump={v=>seek(v)}
+        choose={jumpMarker} whole={player.whole} toggle={toggle} pause={pauseHere} rate={rate=>patch({rate})}/>
+    </div>
+    <div className="rd-details">
+      <button type="button" onClick={()=>report(shot.time)}>{t(review?'review':'record')}<ArrowRight size={16}/></button>
+    </div>
+  </section>;
+});

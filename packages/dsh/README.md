@@ -7,7 +7,7 @@ A native [DSH](https://www.npmjs.com/package/@deepseek-ai/dsh) (DeepSeek Harness
 
 - **Standalone `dota2.ai` page in the DSH sidebar**: home, recent games (with a cross-match habits snapshot and local Practice Log on your player page), patch advisor, and the full replay review page (10-player scoreboard, percentile checkup benchmarks, clickable replay evidence cards, inline timestamp jump to the 10-hero minimap replay, copyable battle summary, coach chat rail, and pinned practice focus check-ins).
 - **Powered by your DSH host models (`ctx.llm`)**: deep replay investigations (`runDeepReview` + `verifyReview`), follow-up chat (`runChat` + `verifyText`) and the patch advisor all run locally using the models you configured in DSH — defaulting to your selected DSH model, with an in-page switcher to compare any model in your DSH profile on the same match.
-- **Session tools, skill & clickable chat cards**: eleven `dota2ai_*` tools and a `dota2ai` skill sharing the same local `$DSH_HOME/dota2ai` trace/review cache, with chat cards that open the match or player page in one click.
+- **Session tools, skill & clickable chat cards**: twelve `dota2ai_*` tools and a `dota2ai` skill sharing the same local `$DSH_HOME/dota2ai` trace/review cache, with chat cards that open the match or player page in one click.
 
 The panel's **PVE** tab covers Midway of Madness. Filter heroes by learning difficulty, plan Strange Exchange upgrades and compare skill and item orders from verified Puppet King (N5) wins. Step through eight boss attacks, mark local clears, ask your DSH model or review a four-player run by public ID or notes. Steam, YouTube and Midway Stats provide recent information. The optional souvenir lookup sends the match ID to Midway Stats only when requested. Broader searches require the web search setting below.
 
@@ -74,7 +74,7 @@ One archive serves Linux, macOS and Windows: there is no native code. Parsed rep
 - **No dota2.ai entry in the sidebar, or no tools**: the profile's `package.json` must list the package in
   `dependencies` *and* in `dsh.profile.bundles`, and `dsh --profile web --dump-config` should list a `dota2ai`
   entry. In GUI profiles (`dsh web` and Desktop), DSH's `typert-loader` loads `./typert` and `Dota2AiRemote`
-  attaches to `ctx.typert`. In headless CLI profiles without `typert`, the eleven `dota2ai_*` tools and the `dota2ai`
+  attaches to `ctx.typert`. In headless CLI profiles without `typert`, the twelve `dota2ai_*` tools and the `dota2ai`
   skill still activate.
 - **Matches or the example game cannot load (`Could not reach the match service`)**: the plugin needs outbound HTTPS access to
   `apiBase` (`https://dota2.ai`, with automatic OpenDota fallback for scoreboards). If your machine reaches the internet
@@ -122,6 +122,7 @@ In the profile's `cordis.patch.yml`, under the `dota2ai` entry:
 ```sh
 npx vitest run packages/dsh                          # host LLM bridge, trace pipeline, local service, UI panel & bundle
 node packages/dsh/scripts/pack.mjs                   # dist/qianhaoq-dsh-dota2ai-<version>.tgz + SHA256SUMS
+# --browser checks the installed panel through seat selection, seeking and inspecting PA's stun at 27:27.4.
 node packages/dsh/scripts/installed-smoke.mjs packages/dsh/dist/*.tgz \
   --dsh <dir>/node_modules/@deepseek-ai/dsh/lib/bin.js [--browser]
 # a real review on a real model through a real `dsh web` (spends the key's account; see the script's header)
@@ -139,7 +140,7 @@ DEEPSEEK_API_KEY=… node packages/dsh/scripts/live-review.mjs packages/dsh/dist
 
 - **左侧栏独立 `dota2.ai` 页面**：包含首页选局、玩家页（近期比赛、跨场习惯快照与本地练习成长日志）、版本顾问与完整复盘页（10 人记分板、分段分位体检、可展开录像原始证据卡、正文时间点一键跳转 10 英雄小地图回放、一键复制复盘战报、右侧流式追问栏、置顶练习课题跨场检验）。
 - **由你的 DSH 宿主模型驱动（`ctx.llm`）**：录像深度调查复盘（`runDeepReview` + `verifyReview` 事实核查）、录像查证追问（`runChat` + `verifyText`）与版本顾问均在本机调用你在 DSH 配置的模型——默认跟随 DSH 当前模型，同时保留页面内模型切换器，支持同一局用不同模型对比复盘。
-- **会话工具与卡片联动**：11 个 `dota2ai_*` 工具与独立页面共享本地 `$DSH_HOME/dota2ai` 缓存（覆盖深度复盘、追问、记分板、战绩、对位、百科、机制库、本地结构化历史、跨场习惯趋势、玩家维度跨场诊断与版本顾问），聊天内的工具卡片可一键跳转到对应复盘页或玩家页。
+- **会话工具与卡片联动**：12 个 `dota2ai_*` 工具与独立页面共享本地 `$DSH_HOME/dota2ai` 缓存（覆盖深度复盘、追问、记分板、战绩、对位、百科、机制库、本地结构化历史、跨场习惯趋势、玩家维度跨场诊断、版本顾问与 PvE 复盘），聊天内的工具卡片可一键跳转到对应复盘页或玩家页。
 
 **桌面客户端一键安装（推荐，免命令行）**：
 
@@ -196,7 +197,7 @@ DEEPSEEK_API_KEY=sk-... dsh web      # 或者直接 dsh web，在 DSH 弹出的 
 
 - **Отдельная страница `dota2.ai` в боковой панели DSH**: главная страница, профиль игрока (недавние матчи, сводка привычек и локальный журнал тренировок), советник по патчу, командный разбор пати по 3 этапам и полная страница разбора реплея (таблица 10 игроков, раскрываемые карточки доказательств, 2D-повтор 10 героев на миникарте, потоковый чат с тренером и закреплённые карточки фокуса).
 - **Работает на ваших моделях DSH (`ctx.llm`)**: глубокий разбор реплея (`runDeepReview` + `verifyReview`), вопросы по реплею (`runChat` + `verifyText`) и советник по патчу выполняются локально через ваши ключи API — без очередей и суточных лимитов.
-- **11 сессионных инструментов `dota2ai_*` и навык `dota2ai`**: используют общий локальный кэш `$DSH_HOME/dota2ai` (языки ответов: `en`, `zh`, `ru`, `es`), включая диагностику игрока по 30 стандартным матчам (`dota2ai_player_coach`), тренды по ролям и советник по патчу; карточки в чате открывают нужный матч или профиль в один клик.
+- **12 сессионных инструментов `dota2ai_*` и навык `dota2ai`**: используют общий локальный кэш `$DSH_HOME/dota2ai` (языки ответов: `en`, `zh`, `ru`, `es`), включая диагностику игрока по 30 стандартным матчам (`dota2ai_player_coach`), тренды по ролям и советник по патчу; карточки в чате открывают нужный матч или профиль в один клик.
 
 **Установка в десктопном приложении (рекомендуется, без терминала)**:
 

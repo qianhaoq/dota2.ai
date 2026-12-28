@@ -1,4 +1,5 @@
 /** Offline preview only. The event router, projection, multi-tool loop and answer verifier are real. */
+import { midwayStudy } from './midway-study.mjs';
 import { createAdvisorChat } from '../lib/agent/advisorHttp.js';
 import { createSlots } from '../lib/agent/slots.js';
 import { createMidwayRouter } from '../lib/agent/midway/router.js';
@@ -29,7 +30,7 @@ export const equipmentRun = {
   players: [35, 72, 128, 104].map((hero_id, player_slot) => ({ hero_id, player_slot, item_neutral: 12422 })),
 };
 
-async function complete({ messages }) {
+export async function complete({ messages }, study = false) {
   const userMsg = messages.find(m => m.role === 'user');
   const brief = JSON.parse(userMsg.content);
   const toolMessages = messages.filter(m => m.role === 'tool');
@@ -74,6 +75,11 @@ async function complete({ messages }) {
   const parsedTools = toolMessages.map(m => {
     try { return JSON.parse(m.content); } catch { return {}; }
   });
+  if (study && brief.mode === 'review') {
+    const question = messages.filter(m => m.role === 'user').at(-1)?.content ?? '';
+    const answer = midwayStudy(brief, question, parsedTools);
+    if (answer) return { text: answer, toolCalls: [] };
+  }
   const guide = parsedTools.find(t => String(t.ref || '').startsWith('midway:hero:'));
   const encounter = parsedTools.find(t => /^midway:(?:boss|stage|move|room):/.test(String(t.ref || '')));
   const inrunOut = parsedTools.find(t => String(t.ref || '').startsWith('midway:inrun:'));
@@ -212,14 +218,14 @@ async function complete({ messages }) {
   };
 }
 
-export function mockMidwayRouter(getMatchDetail) {
+export function mockMidwayRouter(getMatchDetail, { study = false } = {}) {
   const resolveClientIp = req => req.ip || 'local';
   const guard = validateReviewPostRequest;
   const service = createMidwayService({ getMatchDetail, live: false });
   return createMidwayRouter({
     service,
     chat: createAdvisorChat({
-      complete,
+      complete: args => complete(args, study),
       guard,
       resolveClientIp,
       chatLimiter: createSlots({ limit: 120, windowMs: 60_000 }),

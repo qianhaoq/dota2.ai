@@ -1,0 +1,379 @@
+import { expect, test, type Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+
+test.beforeEach(async ({ page }) => {
+  await page.route('https://**/*', route => route.abort());
+});
+
+async function fits(page: Page) {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+}
+async function accessible(page: Page, scope: string) {
+  const results = await new AxeBuilder({ page }).include(scope).withTags(['wcag2a', 'wcag2aa']).analyze();
+  expect(results.violations.map(rule => [rule.id, rule.nodes.map(node => node.target)])).toEqual([]);
+}
+
+test('a cited second opens its own map and coaching context, then a pinned cue returns home', async ({ page }) => {
+  await page.goto('/r/9100904020?internal=1&hero=beastmaster&lang=zh&view=report');
+  const start = page.getByRole('button', { name: '开始复盘' });
+  const time = page.getByRole('button', { name: '回看 27:27', exact: true });
+  await expect(start.or(time).first()).toBeVisible();
+  if (await start.isVisible()) await start.click();
+  await expect(time).toBeVisible({ timeout: 30_000 });
+  const stage = page.locator('.ri-stage');
+  await expect(stage).toBeHidden();
+  await time.click();
+  await expect(stage.getByRole('img', { name: '27:15 到 27:33 的站位' })).toBeVisible();
+  await expect(stage.locator('.ri-notes')).toContainText('黑皇杖');
+  await expect(page.locator('.ag-chat-fab')).toBeHidden();
+  await fits(page);
+  await accessible(page, '.ri-bar');
+  await stage.locator('.ri-notes').getByRole('button', { name: '追问', exact: true }).first().click();
+  const chat = page.getByRole('complementary', { name: '问教练' });
+  await expect(chat).toBeVisible();
+  await expect(chat.locator('form')).toContainText('27:27');
+  await chat.locator('.ag-chat-collapse').click();
+  await stage.getByRole('button', { name: '收起回放' }).press('Escape');
+  await expect(time).toBeFocused();
+  await expect(stage).toBeHidden();
+  await page.getByRole('button', { name: '下局怎么练' }).click();
+  await page.getByRole('button', { name: '锁定下局军令', exact: true }).click();
+  await page.locator('header .cx-brand').click();
+  await expect(page.locator('.hp-history a').first()).toHaveAttribute('href', '/r/9100904020?hero=beastmaster&lang=zh');
+  await page.reload();
+  const reminder = page.locator('.hp-pins');
+  await expect(reminder).toContainText('9100904020');
+  await reminder.getByRole('button', { name: '已完成' }).click();
+  await expect(reminder).toHaveCount(0);
+  await expect(page.locator('.hp-history a').first()).toBeVisible();
+  await fits(page);
+});
+
+test('keyboard navigation reaches secondary routes, returns on Escape and skips the menu', async ({ page }, info) => {
+  await page.goto('/?internal=1&lang=en');
+  const menu = page.getByRole('navigation', { name: 'Primary navigation' });
+  const toggle = menu.getByRole('button', { name: info.project.name.startsWith('mobile') ? 'Primary navigation' : 'More' });
+  const skip = page.getByRole('link', { name: 'Skip to content' });
+  await page.keyboard.press('Tab');
+  await expect(skip).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('main')).toBeFocused();
+  await toggle.press('Enter');
+  await expect(menu.locator('a[href^="/developers"]')).toBeVisible();
+  await menu.locator('a[href^="/developers"]').press('Escape');
+  await expect(toggle).toBeFocused();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await toggle.click();
+  await menu.locator('a[href^="/developers"]').click();
+  await expect(page).toHaveURL(/\/developers\?lang=en/);
+  await expect(page.locator('header.ink-mast img')).toHaveJSProperty('complete', true);
+  await fits(page);
+  await accessible(page, '.cx-main');
+});
+
+test('the guide index moves both focus and the section above the fold', async ({ page }) => {
+  await page.goto('/pve?internal=1&lang=zh');
+  const bar = page.getByRole('navigation', { name: '攻略目录' });
+  for (const name of ['首领', '出装', '加点', '开局']) {
+    const jump = bar.getByRole('button', { name });
+    await jump.click();
+    const target = page.locator(`[id="${await jump.getAttribute('aria-controls')}"]`);
+    await expect(target).toBeFocused();
+    await expect(target.locator('h3').first()).toBeInViewport({ ratio: 1 });
+    await expect.poll(async () => {
+      const top = (await target.locator('h3').first().boundingBox())!;
+      const strip = (await bar.boundingBox())!;
+      return top.y >= strip.y + strip.height - 1;
+    }).toBe(true);
+  }
+  await fits(page);
+});
+
+
+test('the local preview scrubs by second and the keyboard moves between actual frames', async ({ page }) => {
+  await page.goto('/?internal=1&lang=zh');
+  const demo = page.locator('.st-demo');
+  const slider = demo.getByRole('slider', { name: '回放时间' });
+  const second = demo.getByRole('tab', { name: /27:28/ });
+  await expect(slider).toHaveAttribute('aria-valuetext', '27:24');
+  await demo.getByRole('tab', { name: /27:24/ }).press('ArrowRight');
+  await expect(second).toBeFocused();
+  await expect(demo.getByRole('tabpanel')).toContainText('27:27.4');
+  await expect(demo.locator('.is-enemy:has(.st-demo-bkb) .st-demo-cc').first()).toBeVisible();
+  await second.press('End');
+  await expect(slider).toHaveAttribute('aria-valuetext', '27:39');
+  await expect(demo.locator('.is-dead.is-enemy')).toHaveCount(1);
+  await slider.press('ArrowLeft');
+  await expect(slider).toHaveAttribute('aria-valuetext', '27:38');
+  await expect(demo.locator('.is-dead.is-enemy')).toHaveCount(0);
+  await demo.getByRole('button', { name: '播放演示' }).click();
+  await expect(slider).toHaveAttribute('aria-valuetext', '27:39');
+  await expect(demo.getByRole('button', { name: '播放演示' })).toHaveAttribute('aria-pressed', 'false');
+  await fits(page);
+  await accessible(page, '.st-demo');
+});
+
+test('both teams can be chosen without scrolling at the two supported match sizes', async ({ page }) => {
+  await page.goto('/r/9100904020?lang=zh&internal=1');
+  const teams = page.locator('.ag-pick-team');
+  await expect(teams).toHaveCount(2);
+  for (const side of await teams.all()) {
+    const heroes = side.getByRole('button');
+    await expect(heroes).toHaveCount(5);
+    await expect(heroes.first()).toBeInViewport({ ratio: 1 });
+    await expect(heroes.last()).toBeInViewport({ ratio: 1 });
+  }
+  await fits(page);
+});
+
+test('a shared fractional frame is passive, inspectable in 2D and 3D, and stays put through the report', async ({ page }) => {
+  const writes: string[] = [];
+  page.on('request', req => {
+    if (req.method() === 'POST' && req.url().includes('/api/agent/')) writes.push(req.url());
+  });
+  await page.goto('/r/9100904020?internal=1&hero=beastmaster&lang=zh&t=1647.4');
+  const desk = page.locator('.rd-desk');
+  const clock = desk.getByRole('slider', { name: '比赛时间' });
+  const button = (name: string) => desk.getByRole('button', { name, exact: true });
+  await expect(clock).toHaveValue('1647.4');
+  await expect(desk.locator('.rd-clock')).toHaveText('27:27.4');
+  await button('跳到指定时间 · 27:27.4').click();
+  const editor = desk.getByRole('textbox', {name:'跳到指定时间'});
+  await editor.fill('27:70');
+  await editor.press('Enter');
+  await expect(editor).toHaveAttribute('aria-invalid','true');
+  await expect(clock).toHaveValue('1647.4');
+  await editor.press('Escape');
+  await expect(button('跳到指定时间 · 27:27.4')).toBeFocused();
+  await desk.locator('.rd-clock').click();
+  await editor.fill('3032,9');
+  await editor.press('Enter');
+  await expect(clock).toHaveValue('1832.9');
+  await desk.locator('.rd-clock').click();
+  await editor.fill('27:27.4');
+  await editor.press('Enter');
+  await expect(clock).toHaveValue('1647.4');
+  await button('幻影刺客 · 对方').click();
+  const unit = desk.locator('.rd-unit-view');
+  await expect(unit).toContainText('27:27.4 · 眩晕');
+  await expect(unit).toContainText('血量、魔量采样 · 27:27');
+  await expect(unit).toContainText('19 级');
+  await expect(unit).toContainText('1980 / 1980 HP · 100%');
+  const panel=await unit.boundingBox(), map=await desk.locator('.rd-map').boundingBox();
+  expect(panel && map && (panel.x+panel.width<=map.x+1 || panel.y+panel.height<=map.y+1)).toBe(true);
+  await expect(desk.getByRole('textbox')).toHaveAttribute('placeholder','问幻刺这一波 · 27:27.4');
+  await expect(unit).not.toContainText('Lamp Use');
+  await clock.press('ArrowLeft');
+  await expect(unit).toContainText('27:27.3 · 减益免疫');
+  await clock.press('ArrowRight');
+  await expect(clock).toHaveValue('1647.4');
+  await page.keyboard.press('Escape');
+  await expect(unit).toBeHidden();
+  await desk.getByRole('combobox', { name: '播放倍速' }).selectOption('0.5');
+  await button('3D 重建').click();
+  await expect(desk.locator('.rd-space canvas')).toBeVisible();
+  await expect(desk.locator('.rd-tags button[aria-pressed=true]')).toContainText('幻影刺客');
+  await desk.locator('.rd-space').press('ArrowRight');
+  await expect(clock).toHaveValue('1647.4');
+  await button('战术地图').click();
+  await expect(button('幻影刺客 · 对方')).toHaveAttribute('aria-pressed','true');
+  await expect(desk.getByRole('combobox', { name: '播放倍速' })).toHaveValue('0.5');
+  await accessible(page, '.rd-desk');
+  await fits(page);
+  expect(writes).toEqual([]);
+  // The fixture cache can be empty when running this test in isolation.
+  const start = button('开始复盘');
+  const report = button('查看整局分析与证据');
+  await expect(start.or(report).first()).toBeVisible();
+  if (await start.isVisible()) await start.click();
+  await report.click();
+  await expect(page).toHaveURL(/view=report/);
+  await page.locator('.pz-poster').first().getByRole('button', { name:'战术地图', exact:true }).click();
+  await expect(clock).toHaveValue('1647.4');
+  await expect(button('播放录像')).toBeVisible();
+});
+
+test('a question survives picking the hero once; a delayed answer cannot take the camera away', async ({ page }) => {
+  const question = '最后一波来得及吼幻刺吗？';
+  const calls: {question:string; hero:string; playhead?:{time:number;focus:string}}[] = [];
+  let resume!: ()=>void;
+  const hold = new Promise<void>(resolve => { resume = resolve; });
+  await page.route('**/api/agent/9100904020/chat',async route => {
+    calls.push(route.request().postDataJSON());
+    if (calls.length === 1) await hold;
+    await route.continue();
+  });
+  await page.goto('/?internal=1&lang=zh');
+  const field = page.locator('.hm-ford input');
+  await field.fill('9100904020 ' + question);
+  await field.press('Enter');
+  await expect(page.getByRole('button',{name:/兽王/}).first()).toBeVisible();
+  expect(calls).toHaveLength(0);
+  await page.getByRole('button',{name:/兽王/}).first().click();
+  const desk = page.locator('.rd-desk');
+  const clock = desk.getByRole('slider');
+  try {
+    await expect.poll(()=>calls.length).toBe(1);
+    expect(calls[0]).toMatchObject({ hero:'beastmaster', question });
+    expect(calls[0].playhead).toBeUndefined();
+    await clock.press('Home');
+    await clock.press('Shift+ArrowRight');
+    await expect(clock).toHaveValue('5');
+  } finally { resume(); }
+  await expect(desk.locator('.ag-answer')).toBeVisible();
+  await expect(clock).toHaveValue('5');
+  await desk.getByRole('textbox').fill('这里呢？');
+  await desk.getByRole('button',{name:'提问',exact:true}).click();
+  await expect(desk.locator('.ag-answer')).toHaveCount(2);
+  expect(calls).toHaveLength(2);
+  expect(calls[1]).toMatchObject({hero:'beastmaster',question:'这里呢？',playhead:{time:5,focus:'beastmaster'}});
+  const recorded = await page.evaluate(()=>JSON.stringify([location.href,history.state,localStorage,sessionStorage]));
+  expect(decodeURIComponent(recorded)).not.toContain(question);
+  await fits(page);
+  await page.reload();
+  await expect(desk.getByRole('textbox')).toBeVisible();
+  await expect(desk.locator('.ag-answer')).toHaveCount(0);
+  expect(calls).toHaveLength(2);
+});
+
+test('pasting a declared hero starts a guided replay without a second form', async ({ page }) => {
+  await page.goto('/?internal=1&lang=zh');
+  const field = page.locator('.hm-ford input');
+  await field.fill('9100904020 我玩兽王');
+  await field.press('Enter');
+  await expect(page).toHaveURL(/hero=beastmaster/);
+  const desk = page.locator('.rd-desk');
+  await desk.getByRole('button',{name:'核对录像'}).click();
+  const facts = desk.locator('.rd-facts');
+  await expect(facts).toBeVisible();
+  await facts.getByRole('button').first().click();
+  await expect(desk.getByRole('button',{name:'播放录像',exact:true})).toBeVisible();
+  const timeline=desk.getByRole('slider',{ name:'比赛时间' });
+  const end=await timeline.getAttribute('max');
+  const range=async()=>timeline.evaluate(el=>Number(el.getAttribute('max'))-Number(el.getAttribute('min')));
+  expect(await range()).toBeGreaterThan(2500);
+  await desk.getByRole('button',{name:'看这一波',exact:true}).click();
+  await desk.getByRole('button',{name:'暂停录像',exact:true}).click();
+  expect(await range()).toBeGreaterThan(0);
+  expect(await range()).toBeLessThanOrEqual(53);
+  await timeline.press('Home');
+  const first=Number(await timeline.inputValue());
+  await timeline.press('ArrowRight');
+  const chosen=await timeline.inputValue();
+  expect(Number(chosen)).toBeCloseTo(first+.1);
+  await desk.getByRole('button',{name:'整局',exact:true}).click();
+  await expect(timeline).toHaveAttribute('max',end!);
+  await expect(timeline).toHaveValue(chosen);
+  await fits(page);
+  await accessible(page, '.rd-desk');
+});
+
+test('the same frame from either side never starts a second review or borrows the original seat',async({page})=>{
+  const writes:string[]=[];
+  page.on('request',r=>{if(r.method()==='POST'&&r.url().includes('/api/agent/'))writes.push(r.url());});
+  await page.goto('/?lang=zh&internal=1');
+  await page.getByRole('button',{name:'9100904020',exact:true}).click();
+  const desk=page.locator('.rd-desk');
+  await expect(page).toHaveURL(/hero=beastmaster/);
+  await desk.locator('.rd-clock').click();
+  const input=desk.getByRole('textbox',{name:'跳到指定时间'});
+  await input.fill('3032.9');
+  await input.press('Enter');
+  const angle=desk.getByRole('combobox',{name:'换英雄复盘'});
+  for(const [hero,outcome] of [['phantom_assassin','胜'],['sven','负'],['beastmaster','负']]){
+    await angle.selectOption(hero);
+    await expect(page).toHaveURL(new RegExp('hero='+hero));
+    await expect(page).toHaveURL(/t=1832\.9/);
+    await expect(desk.locator('.rd-id')).toContainText(outcome);
+    await expect(desk.getByRole('slider')).toHaveValue('1832.9');
+    await expect(desk.locator('.ag-answer')).toHaveCount(0);
+  }
+  expect(writes).toEqual([]);
+});
+
+test('a follow-up returns to its original hero as well as its tenth of a second', async({page})=>{
+  await page.goto('/r/9100904020?internal=1&hero=beastmaster&lang=zh&t=1647.4');
+  const desk=page.locator('.rd-desk');
+  const pa=desk.getByRole('button',{name:'幻影刺客 · 对方',exact:true});
+  const me=desk.getByRole('button',{name:'兽王 · 你',exact:true});
+  await pa.click();
+  await desk.getByRole('textbox').fill('她开大了吗？');
+  const request=page.waitForRequest(req=>req.method()==='POST'&&req.url().includes('/chat'));
+  await desk.getByRole('button',{name:'提问',exact:true}).click();
+  expect((await request).postDataJSON().playhead).toEqual({time:1647.4,focus:'phantom_assassin'});
+  await expect(desk.locator('.ag-answer')).toBeVisible();
+  const stamp=desk.locator('.rd-stamp');
+  await expect(stamp).toHaveText('27:27.4 · 幻刺');
+  await desk.getByRole('slider').press('ArrowRight');
+  await me.click();
+  await expect(me).toHaveAttribute('aria-pressed','true');
+  await desk.locator('.rd-unit-view button').click();
+  await expect(me).toBeFocused();
+  await stamp.click();
+  await expect(desk.getByRole('slider')).toHaveValue('1647.4');
+  await expect(pa).toHaveAttribute('aria-pressed','true');
+  await expect(desk.locator('.ag-answer')).toBeVisible();
+  await fits(page);
+});
+
+test('a failed status read stays read-only and keeps the chosen frame through coach failures', async ({page})=>{
+  const calls:string[]=[];
+  await page.addInitScript(()=>{
+    sessionStorage.setItem('dota2ai.review-intent.9100904020.beastmaster','1');
+  });
+  await page.route(/\/api\/agent\/9100904020\/review(?:\?|$)/,async route=>{
+    calls.push(route.request().method());
+    if (calls.length===1) return route.fulfill({status:502,json:{code:'unavailable'}});
+    return route.fulfill({json:{status:'failed',reason:calls.length===2?'error':'internal_error'}});
+  });
+  await page.goto('/r/9100904020?internal=1&hero=beastmaster&lang=zh&t=1647.4');
+  const desk=page.locator('.rd-desk');
+  const retry=desk.getByRole('button',{name:'再试一次',exact:true});
+  await expect(desk.getByText('没能读到复盘，录像可以继续看。')).toBeVisible();
+  const clock=desk.getByRole('slider',{name:'比赛时间'});
+  await expect(clock).toHaveValue('1647.4');
+  await clock.press('ArrowLeft');
+  await retry.click();
+  await expect(desk.getByText('教练没能完成复盘，录像可以继续看。')).toBeVisible();
+  expect(calls).toEqual(['GET','GET']);
+  await expect(clock).toHaveValue('1647.3');
+  await retry.click();
+  await expect(desk.getByText(/程序内部错误导致复盘中断/)).toBeVisible();
+  expect(calls).toEqual(['GET','GET','POST']);
+  await expect(retry).toHaveCount(0);
+  await expect(clock).toHaveValue('1647.3');
+  await desk.getByRole('button',{name:'幻影刺客 · 对方',exact:true}).click();
+  await expect(desk.locator('.rd-unit-view')).toContainText('27:27.3');
+  await fits(page);
+});
+
+test('switching language keeps a moved frame, focused opponent, playback speed and 3D only on the current visit',async({page})=>{
+  const starts:string[]=[];
+  page.on('request',r=>{if(r.method()==='POST' && r.url().includes('/api/agent/'))starts.push(r.url());});
+  await page.goto('/r/9100904020?internal=1&hero=beastmaster&lang=zh&t=1647.4');
+  const desk=page.locator('.rd-desk');
+  const clock=desk.getByRole('slider');
+  await expect(clock).toHaveValue('1647.4');
+  await clock.press('ArrowRight');
+  await clock.press('ArrowRight');
+  const speed=desk.locator('.rd-transport select');
+  await speed.selectOption('0.5');
+  await desk.getByRole('button',{name:'幻影刺客 · 对方',exact:true}).click();
+  await desk.getByRole('button',{name:'3D 重建',exact:true}).click();
+  await expect(desk.locator('canvas').first()).toBeVisible();
+  for(const lang of ['en','ru','es','zh']){
+    await page.locator('.cx-lang select').selectOption(lang);
+    await expect(desk).toHaveAttribute('lang',lang);
+    await expect(desk).toHaveAttribute('data-mode','depth');
+    await expect(desk.locator('.rd-perspective select')).toHaveValue('beastmaster');
+    await expect(desk.locator('.rd-unit-view')).toHaveAccessibleName(lang==='zh'?'幻影刺客':'Phantom Assassin');
+    await expect(speed).toHaveValue('0.5');
+    await expect(clock).toHaveValue('1647.6');
+  }
+  await page.reload();
+  await expect(clock).toHaveValue('1647.4');
+  await expect(speed).toHaveValue('1');
+  await expect(desk).toHaveAttribute('data-mode','map');
+  await expect(desk.locator('.rd-unit-view')).toHaveCount(0);
+  expect(starts).toEqual([]);
+});

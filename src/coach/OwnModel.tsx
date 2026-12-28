@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { moveSelection } from './selectionKeys';
+import { Sliders } from './Icons';
 import { createPortal } from 'react-dom';
 import { trackEvent } from '../services/analytics';
 import { useDota2AiRuntime } from '../runtime/dota2aiRuntime';
@@ -221,13 +223,15 @@ export const ByokKeyPanel: React.FC<{
         </a>
       </div>
 
-      <div className="om-byok-providers" role="radiogroup" aria-label={L(T.byokProviderLabel)}>
+      <div className="om-byok-providers" role="radiogroup" aria-label={L(T.byokProviderLabel)}
+        onKeyDown={e => moveSelection(e, BYOK_PROVIDERS, p => selectProvider(p.id))}>
         {BYOK_PROVIDERS.map((p) => (
           <button
             key={p.id}
             type="button"
             role="radio"
             aria-checked={provider === p.id}
+            tabIndex={provider === p.id ? 0 : -1}
             className={`om-byok-prov${provider === p.id ? ' is-on' : ''}`}
             onClick={() => selectProvider(p.id)}
           >
@@ -242,6 +246,7 @@ export const ByokKeyPanel: React.FC<{
             <button
               key={m}
               type="button"
+              aria-pressed={modelInput === m}
               className={`om-byok-preset${modelInput === m ? ' is-on' : ''}`}
               onClick={() => { setModelInput(m); if (error) setError(null); }}
             >
@@ -420,6 +425,7 @@ export const ModelRuntimeControl: React.FC = () => {
         aria-expanded={open}
         onClick={() => setOpen(true)}
       >
+        <Sliders size={17} />
         <span className="cx-model-dot" aria-hidden="true" />
         <span className="cx-model-label">
           {key ? `${L(T.pillByok)} · ${L(providerSpec.label)}` : L(T.pillFree)}

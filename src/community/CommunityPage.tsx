@@ -1,8 +1,12 @@
+import { InkScene } from '../coach/InkScene';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { moveSelection } from '../coach/selectionKeys';
+import { Search } from '../coach/Icons';
 import { Shell } from '../coach/Shell';
 import type { Bi } from '../coach/types';
-import { useLang, type Lang } from '../coach/ui';
+import { heroMiniIconUrl } from '../agent/dotaAssets';
+import { SafeImg, useLang, type Lang } from '../coach/ui';
 import { STATIC_HEROES, heroByKey } from '../../packages/review-engine/src/staticHeroes.js';
 import {
   DiscussionApiError,
@@ -24,6 +28,9 @@ import './community.css';
 
 const CATEGORIES: readonly DiscussionCategory[] = ['replay', 'strategy', 'feedback', 'tools'];
 const PAGE_SIZE = 40;
+const FILTERS = ['all', ...CATEGORIES] as const;
+type ListFilters = { category: typeof FILTERS[number]; sort: DiscussionSort; search: string };
+const DEFAULT_FILTERS: ListFilters = { category: 'all', sort: 'latest', search: '' };
 
 const ALL_HEROES = Object.values(STATIC_HEROES);
 
@@ -33,12 +40,6 @@ const T = {
     zh: '玩家讨论区',
     ru: 'Обсуждения сообщества',
     es: 'Foro de la comunidad',
-  },
-  sub: {
-    en: 'Share replay reviews, debate builds and patch strategy, report coach mistakes, or exchange DSH / MCP / CLI setups. No login required.',
-    zh: '分享对局复盘、讨论英雄打法与版本思路、反馈复盘问题，或交流 DSH 桌面端 / MCP / CLI 玩法。免登录直接发帖。',
-    ru: 'Делитесь разборами реплеев, обсуждайте билды и мету патча, сообщайте об ошибках тренера или делитесь настройками DSH / MCP / CLI. Вход не нужен.',
-    es: 'Comparte análisis de partidas, debate builds y meta del parche, reporta errores del entrenador o intercambia configuraciones de DSH / MCP / CLI. Sin registro.',
   },
   newTopic: { en: 'New topic', zh: '发布新帖', ru: 'Новая тема', es: 'Nuevo tema' },
   closeComposer: { en: 'Cancel', zh: '收起发帖', ru: 'Свернуть', es: 'Cancelar' },
@@ -86,7 +87,12 @@ const T = {
   repliesCount: { en: '{n} replies', zh: '{n} 条回复', ru: '{n} отв.', es: '{n} resp.' },
   upvoteAria: { en: 'Upvote topic', zh: '点赞', ru: 'Поддержать тему', es: 'Votar tema' },
   loading: { en: 'Loading discussions…', zh: '正在加载讨论…', ru: 'Загружаем обсуждения…', es: 'Cargando discusiones…' },
-  loadFailed: { en: 'Could not load discussions right now.', zh: '暂时无法加载讨论列表，请稍后重试。', ru: 'Не удалось загрузить обсуждения.', es: 'No se pudieron cargar las discusiones.' },
+  retry: { en: 'Try again', zh: '重试', ru: 'Повторить', es: 'Reintentar' },
+  reset: { en: 'Clear filters', zh: '清除筛选', ru: 'Сбросить фильтры', es: 'Borrar filtros' },
+  sort: { en: 'Order discussions', zh: '讨论排序', ru: 'Сортировка тем', es: 'Orden de los temas' },
+  noResults: { en: 'No matching topics', zh: '没有符合条件的讨论', ru: 'Подходящих тем нет', es: 'No se encontraron temas' },
+  moreFailed: { en: 'Could not load more topics.', zh: '下一页加载失败。', ru: 'Не удалось загрузить ещё темы.', es: 'No se pudieron cargar más temas.' },
+  loadFailed: { en: 'Could not load discussions right now.', zh: '暂时无法加载讨论，请稍后重试。', ru: 'Не удалось загрузить обсуждения.', es: 'No se pudieron cargar las discusiones.' },
   emptyTitle: { en: 'No discussions here yet.', zh: '这里还没有帖子。', ru: 'Здесь пока нет тем.', es: 'Aún no hay temas aquí.' },
   emptySub: {
     en: 'Start the first thread — paste a match ID to ask for advice, share a hero tip, or suggest a feature.',
@@ -130,6 +136,16 @@ function heroDisplay(key: string | null, lang: Lang): string | null {
   const h = heroByKey(key);
   if (!h) return key.replace(/_/g, ' ');
   return lang === 'zh' ? h.nameZh : h.nameEn;
+}
+
+function HeroTag({ hero, label }: { hero: string | null; label: string }) {
+  const icon = heroMiniIconUrl(hero);
+  return (
+    <span className="cm-hero-chip">
+      {icon && <SafeImg src={icon} alt="" />}
+      {label}
+    </span>
+  );
 }
 
 function formatTime(iso: string, lang: Lang): string {
@@ -186,6 +202,7 @@ const ThreadDetail: React.FC<{ topicId: string }> = ({ topicId }) => {
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [loadErr, setLoadErr] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const { liked, pending, upvote } = useUpvote();
   const [copied, setCopied] = useState(false);
 
@@ -215,7 +232,7 @@ const ThreadDetail: React.FC<{ topicId: string }> = ({ topicId }) => {
         if (!ac.signal.aborted) setLoading(false);
       });
     return () => ac.abort();
-  }, [topicId]);
+  }, [topicId, attempt]);
 
   const handleLike = async () => {
     if (topic) await upvote(topic.id, (likes) => {
@@ -270,14 +287,19 @@ const ThreadDetail: React.FC<{ topicId: string }> = ({ topicId }) => {
 
       {loading && <div className="cm-empty" role="status"><p>{L(T.loading)}</p></div>}
       {!loading && notFound && <div className="cm-empty" role="alert"><p>{L(T.notFound)}</p></div>}
-      {!loading && loadErr && <div className="cm-empty" role="alert"><p>{L(T.loadFailed)}</p></div>}
+      {!loading && loadErr && (
+        <div className="cm-empty" role="alert">
+          <p>{L(T.loadFailed)}</p>
+          <button type="button" className="cm-new-btn" onClick={() => setAttempt(n => n + 1)}>{L(T.retry)}</button>
+        </div>
+      )}
 
       {!loading && topic && (
         <>
           <article className="cm-thread">
             <div className="cm-card-badges">
               <span className={`cm-badge cm-badge--${topic.category}`}>{L(T.cat[topic.category])}</span>
-              {heroLabel && <span className="cm-hero-chip">{heroLabel}</span>}
+              {heroLabel && <HeroTag hero={topic.hero} label={heroLabel} />}
               <span className="cm-lang-tag">{topic.lang}</span>
             </div>
             <h1 className="cm-thread-title">{topic.title}</h1>
@@ -291,7 +313,7 @@ const ThreadDetail: React.FC<{ topicId: string }> = ({ topicId }) => {
                 <div className="cm-match-banner-info">
                   <span>{L(T.matchBannerLabel)}:</span>
                   <span className="cm-match-banner-id">#{topic.matchId}</span>
-                  {heroLabel && <span className="cm-hero-chip">{heroLabel}</span>}
+                  {heroLabel && <HeroTag hero={topic.hero} label={heroLabel} />}
                 </div>
                 <Link
                   to={`/r/${topic.matchId}?lang=${lang}${topic.hero ? `&hero=${encodeURIComponent(topic.hero)}` : ''}`}
@@ -397,14 +419,30 @@ const ThreadDetail: React.FC<{ topicId: string }> = ({ topicId }) => {
   );
 };
 
-const TopicListView: React.FC = () => {
+const TopicListView: React.FC<{
+  filters: ListFilters;
+  setFilters: React.Dispatch<React.SetStateAction<ListFilters>>;
+}> = ({ filters, setFilters }) => {
   const { lang, L } = useLang();
   const navigate = useNavigate();
 
-  const [category, setCategory] = useState<DiscussionCategory | 'all'>('all');
-  const [sort, setSort] = useState<DiscussionSort>('latest');
-  const [searchInput, setSearchInput] = useState('');
-  const [query, setQuery] = useState('');
+  const { category, sort, search: searchInput } = filters;
+  const [sidebar, setSidebar] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia?.('(min-width: 900px)');
+    if (!media) return;
+    const sync = () => setSidebar(media.matches);
+    sync();
+    media.addEventListener?.('change', sync);
+    return () => media.removeEventListener?.('change', sync);
+  }, []);
+  const [query, setQuery] = useState(() => searchInput.trim());
+  const selectCategory = (next: ListFilters['category']) => setFilters(prev => ({ ...prev, category: next }));
+  const reset = () => {
+    setFilters(DEFAULT_FILTERS);
+    setQuery('');
+  };
+  const hasFilters = Boolean(searchInput || category !== 'all' || sort !== 'latest');
   const [data, setData] = useState<DiscussionListResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -413,6 +451,8 @@ const TopicListView: React.FC = () => {
   const listRequest = useRef<AbortController | null>(null);
 
   // Composer state
+  const composerButton = useRef<HTMLButtonElement>(null);
+  const titleInput = useRef<HTMLInputElement>(null);
   const [composerOpen, setComposerOpen] = useState(false);
   const [newCategory, setNewCategory] = useState<DiscussionCategory>('replay');
   const [title, setTitle] = useState('');
@@ -423,6 +463,16 @@ const TopicListView: React.FC = () => {
   const [website, setWebsite] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [formErr, setFormErr] = useState<string | null>(null);
+
+  const toggleComposer = () => {
+    if (!composerOpen && !title && !body && category !== 'all') setNewCategory(category);
+    if (composerOpen) composerButton.current?.focus();
+    setComposerOpen(value => !value);
+    setFormErr(null);
+  };
+  useEffect(() => {
+    if (composerOpen) titleInput.current?.focus();
+  }, [composerOpen]);
 
   useEffect(() => {
     const t = setTimeout(() => setQuery(searchInput.trim()), 200);
@@ -448,6 +498,7 @@ const TopicListView: React.FC = () => {
     const signal = listRequest.current?.signal;
     if (!signal || signal.aborted || !data || loading || loadingMore || data.items.length >= data.total) return;
     const offset = data.items.length;
+    setLoadErr(false);
     setLoadingMore(true);
     try {
       const next = await fetchDiscussions({ category, sort, q: query, limit: PAGE_SIZE, offset }, signal);
@@ -526,25 +577,28 @@ const TopicListView: React.FC = () => {
 
   return (
     <div className="cm-wrap">
-      <header className="cm-head">
-        <div className="cm-head-copy">
+      <header className="cm-head ink-mast">
+        <div className="ink-mast-copy">
           <h1>{L(T.title)}</h1>
-          <p>{L(T.sub)}</p>
+          <div className="ink-mast-actions">
+            <button
+              type="button"
+              className={`cm-new-btn${composerOpen ? ' is-open' : ''}`}
+              aria-expanded={composerOpen}
+              ref={composerButton}
+              onClick={toggleComposer}
+            >
+              {composerOpen ? L(T.closeComposer) : `+ ${L(T.newTopic)}`}
+            </button>
+          </div>
         </div>
-        <div className="cm-head-actions">
-          <button
-            type="button"
-            className={`cm-new-btn${composerOpen ? ' is-open' : ''}`}
-            aria-expanded={composerOpen}
-            onClick={() => { setComposerOpen((v) => !v); setFormErr(null); }}
-          >
-            {composerOpen ? L(T.closeComposer) : `+ ${L(T.newTopic)}`}
-          </button>
-        </div>
+        <InkScene subject="tavern" />
       </header>
 
       {composerOpen && (
-        <form className="cm-composer" onSubmit={handleSubmit}>
+        <form className="cm-composer" onSubmit={handleSubmit} onKeyDown={event => {
+          if (event.key === 'Escape' && !event.nativeEvent.isComposing && !submitting) toggleComposer();
+        }}>
           <h2 className="cm-composer-title">{L(T.composerTitle)}</h2>
           <input
             type="text"
@@ -556,13 +610,15 @@ const TopicListView: React.FC = () => {
             autoComplete="off"
             aria-hidden="true"
           />
-          <div className="cm-cats" role="radiogroup" aria-label={L(T.composerTitle)}>
+          <div className="cm-cats" role="radiogroup" aria-label={L(T.composerTitle)}
+            onKeyDown={e => moveSelection(e, CATEGORIES, setNewCategory)}>
             {CATEGORIES.map((c) => (
               <button
                 key={c}
                 type="button"
                 role="radio"
                 aria-checked={newCategory === c}
+                tabIndex={newCategory === c ? 0 : -1}
                 className={`cm-cat-pill${newCategory === c ? ' is-on' : ''}`}
                 onClick={() => setNewCategory(c)}
               >
@@ -580,6 +636,7 @@ const TopicListView: React.FC = () => {
               type="text"
               className="cm-input"
               maxLength={120}
+              ref={titleInput}
               value={title}
               placeholder={L(T.titlePh)}
               onChange={(e) => { setTitle(e.target.value); setFormErr(null); }}
@@ -655,43 +712,32 @@ const TopicListView: React.FC = () => {
         </form>
       )}
 
-      <div className="cm-toolbar">
-        <div className="cm-cats" role="tablist" aria-label={L(T.title)}>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={category === 'all'}
-            className={`cm-cat-pill${category === 'all' ? ' is-on' : ''}`}
-            onClick={() => setCategory('all')}
-          >
-            <span>{L(T.catAll)}</span>
-            {data && <span className="cm-cat-count">{data.counts.all}</span>}
-          </button>
-          {CATEGORIES.map((c) => (
-            <button
-              key={c}
-              type="button"
-              role="tab"
-              aria-selected={category === c}
-              className={`cm-cat-pill${category === c ? ' is-on' : ''}`}
-              onClick={() => setCategory(c)}
-            >
-              <span>{L(T.cat[c])}</span>
-              {data && <span className="cm-cat-count">{data.counts[c]}</span>}
+      <div className="cm-board">
+        <div className="cm-cats" role="tablist" aria-label={L(T.title)} aria-orientation={sidebar ? 'vertical' : 'horizontal'}
+          onKeyDown={e => moveSelection(e, FILTERS, selectCategory)}>
+          {FILTERS.map(c => (
+            <button key={c} type="button" role="tab" id={'cm-tab-' + c} aria-controls="cm-results"
+              aria-selected={category === c} tabIndex={category === c ? 0 : -1}
+              className={`cm-cat-pill${category === c ? ' is-on' : ''}`} onClick={() => selectCategory(c)}>
+              <span>{L(c === 'all' ? T.catAll : T.cat[c])}</span>
+              {data?.counts?.[c] != null && <span className="cm-cat-count">{data.counts[c]}</span>}
             </button>
           ))}
         </div>
 
         <div className="cm-toolbar-right">
-          <input
-            type="search"
-            className="cm-search"
-            value={searchInput}
-            placeholder={L(T.searchPh)}
-            aria-label={L(T.searchPh)}
-            onChange={(e) => setSearchInput(e.target.value)}
-          />
-          <div className="cm-sort" role="group">
+          <label className="cm-search-wrap">
+            <Search size={17} />
+            <input
+              type="search"
+              className="cm-search"
+              value={searchInput}
+              placeholder={L(T.searchPh)}
+              aria-label={L(T.searchPh)}
+              onChange={e => setFilters({ ...filters, search: e.target.value })}
+            />
+          </label>
+          <div className="cm-sort" role="group" aria-label={L(T.sort)}>
             {([
               ['latest', T.sortLatest],
               ['newest', T.sortNewest],
@@ -702,95 +748,103 @@ const TopicListView: React.FC = () => {
                 type="button"
                 className={sort === key ? 'is-on' : ''}
                 aria-pressed={sort === key}
-                onClick={() => setSort(key)}
+                onClick={() => setFilters({ ...filters, sort: key })}
               >
                 {L(copy)}
               </button>
             ))}
           </div>
+          {hasFilters && <button className="cm-reset" type="button" onClick={reset}>{L(T.reset)}</button>}
         </div>
-      </div>
 
-      {loading && !data && <div className="cm-empty" role="status"><p>{L(T.loading)}</p></div>}
-      {loadErr && <div className="cm-empty" role="alert"><p>{L(T.loadFailed)}</p></div>}
+        <div className="cm-results" role="tabpanel" id="cm-results" aria-labelledby={'cm-tab-' + category} aria-busy={loading || loadingMore}>
+          {loading && !data && <div className="cm-empty" role="status"><p>{L(T.loading)}</p></div>}
+          {loadErr && !data && (
+            <div className="cm-empty" role="alert">
+              <p>{L(T.loadFailed)}</p>
+              <button type="button" className="cm-new-btn" onClick={() => loadList(listRequest.current?.signal)}>{L(T.retry)}</button>
+            </div>
+          )}
 
-      {!loading && !loadErr && data && data.items.length === 0 && (
-        <div className="cm-empty">
-          <strong>{L(T.emptyTitle)}</strong>
-          <p>{L(T.emptySub)}</p>
-          {!composerOpen && (
-            <button type="button" className="cm-new-btn" onClick={() => setComposerOpen(true)}>
-              + {L(T.newTopic)}
-            </button>
+          {!loading && !loadErr && data && data.items.length === 0 && (
+            <div className="cm-empty">
+              {query || category !== 'all' ? <strong role="status">{L(T.noResults)}</strong> : (
+                <>
+                  <strong>{L(T.emptyTitle)}</strong>
+                  <p>{L(T.emptySub)}</p>
+                </>
+              )}
+            </div>
+          )}
+
+          {data && data.items.length > 0 && (
+            <section className="cm-list" aria-label={L(T.title)}>
+              {data.items.map((item) => {
+                const heroLabel = heroDisplay(item.hero, lang);
+                const isLiked = liked.has(item.id);
+                return (
+                  <article key={item.id} className="cm-card">
+                    <div className="cm-vote-col">
+                      <button
+                        type="button"
+                        className={`cm-like-btn${isLiked ? ' is-liked' : ''}`}
+                        aria-label={L(T.upvoteAria)}
+                        aria-pressed={isLiked}
+                        disabled={isLiked || pending.has(item.id)}
+                        onClick={() => handleLike(item.id)}
+                      >
+                        <span aria-hidden="true">▲</span>
+                        <span>{item.likes}</span>
+                      </button>
+                    </div>
+                    <div className="cm-card-body">
+                      <div className="cm-card-badges">
+                        <span className={`cm-badge cm-badge--${item.category}`}>{L(T.cat[item.category])}</span>
+                        {item.matchId && (
+                          <Link
+                            to={`/r/${item.matchId}?lang=${lang}${item.hero ? `&hero=${encodeURIComponent(item.hero)}` : ''}`}
+                            className="cm-match-chip"
+                          >
+                            #{item.matchId} ↗
+                          </Link>
+                        )}
+                        {heroLabel && <HeroTag hero={item.hero} label={heroLabel} />}
+                        <span className="cm-lang-tag">{item.lang}</span>
+                      </div>
+                      <h2 className="cm-card-title">
+                        <Link to={`/community/${item.id}?lang=${lang}`}>{item.title}</Link>
+                      </h2>
+                      <p className="cm-card-excerpt">{item.excerpt}</p>
+                      <div className="cm-card-meta">
+                        <span className="cm-author">{item.author || L(T.anonymous)}</span>
+                        <time dateTime={item.updatedAt}>{formatTime(item.updatedAt, lang)}</time>
+                        <span>{L(T.repliesCount).replace('{n}', String(item.replyCount))}</span>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </section>
+          )}
+
+          {data && data.total > data.items.length && (
+            <div className="cm-pager">
+              {loadErr && <span role="alert">{L(T.moreFailed)}</span>}
+              <span className="cm-pager-meta">
+                {L(T.showingCount).replace('{shown}', String(data.items.length)).replace('{total}', String(data.total))}
+              </span>
+              <button
+                type="button"
+                className="cm-new-btn"
+                disabled={loadingMore}
+                onClick={handleLoadMore}
+              >
+                {L(loadingMore ? T.loadingMore : loadErr ? T.retry : T.loadMore)}
+              </button>
+            </div>
           )}
         </div>
-      )}
-
-      {data && data.items.length > 0 && (
-        <section className="cm-list" aria-label={L(T.title)}>
-          {data.items.map((item) => {
-            const heroLabel = heroDisplay(item.hero, lang);
-            const isLiked = liked.has(item.id);
-            return (
-              <article key={item.id} className="cm-card">
-                <div className="cm-vote-col">
-                  <button
-                    type="button"
-                    className={`cm-like-btn${isLiked ? ' is-liked' : ''}`}
-                    aria-label={L(T.upvoteAria)}
-                    aria-pressed={isLiked}
-                    disabled={isLiked || pending.has(item.id)}
-                    onClick={() => handleLike(item.id)}
-                  >
-                    <span aria-hidden="true">▲</span>
-                    <span>{item.likes}</span>
-                  </button>
-                </div>
-                <div className="cm-card-body">
-                  <div className="cm-card-badges">
-                    <span className={`cm-badge cm-badge--${item.category}`}>{L(T.cat[item.category])}</span>
-                    {item.matchId && (
-                      <Link
-                        to={`/r/${item.matchId}?lang=${lang}${item.hero ? `&hero=${encodeURIComponent(item.hero)}` : ''}`}
-                        className="cm-match-chip"
-                      >
-                        #{item.matchId} ↗
-                      </Link>
-                    )}
-                    {heroLabel && <span className="cm-hero-chip">{heroLabel}</span>}
-                    <span className="cm-lang-tag">{item.lang}</span>
-                  </div>
-                  <h2 className="cm-card-title">
-                    <Link to={`/community/${item.id}?lang=${lang}`}>{item.title}</Link>
-                  </h2>
-                  <p className="cm-card-excerpt">{item.excerpt}</p>
-                  <div className="cm-card-meta">
-                    <span className="cm-author">{item.author || L(T.anonymous)}</span>
-                    <time dateTime={item.updatedAt}>{formatTime(item.updatedAt, lang)}</time>
-                    <span>{L(T.repliesCount).replace('{n}', String(item.replyCount))}</span>
-                  </div>
-                </div>
-              </article>
-            );
-          })}
-        </section>
-      )}
-
-      {data && data.total > data.items.length && (
-        <div className="cm-pager">
-          <span className="cm-pager-meta">
-            {L(T.showingCount).replace('{shown}', String(data.items.length)).replace('{total}', String(data.total))}
-          </span>
-          <button
-            type="button"
-            className="cm-new-btn"
-            disabled={loadingMore}
-            onClick={handleLoadMore}
-          >
-            {loadingMore ? L(T.loadingMore) : L(T.loadMore)}
-          </button>
-        </div>
-      )}
+      </div>
 
       {data?.storage === 'memory' && <p className="cm-storage-note">{L(T.memoryNote)}</p>}
     </div>
@@ -798,10 +852,12 @@ const TopicListView: React.FC = () => {
 };
 
 export const CommunityPage: React.FC = () => {
+  // Keep list filters across thread visits. They expire on leaving this route.
+  const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const { topicId } = useParams<{ topicId?: string }>();
   return (
     <Shell wide>
-      {topicId ? <ThreadDetail key={topicId} topicId={topicId} /> : <TopicListView />}
+      {topicId ? <ThreadDetail key={topicId} topicId={topicId} /> : <TopicListView filters={filters} setFilters={setFilters} />}
     </Shell>
   );
 };

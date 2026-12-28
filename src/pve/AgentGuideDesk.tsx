@@ -59,6 +59,11 @@ const C = {
     'Исходная телеметрия N5 и справочник (25 790+ забегов · сувениры · гнёзда · прокачка · рецепты · 13 побед)',
     'Datos brutos de N5 y referencia (25.790+ partidas · recuerdos · ranuras · habilidades · recetas · 13 victorias)',
   ),
+  index: words('Jump to a guide section', '攻略目录', 'Разделы гайда', 'Secciones de la guía'),
+  openings: words('Start', '开局', 'Старт', 'Inicio'),
+  build: words('Items', '出装', 'Сборка', 'Objetos'),
+  skills: words('Skills', '加点', 'Навыки', 'Habilidades'),
+  boss: words('Boss', '首领', 'Босс', 'Jefe'),
   secOpenings: words('Opening souvenirs', '开局纪念品', 'Стартовые сувениры', 'Recuerdos iniciales'),
   secBuild: words('6-Slot Endgame Build & Socket Plan', '终局 6 格出装与词条孔位', '6 слотов и план гнёзд', 'Build de 6 objetos y ranuras'),
   secTools: words('Socket tools gold priority', '强化工具花钱优先级', 'Приоритет инструментов гнёзд', 'Prioridad de herramientas'),
@@ -208,6 +213,7 @@ export function AgentGuideDesk({
 }) {
   const { lang, L } = useLang();
   const { coachId } = useCoachPreferences('pve');
+  const sheetId = React.useId();
   const summary = n5Meta.heroSummary(hero.key, lang)!;
   const choices = choicesFor(hero.key, lang);
   const sources = references(hero.key, lang);
@@ -673,8 +679,22 @@ export function AgentGuideDesk({
         {/* VISUAL BATTLE SHEET (when structured guide_spec is ready) */}
         {guideSpec && (
           <div className="mw-sheet">
+            <nav className="mw-sheet-nav" aria-label={L(C.index)}>
+              {(['openings', 'build', 'skills', 'boss'] as const).map((key, i) => {
+                const id = sheetId + key;
+                return (
+                  <button type="button" key={key} aria-controls={id} onClick={() => {
+                    const target = document.getElementById(id);
+                    target?.focus({ preventScroll: true });
+                    target?.scrollIntoView?.({ block: 'start' });
+                  }}>
+                    <span aria-hidden="true">0{i + 1}</span> {L(C[key])}
+                  </button>
+                );
+              })}
+            </nav>
             {/* 1. Opening Souvenirs + Traps */}
-            <section className="mw-ag-card mw-sheet-sec" data-section="openings">
+            <section className="mw-ag-card mw-sheet-sec" data-section="openings" id={sheetId + 'openings'} tabIndex={-1}>
               <div className="mw-sheet-sec-head">
                 <h3>{L(C.secOpenings)}</h3>
               </div>
@@ -707,7 +727,7 @@ export function AgentGuideDesk({
             </section>
 
             {/* 2. 6-Slot Endgame Build & Per-Item Socket / Augment Blueprint (Hero Centerpiece) */}
-            <section className="mw-ag-card mw-sheet-sec" data-section="build" data-highlight="1">
+            <section className="mw-ag-card mw-sheet-sec" data-section="build" id={sheetId + 'build'} tabIndex={-1} data-highlight="1">
               <div className="mw-sheet-sec-head">
                 <h3>{L(C.secBuild)}</h3>
                 <span className="mw-sheet-note">{L(C.survivorNote)}</span>
@@ -750,7 +770,7 @@ export function AgentGuideDesk({
 
             {/* 3. Lower 2-Column Split: Skills & Core Augments | Strange Exchange & Boss Rules */}
             <div className="mw-sheet-split">
-              <section className="mw-ag-card mw-sheet-sec" data-section="skills">
+              <section className="mw-ag-card mw-sheet-sec" data-section="skills" id={sheetId + 'skills'} tabIndex={-1}>
                 <div className="mw-sheet-sec-head">
                   <h3>{L(C.secSkills)}</h3>
                 </div>
@@ -799,7 +819,7 @@ export function AgentGuideDesk({
                 )}
               </section>
 
-              <section className="mw-ag-card mw-sheet-sec" data-section="boss">
+              <section className="mw-ag-card mw-sheet-sec" data-section="boss" id={sheetId + 'boss'} tabIndex={-1}>
                 <div className="mw-sheet-sec-head">
                   <h3>{L(C.secBoss)}</h3>
                   {guideSpec.exchange.budget_title && <span className="mw-sheet-note">{guideSpec.exchange.budget_title}</span>}

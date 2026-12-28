@@ -33,13 +33,8 @@ const T = {
     ru: 'Режим Турбо: ускоренные золото, опыт, курьеры и башни — стандартные рейтинговые ориентиры отключены.',
     es: 'Modo Turbo: oro, EXP, mensajeros y torres acelerados; las referencias de tiempos estándar de clasificatoria están desactivadas.',
   },
-  pveBadge: { en: 'Bot / PVE · Scoreboard only', zh: '人机 / PVE · 仅战绩面板', ru: 'Боты / PVE · только таблица', es: 'Bots / PVE · solo marcador' },
-  pveHint: {
-    en: 'Bot / PVE / Event match: AI deep review and replay parsing are disabled; only the scoreboard is shown.',
-    zh: '人机 / PVE / 活动局：不开启 AI 深度复盘与录像解析，仅展示完整战绩面板。',
-    ru: 'Матч с ботами / PVE / событие: ИИ-разбор и парсинг реплея отключены; показана только таблица матча.',
-    es: 'Partida contra bots / PVE / evento: el análisis con IA y el procesamiento de repetición están desactivados; solo se muestra el marcador.',
-  },
+  pveBadge: { en:'Bot / PvE', zh:'人机 / PvE', ru:'Боты / PvE', es:'Bots / PvE' },
+  pveHint: { en:'Match records', zh:'战报记录', ru:'Статистика матча', es:'Registro de partida' },
   customBadge: { en: '{m} · no ranked baselines', zh: '{m} · 不套用天梯标尺', ru: '{m} · без рейтинговых ориентиров', es: '{m} · sin referencias de clasificatoria' },
   customFallback: { en: 'Custom / Fun', zh: '娱乐模式', ru: 'Кастомный режим', es: 'Modo personalizado' },
   customHint: {
@@ -87,7 +82,7 @@ export const MatchHeroBanner: React.FC<MatchHeroBannerProps> = ({
 
   const radiantWin = typeof m?.radiant_win === 'boolean' ? m.radiant_win : null;
   const playerWon = hero && radiantWin != null ? (hero.team === 'radiant' ? radiantWin : !radiantWin) : null;
-  const score = Array.isArray(m?.score) && m.score.length >= 2 ? m.score : null;
+  const score = Array.isArray(m?.score) && m.score.length >= 2 && m.score.every(num) ? m.score : null;
   const duration = num(m?.duration) ? clockOf(m.duration) : null;
   const isPve = m?.match_type === 'pve' || m?.is_pve === true || m?.review_supported === false;
   const isTurbo = !isPve && (m?.match_type === 'turbo' || m?.turbo === true || m?.game_mode === 23);

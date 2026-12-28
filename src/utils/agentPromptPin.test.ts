@@ -49,16 +49,16 @@ const PIN = { version: 168, hash: '702955b2ffff58ff13370013d7acef0f5711015d0a01a
  * surface's pin below — never invalidating stored Deep Review caches under `DEEP_REVIEW_PROMPT_VERSION`.
  */
 const SURFACE_PINS = {
-  chatVersion: 1,
-  chat: '779e016921cb66b903fbeab5d9eeb8a0c1c30e44be9ab3580303e422edf7c28c',
+  chatVersion: 2,
+  chat: '8b5540752baf3f95ce146c6c5ef82b85f1a83ea4ef547b6fdd1a2105ac2124be',
   advisorVersion: 2,
   advisor: '8a826950a2ea80ac0ce17f567f61476bf302b3c157fb477c90c5724fca9b18ca',
-  midwayVersion: 26,
-  midway: 'f725c1e4eac6827871acc4aeb2bf21f06635755bdc15a1fc23d97fcc9015bd0c',
+  midwayVersion: 28,
+  midway: 'a17d8acab41990d5cd02b1d8879609d488d1aa7668372ea8ef1c8672929ae948',
   teamAuditVersion: 5,
   teamAudit: 'a1e4de052570f6cb765cf031a8d056b0d63ea01cce92b9b34bb4063db87fb234',
-  playerCoachVersion: 5,
-  playerCoach: '65bb950d575fabb5ecf4ceec74a2a73d6c0cc44965638d0997bf91b8e2503175',
+  playerCoachVersion: 6,
+  playerCoach: '79575790595bac763d301cc7d289e2a5d7af41a8d56cd5f93d64cf054aa74289',
   coachPersona: '03fa8f4cbd390b6fda3520b81364d4d17733d8375e5fc16d09532d44b354c7a9',
   externalToolDocs: '42402ca66228c50c52192acd5d68a81bb46961fe0449821f3ebb7d16214e94f3',
 };

@@ -469,7 +469,10 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
               {[['my_team', 'is-ally'], ['enemy', 'is-enemy']].flatMap(([k, cls]) => (r[k]?.heroes ?? []).map((h: any) => (
                 <tr key={h.hero} className={cls}>
                   <th scope="row">{N(h.hero)}</th>
-                  <td>{h.alive === false ? `${t(T.doing.dead)}${h.respawn_in != null ? ` · ${t(T.respawn)} ${h.respawn_in}${t(T.sec)}` : ''}` : doingOf(h) || '–'}</td>
+                  <td>{h.alive === false ? `${t(T.doing.dead)}${h.respawn_in != null ? ` · ${t(T.respawn)} ${h.respawn_in}${t(T.sec)}` : ''}` : doingOf(h) || '–'}
+                    {h.observed_controls?.map((span: {kind:string;from:number;until:number}) =>
+                      T.controlKind[span.kind] && <span className="ag-chip is-warn" key={span.kind + span.from}>{t(T.controlKind[span.kind])}</span>)}
+                  </td>
                   <td>{h.level ?? '–'}</td>
                   <td>{h.hp_pct != null ? `${h.hp_pct}%` : '–'}</td>
                   <td>{h.ultimate ? (h.ultimate.ready === true ? t(T.yes) : h.ultimate.ready === false ? `${t(T.no)}${h.ultimate.seconds_left != null ? ` · ${h.ultimate.seconds_left}${t(T.sec)}` : ''}` : '–') : '–'}</td>

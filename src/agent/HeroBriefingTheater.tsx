@@ -1,3 +1,4 @@
+import { ReviewMoments } from './ReviewMoments';
 /**
  * Interactive Hero Digital-Human Briefing Theater for `/r/:matchId`.
  *
@@ -13,6 +14,7 @@
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { buildBriefingScenes } from '../../lib/agent/coachPersona.js';
+import { ChevronDown, CirclePlay } from '../coach/Icons';
 import { HeroCoachStage } from '../coach/HeroCoachStage';
 import { useCoachPreferences } from '../coach/coachStore';
 import type { Lang } from '../coach/ui';
@@ -20,6 +22,9 @@ import type { DeepReview, EvidenceItem, EvidenceQueryContext } from './api';
 import { EvidenceCard } from './EvidenceCard';
 
 const T = {
+  coach: { en: 'Coach walkthrough', zh: '听教练讲这局', ru: 'Разбор с тренером', es: 'Análisis con el entrenador' },
+  nextGame: { en: 'Next game', zh: '下局怎么练', ru: 'На следующий матч', es: 'Próxima partida' },
+  local: { en: 'Pinned on this device', zh: '已保存到本机', ru: 'Сохранено на устройстве', es: 'Guardado en este dispositivo' },
   prev: { en: 'Prev', zh: '上一幕', ru: 'Назад', es: 'Anterior' },
   next: { en: 'Next', zh: '下一幕', ru: 'Далее', es: 'Siguiente' },
   play: { en: 'Auto-play', zh: '自动播讲', ru: 'Авто', es: 'Auto' },
@@ -41,6 +46,8 @@ export interface HeroBriefingTheaterProps {
   degraded?: boolean;
   /** Avoid repeating the headline verdict verbatim when PosterHeader already renders it directly above. */
   hideVerdictEcho?: boolean;
+  /** A compact entry to the walkthrough and its verified next-game cue. */
+  collapsible?: boolean;
   evidenceContext?: EvidenceQueryContext;
   onJumpTime?: (sec: number) => void;
   onSendQuestion?: (question: string, ctx?: { label: string; refs: string[] } | null) => void;
@@ -56,6 +63,7 @@ export const HeroBriefingTheater: React.FC<HeroBriefingTheaterProps> = ({
   won = null,
   degraded = false,
   hideVerdictEcho = false,
+  collapsible = false,
   evidenceContext,
   onJumpTime,
   onSendQuestion,
@@ -68,6 +76,8 @@ export const HeroBriefingTheater: React.FC<HeroBriefingTheaterProps> = ({
   );
 
   const scenes = briefing.scenes;
+  const [expanded, setExpanded] = useState(!collapsible);
+  const panelId = React.useId();
   const [sceneIdx, setSceneIdx] = useState(0);
   const [autoPlay, setAutoPlay] = useState(false);
   const [speechReplayKey, setSpeechReplayKey] = useState(0);
@@ -76,7 +86,8 @@ export const HeroBriefingTheater: React.FC<HeroBriefingTheaterProps> = ({
   useEffect(() => {
     setSceneIdx(0);
     setAutoPlay(false);
-  }, [matchId, heroKey]);
+    setExpanded(!collapsible);
+  }, [matchId, heroKey, collapsible]);
 
   const safeIdx = Math.min(sceneIdx, Math.max(0, scenes.length - 1));
   const scene = scenes[safeIdx] ?? null;
@@ -183,136 +194,183 @@ export const HeroBriefingTheater: React.FC<HeroBriefingTheaterProps> = ({
     onAsk?.(label, refs);
   };
 
+  const selectScene = (index: number) => {
+    setAutoPlay(false);
+    setSceneIdx(index);
+  };
+  const cueAction = scene.cue?.do && scene.cue.do !== sceneLine ? scene.cue.do : null;
+  const drillIndex = scenes.findIndex((s) => s.kind === 'drill');
+  const onTabKey = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const index = ['ArrowRight', 'ArrowLeft', 'Home', 'End'].indexOf(event.key);
+    if (index < 0) return;
+    event.preventDefault();
+    const count = scenes.length;
+    const next = [(safeIdx + 1) % count, (safeIdx + count - 1) % count, 0, count - 1][index];
+    selectScene(next);
+    event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+  };
+
+  const stage = expanded && (
+    <HeroCoachStage
+      lang={lang}
+      surface="pvp"
+      matchHeroKey={heroKey}
+      matchHeroName={heroName}
+      mood={scene.mood as any}
+      speaking={autoPlay}
+      badge={scene.badge}
+      leadIn={scene.leadIn}
+      line={sceneLine}
+      onSpeechEnd={voiceDrivesAdvance ? handleSpeechEnd : null}
+      speechReplayKey={speechReplayKey}
+      clockText={scene.clockText}
+      onJumpClock={jumpSceneClock}
+    >
+      {scene.cue && (scene.cue.when || cueAction) && (
+        <div className="ht-cue">
+          {scene.cue.when && (
+            <span className="ht-cue-when">
+              <strong>{T.when[lang]}:</strong> {scene.cue.when}
+            </span>
+          )}
+          {cueAction && <span className="ht-cue-do">{cueAction}</span>}
+        </div>
+      )}
+
+      <div className="ht-actions">
+        {(scene.quickQuestions ?? []).slice(0, 2).map((q: string) => (
+          <button
+            key={q}
+            type="button"
+            className="ht-ask-chip"
+            onClick={() => askQuick(q)}
+          >
+            {q}
+          </button>
+        ))}
+        {briefing.drillOrder && (scene.kind === 'drill' || safeIdx === scenes.length - 1) && (
+          <button
+            type="button"
+            className="ht-pin-btn"
+            aria-pressed={isPinned}
+            onClick={togglePinDrill}
+          >
+            {isPinned ? T.pinnedDrill[lang] : T.pinDrill[lang]}
+          </button>
+        )}
+      </div>
+
+      {resolvableEvidence.length > 0 && (
+        <details className="ht-ev-details">
+          <summary>{T.evidenceToggle[lang].replace('{n}', String(resolvableEvidence.length))}</summary>
+          <div className="ht-ev-list">
+            {resolvableEvidence.map((ev, idx) => (
+              <EvidenceCard
+                key={`${scene.id}-ev-${idx}`}
+                matchId={matchId}
+                hero={heroKey}
+                lang={lang}
+                item={ev}
+                onAsk={handleEvidenceAsk}
+                onJumpTime={degraded ? undefined : onJumpTime}
+                disableMomentReplay={degraded}
+                evidenceContext={evidenceContext}
+              />
+            ))}
+          </div>
+        </details>
+      )}
+
+      {scenes.length > 1 && (
+        <div className="ht-nav-row">
+          <div className="ht-dots" role="tablist" aria-label={T.scenesLabel[lang]} onKeyDown={onTabKey}>
+            {scenes.map((sc: any, idx: number) => (
+              <button
+                key={sc.id}
+                type="button"
+                role="tab"
+                aria-selected={idx === safeIdx}
+                tabIndex={idx === safeIdx ? 0 : -1}
+                className="ht-dot"
+                onClick={() => selectScene(idx)}
+              >
+                <span>{idx + 1}. {sc.badge}</span>
+              </button>
+            ))}
+          </div>
+          <div className="ht-step-btns">
+            <button
+              type="button"
+              className="ht-ctrl-btn"
+              disabled={safeIdx <= 0}
+              onClick={() => {
+                setAutoPlay(false);
+                setSceneIdx((p) => Math.max(0, p - 1));
+              }}
+            >
+              {T.prev[lang]}
+            </button>
+            <button
+              type="button"
+              className="ht-ctrl-btn is-primary"
+              disabled={safeIdx >= scenes.length - 1}
+              onClick={() => {
+                setAutoPlay(false);
+                setSceneIdx((p) => Math.min(scenes.length - 1, p + 1));
+              }}
+            >
+              {T.next[lang]}
+            </button>
+            <button
+              type="button"
+              className="ht-ctrl-btn"
+              aria-pressed={autoPlay}
+              onClick={() => setAutoPlay((v) => {
+                const next = !v;
+                if (next && prefs.voiceEnabled) setSpeechReplayKey((k) => k + 1);
+                return next;
+              })}
+            >
+              {autoPlay ? T.pause[lang] : T.play[lang]}
+            </button>
+          </div>
+        </div>
+      )}
+    </HeroCoachStage>
+  );
+
+  const controls = (
+    <div className="ht-entry">
+      <button type="button" aria-controls={panelId} aria-expanded={expanded}
+        onClick={() => { setAutoPlay(false); setExpanded(!expanded); }}>
+        <CirclePlay size={18} />
+        {T.coach[lang]}
+        <span>{briefing.coach.name}</span>
+        <ChevronDown size={15} />
+      </button>
+      {drillIndex >= 0 && (
+        <button type="button" aria-controls={panelId} aria-expanded={expanded && safeIdx === drillIndex}
+          onClick={() => {
+            selectScene(drillIndex);
+            setExpanded(!(expanded && safeIdx === drillIndex));
+          }}>
+          {isPinned ? T.local[lang] : T.nextGame[lang]}
+          <ChevronDown size={15} />
+        </button>
+      )}
+    </div>
+  );
   return (
     <div className="ht-shell">
-      <HeroCoachStage
-        lang={lang}
-        surface="pvp"
-        matchHeroKey={heroKey}
-        matchHeroName={heroName}
-        mood={scene.mood as any}
-        speaking={autoPlay}
-        badge={scene.badge}
-        leadIn={scene.leadIn}
-        line={sceneLine}
-        onSpeechEnd={voiceDrivesAdvance ? handleSpeechEnd : null}
-        speechReplayKey={speechReplayKey}
-        clockText={scene.clockText}
-        onJumpClock={jumpSceneClock}
-      >
-        {scene.cue && (scene.cue.when || scene.cue.do) && (
-          <div className="ht-cue">
-            {scene.cue.when && (
-              <span className="ht-cue-when">
-                <strong>{T.when[lang]}:</strong> {scene.cue.when}
-              </span>
-            )}
-            {scene.cue.do && <span className="ht-cue-do">{scene.cue.do}</span>}
-          </div>
-        )}
-
-        <div className="ht-actions">
-          {(scene.quickQuestions ?? []).slice(0, 2).map((q: string) => (
-            <button
-              key={q}
-              type="button"
-              className="ht-ask-chip"
-              onClick={() => askQuick(q)}
-            >
-              {q}
-            </button>
-          ))}
-          {briefing.drillOrder && (scene.kind === 'drill' || safeIdx === scenes.length - 1) && (
-            <button
-              type="button"
-              className="ht-pin-btn"
-              aria-pressed={isPinned}
-              onClick={togglePinDrill}
-            >
-              {isPinned ? T.pinnedDrill[lang] : T.pinDrill[lang]}
-            </button>
-          )}
-        </div>
-
-        {resolvableEvidence.length > 0 && (
-          <details className="ht-ev-details">
-            <summary>{T.evidenceToggle[lang].replace('{n}', String(resolvableEvidence.length))}</summary>
-            <div className="ht-ev-list">
-              {resolvableEvidence.map((ev, idx) => (
-                <EvidenceCard
-                  key={`${scene.id}-ev-${idx}`}
-                  matchId={matchId}
-                  hero={heroKey}
-                  lang={lang}
-                  item={ev}
-                  onAsk={handleEvidenceAsk}
-                  onJumpTime={degraded ? undefined : onJumpTime}
-                  disableMomentReplay={degraded}
-                  evidenceContext={evidenceContext}
-                />
-              ))}
-            </div>
-          </details>
-        )}
-
-        {scenes.length > 1 && (
-          <div className="ht-nav-row">
-            <div className="ht-dots" role="tablist" aria-label={T.scenesLabel[lang]}>
-              {scenes.map((sc: any, idx: number) => (
-                <button
-                  key={sc.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={idx === safeIdx}
-                  className="ht-dot"
-                  onClick={() => {
-                    setAutoPlay(false);
-                    setSceneIdx(idx);
-                  }}
-                >
-                  <span>{idx + 1}. {sc.badge}</span>
-                </button>
-              ))}
-            </div>
-            <div className="ht-step-btns">
-              <button
-                type="button"
-                className="ht-ctrl-btn"
-                disabled={safeIdx <= 0}
-                onClick={() => {
-                  setAutoPlay(false);
-                  setSceneIdx((p) => Math.max(0, p - 1));
-                }}
-              >
-                {T.prev[lang]}
-              </button>
-              <button
-                type="button"
-                className="ht-ctrl-btn is-primary"
-                disabled={safeIdx >= scenes.length - 1}
-                onClick={() => {
-                  setAutoPlay(false);
-                  setSceneIdx((p) => Math.min(scenes.length - 1, p + 1));
-                }}
-              >
-                {T.next[lang]}
-              </button>
-              <button
-                type="button"
-                className="ht-ctrl-btn"
-                aria-pressed={autoPlay}
-                onClick={() => setAutoPlay((v) => {
-                  const next = !v;
-                  if (next && prefs.voiceEnabled) setSpeechReplayKey((k) => k + 1);
-                  return next;
-                })}
-              >
-                {autoPlay ? T.pause[lang] : T.play[lang]}
-              </button>
-            </div>
-          </div>
-        )}
-      </HeroCoachStage>
+      {collapsible && (onJumpTime && onAsk && !degraded ? (
+        <ReviewMoments key={`${matchId}:${heroKey}:${lang}`}
+          review={review} matchId={matchId} hero={heroKey} lang={lang} evidenceContext={evidenceContext}
+          onAsk={onAsk} onJumpTime={onJumpTime} walkthroughOpen={expanded}
+          onWatch={() => { setAutoPlay(false); setExpanded(false); }}>
+          {controls}
+        </ReviewMoments>
+      ) : controls)}
+      <div id={panelId} hidden={!expanded}>{stage}</div>
     </div>
   );
 };

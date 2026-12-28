@@ -1,13 +1,19 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
+import { Link, useNavigate, useLocation, useParams } from 'react-router-dom';
 import { Shell } from '../coach/Shell';
+import { User, Users } from '../coach/Icons';
 import { useLang } from '../coach/ui';
 import { ByokKeyBar, OwnModelCallout } from '../coach/OwnModel';
 import { WatchSpectraMatchLink } from '../coach/WatchSpectra';
 import { useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { StudioContextBar, type MatchOriginContext } from '../studio/StudioContextBar';
+import { ReplayDesk, type DeskHandle } from '../studio/ReplayDesk';
+import { usePlayback } from '../studio/useReplay';
+import { label as playbackLabel } from '../studio/replayCopy';
+import { leaveIntent, replayTime, useReviewIntent, type ReviewIntent } from '../coach/reviewIntent';
 import { TacticalStage, type TacticalStageHandle } from '../studio/TacticalStage';
-import { ChatRail, type ChatHandle } from './ChatRail';
+import { ChatRail, type ChatHandle, type MatchConversation } from './ChatRail';
+import { EventRecord } from './EventRecord';
 import { MatchBoard, MatchGoldCurve } from './MatchBoard';
 import { ReviewDoc, type DeepTabId } from './ReviewDoc';
 import {
@@ -40,6 +46,7 @@ import {
   type Bi,
 } from './useMatchReviewMachine';
 import { HeroPickerView } from './HeroPickerView';
+import { useReviewSections } from './useReviewSections';
 import { HeroBriefingTheater } from './HeroBriefingTheater';
 import { ReviewWaitingView } from './ReviewWaitingView';
 import { DemUploadCard } from './DemUploadCard';
@@ -60,7 +67,6 @@ export { REPLAY_NOT_READY, DOWNLOAD_RETRY, PARSE_STALL_RECOVERY, journeyStep };
  */
 
 const TEAM_MODE_COPY = {
-  modeNav: { en: 'Review mode', zh: '复盘模式', ru: 'Режим разбора', es: 'Modo de análisis' },
   soloTab: { en: 'Solo Review', zh: '单人复盘', ru: 'Личный разбор', es: 'Análisis individual' },
   teamTab: { en: 'Party Match Recap', zh: '开黑复盘局', ru: 'Командный разбор', es: 'Resumen en grupo' },
   parseTitle: { en: 'Parse replay for Party Match Recap', zh: '先解析录像，再开启开黑复盘局', ru: 'Разбор реплея для командного отчёта', es: 'Procesa la repetición para el resumen en grupo' },
@@ -76,6 +82,18 @@ const TEAM_MODE_COPY = {
   busyErr: { en: 'The recap service is at capacity. Try again shortly.', zh: '复盘服务当前较忙，请稍后再试。', ru: 'Сервис сейчас перегружен. Попробуйте чуть позже.', es: 'El servicio de resumen está saturado. Inténtalo en breve.' },
   failErr: { en: 'Could not generate the party recap right now. Please try again.', zh: '暂时无法生成开黑复盘，请重试。', ru: 'Не удалось создать командный разбор. Попробуйте ещё раз.', es: 'No se pudo generar el resumen en grupo ahora mismo. Inténtalo de nuevo.' },
 };
+
+// Forward a submitted question once. It never becomes a URL or a history entry.
+function MidwayRedirect({ to, intent }: { to: string; intent: ReviewIntent | null }) {
+  const navigate = useNavigate();
+  const sent = useRef(false);
+  useEffect(() => {
+    if (sent.current) return;
+    sent.current = true;
+    navigate(to, { replace: true, state: intent ? leaveIntent(intent) : undefined });
+  }, [navigate, to, intent]);
+  return null;
+}
 
 export const AgentMatchPage: React.FC = () => {
   const { matchId = '' } = useParams();
@@ -113,10 +131,34 @@ export const AgentMatchPage: React.FC = () => {
     writtenBy, goTime, workTime, hasTrace, degradedAvailable, canReview, parse, parsing,
     state, notice, wait, waitNotice, ownModel, refreshing, byokKey,
     awaitingReplay, retryingDownload, working, waitShown, selection,
-    pickHero, go, again, retryOpen, clearLocalByok, prepareReplay, refreshAvailability,
+    pickHero, go, again, statusOnly, retryOpen, clearLocalByok, prepareReplay, refreshAvailability,
   } = machine;
 
   const isTeamMode = search.get('mode') === 'team';
+  const incoming = useReviewIntent('match',matchId);
+  const reportMode=search.get('view')==='report' || location.hash.startsWith('#review-');
+  const visit=useMemo<MatchConversation>(()=>({}),[selection, incoming?.ticket]);
+  const ticket = useRef<{ id:number; selection:string } | null>(null);
+  const [request,setRequest] = useState<{ id:number; selection:string; text:string } | null>(null);
+  const desk=useRef<DeskHandle>(null);
+  const startAt=replayTime(search.get('t'));
+  // Replacing the language reloads the translated trace. New games, questions,
+  // seats and explicit links start separately, including browser back/forward.
+  const bookmark=useMemo(()=>({}),[matchId,heroKey,model,incoming?.ticket,startAt,isTeamMode,reportMode]);
+  const playback=usePlayback(matchId, hasTrace && !isTeamMode && !isPveUnsupported ? heroKey : null,lang);
+  const initialQuestion=request && incoming && request.id===incoming.ticket && request.selection===selection ? request.text : '';
+  // A submitted lookup is an explicit request. Opening a shared URL, changing
+  // language/model, and viewing a scoreboard never start a paid run on their own.
+  useEffect(()=>{
+    if (!incoming || !avail || !!avail.midway_match_id || !heroKey || isPveUnsupported || isTeamMode || degradedAvailable ||
+        (incoming.hero && incoming.hero!==heroKey) || ticket.current?.id===incoming.ticket ||
+        (hasTrace && !state) || (!hasTrace && !avail.can_parse) || wait || notice) return;
+    ticket.current={id:incoming.ticket,selection};
+    setRequest({id:incoming.ticket,selection,text:incoming.question});
+    if (incoming.question || byokKey || !avail.model_configured) {
+      if (!hasTrace && !parsing) void prepareReplay();
+    } else if (!hasTrace || state?.status==='none') void go();
+  },[incoming,avail,heroKey,isPveUnsupported,isTeamMode,degradedAvailable,hasTrace,state,wait,notice,selection,byokKey,parsing,prepareReplay,go]);
   // Take colours from the hero the page is about; a team's page or PVE match is about none.
   usePosterHero(isTeamMode || isPveUnsupported ? null : heroKey);
   const rawSideParam = search.get('side');
@@ -298,7 +340,19 @@ export const AgentMatchPage: React.FC = () => {
       : false
   ));
   const [chatOpen, setChatOpen] = useState(() => !isNarrow);
-  const [activeNav, setActiveNav] = useState<string>('review-lead');
+  // Never silently start a paid run against a different source. Keep the
+  // player's question editable after an expiry or an unavailable board.
+  useEffect(() => {
+    if (!incoming?.question || !heroKey || !state || isTeamMode || isPveUnsupported ||
+        (incoming.hero && incoming.hero !== heroKey) || !chat.current || desk.current ||
+        !(degradedAvailable || (hasTrace && playback === null))) return;
+    if (ticket.current?.id === incoming.ticket && !initialQuestion) return;
+    ticket.current = { id: incoming.ticket, selection };
+    chat.current.prefill(incoming.question);
+    setChatOpen(true);
+    setRequest(null);
+  }, [incoming, heroKey, state, isTeamMode, isPveUnsupported, degradedAvailable, hasTrace,
+      playback, initialQuestion, selection, parsing, avail]);
 
   useEffect(() => {
     setDeepTab(null);
@@ -322,6 +376,7 @@ export const AgentMatchPage: React.FC = () => {
   }, [deepTab]);
 
   const jumpToMapSecond = (sec: number) => {
+    if (desk.current) { desk.current.jump(sec); return; }
     if (state?.status === 'ready') {
       if (deepTab !== 'map') {
         pendingMapSecondRef.current = sec;
@@ -347,10 +402,12 @@ export const AgentMatchPage: React.FC = () => {
   }, []);
 
   const ask = (label: string, refs: string[]) => {
+    desk.current?.ask();
     setChatOpen(true);
     chat.current?.ask(label, refs);
   };
   const openCoach = () => {
+    desk.current?.ask();
     setChatOpen(true);
     chat.current?.focus();
   };
@@ -374,25 +431,7 @@ export const AgentMatchPage: React.FC = () => {
     ];
   }, [state, lang]);
 
-  // Track which major section of the review is currently in view for the sticky tactical navigation strip.
-  const reviewReady = state?.status === 'ready';
-  useEffect(() => {
-    if (!reviewReady || typeof IntersectionObserver === 'undefined') return undefined;
-    const ids = ['review-lead', 'review-fixes', 'review-turn', 'review-deep'];
-    const els = ids.map((id) => document.getElementById(id)).filter((el): el is HTMLElement => Boolean(el));
-    if (!els.length) return undefined;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((e) => e.isIntersecting)
-          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (visible[0]?.target?.id) setActiveNav(visible[0].target.id);
-      },
-      { rootMargin: '-128px 0px -55% 0px', threshold: 0 },
-    );
-    for (const el of els) observer.observe(el);
-    return () => observer.disconnect();
-  }, [reviewReady, matchId, heroKey, lang]);
+  const { active: activeNav, navRef, navVisible } = useReviewSections(state?.status === 'ready' && !isTeamMode && (reportMode || playback===null), selection);
 
   const callback = useReadyCallback({
     matchId, selection, working: waitShown, step: journeyStep(avail, state), ready: state?.status === 'ready',
@@ -433,31 +472,16 @@ export const AgentMatchPage: React.FC = () => {
       : null;
     const redirectHero = search.get('hero') || slotHero || heroKey;
     const target = new URLSearchParams({ lang, tab: 'review', match: matchId, ...(redirectHero ? { hero: redirectHero } : {}) });
-    return <Navigate replace to={`/pve?${target.toString()}`} />;
+    return <MidwayRedirect intent={incoming} to={`/pve?${target.toString()}`} />;
   }
   if (!avail || (report === null && !avail.trace)) return <Shell><div className="ag-state" role="status"><p className="ag-pulse">{t(T.loading)}</p></div></Shell>;
 
-  const modeSwitchBar = (roster.length > 0 && (hero || isTeamMode) && !degradedAvailable) ? (
-    <div className="ag-mode-switch" role="tablist" aria-label={t(TEAM_MODE_COPY.modeNav)}>
-      <button
-        type="button"
-        role="tab"
-        aria-selected={!isTeamMode}
-        className={`ag-mode-tab${!isTeamMode ? ' is-active' : ''}`}
-        onClick={() => { if (isTeamMode) exitTeamAudit(); }}
-      >
-        {t(TEAM_MODE_COPY.soloTab)}
-      </button>
-      <button
-        type="button"
-        role="tab"
-        aria-selected={isTeamMode}
-        className={`ag-mode-tab is-team${isTeamMode ? ' is-active' : ''}`}
-        onClick={() => { if (!isTeamMode) openTeamAudit(); }}
-      >
-        {t(TEAM_MODE_COPY.teamTab)}
-      </button>
-    </div>
+  // The other perspective opens a new route. The current one is already named by the heading.
+  const switchPerspective = roster.length > 0 && (hero || isTeamMode) && !degradedAvailable ? (
+    <button type="button" className="ag-perspective" aria-label={t(isTeamMode ? TEAM_MODE_COPY.soloTab : TEAM_MODE_COPY.teamTab)} onClick={() => isTeamMode ? exitTeamAudit() : openTeamAudit()}>
+      {isTeamMode ? <User size={16} /> : <Users size={17} />}
+      {t(isTeamMode ? TEAM_MODE_COPY.soloTab : TEAM_MODE_COPY.teamTab)}
+    </button>
   ) : null;
 
   // A written review that rests on the parsed replay has the replay's map on its page; one written from the match
@@ -468,6 +492,14 @@ export const AgentMatchPage: React.FC = () => {
     || (!hasTrace && degradedAvailable),
   );
   const readyWithMap = state?.status === 'ready' && hasTrace && !readyDegraded;
+  const switchView=(report:boolean, time?:number)=>{
+    const next=new URLSearchParams(search);
+    if(report) next.set('view','report');
+    else next.delete('view');
+    if(time!=null) next.set('t',String(Math.floor(time*10+1e-6)/10));
+    setSearch(next);
+    if (typeof window.scrollTo==='function') window.scrollTo({top:0,behavior:'instant'});
+  };
 
   // Once the page is about one hero, PosterHeader stands at the top; a team's page and the hero picker keep MatchHeroBanner.
   const posterAbove = Boolean(hero) && !isTeamMode;
@@ -482,7 +514,12 @@ export const AgentMatchPage: React.FC = () => {
       verdict={state?.status === 'ready' ? state.review.verdict ?? null : null}
       onPickHero={pickHero}
       autoSelectedMine={autoSelectedMine}
-      extra={modeSwitchBar}
+      extra={<>
+        {reportMode && playback && !readyDegraded && <button type="button" className="pz-utility" onClick={()=>switchView(false)}>
+          {playbackLabel(lang)('field')}
+        </button>}
+        {switchPerspective}
+      </>}
       onJumpTime={readyWithMap ? jumpToMapSecond : undefined}
     />
   ) : (
@@ -497,7 +534,7 @@ export const AgentMatchPage: React.FC = () => {
         else pickHero(k);
       }}
       autoSelectedMine={!isTeamMode && autoSelectedMine}
-      extra={modeSwitchBar}
+      extra={switchPerspective}
     />
   );
   const replayLead = avail?.trace ? avail.radiant_gold_lead ?? avail.radiant_net_worth_lead ?? null : null;
@@ -508,7 +545,7 @@ export const AgentMatchPage: React.FC = () => {
   );
   const byokAvailable = !inDsh && avail.byok_supported === true;
   const canInstantChat = Boolean(
-    hasTrace
+    (hasTrace || degradedAvailable)
     && hero
     && !isTeamMode
     && !isPveUnsupported
@@ -529,27 +566,33 @@ export const AgentMatchPage: React.FC = () => {
       ask(label, [`fights:${slug}`, `build:${slug}`]);
     }
     : undefined;
+  // Keep all ten shortcuts beside the scoreboard where the lineups can be compared.
+  // A focus brought in from a player's history still belongs at the top.
   const renderScoreboard = (showGoldCurve: boolean) => board && (
-    <MatchBoard
-      report={board}
-      hero={isTeamMode ? null : heroKey}
-      lang={lang}
-      replayLead={replayLead}
-      replayLeadIs={replayLeadIs}
-      showGoldCurve={showGoldCurve}
-      onAskHero={askAboutHero}
-      onJumpTime={hasTrace && !readyDegraded ? jumpToMapSecond : undefined}
-    />
+    <>
+      {posterAbove && hero && (
+        <StudioContextBar lang={lang} roster={roster} activeHero={hero.hero} board={board} onPickHero={pickHero} />
+      )}
+      <MatchBoard
+        report={board}
+        hero={isTeamMode ? null : heroKey}
+        lang={lang}
+        replayLead={replayLead}
+        replayLeadIs={replayLeadIs}
+        showGoldCurve={showGoldCurve}
+        onAskHero={askAboutHero}
+        onJumpTime={hasTrace && !readyDegraded ? jumpToMapSecond : undefined}
+      />
+    </>
   );
   const scoreboard = renderScoreboard(true);
-  const studioContextBar = posterAbove && hero ? (
+  const studioContextBar = posterAbove && hero && originContext ? (
     <StudioContextBar
       lang={lang}
-      roster={roster}
+      roster={[]}
       activeHero={hero.hero}
-      board={board}
       origin={originContext}
-      onPickHero={(k) => pickHero(k)}
+      onPickHero={pickHero}
       onAskFocus={canInstantChat ? (focusText) => {
         setChatOpen(true);
         chat.current?.send(focusText);
@@ -572,11 +615,14 @@ export const AgentMatchPage: React.FC = () => {
     : null;
   const instantChatRail = canInstantChat && hero ? (
     <ChatRail
+      key={incoming?.ticket ?? 'link'}
       ref={chat}
+      visit={visit}
+      sourceNote={degradedAvailable ? t(T.degradedBannerBody) : undefined}
       matchId={matchId}
       hero={hero.hero}
       lang={lang}
-      suggestions={suggestions}
+      suggestions={degradedAvailable ? [] : suggestions}
       model={model}
       byokSupported={byokAvailable}
       byokReview={signedByokReview}
@@ -629,8 +675,7 @@ export const AgentMatchPage: React.FC = () => {
     </aside>
   );
 
-  // Block PVE / Bot / Event matches cleanly BEFORE HeroPickerView, replay_gone, or team audit:
-  // show the match banner + clear unsupported notice + full scoreboard, with zero AI/parse calls.
+  // Other bots and events keep their recorded facts. Never send them to the PvP coach.
   if (isPveUnsupported) {
     const pveModeName = board?.match?.match_type_label?.[lang]
       ?? board?.match?.match_type_label?.en
@@ -654,15 +699,11 @@ export const AgentMatchPage: React.FC = () => {
     return (
       <Shell>
         {pveHeader}
-        <section className="ag-state is-pve" role="status" aria-label={t(T.pveTitle)}>
-          <span className="ag-pve-badge">{t(T.pveBadge)} · {pveModeName}</span>
-          <h1>{t(T.pveTitle)}</h1>
-          <p>{t(T.pveBody).replace('{mode}', pveModeName)}</p>
-          <div className="ag-start-cta">
-            <Link to={`/?lang=${lang}`} className="ag-btn">{t(T.home)}</Link>
-          </div>
+        <section className="ag-event-lead">
+          <h1>{pveModeName} · {t(T.pveTitle)}</h1>
+          <p>{t(T.pveBody)}</p>
         </section>
-        {board && <MatchBoard report={board} hero={null} lang={lang} replayLead={null} replayLeadIs="net_worth" />}
+        {board && <EventRecord key={matchId} board={board} lang={lang} hero={search.get('hero')} />}
       </Shell>
     );
   }
@@ -790,8 +831,11 @@ export const AgentMatchPage: React.FC = () => {
     );
   }
 
-  // No replay, and none to be had (unless OpenDota parsed degraded mode is available).
-  if (state?.status !== 'ready') {
+  // A playable trace remains useful even during a model outage.
+  if (!reportMode && playback===undefined && hasTrace && !readyDegraded) {
+    return <Shell wide><p className="rd-loading" role="status">{playbackLabel(lang)('loading')}</p></Shell>;
+  }
+  if (state?.status !== 'ready' && (reportMode || !playback)) {
     if (!degradedAvailable && parse?.status === 'failed') {
       if (parse.reason === 'replay_gone') return dead(T.goneTitle, T.goneBody, false, false, again, uploadCard);
       if (parse.reason === 'no_replay_url') return dead(T.noUrlTitle, awaitingReplay ? T.noUrlWaiting : T.noUrlBody, true, false, again, uploadCard);
@@ -833,9 +877,9 @@ export const AgentMatchPage: React.FC = () => {
     const shareWon = typeof board?.match?.radiant_win === 'boolean'
       ? (hero.team === 'radiant' ? board.match.radiant_win : !board.match.radiant_win)
       : null;
-    const shareKda = Array.isArray(heroSeat?.kda) && heroSeat.kda.length >= 3 && heroSeat.kda.every((n) => typeof n === 'number' && Number.isFinite(n))
-      ? ([heroSeat.kda[0], heroSeat.kda[1], heroSeat.kda[2]] as const)
-      : null;
+    const completeKda = (values:unknown):values is [number,number,number] =>
+      Array.isArray(values) && values.length===3 && values.every(Number.isFinite);
+    const shareKda = completeKda(heroSeat?.kda) ? heroSeat.kda : null;
     const shareDurationSec = typeof board?.match?.duration === 'number' && Number.isFinite(board.match.duration)
       ? board.match.duration
       : null;
@@ -860,18 +904,7 @@ export const AgentMatchPage: React.FC = () => {
       { id: 'review-turn', label: t(T.navTurn) },
       ...(hasDeepSection ? [{ id: 'review-deep', label: t(T.navDeep) }] : []),
     ];
-    const reviewScoreboard = board && (
-      <MatchBoard
-        report={board}
-        hero={heroKey}
-        lang={lang}
-        replayLead={replayLead}
-        replayLeadIs={replayLeadIs}
-        showGoldCurve={!hasGoldCurve}
-        onAskHero={askAboutHero}
-        onJumpTime={showTraceVisuals ? jumpToMapSecond : undefined}
-      />
-    );
+    const reviewScoreboard = renderScoreboard(!hasGoldCurve);
     const turnGoldCurve = hasGoldCurve ? (
       <MatchGoldCurve
         report={board}
@@ -898,16 +931,14 @@ export const AgentMatchPage: React.FC = () => {
       </>
     );
     readySubnav = (
-      <nav className="ag-subnav" aria-label={t(T.navLabel)}>
+      <nav ref={navRef} className="ag-subnav" aria-label={t(T.navLabel)}>
         <div className="ag-subnav-links">
           {navItems.map((item) => (
             <a
               key={item.id}
               href={`#${item.id}`}
               className={`ag-subnav-link${activeNav === item.id ? ' is-active' : ''}`}
-              onClick={() => {
-                setActiveNav(item.id);
-              }}
+              aria-current={activeNav === item.id ? 'location' : undefined}
             >
               {item.label}
             </a>
@@ -918,8 +949,11 @@ export const AgentMatchPage: React.FC = () => {
           <button
             type="button"
             className="ag-subnav-coach"
+            aria-label={isNarrow ? t(!chatOpen && navVisible ? T.coachFab : T.coachJump) : undefined}
+            title={isNarrow ? t(T.coachFab) : undefined}
+            aria-controls="coach-rail"
             aria-expanded={chatOpen}
-            onClick={() => setChatOpen((v) => !v)}
+            onClick={() => chatOpen ? setChatOpen(false) : openCoach()}
           >
             {isNarrow ? <CoachChatIcon size={13} /> : chatOpen ? <PanelToggleIcon open={true} size={13} /> : <CoachChatIcon size={13} />}
             <span>{t(isNarrow ? T.coachJump : chatOpen ? T.coachHide : T.coachShow)}</span>
@@ -1007,6 +1041,8 @@ export const AgentMatchPage: React.FC = () => {
     );
     readyHeroTheater = (
       <HeroBriefingTheater
+        key={selection}
+        collapsible
         matchId={matchId}
         review={state.review}
         lang={lang}
@@ -1116,11 +1152,14 @@ export const AgentMatchPage: React.FC = () => {
   // so in-flight chat turns and user drafts are never aborted or lost when review status transitions.
   const activeChatRail = state?.status === 'ready' ? (
     <ChatRail
+      key={incoming?.ticket ?? 'link'}
       ref={chat}
+      visit={visit}
+      sourceNote={degradedAvailable ? t(T.degradedBannerBody) : undefined}
       matchId={matchId}
       hero={hero.hero}
       lang={lang}
-      suggestions={suggestions}
+      suggestions={degradedAvailable ? [] : suggestions}
       model={model}
       byokSupported={byokAvailable}
       byokReview={signedByokReview}
@@ -1137,10 +1176,44 @@ export const AgentMatchPage: React.FC = () => {
     />
   ) : instantChatRail;
 
-  const activeChatFab = activeChatRail && !chatOpen ? (
+  if (!reportMode && playback && !readyDegraded) {
+    const won=typeof board?.match?.radiant_win==='boolean'
+      ? (hero.team==='radiant')===board.match.radiant_win : null;
+    const noModel=!avail.model_configured && !(byokAvailable && byokKey);
+    const isReady=state?.status==='ready';
+    const copy=playbackLabel(lang);
+    const failed=state?.status==='failed';
+    const unavailable=state?.status==='unavailable';
+    const internal=failed && state.reason==='internal_error';
+    const retryable=statusOnly || (!noModel && !internal && (!unavailable || state.retry_in_sec!=null));
+    const problem=()=>{
+      if (isReady || notice || waitNotice) return;
+      if (statusOnly) return copy('unread');
+      if (noModel) return inDsh ? copy('dshModel') : t(T.unavailable);
+      if (unavailable) return t(T.unavailable);
+      if (internal) return t(inDsh ? T.internalErrorBodyDsh : T.internalErrorBody);
+      if (failed) return copy(inDsh ? 'dshInterrupted' : 'interrupted');
+    };
+    return <Shell wide>
+      {studioContextBar}
+      <ReplayDesk key={selection+'-'+(incoming?.ticket??'')+'-'+startAt} ref={desk} bookmark={bookmark} board={playback} lang={lang} review={isReady ? state.review : null}
+        chatting={activeChatRail} chat={chat} question={initialQuestion} onQuestionSent={()=>setRequest(null)} initialTime={startAt} won={won}
+        onPlayer={pickHero} start={again} startLabel={retryable ? t(failed || unavailable ? T.retry : T.go) : null}
+        working={working || !state} disabled={Boolean(wait)} problem={problem()}
+        status={<>
+          {byokAvailable && !isReady && !byokKey && noModel && <ByokKeyBar onSaved={()=>void go()}/>}
+          {(notice ?? waitNotice) && <p role="alert">{notice ?? waitNotice}</p>}
+          {ownModelNote}
+        </>} team={switchPerspective} report={time=>switchView(true,time)} hasChat={!!visit.turns?.length}/>
+    </Shell>;
+  }
+
+  // The sticky coach button replaces the floating trigger while it is visible on a phone.
+  const activeChatFab = activeChatRail && !chatOpen && !(isNarrow && navVisible) ? (
     <button
       type="button"
       className="ag-chat-fab"
+      aria-label={t(T.coachFab)}
       aria-controls="coach-rail"
       aria-expanded={false}
       onClick={openCoach}

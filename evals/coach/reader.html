@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>录像教练 · 独立阅片</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:32px 28px 60px;max-width:1050px;background:#faf8f2;color:#282523;font:16px/1.72 system-ui,sans-serif}
+header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #c9c4ba;margin-bottom:32px;padding-bottom:18px}
+b,small{font-weight:650;font-variant-numeric:tabular-nums}
+small{color:#625b51}
+button,select{border:1px solid #b3ab9f;border-radius:6px;padding:9px 12px;background:transparent;color:inherit;font-size:15px;cursor:pointer}
+button:not(:disabled):hover{border-color:#a8351c}
+button:disabled{opacity:.45;cursor:default}
+.primary{background:#ae321b;color:white;border-color:#ae321b}
+h1{font:700 clamp(26px,4vw,42px)/1.36 'Songti SC',serif;letter-spacing:.015em;margin:.55em 0}
+h2{font-size:18px;margin:.4em 0}
+.accent,time{color:#ac311b;font-variant-numeric:tabular-nums;font-weight:700}
+p{margin:8px 0 16px;overflow-wrap:anywhere;white-space:pre-wrap}
+textarea{display:block;width:100%;resize:vertical;min-height:105px;padding:12px;border:1px solid #c9c4ba;border-radius:6px;font:inherit;color:inherit;background:#fffefa}
+:focus-visible{outline:2px solid #a8351c;outline-offset:3px}
+section,article,nav{margin-top:24px}
+#answers{display:grid;gap:28px;grid-template-columns:1fr 1fr}
+article{border-top:2px solid #36312a;padding-top:12px;min-width:0}
+article label{display:block;margin-top:6px;cursor:pointer;font-size:15px}
+article select{max-width:100%;margin-bottom:6px}
+article textarea{min-height:78px;font-size:15px}
+input{accent-color:#ac311b}
+nav{border-top:1px solid #c9c4ba;padding-top:18px}
+[hidden]{display:none!important}
+@media(max-width:670px){body{padding:18px 16px}#answers{grid-template-columns:1fr;gap:8px}}
+/*FILM_CSS*/
+#case{max-width:100%}
+header{margin-bottom:16px;padding-bottom:12px}
+h1{margin:.32em 0}
+@media(max-width:420px){nav{display:grid;gap:4px;grid-template-columns:repeat(2,1fr)}nav small{grid-row:2;grid-column:span 2;text-align:center}}
+#note:read-only{background:#efeae2}
+#unlock{margin:14px 0}
+</style>
+<header><b>dota2<span class="accent">.ai</span>　独立阅片</b><div class="row"><small id="progress"></small><button id="save" class="primary">导出记录</button></div></header>
+<main>
+<div class="row"><div id="game" class="accent"></div><select id="case" aria-label="选题"></select></div>
+<h1 id="headline"></h1><div id="questions"></div>
+<small id="source"></small>
+<div id="film"></div>
+<section>
+<h2><label id="note-label" for="note">先写下你的判断</label></h2>
+<p id="prompt"></p>
+<textarea id="note" placeholder="记下时刻和依据，只写你能从资料确认的部分。"></textarea>
+<button type="button" id="unlock" class="primary" hidden>锁定初判，看后续录像</button>
+</section>
+<section class="row"><button class="primary" id="show">看两版回答</button><small id="hint"></small></section>
+<div id="answers"></div>
+</main>
+<nav><button id="prev">← 上一题</button><small>离开前请导出</small><button id="next">下一题 →</button></nav>
+<script>/*FILM_SOURCE*/</script>
+<script>
+'use strict';
+const material=/*MATERIAL*/null;
+const packet=/*PACKET*/null;
+const $=id=>document.getElementById(id);
+const el=(tag,text)=>{const node=document.createElement(tag);node.textContent=text;return node;};
+if(!packet) throw new Error('Generate the reader with scripts/eval-coach-blind.mjs');
+const {run,reader,cases}=packet;
+const notes={},marks={},stages={},opened=new Set(),unlocked=new Set();
+const names={night_stalker:'夜魔',witch_doctor:'巫医',slark:'小鱼',beastmaster:'兽王',sven:'斯温',phantom_assassin:'幻刺',sniper:'火枪',morphling:'水人',life_stealer:'小狗',enigma:'谜团'};
+const sources={replay:'整局录像','replay+gold':'录像和经济分项','replay+roshan':'录像和肉山拾盾记录',masked:'有采样缺口的录像','pve-snapshots':'首领快照','pve-scoreboard':'仅 PvE 战报','pve-synthetic':'合成战斗记录','player-pool':'候选比赛池','opendota-parsed':'已解析战报','opendota-final':'仅终局战报'};
+const times=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(Math.round(n*10)%600/10).padStart(n%1?4:2,'0');
+let index=0;
+const current=()=>cases[index];
+const needsFilm=c=>Boolean(material?.boards[c.match]&&c.turns[0]?.at!=null);
+const afterNote=c=>needsFilm(c)||Boolean(material&&(c.turns.length>1||c.id==='D17'));
+// Reveal a later decision only after the earlier one is written down.
+// Rewinds (e.g. D21) stay attached to the original decision.
+const stage=c=>stages[c.id]??0;
+const more=c=>needsFilm(c)&&c.turns[stage(c)+1]?.at>c.turns[stage(c)].at;
+const keyFor=(c,n=stage(c))=>n===0?c.id:c.id+'.'+(n+1);
+const nameOf=c=>names[c.hero]??c.hero;
+for(const c of cases) $('case').add(new Option(c.id+' · '+nameOf(c),c.id));
+function progress(){
+  const count=cases.filter(c=>afterNote(c)?unlocked.has(c.id):notes[c.id]?.trim()).length;
+  $('progress').textContent=count+' / '+cases.length+' 已阅';
+  $('show').disabled=$('unlock').disabled=!notes[keyFor(current())]?.trim();
+}
+function answer(value,label,c){
+  const card=el('article','');
+  $('answers').append(card);
+  card.append(el('h2',label));
+  if(value==='failed'){card.append(el('p','请求失败。'));return;}
+  for(const [j,line] of value.entries()){
+    if(c.turns[j])card.append(el('small',c.turns[j].q));
+    card.append(el('p',line));
+  }
+  const vote=marks[c.id][label]??={status:'',checks:c.criteria.map(()=>false),evidence:''};
+  const status=el('select','');
+  status.setAttribute('aria-label',label+' 事实核对');
+  for(const [title,id] of [['核对事实…',''],['事实成立','ok'],['关键事实无依据或错误','unsupported'],['没有回答','unanswered']])status.add(new Option(title,id));
+  status.value=vote.status;
+  const checks=el('div','');
+  for(const [i,rule] of c.criteria.entries()){
+    const tick=el('input','');tick.type='checkbox';tick.checked=vote.checks[i];
+    tick.onchange=()=>vote.checks[i]=tick.checked;
+    const line=el('label','');line.append(tick,' '+rule);checks.append(line);
+  }
+  status.onchange=()=>{vote.status=status.value;checks.hidden=vote.status!=='ok';};
+  checks.hidden=vote.status!=='ok';
+  const evidence=el('textarea','');evidence.value=vote.evidence;evidence.placeholder='依据在哪一秒？缺了什么资料？';
+  evidence.setAttribute('aria-label',label+' 依据');evidence.oninput=()=>vote.evidence=evidence.value;
+  card.append(status,checks,el('h2','判分依据'),evidence);
+}
+function draw(){
+  const c=current();
+  $('case').value=c.id;
+  $('game').textContent=c.id+'　'+(c.match?'#'+c.match+'　':'')+nameOf(c);
+  $('source').textContent=sources[c.source];
+  $('source').hidden=Boolean(material?.boards[c.match]);
+  $('headline').textContent=c.turns[0]?.q??'玩家没提问，你会先带他看哪一波？';
+  $('questions').replaceChildren();
+  const locked=unlocked.has(c.id);
+  const waiting=afterNote(c)&&!locked;
+  const n=stage(c);
+  if(waiting&&n>0)$('headline').textContent=c.turns[n].q;
+  if(material) ReaderFilm.present(material,{...c,cue:c.turns[n]?.at,turns:waiting?c.turns.slice(0,n+1):c.turns},locked);
+  for(const [i,q] of c.turns.entries()){
+    if(waiting&&i)continue;
+    if(!i&&(q.at==null||needsFilm(c)))continue;
+    const line=el('p','');
+    if(q.at!=null)line.append(el('time',times(q.at)),'　');
+    if(i)line.append('追问　'+q.q);
+    $('questions').append(line);
+  }
+  const revealed=opened.has(c.id);
+  $('prompt').textContent=c.criteria.length===3?'这时谁能跟？换个选择要放掉什么？对方怎么接，你会改主意？':'按发生顺序记下证据。哪些问题，现有资料回答不了？';
+  $('note-label').textContent=needsFilm(c)?'先停在这儿，你会怎么打？':'先写下你的判断';
+  $('note').value=locked?Array.from({length:n+1},(_,i)=>
+    (n>0?times(c.turns[i].at)+'　':'')+notes[keyFor(c,i)]).join('\n'):notes[keyFor(c)]??'';
+  $('note').readOnly=revealed||locked;
+  $('unlock').hidden=!waiting;
+  $('unlock').textContent=more(c)?'记下判断，看下一波':needsFilm(c)?'记下判断，看后续录像':c.id==='D17'?'锁定初判，查可用录像':'锁定初判，看追问';
+  $('show').hidden=!c.answers||revealed||waiting;
+  $('hint').textContent=waiting?'写下依据后可继续。':!c.answers?'本题仅阅片，暂未配对。':revealed?'初判已锁定。遇到不同打法，按录像和代价判断。':'写下自己的判断后再看回答。';
+  $('answers').replaceChildren();
+  if(revealed){
+    marks[c.id]??={};
+    answer(c.answers[0],'A',c);answer(c.answers[1],'B',c);
+  }
+  $('prev').disabled=index===0;$('next').disabled=index===cases.length-1;
+  progress();
+}
+$('note').oninput=()=>{notes[keyFor(current())]=$('note').value;progress();};
+$('unlock').onclick=()=>{
+  const c=current();
+  if(!notes[keyFor(c)]?.trim())return;
+  if(more(c))stages[c.id]=stage(c)+1;
+  else unlocked.add(c.id);
+  draw();
+  $('headline').scrollIntoView();
+};
+$('show').onclick=()=>{
+  const c=current();
+  if(!notes[c.id]?.trim()||(afterNote(c)&&!unlocked.has(c.id)))return;
+  opened.add(c.id);draw();$('answers').scrollIntoView();
+};
+$('case').onchange=e=>{index=e.target.selectedIndex;draw();};
+$('prev').onclick=()=>{index--;draw();scrollTo(0,0);};
+$('next').onclick=()=>{index++;draw();scrollTo(0,0);};
+$('save').onclick=()=>{
+  // A partially filled opinion is still unread. Preserve drafts for the judge.
+  const finished={};
+  for(const [id,pair] of Object.entries(marks)) for(const [label,v] of Object.entries(pair)){
+    if(!v.status||!v.evidence.trim())continue;
+    finished[id]??={};finished[id][label]=v;
+  }
+  const data={run,reader,notes,stages,marks:finished,drafts:marks,unlocked:[...unlocked],opened:[...opened]};
+  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+  const a=el('a','');a.href=url;a.download='reader-'+reader+'.json';a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+draw();
+</script>
+</html>
