@@ -221,6 +221,8 @@ node packages/cli/bin/dota2ai.js trace
 
 更多子命令（`recent`、`scoreboard`、`ask`、`matchup`、`prepare`、`wiki`、`trace`）见 [`packages/cli`](packages/cli/README.md)，公开 HTTP JSON 接口见 [`https://dota2.ai/llms.txt`](https://dota2.ai/llms.txt)。
 
+串行验收时可用 `POST /api/agent/:matchId/review/guarded`，参数与配额沿用普通复盘。每次新开任务前先向模型服务商查询余额，确认高于保留额度且有余量。无法确认就停止本次评测。读取已有复盘不调用模型。
+
 ---
 
 ## 自托管与本地开发

@@ -210,6 +210,8 @@ node packages/cli/bin/dota2ai.js trace
 
 Consulta [`packages/cli`](packages/cli/README.md) para ver todas las opciones (`recent`, `scoreboard`, `ask`, `matchup`, `prepare`, `wiki`, `trace`) y [`https://dota2.ai/llms.txt`](https://dota2.ai/llms.txt) para los endpoints públicos HTTP JSON.
 
+Para las comprobaciones en serie, `POST /api/agent/:matchId/review/guarded` utiliza los mismos parámetros y cuotas. Cada análisis nuevo exige verificar con el proveedor que queda margen sobre la reserva. Si falla la comprobación, detén la evaluación. Leer un análisis guardado no consume tokens.
+
 ---
 
 ## Autoalojamiento y desarrollo

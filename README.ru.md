@@ -210,6 +210,8 @@ node packages/cli/bin/dota2ai.js trace
 
 Полный список команд (`recent`, `scoreboard`, `ask`, `matchup`, `prepare`, `wiki`, `trace`) см. в [`packages/cli`](packages/cli/README.md), публичный HTTP API — в [`https://dota2.ai/llms.txt`](https://dota2.ai/llms.txt).
 
+Для последовательной проверки релиза используйте `POST /api/agent/:matchId/review/guarded` с обычными параметрами и квотами. Перед каждым новым разбором сервер проверяет у провайдера, что средств хватит с запасом сверх резерва. Если проверка не удалась, остановите прогон. Готовый разбор читается без вызова модели.
+
 ---
 
 ## Локальный запуск и разработка

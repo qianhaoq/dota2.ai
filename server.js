@@ -919,6 +919,7 @@ const byokReviewGuard = byokFactory ? createByokConcurrencyGuard({ perCallerMax:
 const byokChatGuard = byokFactory ? createByokConcurrencyGuard({ perCallerMax: 4, globalMax: 40 }) : null;
 const byokAuthFailLimiter = byokFactory ? createSlots({ limit: 5, windowMs: 600_000 }) : null;
 const agentRouter = createAgentRouter({
+  checkReviewReserve: (model) => balanceMonitor?.checkReserve(model ?? agentOffer.default) ?? false,
   service: agentService,
   getMatchDetail,
   mapError: mapOpenDotaFetchError,

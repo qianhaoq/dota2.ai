@@ -221,6 +221,8 @@ node packages/cli/bin/dota2ai.js trace
 
 See [`packages/cli`](packages/cli/README.md) for all flags (`recent`, `scoreboard`, `ask`, `matchup`, `prepare`, `wiki`, `trace`) and [`https://dota2.ai/llms.txt`](https://dota2.ai/llms.txt) for public HTTP JSON endpoints.
 
+For serial release checks, `POST /api/agent/:matchId/review/guarded` uses the usual review body and quotas. Each new job needs a fresh provider balance check with room above the reserve. If the check fails, stop the run. Cached reviews require no new call.
+
 ---
 
 ## Self-Hosting & Development
