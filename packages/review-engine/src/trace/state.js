@@ -272,14 +272,16 @@ function respawnIn(trace, h, t) {
  * cannot say (no cost known while the hero's mana is below the highest one) or the ability has no cooldown.
  */
 function abilityReady(entry, mana, t, { passive = false } = {}) {
-  if (!entry) return { ready: null, why: 'not_in_trace' };
+  if (!Array.isArray(entry?.levels)) return { ready: null, why: 'not_in_trace' };
   if (abilityLevel(entry, t) <= 0) return { ready: false, why: 'not_learned' };
   if (passive) return { ready: null, why: 'no_cooldown' };
   const left = cooldownLeft(entry, t);
-  if (left > 0) return { ready: false, why: 'cooldown', seconds_left: Math.round(left) };
+  if (left == null) return { ready: null, why: 'not_in_trace' };
+  if (left > 0) return { ready: false, why: 'cooldown', seconds_left: Math.max(1, Math.round(left)) };
   // A trace without the cost over time knows only the game's highest cost (`mana`): enough mana for that is enough.
   const cost = manaCost(entry, t) ?? (mana != null && typeof entry.mana === 'number' && mana >= entry.mana ? entry.mana : null);
   if (cost == null) return { ready: null, why: 'mana_cost_unknown' };
+  if (mana == null && cost > 0) return { ready: null, why: 'not_in_trace' };
   if (mana != null && mana < cost) return { ready: false, why: 'mana', mana: Math.round(mana), cost };
   return { ready: true };
 }
@@ -312,7 +314,8 @@ export function heroStateAt(trace, h, t, o = {}) {
   // teleport's. The boots' own cooldown is read only when no scroll is held.
   const scroll = heldAt(items.item_tpscroll, t);
   const tp = scroll ? ['item_tpscroll'] : TP_ITEMS.filter((k) => heldAt(items[k], t));
-  const bkb = items.item_black_king_bar && heldAt(items.item_black_king_bar, t) ? (cooldownLeft(items.item_black_king_bar, t) === 0) : null;
+  const timers = tp.map((k) => cooldownLeft(items[k], t));
+  const bkb = heldAt(items.item_black_king_bar, t) ? cooldownLeft(items.item_black_king_bar, t) : null;
   const ult = o.ultimate ? abilityReady(trace.abilities?.[h]?.[o.ultimate], s.mana, t, { passive: o.passiveUltimate }) : null;
   return {
     hero: hero.key,
@@ -326,9 +329,9 @@ export function heroStateAt(trace, h, t, o = {}) {
     hp_pct: s.max_hp > 0 ? Math.round((s.hp / s.max_hp) * 100) : null,
     mana: s.mana == null ? null : Math.round(s.mana),
     ...(ult ? { ultimate: { ability: o.ultimate, ...ult } } : {}),
-    // Null: not holding one. A TP's own cooldown counts; mana is not checked (it has no mana cost).
-    tp_ready: tp.length ? tp.some((k) => cooldownLeft(items[k], t) === 0) : null,
-    black_king_bar_ready: bkb,
+    // A missing timer is not an observed cooldown or a ready item.
+    tp_ready: timers.includes(0) ? true : !timers.length || timers.includes(null) ? null : false,
+    black_king_bar_ready: bkb == null ? null : bkb === 0,
     ...(s.alive && hasVerifiedEnemyVisibility(trace, h) ? { exposed_to_enemy: exposedToEnemyAt(trace, h, t) } : {}),
   };
 }

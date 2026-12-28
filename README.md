@@ -17,7 +17,7 @@
 
 ---
 
-**dota2.ai** is an AI-native Dota 2 replay coach (`v166`). Instead of guessing from end-of-game KDA, it downloads and parses your real Valve / Perfect World **`.dem` replay**, queries **23 lookup tools** paired with patch-accurate Dota 2 ability and item mechanics, and **fact-checks every timestamp, number, and reference in code** before showing you **what went wrong in THIS game and exactly how to play and build to win** — across **English, 简体中文, Русский, and Español**.
+**dota2.ai** is an AI-native Dota 2 replay coach (`v168`). Instead of guessing from end-of-game KDA, it downloads and parses your real Valve / Perfect World **`.dem` replay**, queries **23 lookup tools** paired with patch-accurate Dota 2 ability and item mechanics, and **fact-checks every timestamp, number, and reference in code** before showing you **what went wrong in THIS game and exactly how to play and build to win** — across **English, 简体中文, Русский, and Español**.
 
 ---
 
@@ -102,7 +102,7 @@ Everything below comes straight from a real match bundled in this repo — **[Ma
 | Fights, deaths & wards | `fight_report`, `fight_timeline`, `game_state`, `death_context`, `save_report`, `ward_report` |
 | Abilities & items | `ability_audit`, `skill_build`, `immunity_windows`, `item_analysis`, `power_spikes` |
 | Draft & laning | `draft_and_timing`, `lane_report` |
-| Full record drill-down | `replay_query` |
+| Event log, pairwise distance and income by source | `replay_query` |
 | Patch data, mechanics KB/wiki & baselines | `match_patch_data`, `mechanics_lookup`, `match_baselines` |
 | Web (reading only, never cited) | `web_search` |
 

@@ -214,7 +214,7 @@ export function deathContext(trace, args = {}, ctx = {}) {
       .map(([k, e]) => ({
         ability: k,
         level: abilityLevel(e, from),
-        cooldown_left: AUTO_TRIGGERED_ACTIVE_ABILITIES.has(k) && !Array.isArray(e?.cd) ? null : cooldownLeft(e, from),
+        cooldown_left: cooldownLeft(e, from),
         mana_cost: manaCost(e, from, t),
       }));
     // Ready is not castable: with less mana all window long than it costs, it was never an option.
@@ -223,7 +223,7 @@ export function deathContext(trace, args = {}, ctx = {}) {
     const hasItems = Array.isArray(trace.items) && trace.items[h] != null && typeof trace.items[h] === 'object' && !Array.isArray(trace.items[h]);
     const items = hasItems
       ? Object.entries(trace.items[h]).filter(([, e]) => heldAt(e, from))
-        .map(([k, e]) => ({ item: k.replace(/^item_/, ''), ...(e.cd.length ? { cooldown_left: cooldownLeft(e, from) } : {}) }))
+        .map(([k, e]) => ({ item: k.replace(/^item_/, ''), ...(e.cd?.length === 0 ? {} : { cooldown_left: cooldownLeft(e, from) }) }))
       : null;
     const dmg = new Map(); const sources = new Map(); let firstHero = null; const enemyDamageSecs = []; const attackers = new Set(); let otherUnitDamage = false; let unknownDamageSource = false; let neutralOrCreepDamage = false; let ownSideCreepDamage = false;
     const myCreepSide = trace.heroes[h].team === 2 ? /goodguys/ : /badguys/;

@@ -317,6 +317,7 @@ export function enemyContextAtWindowStart(trace, h, from, snap0) {
         if (abilityLevel(e, from) <= 0) continue;
         if (!Array.isArray(e?.cd)) { abilityDataIncomplete = true; break; }
         const cdLeft = cooldownLeft(e, from);
+        if (cdLeft == null) { abilityDataIncomplete = true; break; }
         if (cdLeft > 0) {
           onCooldownAbilities.push({ ability: k, cooldown_left: cdLeft });
         } else {
@@ -354,7 +355,7 @@ export function enemyContextAtWindowStart(trace, h, from, snap0) {
           continue;
         }
         const cdLeft = cooldownLeft(e, from);
-        keyItems.push({ item: short, ready: cdLeft === 0, ...(cdLeft > 0 ? { cooldown_left: cdLeft } : {}) });
+        keyItems.push({ item: short, ready: cdLeft == null ? null : cdLeft === 0, ...(cdLeft != null && cdLeft > 0 ? { cooldown_left: cdLeft } : {}) });
       }
       if (itemHeldIncomplete) keyItems = null;
     }
@@ -475,7 +476,7 @@ export function readyDefensiveItemsNotUsed(trace, h, from, hasItems, myItemUses,
     if (!DEFENSIVE_OR_MOBILITY_ITEMS.has(short)) continue;
     if (!Array.isArray(e?.held) || !Array.isArray(e?.cd)) return null;
     if (!heldAt(e, from)) continue;
-    if (cooldownLeft(e, from) > 0) continue;
+    if (cooldownLeft(e, from) !== 0) continue;
     if (used.has(short)) continue;
     out.push({
       item: short,

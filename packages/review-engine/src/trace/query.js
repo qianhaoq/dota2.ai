@@ -171,13 +171,15 @@ export function abilityLevel(entry, t) {
 }
 
 /**
- * Seconds until an ability/item entry is off cooldown at t: 0 = ready.
+ * Seconds until an entry is off cooldown at t. Zero means off cooldown.
+ * A missing series is unknown, even when the item was held or the ability learned.
  * From the cooldown sampled when the interval began, counted down — not from
  * the interval's end, which can come early (the item left the inventory, the
  * trace ended, the cooldown was reset). Inside an interval it is never 0.
  */
 export function cooldownLeft(entry, t) {
-  const iv = within(entry?.cd, t);
+  if (!Array.isArray(entry?.cd)) return null;
+  const iv = within(entry.cd, t);
   if (!iv) return 0;
   const left = typeof iv[2] === 'number' ? iv[2] - (t - iv[0]) : iv[1] - t;
   return Math.max(0.1, Math.round(left * 10) / 10);

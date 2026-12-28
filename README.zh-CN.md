@@ -17,7 +17,7 @@
 
 ---
 
-**dota2.ai** 是一个 AI 原生的 Dota 2 录像复盘教练（`v166`）。它不止看终局 KDA，而是真正下载并解析你的 Valve / 完美世界 **`.dem` 对局录像**，调用 **23 个查询工具** 结合按版本对齐的 Dota 2 技能与物品机制，并在展示前用纯代码核对每一个时间点、数字与记录引用——直接告诉你**这一局具体犯了哪些错、按 Dota 2 机制怎么打、怎么出装才能赢**，全面支持 **简体中文、English、Русский、Español**。
+**dota2.ai** 是一个 AI 原生的 Dota 2 录像复盘教练（`v168`）。它不止看终局 KDA，而是真正下载并解析你的 Valve / 完美世界 **`.dem` 对局录像**，调用 **23 个查询工具** 结合按版本对齐的 Dota 2 技能与物品机制，并在展示前用纯代码核对每一个时间点、数字与记录引用——直接告诉你**这一局具体犯了哪些错、按 Dota 2 机制怎么打、怎么出装才能赢**，全面支持 **简体中文、English、Русский、Español**。
 
 ---
 
@@ -102,7 +102,7 @@
 | 团战、阵亡与视野 | `fight_report`、`fight_timeline`、`game_state`、`death_context`、`save_report`、`ward_report` |
 | 技能与出装 | `ability_audit`、`skill_build`、`immunity_windows`、`item_analysis`、`power_spikes` |
 | 阵容与对线 | `draft_and_timing`、`lane_report` |
-| 原始记录明细展开 | `replay_query` |
+| 查事件、两名英雄的距离和分项收入差 | `replay_query` |
 | 版本数据、机制库/百科与基准参照 | `match_patch_data`、`mechanics_lookup`、`match_baselines` |
 | 联网查询（仅阅读，不作引用） | `web_search` |
 
