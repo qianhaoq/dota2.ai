@@ -293,7 +293,7 @@ export type ReviewState =
   /** `retry_in_sec`: the model account refused a review a moment ago (out of credit, key refused) and none is started until then; it can be tried again. */
   | { status: 'unavailable'; reason?: string; retry_in_sec?: number };
 
-export interface EvidenceRecord { status: 'ok'; ref: string; kind: string; record: any; names: Record<string, string> }
+export interface EvidenceRecord { subject_side?: 'ally' | 'enemy' | null; status: 'ok'; ref: string; kind: string; record: any; names: Record<string, string> }
 
 export class AgentApiError extends Error {
   constructor(public code: string, public status: number, public retryAfterSec?: number) { super(code); }

@@ -2,7 +2,24 @@ import React from 'react';
 import { DotaAbilityIcon, DotaHeroMini, DotaItemIcon } from '../DotaAssetIcons';
 import { Bar, buildingLabel, MiniMap, pretty, runeLabel, SIDE_CLASS, T, type EvidenceRenderCtx } from './shared';
 
+// The log can put two kills in the same whole second. Keep that distinction
+// on the evidence card without inventing precision for integer-only records.
+function deathClock(d: any) {
+  const tenth = Number.isFinite(d.t) ? Math.round((d.t - Math.floor(d.t)) * 10) : 0;
+  return tenth > 0 && tenth < 10 ? d.clock + '.' + tenth : d.clock;
+}
+
 export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRenderCtx): React.ReactElement | null {
+  const contributors = (death: any) => {
+    const hits = death?.recent_damage_buckets;
+    const sources = Object.entries(hits?.by_hero ?? {});
+    if (sources.length < 2) return null;
+    return <details className="ag-hit-sources">
+      <summary>{N(death.hero)} · {t(T.recentHits)} · {hits.from}–{hits.through}</summary>
+      <div className="ag-rec-line">{sources.map(([key, value]) =>
+        <span key={key} className="ag-chip">{N(key)} <em>{String(value)}</em></span>)}</div>
+    </details>;
+  };
   const chips = (list: { hero: string; dist?: number; hp_pct?: number | null; mana?: number | null; level?: number | null }[]) => (
     list.length
       ? list.map((h) => {
@@ -338,6 +355,7 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
               })()}
         </p>
         <p className="ag-rec-line"><span>{t(T.after)}</span>{r.deaths_within_12s.length ? r.deaths_within_12s.map((d: any, i: number) => <span key={i} className={`ag-chip ${SIDE_CLASS[d.side] ?? ''}`}>{N(d.hero)} <em>+{d.dt}{t(T.sec)}</em></span>) : <span className="ag-none">{t(T.nobody)}</span>}</p>
+        {r.deaths_within_12s.map((d: any, i: number) => <React.Fragment key={i}>{contributors(d)}</React.Fragment>)}
       </div>
     );
   }
@@ -369,12 +387,23 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
   }
   if (data.kind === 'timeline') {
     const pos = r.positions_at_first_death?.heroes ?? r.positions_at_start;
-    // Deaths, revivals, immunity and buildings always show; casts on a hero and key items fill what room is left, in order.
-    const key = (e: any) => e.kind === 'death' || e.kind === 'reincarnation' || e.kind === 'aegis' || e.kind === 'auto_trigger' || e.kind === 'spell_immune' || e.kind === 'building';
-    const room = Math.max(0, 48 - r.events.filter(key).length);
-    let extra = 0;
-    const rows = r.events.filter((e: any) => key(e) || ((e.kind !== 'cast' || e.target) && (extra += 1) <= room));
-    const max = Math.max(...r.damage_to_heroes_by_unit.map((d: any) => d.value), 1);
+    // The server already caps this list. Preserve its order and all the
+    // spells it kept, including untargeted area effects.
+    const rows = r.events;
+    const cast = (e: any) => {
+      const spell = <span>
+        <DotaHeroMini heroKey={e.hero} size="xs" /> {N(e.hero)} · <DotaAbilityIcon abilityKey={e.ability} size="xs" /> {N(e.ability)}
+        {e.target && <> → <DotaHeroMini heroKey={e.target} size="xs" /> {N(e.target)}</>}
+      </span>;
+      const remaining = e.cooldown_left_one_second_before;
+      if (!Number.isFinite(remaining)) return spell;
+      return <details className="ag-cast-sample">
+        <summary>{spell}</summary>
+        <span>{t(T.preCastCooldown)} · {remaining} {t(T.sec)}</span>
+      </details>;
+    };
+    const damage = r.damage_to_heroes_by_unit;
+    const max = damage?.length ? Math.max(...damage.map((d: any) => d.value), 1) : null;
     return (
       <div className="ag-rec ag-rec--split">
         <MiniMap heroes={pos} N={N as (k: string) => string} label={r.positions_at_first_death ? `${t(T.firstDeath)} · ${r.positions_at_first_death.clock}` : t(T.start)} />
@@ -383,24 +412,31 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
           <ol className="ag-events" tabIndex={0} aria-label={`${t(T.events)} · ${r.clock}`}>
             {rows.map((e: any, i: number) => (
               <li key={i} className={`is-${e.kind} ${SIDE_CLASS[e.side] ?? ''}`}>
-                <time>{e.clock}</time>
+                <time>{e.kind === 'death' ? deathClock(e) : e.clock}</time>
                 {e.kind === 'death' && <span><b className="ag-x" aria-hidden="true">✕</b> <DotaHeroMini heroKey={e.hero} size="xs" /> {N(e.hero)} ← <DotaHeroMini heroKey={e.killer} size="xs" /> {N(e.killer)}</span>}
                 {(e.kind === 'reincarnation' || e.kind === 'aegis') && <span><b aria-hidden="true">↺</b> <DotaHeroMini heroKey={e.hero} size="xs" /> {N(e.hero)} · {t(T.resurrectionBy[e.kind])}</span>}
                 {e.kind === 'auto_trigger' && <span><DotaHeroMini heroKey={e.hero} size="xs" /> {N(e.hero)} · <DotaAbilityIcon abilityKey={e.ability} size="xs" /> {N(e.ability)} · {t(T.autoTriggered)}</span>}
                 {e.kind === 'spell_immune' && <span><DotaHeroMini heroKey={e.hero} size="xs" /> {N(e.hero)} · {t(T.window)}</span>}
                 {e.kind === 'item' && <span><DotaHeroMini heroKey={e.hero} size="xs" /> {N(e.hero)} · <DotaItemIcon itemKey={e.item} size="xs" /> {N(e.item)}</span>}
-                {e.kind === 'cast' && <span><DotaHeroMini heroKey={e.hero} size="xs" /> {N(e.hero)} · <DotaAbilityIcon abilityKey={e.ability} size="xs" /> {N(e.ability)} → <DotaHeroMini heroKey={e.target} size="xs" /> {N(e.target)}</span>}
+                {e.kind === 'cast' && cast(e)}
                 {e.kind === 'building' && <span>{buildingLabel(e.building, lang)}</span>}
               </li>
             ))}
           </ol>
-          <p className="ag-rec-sub">{t(T.dealt)}</p>
-          <ul className="ag-bars">{r.damage_to_heroes_by_unit.slice(0, 4).map((d: any) => <Bar key={d.unit} label={N(d.unit)} value={d.value} max={max} />)}</ul>
+          {rows.filter((e: any) => e.kind === 'death').map((d: any, i: number) =>
+            <React.Fragment key={i}>{contributors(d)}</React.Fragment>)}
+          {max != null && <>
+            <p className="ag-rec-sub">{t(T.dealt)}</p>
+            <ul className="ag-bars">{damage.slice(0, 4).map((d: any) => <Bar key={d.unit} label={N(d.unit)} value={d.value} max={max} />)}</ul>
+          </>}
         </div>
       </div>
     );
   }
   if (data.kind === 'fights' && r.my_team) {
+    const actor = data.ref?.split(':')[1];
+    const foreign = data.subject_side !== undefined;
+    const sideKnown = data.subject_side !== null;
     const side = (s: any, cls: string, label: string) => (
       <div key={label}>
         <p className="ag-rec-sub">{label} · {t(T.lost)} {s.deaths}</p>
@@ -419,7 +455,7 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
     return (
       <div className="ag-rec">
         <p className="ag-rec-head"><b>{r.clock}</b> · {t(T.fight)} · {t(T.engaged)} {r.engaged_at}</p>
-        {r.opener && (
+        {sideKnown && r.opener && (
           <p className="ag-rec-line">
             <span>{t(T.fightOpener)}</span>
             <span className={`ag-chip ${r.opener.side === 'my_team' ? 'is-ally' : r.opener.side === 'enemy' ? 'is-enemy' : ''}`}>
@@ -431,22 +467,40 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
             </span>
           </p>
         )}
-        {r.my_team_gold_lead != null && <p className="ag-rec-line"><span>{t(T.gold)}</span><span className="ag-chip">{r.my_team_gold_lead}</span></p>}
+        {r.my_first_logged_hit_or_control && <p className="ag-rec-line">
+          <span>{t(T.firstImpact)}</span>
+          <span className="ag-chip">{actor && N(actor) + ' · '}{r.my_first_logged_hit_or_control.at}
+            {r.my_first_logged_hit_or_control.target && ' → ' + N(r.my_first_logged_hit_or_control.target)}
+          </span>
+        </p>}
+        {r.deaths_in_order?.length > 0 && <p className="ag-rec-line">
+          <span>{t(T.deathOrder)}</span>
+          {r.deaths_in_order.map((d: any, i: number) =>
+            <span key={i} className="ag-chip">{deathClock(d)} {N(d.hero)}</span>)}
+        </p>}
+        {sideKnown && r.first_structure_losses?.length > 0 && <p className="ag-rec-line">
+          <span>{t(T.structureLost)}</span>
+          {r.first_structure_losses.map((b: any) => <span key={b.lost_by} className="ag-chip">
+            {t(b.phase === 'during' ? T.structureDuring : T.structureAfter)} · {t(b.lost_by === 'my_team' ? T.mine : T.theirs)} {buildingLabel(b.structure,lang)}
+            {b.denied === true ? ' · ' + t(T.structureDeny) : ''}
+          </span>)}
+        </p>}
+        {sideKnown && r.my_team_gold_lead != null && <p className="ag-rec-line"><span>{t(T.gold)}</span><span className="ag-chip">{r.my_team_gold_lead}</span></p>}
         {r.me_in_fight && (
           <p className="ag-rec-line">
-            <span>{t(T.meInFight)}</span>
+            <span>{foreign ? N(actor) + ' · ' + t(T.fightContribution) : t(T.meInFight)}</span>
             {r.me_in_fight.died && <span className="ag-chip is-warn">{t(T.fightDied)}</span>}
-            {r.me_in_fight.hero_damage_dealt != null && <span className="ag-chip is-me">{t(T.dmgDealt)} <em>{r.me_in_fight.hero_damage_dealt}</em></span>}
+            {r.me_in_fight.hero_damage_dealt != null && <span className={foreign ? 'ag-chip' : 'ag-chip is-me'}>{t(T.dmgDealt)} <em>{r.me_in_fight.hero_damage_dealt}</em></span>}
             {r.me_in_fight.hero_damage_taken != null && <span className="ag-chip">{t(T.dmgTaken)} <em>{r.me_in_fight.hero_damage_taken}</em></span>}
-            {r.me_in_fight.enemy_deaths_i_damaged != null && <span className="ag-chip">{t(T.enemyDeathsDamaged)} <em>{r.me_in_fight.enemy_deaths_i_damaged}</em></span>}
+            {r.me_in_fight.enemy_deaths_i_damaged != null && <span className="ag-chip">{t(foreign ? T.opposingCasualties : T.enemyDeathsDamaged)} <em>{r.me_in_fight.enemy_deaths_i_damaged}</em></span>}
             {typeof r.me_in_fight.ult_cast === 'boolean' && <span className={`ag-chip ${r.me_in_fight.ult_cast ? 'is-good' : 'is-warn'}`}>{t(T.ultCast)} · {t(r.me_in_fight.ult_cast ? T.yes : T.no)}</span>}
             {Array.isArray(r.me_in_fight.key_items_used) && r.me_in_fight.key_items_used.length > 0 && (
               <span className="ag-chip">{t(T.keyItemsUsed)} · {r.me_in_fight.key_items_used.map((it: string) => N(it)).join(', ')}</span>
             )}
           </p>
         )}
-        {side(r.my_team, 'is-ally', t(T.mine))}
-        {side(r.enemy, 'is-enemy', t(T.theirs))}
+        {sideKnown && side(r.my_team, 'is-ally', t(T.mine))}
+        {sideKnown && side(r.enemy, 'is-enemy', t(T.theirs))}
       </div>
     );
   }

@@ -17,7 +17,9 @@
 
 ---
 
-**dota2.ai** is a Dota 2 replay coach (`v168`). Ask “Could I have roared PA in that last fight?” or just paste a match ID. The coach can use **23 lookup tools** to check both drafts, lanes, economy, items, spell timings and fights, then choose the decisions worth watching.
+**dota2.ai** is a Dota 2 replay coach (`v169`). Ask “Could I have roared PA in that last fight?” or just paste a match ID. The coach can use **23 lookup tools** to check both drafts, lanes, economy, items, spell timings and fights, then choose the decisions worth watching.
+
+When a fight matters, compare who made first contact, when your damage or control landed, and which structures fell next. You can check death order within a second and the difference between a spell being off cooldown and being able to cast it. A last hit alone cannot establish a solo kill.
 
 ## Watch a match with the coach
 

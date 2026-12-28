@@ -217,6 +217,16 @@ export const T = {
   tempoWon: { en: 'Fights with fewer heroes lost', zh: '少死人的团战', ru: 'Драки с меньшими потерями', es: 'Peleas con menos bajas' },
   engaged: { en: 'first damage', zh: '开打', ru: 'первый урон', es: 'primer daño' },
   fightOpener: { en: 'First strike', zh: '先手接触', ru: 'Первый контакт', es: 'Primer golpe' },
+  firstImpact: { en: 'First hit or disable, including units', zh: '首次伤害或控制（含召唤物）', ru: 'Первый урон или контроль, включая юнитов', es: 'Primer daño o control, incluidas las unidades' },
+  fightContribution: { en: 'Contribution', zh: '参战数据', ru: 'Вклад в драку', es: 'Aporte' },
+  opposingCasualties: { en: 'Opponents damaged who died', zh: '伤害过且阵亡的对手', ru: 'Урон по погибшим соперникам', es: 'Rivales muertos que recibieron daño' },
+  deathOrder: { en: 'Death order', zh: '阵亡顺序', ru: 'Порядок смертей', es: 'Orden de muertes' },
+  structureDuring: { en: 'During the fight', zh: '团战中', ru: 'В драке', es: 'Durante la pelea' },
+  structureAfter: { en: 'Within two minutes after', zh: '团战后两分钟内', ru: 'За две минуты после драки', es: 'En los dos minutos siguientes' },
+  structureLost: { en: 'First structures lost', zh: '双方先掉的建筑', ru: 'Первые потери строений', es: 'Primeras estructuras perdidas' },
+  structureDeny: { en: 'Denied', zh: '反补', ru: 'Денай', es: 'Denegada' },
+  preCastCooldown: { en: 'Cooldown remaining 1s before cast', zh: '施法前 1 秒的剩余冷却', ru: 'Оставшаяся перезарядка за 1 с до применения', es: 'Enfriamiento restante 1 s antes de lanzar' },
+  recentHits: { en: 'Damage taken', zh: '受到伤害', ru: 'Полученный урон', es: 'Daño recibido' },
   tookPart: { en: 'In the fight', zh: '参战', ru: 'В драке', es: 'En la pelea' },
   notInIt: { en: 'Not in it', zh: '没参战', ru: 'Вне драки', es: 'Ausente' },
   ultsReady: { en: 'Ultimates ready', zh: '大招就绪', ru: 'Ульты готовы', es: 'Definitivas listas' },
@@ -862,4 +872,19 @@ export function playerGotLabel(x: any, purchased: string, never: string): string
   if (x?.consumed_on_pickup) return x.player_has_it_at_end === false ? never : null;
   if (x?.player_has_it_at_end === true) return null;
   return never;
+}
+
+// A cited fight is written from the hero in its ref. The two team columns,
+// the lead and the structure owners must still read from the viewer's side.
+// Never swap the individual actor, or mutate the cached replay record.
+export function readerRecord({ kind, record: row, subject_side: side }: EvidenceRecord) {
+  if (kind !== 'fights' || side !== 'enemy' || !row?.my_team || !row?.enemy) return row;
+  const opposite = (s: unknown) => s === 'my_team' ? 'enemy' : s === 'enemy' ? 'my_team' : s;
+  return {
+    ...row, my_team: row.enemy, enemy: row.my_team,
+    my_team_gold_lead: typeof row.my_team_gold_lead === 'number' ? -row.my_team_gold_lead : row.my_team_gold_lead,
+    opener: row.opener ? { ...row.opener, side: opposite(row.opener.side) } : row.opener,
+    first_structure_losses: row.first_structure_losses?.map((loss: any) =>
+      ({ ...loss, lost_by: opposite(loss.lost_by) })),
+  };
 }

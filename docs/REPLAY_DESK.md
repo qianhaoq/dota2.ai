@@ -34,6 +34,14 @@ Open [the entry page](http://127.0.0.1:4180/?lang=zh&internal=1). The study serv
 - The player page reads public candidates. Only an active coach turn can request a missing trace via `inspect_match_replay` with `fetch_if_missing: true`. Up to two distinct candidates per turn use the existing parse path and its limits. Concurrent requests for a game share the attempt. A wait is capped at 60 seconds. A cancelled reader stops waiting and starts no more work. A shared worker may still finish. Results are scoped to that dossier and seat. No cross-match account memory or provider key is stored on the server.
 - For PvE, run snapshots, the final scoreboard and a parsed combat trace answer different questions. An incomplete roster cannot establish a team share or rank. Bot games can show available records. Unsupported custom modes must not inherit a ranked PvP diagnosis.
 
+## Checking a play
+
+A story beat can cite a timeline interval. When its own clock falls in the first cited interval and a replay event occurred in that second, the player pauses there. It starts at the whole second so the viewer can see both deaths when two heroes fall a fraction of a second apart. An ungrounded cue cannot move the playhead.
+
+In the expanded evidence, the fight shows the opener, the selected hero’s first recorded damage or control (including owned units), deaths in order, and the first structure lost by each team during the fight or in the next two minutes. A tower going down soon afterwards does not establish who caused it. Following an enemy's fight ref preserves that hero's contribution while keeping the team losses on the reader's side.
+
+Open a spell in the event list to inspect its remaining cooldown one second before the cast. Expand the damage sources under a death to see direct hero damage when several heroes contributed. The last ten one-second buckets can include the death second. They exclude the previous life and do not describe a complete assist record. Missing data stays unreported.
+
 ## Optional client footage
 
 The site cuts a short clip from an approved existing spectator recording. A `.dem` or a trace alone has no video stream. This version does not start Steam, run Dota, automate a spectator camera or turn arbitrary match IDs into new recordings. The DSH/local map also works without the clip service.

@@ -168,17 +168,32 @@ export function healthRatio(b: Playback, i: number, time: number) {
 }
 
 export type Stop = { t: number; title: string; detail: string; evidence: EvidenceItem[] };
+
+// A timeline citation opens at its left edge. When the coach called out a
+// particular second inside it, pause there only if the film has an event in
+// that second. Do not guess a frame from a range, free text or a second ref.
+function pauseAt(e: EvidenceItem, b: Playback, cue?: string) {
+  const anchor = evidenceTime(e, b);
+  const window = /^timeline:(-?\d+)-(-?\d+)$/.exec(e.refs[0]);
+  if (!window || anchor == null || anchor !== Number(window[1])) return anchor;
+  const sec = parseClock(cue);
+  if (sec == null || sec < anchor || sec > Number(window[2]) || sec > b.to) return anchor;
+  // Two heroes can die in the same second. Keep both deaths ahead of the
+  // playhead instead of borrowing an unrelated event's fractional timestamp.
+  return b.events.some(x => Math.floor(x.t) === sec && x.t <= Number(window[2]) && x.t <= b.to) ? sec : anchor;
+}
+
 /** Preserve the coach's reading order. Only a verified evidence clock can move the board. */
 export function coachStops(review: DeepReview | null, b: Playback) {
   if (!review || String(review.match_id) !== b.match_id || review.hero !== b.me || review.source_mode === 'opendota_parsed_only') return [];
   const stops: Stop[] = [];
-  const add = (title: string, detail: string, items: EvidenceItem[] = []) => {
+  const add = (title: string, detail: string, items: EvidenceItem[] = [], cue?: string) => {
     const evidence = items.filter(e => e.refs?.length && e.fact?.trim());
-    const first = evidence.map(e => evidenceTime(e,b)).find(t => t != null && t >= b.from && t <= b.to);
+    const first = evidence.map(e => pauseAt(e,b,cue)).find(t => t != null && t >= b.from && t <= b.to);
     if (first == null || stops.some(s=>s.t === first)) return;
     stops.push({ t: first, title, detail, evidence });
   };
-  for (const s of review.story ?? []) add(s.title,s.detail,s.evidence);
+  for (const s of review.story ?? []) add(s.title,s.detail,s.evidence,s.clock ?? undefined);
   for (const f of review.findings ?? []) add(f.title,f.claim,f.evidence);
   for (const h of review.highlights ?? []) add(h.title,h.detail,h.evidence);
   if (review.game_plan?.why) add(review.verdict,review.game_plan.why,review.game_plan.evidence);

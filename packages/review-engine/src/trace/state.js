@@ -370,7 +370,9 @@ export function fightParticipation(trace, fight) {
   const edges = [];
   const optimisticEdges = [];
   let hasUncertainEdge = false;
-  for (let sec = Math.floor(fight.from - ENGAGE_LEAD); sec <= Math.ceil(fight.to); sec += 1) {
+  // Damage timestamps name the start of the recorded second. The bucket
+  // starting after a fractional last death is entirely outside this fight.
+  for (let sec = Math.floor(fight.from - ENGAGE_LEAD); sec <= fight.to; sec += 1) {
     for (const [a, b, aKind] of ix.heroes.get(sec) ?? []) {
       const kind = aKind === 'hero' ? 'damage' : 'summon_or_illusion';
       const exact = aKind === 'hero'

@@ -92,7 +92,12 @@ export function renderDraftCard({ data, r, lang, t, N }: EvidenceRenderCtx): Rea
             </table>
           </div>
         )}
-        {r.my_deaths_before_10_00.length > 0 && <p className="ag-rec-line"><span>{t(T.laneDeaths)}</span>{r.my_deaths_before_10_00.map((d: any) => <span key={d.clock} className="ag-chip">{d.clock}{d.killer ? ` ← ${N(d.killer)}` : ''}</span>)}</p>}
+        {r.my_deaths_before_10_00?.length > 0 && <p className="ag-rec-line">
+          <span>{r.hero && N(r.hero) + ' · '}{t(T.laneDeaths)}</span>
+          {r.my_deaths_before_10_00.map((d: any) => <span key={d.clock} className="ag-chip">
+            {d.clock}{d.last_alive_sample?.region && ` · ${N(d.last_alive_sample.region)}`}{d.killer ? ` ← ${N(d.killer)}` : ''}
+          </span>)}
+        </p>}
         {r.how_the_lane_went && (() => {
           const w = r.how_the_lane_went; const d = w.gold_gap_by_source?.my_team_minus_enemy;
           return (

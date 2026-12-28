@@ -4,11 +4,11 @@
  */
 import { ENGAGE_LEAD, ENGAGE_RADIUS, classifyDeath, fightParticipation, realDeaths } from '../state.js';
 import {
-  abilityLevel, clock, dist, heroOfName, immunityIntervals, nameId, nameOf, ownerHeroOfName, region, seconds, stateAt, unit,
+  abilityLevel, clock, cooldownLeft, dist, heroOfName, immunityIntervals, nameId, ownerHeroOfName, region, seconds, stateAt, unit,
 } from '../query.js';
 import {
   TEAM, OBJECTIVE, NOISE_ITEMS, MAX_TIMELINE_ROWS, MAX_FIGHT_WINDOW, AUTO_TRIGGERED_ACTIVE_ABILITIES,
-  fail, gapsFor, where, viewer, sideOf, buildingTeam, gameEnd, needHero,
+  fail, gapsFor, where, viewer, sideOf, buildingTeam, gameEnd, needHero, recentHeroHits, combatantName,
   refresherTimes, cooldownActivations, fights, goldAdvantage,
 } from './shared.js';
 
@@ -23,13 +23,20 @@ export function fightTimeline(trace, args = {}, ctx = {}) {
   const inWindow = (t) => t >= from && t <= to;
   const positions = (t) => trace.heroes.map((h, i) => { const s = stateAt(trace, i, t); return { hero: h.key, ...(view ? sideOf(view, trace, i) : { team: TEAM[h.team] }), ...(s ? { alive: s.alive, hp: s.hp, max_hp: s.max_hp, ...where(s) } : { alive: null }) }; });
   const rows = [];
-  for (const d of trace.deaths) {
+  // Keep the available event streams usable on old and partial traces.
+  // An absent stream must not turn into a negative claim about this fight.
+  const missing = ['deaths', 'buildings', 'item_uses', 'casts'].filter(key => !Array.isArray(trace[key]));
+  for (const d of trace.deaths ?? []) {
     if (!inWindow(d[0])) continue;
     const c = classifyDeath(trace, d);
     if (c.by === 'clone') continue;
-    rows.push({ p: 0, t: d[0], kind: c.real ? 'death' : c.by, hero: nameOf(trace, d[1]), ...sideOf(view, trace, heroOfName(trace, d[1])), killer: nameOf(trace, d[2]), row: d[3] });
+    rows.push({
+      p: 0, t: d[0], kind: c.real ? 'death' : c.by, hero: combatantName(trace, d[1]),
+      ...sideOf(view, trace, heroOfName(trace, d[1])), killer: combatantName(trace, d[2]), row: d[3],
+      ...(c.real ? { recent_damage_buckets: recentHeroHits(trace, d) } : {}),
+    });
   }
-  for (const b of trace.buildings) if (inWindow(b[0])) {
+  for (const b of trace.buildings ?? []) if (inWindow(b[0])) {
     const owner = buildingTeam(trace.names[b[1]]);
     rows.push({ p: 0, t: b[0], kind: 'building', building: unit(trace.names[b[1]]), ...(view ? { lost_by: owner ? (owner === view.team ? 'my_team' : 'enemy') : null } : { taken_by: TEAM[b[2]] ?? null }), row: b[3] });
   }
@@ -38,7 +45,7 @@ export function fightTimeline(trace, args = {}, ctx = {}) {
     const h = heroOfName(trace, m[1]);
     const modifier = trace.names[m[2]].replace(/^modifier_/, '');
     loggedImm.push([h, m[0], modifier]);
-    rows.push({ p: 0, t: m[0], kind: 'spell_immune', hero: nameOf(trace, m[1]), ...sideOf(view, trace, h), modifier, ...(m[7] == null ? {} : { row: m[7] }) });
+    rows.push({ p: 0, t: m[0], kind: 'spell_immune', hero: combatantName(trace, m[1]), ...sideOf(view, trace, h), modifier, ...(m[7] == null ? {} : { row: m[7] }) });
   }
   for (const w of immunityIntervals(trace)) {
     if (!inWindow(w.from)) continue;
@@ -46,8 +53,19 @@ export function fightTimeline(trace, args = {}, ctx = {}) {
     if (loggedImm.some(([h, t, mod]) => h === w.hero && mod === modifier && Math.abs(t - w.from) <= 0.05)) continue;
     rows.push({ p: 0, t: w.from, kind: 'spell_immune', hero: trace.heroes[w.hero].key, ...sideOf(view, trace, w.hero), modifier });
   }
-  for (const u of trace.item_uses) if (inWindow(u[0]) && !NOISE_ITEMS.test(trace.names[u[2]])) rows.push({ p: 1, t: u[0], kind: 'item', hero: nameOf(trace, u[1]), item: trace.names[u[2]].replace(/^item_/, ''), row: u[3] });
-  for (const c of trace.casts) if (inWindow(c[0])) rows.push({ p: heroOfName(trace, c[3]) >= 0 ? 1 : 2, t: c[0], kind: 'cast', hero: nameOf(trace, c[1]), ability: trace.names[c[2]], ...(c[3] >= 0 ? { target: nameOf(trace, c[3]) } : {}), row: c[4] });
+  for (const u of trace.item_uses ?? []) if (inWindow(u[0]) && !NOISE_ITEMS.test(trace.names[u[2]])) rows.push({ p: 1, t: u[0], kind: 'item', hero: combatantName(trace, u[1]), item: trace.names[u[2]].replace(/^item_/, ''), row: u[3] });
+  for (const c of trace.casts ?? []) if (inWindow(c[0])) {
+    const ability = trace.names[c[2]];
+    const entry = trace.abilities?.[heroOfName(trace, c[1])]?.[ability];
+    const before = c[0] - 1;
+    rows.push({
+      p: heroOfName(trace, c[3]) >= 0 ? 1 : 2, t: c[0], kind: 'cast', hero: combatantName(trace, c[1]), ability,
+      ...(c[3] >= 0 ? { target: combatantName(trace, c[3]) } : {}), row: c[4],
+      // Cast time doesn't say when the cooldown ended or when control lifted.
+      // This is only the cooldown, not mana, range, charges or castability.
+      cooldown_left_one_second_before: abilityLevel(entry, before) > 0 ? cooldownLeft(entry, before) : null,
+    });
+  }
   let timelineAutoCooldownMissing = false;
   for (let i = 0; i < trace.heroes.length; i += 1) {
     const heroAbs = trace.abilities?.[i] ?? {};
@@ -75,11 +93,12 @@ export function fightTimeline(trace, args = {}, ctx = {}) {
   }
   if (kept.length > MAX_TIMELINE_ROWS) kept = kept.slice(0, MAX_TIMELINE_ROWS);
   const dealt = new Map(); const taken = new Map();
-  for (const [sec, a, target, , value] of trace.damage) {
+  const damage = Array.isArray(trace.damage) ? trace.damage : null;
+  for (const [sec, a, target, , value] of damage ?? []) {
     if (sec < Math.floor(from) || sec > to) continue;
     const v = heroOfName(trace, target);
     if (v < 0) continue;
-    const att = nameOf(trace, a);
+    const att = combatantName(trace, a);
     dealt.set(att, (dealt.get(att) ?? 0) + value);
     taken.set(trace.heroes[v].key, (taken.get(trace.heroes[v].key) ?? 0) + value);
   }
@@ -91,15 +110,17 @@ export function fightTimeline(trace, args = {}, ctx = {}) {
   for (const d of real) { const v = heroOfName(trace, d[1]); if (inWindow(d[0]) && v >= 0 && d[1] === nameId(trace, trace.heroes[v].npc)) lost[trace.heroes[v].team] += 1; }
   return {
     ref: `timeline:${Math.round(from)}-${Math.round(to)}`, from, to, clock: `${clock(from)}–${clock(to)}`,
-    hero_deaths_in_window: view ? { my_team: lost[view.team], enemy: lost[view.team === 2 ? 3 : 2] } : { radiant: lost[2], dire: lost[3] },
+    hero_deaths_in_window: missing.includes('deaths') ? null : view ? { my_team: lost[view.team], enemy: lost[view.team === 2 ? 3 : 2] } : { radiant: lost[2], dire: lost[3] },
     positions_at_start: positions(from),
     ...(firstDeath ? { positions_at_first_death: { t: firstDeath[0], clock: clock(firstDeath[0]), heroes: positions(firstDeath[0]) } } : {}),
     // Times are rounded to 0.1 s: within one, the combat log's own order decides.
     events: kept.sort((a, b) => a.t - b.t || (a.row ?? 0) - (b.row ?? 0)).map(({ p, ...r }) => ({ clock: clock(r.t), ...r })),
     ...(truncated ? { truncated: 'casts_without_a_hero_target_dropped_first' } : {}),
-    damage_to_heroes_by_unit: top(dealt),
-    damage_taken_by_hero: top(taken),
+    damage_to_heroes_by_unit: damage ? top(dealt) : null,
+    damage_taken_by_hero: damage ? top(taken) : null,
     gaps: [
+      ...missing.map(topic => ({ topic, reason: 'event_stream_missing' })),
+      ...(!damage ? [{ topic: 'damage', reason: 'no_damage_log' }] : []),
       ...gapsFor(trace, ['vision', 'ability_immunity']),
       ...(timelineAutoCooldownMissing ? [{ topic: 'ability_casts', reason: 'auto_triggered_cooldowns_missing_in_trace' }] : []),
     ],

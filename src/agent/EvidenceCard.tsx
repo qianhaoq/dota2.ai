@@ -4,7 +4,7 @@ import { MomentReplay } from './MomentReplay';
 import { trackEvent } from '../services/analytics';
 import { splitClockSegments } from './reviewShareCard';
 import {
-  buildingLabel, MiniMap, pickLang, pretty, T,
+  buildingLabel, MiniMap, pickLang, pretty, readerRecord, T,
   type EvidenceRenderCtx, type Lang, type Tri,
 } from './evidence/shared';
 import { renderCombatCard } from './evidence/CombatCards';
@@ -34,7 +34,7 @@ export function EvidenceRecordView({ data, lang }: { data: EvidenceRecord; lang:
   const N = (key: string | null | undefined) => (key ? data.names[key] ?? data.names[key.replace(/^item_/, '')] ?? pretty(key) : '—');
   // A hero not in a fight, or at a moment: what the replay shows them doing, and where (a dead hero has no place).
   const doingOf = (h: any) => [h.place ? N(h.place) : null, h.doing && T.doing[h.doing] ? t(T.doing[h.doing]) : null].filter(Boolean).join(' · ');
-  const ctx: EvidenceRenderCtx = { data, r: data.record, lang, t, N, doingOf };
+  const ctx: EvidenceRenderCtx = { data, r: readerRecord(data), lang, t, N, doingOf };
   for (const render of CARD_RENDERERS) {
     const out = render(ctx);
     if (out) return out;

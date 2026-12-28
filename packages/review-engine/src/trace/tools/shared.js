@@ -234,10 +234,47 @@ export function matchFights(trace) {
   return fights(trace);
 }
 
+/** Use the seat key even when the raw NPC name has different underscores. */
+export function combatantName(trace, npc) {
+  const index = heroOfName(trace, npc);
+  return trace.heroes[index]?.key ?? nameOf(trace, npc);
+}
+
+/**
+ * Positive damage records, not assist credit. Damage is bucketed by the log's
+ * whole second. Include the death bucket and nine preceding ones, excluding any
+ * prior life (including the ambiguous bucket of a previous death). Direct hero
+ * names only. A single source cannot exclude a save, disable or unowned unit.
+ */
+export function recentHeroHits(trace, death) {
+  const victim = heroOfName(trace, death[1]);
+  if (victim < 0 || !trace.damage?.length || !Array.isArray(trace.deaths)) return null;
+  const end = Math.floor(death[0]);
+  let start = end - 9;
+  for (const [t, target] of trace.deaths) {
+    if (target === death[1] && t < death[0] && t >= start) start = Math.floor(t) + 1;
+  }
+  const byHero = new Map();
+  for (const [sec, npc, target, , value] of trace.damage) {
+    if (target !== death[1] || sec < start || sec > end || !Number.isFinite(value) || value <= 0) continue;
+    const attacker = heroOfName(trace, npc);
+    if (attacker < 0 || trace.heroes[attacker].team === trace.heroes[victim].team) continue;
+    const hero = combatantName(trace, npc);
+    if (!hero || ![2, 3].includes(trace.heroes[attacker].team) || ![2, 3].includes(trace.heroes[victim].team)) continue;
+    byHero.set(hero, (byHero.get(hero) ?? 0) + value);
+  }
+  if (!byHero.size) return null;
+  return { from: clock(start), through: clock(end), by_hero: Object.fromEntries(byHero) };
+}
+
 /** @param {any} trace @param {any} d @param {number | null} [t0] @param {any} [view] */
 export function deathRow(trace, d, t0 = null, view = null) {
   const v = heroOfName(trace, d[1]);
-  return { t: d[0], clock: clock(d[0]), ...(t0 == null ? {} : { dt: Math.round((d[0] - t0) * 10) / 10 }), hero: nameOf(trace, d[1]), ...(view ? sideOf(view, trace, v) : { team: v >= 0 ? TEAM[trace.heroes[v].team] : null }), killer: nameOf(trace, d[2]), row: d[3] };
+  return {
+    t: d[0], clock: clock(d[0]), ...(t0 == null ? {} : { dt: Math.round((d[0] - t0) * 10) / 10 }),
+    hero: combatantName(trace, d[1]), ...(view ? sideOf(view, trace, v) : { team: v >= 0 ? TEAM[trace.heroes[v].team] : null }),
+    killer: combatantName(trace, d[2]), row: d[3], recent_damage_buckets: recentHeroHits(trace, d),
+  };
 }
 
 /** The combat log's gold reason for what selling an item gave back: money moved, not money earned. */

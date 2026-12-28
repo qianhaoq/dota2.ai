@@ -1,4 +1,6 @@
 {
+  "resubmit": "Look each one up with a tool, or rewrite the sentence without it, then call submit_review again with the whole review. Recheck the play from the player's side before the outcome. Where available, replay_recheck repeats earlier records. Was your advice possible then? Had the player already done it? Keep the winning plan and the clearest plays that hold. Cut repetition and weak claims.",
+  "play": "Reopen this play and correct the interpretation wherever it appears. Use only the participants, control and items established then. If uncertain, narrow the claim.",
   "time": "this time is not in any tool result",
   "number": "this number is not in any tool result",
   "count": "no tool gave this count; use the count a tool states (killed_by, by_target, *_total)",

@@ -113,6 +113,23 @@ describe('what a viewer can verify in the full recording',()=>{
     expect(coachStops({...review,source_mode:'opendota_parsed_only'},board)).toEqual([]);
     expect(coachStops({...review,hero:'axe'},board)).toEqual([]);
   });
+  it('starts at a cited timeline cue only with an actual event inside that first range',()=>{
+    const cue=(clock:string, refs=['timeline:1500-1530'], anchor='25:00')=>{
+      const review = {match_id:9100904020,hero:'beastmaster',story:[
+        {title:'Pause',detail:'Look here',clock,evidence:[{fact:'window',clock:anchor,refs}]},
+      ]} as unknown as DeepReview;
+      return coachStops(review, {...board,events:[
+        {t:1519.1,ref:'log:death:2',kind:'death'}, {t:1519.8,ref:'log:death:3',kind:'death'},
+      ]})[0]?.t;
+    };
+    expect(cue('25:19')).toBe(1519);
+    expect(cue('25:19–25:22')).toBe(1500);
+    expect(cue('25:18')).toBe(1500);
+    expect(cue('25:19',['timeline:1500-1519'])).toBe(1500);
+    expect(cue('25:19',['state:beastmaster:1500','timeline:1500-1530'])).toBe(1500);
+    expect(cue('25:19',undefined,'25:02')).toBe(1502);
+    expect(cue('25:19',undefined,'')).toBeUndefined();
+  });
   it('plays one game second per real second and shares a game clock, never question text',()=>{
     const shot:Shot={time:1646.4,playing:true,rate:1,stop:null,inspect:false,mode:'map',camera:defaultCamera,focus:6};
     expect(advance(shot,1000,board.to).time).toBeCloseTo(1647.4);

@@ -2055,6 +2055,58 @@
   color: var(--text);
 }
 
+.ag-hit-sources {
+  margin-block: 6px;
+  padding-inline: 2px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.ag-hit-sources > summary {
+  cursor: pointer;
+  padding-block: 9px;
+  overflow-wrap: anywhere;
+}
+
+.ag-cast-sample {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ag-cast-sample > summary {
+  cursor: pointer;
+  min-height: 24px;
+}
+
+.ag-cast-sample > span {
+  display: block;
+  font-size: 12px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+  margin: 3px 0 6px;
+}
+
+.ag-cast-sample > summary:hover,
+.ag-cast-sample[open] > summary,
+.ag-hit-sources > summary:hover,
+.ag-hit-sources[open] > summary {
+  color: var(--accent-text);
+}
+
+.ag-cast-sample > summary:focus-visible,
+.ag-hit-sources > summary:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 1px;
+}
+
+.ag-hit-sources .ag-rec-line {
+  margin-top: 0;
+}
+
+.ag-hit-sources .ag-chip {
+  color: var(--text);
+}
+
 .ag-events {
   list-style: none;
   padding: 0;
@@ -2081,7 +2133,13 @@
   font-size: 12px;
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
-  min-width: 42px;
+  flex: 0 0 7.5ch;
+  white-space: nowrap;
+}
+
+.ag-events li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .ag-events li.is-death {
