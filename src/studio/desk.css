@@ -282,8 +282,16 @@
   .rd-desk .rd-tools .ag-perspective svg {grid-row:1}
   .rd-desk .rd-tools {gap:10px}
   .rd-desk .rd-tools button {min-width:30px}
-  .rd-desk .rd-head .rd-id {flex:1;min-width:0;flex-wrap:wrap;gap:4px 9px;}
-  .rd-desk .rd-id .rd-perspective {max-width:100%}
+  /* Keep the match number and result together even for a long hero name. */
+  .rd-desk .rd-head .rd-id {
+    flex:1;
+    min-width:0;
+    display:grid;
+    grid-template-columns:max-content minmax(0,1fr);
+    gap:2px 8px;
+  }
+  .rd-desk .rd-id .rd-perspective {grid-column:1 / -1;width:fit-content;max-width:100%}
+  .rd-desk .rd-id>span {white-space:nowrap}
   .rd-desk .rd-head {align-items:center}
   .rd-desk .rd-reading .rd-rail .ag-chat-form {grid-area:ask;align-self:stretch;width:100%}
 }

@@ -285,6 +285,9 @@ test('the same frame from either side never starts a second review or borrows th
     await expect(page).toHaveURL(new RegExp('hero='+hero));
     await expect(page).toHaveURL(/t=1832\.9/);
     await expect(desk.locator('.rd-id')).toContainText(outcome);
+    const [number, result] = await desk.locator('.rd-id > span').evaluateAll(nodes =>
+      nodes.map(node => Math.round(node.getBoundingClientRect().top + node.getBoundingClientRect().height / 2)));
+    expect(Math.abs(number - result)).toBeLessThanOrEqual(1);
     await expect(desk.getByRole('slider')).toHaveValue('1832.9');
     await expect(desk.locator('.ag-answer')).toHaveCount(0);
   }
