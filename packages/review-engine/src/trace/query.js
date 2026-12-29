@@ -268,6 +268,19 @@ export function nearby(trace, h, t, radius) {
 
 /** Items and hero abilities known to grant 7.33+ Debuff Immunity (`trace.controls[h].debuff_immune`). */
 const KNOWN_IMMUNITY_ITEMS = new Set(['item_black_king_bar', 'item_minotaur_horn']);
+const ITEM_SAMPLE_TOLERANCE = 0.5;
+const isImmunityUse = (u, npc, names) => (u[1] === npc || u[4] === npc) && KNOWN_IMMUNITY_ITEMS.has(names[u[2]]);
+
+/** The fallback below can move an interval's beginning back to item use.
+ * Discarding the interval must discard certainty over that same prefix too. */
+export function mayCoverImmunity(trace, h, a, b, t) {
+  if (!Number.isFinite(a) || (Number.isFinite(b) && t >= b)) return false;
+  if (a <= t) return true;
+  if (a - ITEM_SAMPLE_TOLERANCE > t) return false;
+  const npc = nameId(trace, trace.heroes[h].npc);
+  return npc >= 0 && (trace.item_uses ?? []).some(u =>
+    Number.isFinite(u[0]) && u[0] >= a - ITEM_SAMPLE_TOLERANCE && u[0] <= t && isImmunityUse(u, npc, trace.names));
+}
 const KNOWN_IMMUNITY_ABILITIES = new Set([
   'life_stealer_rage',
   'juggernaut_blade_fury',
@@ -370,8 +383,8 @@ export function immunityIntervals(trace) {
         const uncovered = subtractLogged(h, a, b);
         for (const [segFrom, segTo] of uncovered) {
           const clippedStart = segFrom > a;
-          const matchLo = clippedStart ? a - 0.5 : segFrom - 0.5;
-          const matchHi = segFrom + 0.5;
+          const matchLo = (clippedStart ? a : segFrom) - ITEM_SAMPLE_TOLERANCE;
+          const matchHi = segFrom + ITEM_SAMPLE_TOLERANCE;
           const endingMods = clippedStart
             ? new Set(logged.filter((w) => w.hero === h && w.to != null && Math.abs(w.to - segFrom) <= 0.5).map((w) => w.modifier))
             : null;
@@ -381,9 +394,8 @@ export function immunityIntervals(trace) {
           if (npc >= 0) {
             for (const u of itemUses) {
               if (!Number.isFinite(u[0]) || u[0] < matchLo || u[0] > matchHi || segTo <= u[0]) continue;
-              if (u[1] !== npc && u[4] !== npc) continue;
+              if (!isImmunityUse(u, npc, names)) continue;
               const itemName = names[u[2]];
-              if (!KNOWN_IMMUNITY_ITEMS.has(itemName)) continue;
               const mapped = itemName === 'item_minotaur_horn' ? 'modifier_minotaur_horn_immune' : itemName;
               if (endingMods && (endingMods.has(mapped) || (itemName === 'item_black_king_bar' && endingMods.has('modifier_black_king_bar_immune')))) continue;
               if (u[0] >= bestT) {

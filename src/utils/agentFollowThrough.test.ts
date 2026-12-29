@@ -85,6 +85,29 @@ describe('damage on the stunned target, recomputed for the cited cast', () => {
     }
   });
 
+  it('keeps a rejected interval uncertain between item activation and the first positive sample', () => {
+    const h=slot('phantom_assassin');
+    const states=structuredClone(trace.states);
+    states[h].alive[1648-trace.t0]=null;
+    const controls=structuredClone(trace.controls);
+    controls[h].debuff_immune=[[1647.5,1655.5,'unobserved_end']];
+    const legacy={modifiers:undefined};
+    // BKB 1647.3, Roar 1647.4, first sampled flag 1647.5.
+    expect(read(legacy)).toMatchObject({t:1647.4, target_spell_immune:true});
+    for (const sparse of [{states},{controls}]) {
+      const cast=read({...legacy,...sparse});
+      expect(cast.target_spell_immune).toBeNull();
+      expect(cast).not.toHaveProperty('target_immunity_remaining_s');
+      expect(read({...legacy,...sparse},'audit:beastmaster:primal_roar').casts_on_spell_immune_target).toBeNull();
+    }
+    // A different hero's BKB or an activation after the cast cannot fill this gap.
+    const uses=trace.item_uses.filter(([t]:number[])=>t!==1647.3);
+    const bkb=trace.names.indexOf('item_black_king_bar');
+    expect(read({...legacy,controls,item_uses:[...uses,[1647.3,sven,bkb],[1647.5,pa,bkb]]})
+      .target_spell_immune).toBe(false);
+    expect(read({states,controls}).target_spell_immune).toBe(true);
+  });
+
   it('takes an unordered log, not self hits, illusions, allied hits, hits on someone else or the death second', () => {
     const names = [...trace.names, 'illusion:npc_dota_hero_sven'];
     const damage = [
@@ -152,6 +175,7 @@ describe('facts from the same cast still have to refer to the right period', () 
 
   it.each([
     ['27:27 斯温在眩晕期间打了 1288 点伤害。','ability_audit',{hero,ability:'primal_roar'}],
+    ['27:27 sven 在眩晕期间打了 1288 点伤害。','ability_audit',{hero,ability:'primal_roar'}],
     ['27:27 斯温在眩晕期间打了 8704 点伤害。','ability_audit',{hero,ability:'primal_roar'}],
     ['25:05 拆掉夜魇上路二塔。','fight_timeline',{from:1500,to:1545}],
   ])('removes a factual contradiction even after a stubborn chat repair — %s',async(text,name,args)=>{
@@ -161,12 +185,13 @@ describe('facts from the same cast still have to refer to the right period', () 
     expect(out).toMatchObject({status:'ok',repair_rounds:1,omitted_unverified:true,
       unverified:expect.arrayContaining([expect.objectContaining({kind:'play'})])});
     expect(out.text).not.toContain(text);
+    expect(out.text).not.toContain(text.replace('sven','斯温'));
   });
 
   it('does not put death-window damage in the stun window and accepts a confirmed minimum', () => {
     const line = '斯温在眩晕期间打了 1288 点伤害。';
     expect(issues(check(line))).toMatchObject([{ where:'story', text:expect.stringContaining('27:34') }]);
-    for (const claim of ['斯温在幻影刺客眩晕期间打了 1288 点伤害。','斯温在眩晕期间打了 8704 点伤害。']) {
+    for (const claim of ['斯温在幻影刺客眩晕期间打了 1288 点伤害。','斯温在眩晕期间打了 8704 点伤害。','sven 在 phantom_assassin 眩晕期间打了 1288 点伤害。']) {
       expect(issues(check(claim))).toHaveLength(1);
       const text = '27:27 '+claim;
       expect(issues(verifyReview({verdict:text},[context,audit],[]))).toHaveLength(1);
@@ -181,6 +206,8 @@ describe('facts from the same cast still have to refer to the right period', () 
     expect(issues(check('斯温在幻刺醒后打了 1288 点伤害。'))).toEqual([]);
     expect(issues(check('斯温在眩晕期间吃了 1288 点伤害。'))).toEqual([]);
     expect(issues(check('幻影刺客在眩晕期间对斯温造成 1288 点伤害。'))).toEqual([]);
+    expect(issues(check('phantom_assassin 在眩晕期间对 sven 造成 1288 点伤害。'))).toEqual([]);
+    expect(issues(check('sven_storm_bolt 在眩晕期间打了 1288 点伤害。'))).toEqual([]);
     expect(check('天怒法师在眩晕期间至少打了 418 点伤害。').problems.filter((x:any)=>x.where==='story')).toEqual([]);
     for (const [sven,claim] of [
       ['Sven','Sven dealt 1,288 damage during the stun.'],

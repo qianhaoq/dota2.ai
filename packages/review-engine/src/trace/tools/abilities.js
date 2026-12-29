@@ -3,7 +3,7 @@
  */
 import { realDeaths, resurrections } from '../state.js';
 import {
-  abilityLevel, clock, cooldownLeft, dist, heroIndex, heroOfName, immunityIntervals, manaCost, mostMana, nameId, nameOf, nearby, ownerHeroOfName, stateAt,
+  abilityLevel, clock, cooldownLeft, dist, heroIndex, heroOfName, immunityIntervals, mayCoverImmunity, manaCost, mostMana, nameId, nameOf, nearby, ownerHeroOfName, stateAt,
 } from '../query.js';
 import {
   TEAM, DEATH_TRIGGERED_ABILITIES, AUTO_TRIGGERED_ACTIVE_ABILITIES,
@@ -320,10 +320,10 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
     // immunityIntervals skips open-ended or discontinuously sampled spans.
     // A discarded positive observation must never become a negative claim.
     const rejectedSpan = !during && Array.isArray(rawImmune) && rawImmune.some(
-      ([a,b]) => Number.isFinite(a) && a <= t && (!Number.isFinite(b) || t < b));
+      ([a,b]) => mayCoverImmunity(trace, target, a, b, t));
     const hasImmunityData = !rejectedSpan && (Array.isArray(trace.modifiers) || Array.isArray(rawImmune));
     if (target >= 0 && !hasImmunityData) unknownImmunity = true;
-    const soonAfter = target >= 0 && !during ? immune.find((w) => w.hero === target && w.from > t && w.from <= t + 3) : null;
+    const soonAfter = target >= 0 && !during && hasImmunityData ? immune.find((w) => w.hero === target && w.from > t && w.from <= t + 3) : null;
     const ctrlUntil = Math.min(t + STUN_LANDS_WITHIN, (rows[ci + 1]?.[0] ?? Infinity) - 0.2);
     const stun = target >= 0 ? stunnedByCast(trace, target, c, ctrlUntil, key) : null;
     const stunned = stun?.seconds ?? null;
