@@ -659,6 +659,7 @@ test('a capped player can browse recorded actions and retry a question at its or
   await expect(clock).toHaveValue('1647.4');
   const index=desk.getByRole('region',{name:'录像事件'});
   await expect(index.getByRole('button',{name:/大招/})).toHaveAttribute('aria-pressed','true');
+  await expect(index.getByRole('button',{name:/27:27\.4/}).locator('[data-record="log:effect:197"]')).toContainText('眩晕');
   await fits(page);
   await accessible(page,'.rd-chapter[data-free]');
   await desk.getByRole('button',{name:'3D 重建',exact:true}).click();
@@ -730,6 +731,9 @@ test('a question at a chosen action can open its recorded neighbours without cal
   await expect(excerpt).toContainText('27:22.4–27:32.4');
   await expect(excerpt).toContainText('幻影刺客 黑皇杖');
   await expect(excerpt).toContainText('兽王 原始咆哮 → 幻影刺客');
+  await expect(excerpt.locator('[data-record="log:effect:196"]')).toContainText('减益免疫');
+  await expect(excerpt.locator('[data-record="log:effect:197"]')).toContainText('眩晕');
+  await expect(excerpt.locator('.rd-log-state')).toHaveText(['同时 减益免疫','同时 眩晕']);
   await accessible(page,'.rd-excerpt');
   await excerpt.getByRole('button',{name:/27:27\.3/}).click();
   await expect(clock).toHaveValue('1647.3');
@@ -743,6 +747,27 @@ test('a question at a chosen action can open its recorded neighbours without cal
   await fits(page);
   expect(requests).toHaveLength(1);
   expect(requests[0].playhead).toEqual({time:1647.4,focus:'beastmaster'});
+});
+
+test('an explicitly shared state in a capped question appears just once', async ({page})=>{
+  let requests=0;
+  await page.route('**/api/agent/9100904020/chat',async route=>{
+    requests++;
+    await route.fulfill({status:429,json:{code:'caller_daily_cap',retryAfterSec:600}});
+  });
+  await page.goto('/r/9100904020?internal=1&hero=beastmaster&lang=zh&t=1647.4&event=log%3Aeffect%3A197');
+  const desk=page.locator('.rd-desk:has(.rd-scene)'), excerpt=desk.locator('.rd-excerpt');
+  await expect(desk.locator('.rd-event-details summary')).toContainText('眩晕');
+  await desk.getByRole('textbox').fill('她吃到眩晕了吗？');
+  await desk.getByRole('button',{name:'提问',exact:true}).click();
+  await expect(excerpt.locator('button')).toHaveCount(3);
+  await expect(excerpt).toContainText('原始咆哮');
+  await expect(excerpt.getByRole('button',{name:/眩晕/})).toHaveCount(1);
+  await expect(excerpt.locator('.rd-log-state')).toHaveCount(0);
+  await excerpt.getByRole('button',{name:/眩晕/}).click();
+  await expect(desk.locator('.rd-event-details summary')).toContainText('眩晕');
+  expect(requests).toBe(1);
+  await fits(page);
 });
 
 for (const exact of [true,false]) test('pasted question keeps '+(exact?'one of two actions':'only the clock')+' after quota refusal', async ({page})=>{

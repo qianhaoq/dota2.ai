@@ -34,7 +34,7 @@ El registro de una pelea distingue el primer ataque, las posiciones de quienes p
 
 **¿Tarda el resumen de la partida?** Si la repetición ya está procesada, abre un enlace con tu héroe y empieza a verla. Si mueves la barra de tiempo o cambias a 3D, conservarás tu vista cuando llegue el análisis.
 
-**¿Agotaste los análisis gratuitos?** Con la repetición cargada, selecciona una definitiva, muerte, baja, estructura o caída de Roshan para ver los cinco segundos anteriores y posteriores. Las preguntas tienen un cupo aparte. Si lo agotas, puedes reproducir el momento de la pregunta o pulsar un evento cercano para detenerte en él. Al reintentarlo se conservan el héroe y el instante de la pregunta. Si se conoce la hora del próximo intento, se muestra en hora local. No hay reenvíos automáticos.
+**¿Agotaste los análisis gratuitos?** En una repetición cargada, elige una definitiva, muerte, baja, estructura o caída de Roshan para ver los cinco segundos anteriores y posteriores. Las preguntas tienen un cupo aparte. Si lo agotas, puedes reproducir el momento desde la pregunta o saltar a un evento cercano. Si el registro indica un aturdimiento o inmunidad a efectos negativos en ese mismo instante, también lo verás. El lanzamiento por sí solo no confirma un impacto. El reintento conserva el héroe y el instante originales. La hora de reintento es local. Nada se reenvía automáticamente.
 
 Si caducó la repetición, puedes elegir un análisis con datos procesados de OpenDota. El marcador final por sí solo no permite determinar tu recorrido, si podías lanzar una habilidad ni cuándo debías dejar la línea.
 

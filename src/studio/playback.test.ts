@@ -7,7 +7,7 @@ import { linkHeroNames } from '../../packages/review-engine/src/trace/index.js';
 import type { DeepReview } from '../agent/api';
 import { towerBearings } from './landmarks';
 import { groupMarks, readClock } from './ReplayTimeline';
-import { questionExcerpt, questionPointer, replayMoments } from './ReplayMoments';
+import { questionExcerpt, questionPointer, replayMoments, sameTimeEffect } from './ReplayMoments';
 import {
   activeControl, activeLink, advance, clipFor, coachStops, continuous, cooldownAt, defaultCamera, eventAt, eventIndex,
   distanceFromPlayer, evidenceTime, fmt, healthRatio, impactAt, linkedStop, parseClock, positionAt, proseTarget, sampleAt, sequenceOf, shareReplay,
@@ -44,6 +44,56 @@ describe('what a viewer can verify in the full recording',()=>{
     expect(sameTenth.rows.map(e=>e.ref)).toEqual(['log:cast:834','log:cast:835']);
     const tower=questionExcerpt(board,{...at,time:1505.9,eventRef:'log:building:5'})!;
     expect(tower.rows.map(e=>e.ref)).toEqual(['log:building:5']);
+  });
+  it('shows a recorded state beside the action even when the first control sample is later',()=>{
+    const clip=questionExcerpt(board,{time:1647.4,focus:'beastmaster'})!;
+    expect(clip.rows.map(e=>sameTimeEffect(board,e))).toEqual([
+      {state:'debuff_immune',ref:'log:effect:196'}, {state:'stunned',ref:'log:effect:197'},
+    ]);
+    const trace=read();
+    delete trace.modifiers;
+    const noLog=project(trace);
+    const excerpt=questionExcerpt(noLog,{time:1647.4,focus:'beastmaster'})!;
+    expect(excerpt.rows.map(e=>e.ref)).toEqual(clip.rows.map(e=>e.ref));
+    expect(excerpt.rows.map(e=>sameTimeEffect(noLog,e))).toEqual([null,null]);
+  });
+  it('keeps explicit effects on their own row and separates BKB from another action on the same hero',()=>{
+    const explicit=questionExcerpt(board,{time:1647.4,focus:'beastmaster',eventRef:'log:effect:197'})!;
+    expect(explicit.rows.map(e=>e.ref)).toEqual(['log:cast:1081','log:effect:197']);
+    expect(explicit.rows.map(e=>sameTimeEffect(board,e,explicit.rows))).toEqual([null,null]);
+    const simultaneous=board.events.filter(e=>e.t===2520.7);
+    expect(simultaneous.map(e=>e.key)).toEqual(['sven_gods_strength','item_black_king_bar','modifier_black_king_bar_immune']);
+    expect(simultaneous.map(e=>sameTimeEffect(board,e))).toEqual([null,{state:'debuff_immune',ref:'log:effect:363'},null]);
+    const partial=read();
+    partial.deaths=[[1647.4,43,10,57196],null];
+    const gap=project(partial);
+    expect(gap.gaps).toContain('deaths');
+    const roar=gap.events.find(e=>e.ref==='log:cast:1081')!;
+    expect(sameTimeEffect(gap,roar)).toBeNull();
+  });
+  it('does not attribute a neighbouring state to a lookalike, ambiguous frame or other life',()=>{
+    const find=(ref:string)=>board.events.find(e=>e.ref===ref)!;
+    const cast=find('log:cast:1081'), stun=find('log:effect:197'), bkb=find('log:item_use:712'), immune=find('log:effect:196');
+    const check=(action:typeof cast,...rest:typeof cast[])=>sameTimeEffect({...board,events:[action,...rest]},action);
+    expect(check(cast,stun)?.state).toBe('stunned');
+    expect(check(bkb,immune)?.state).toBe('debuff_immune');
+    for (const patch of [{actor:null},{target:null},{target:3},{actor:5},{key:'unknown'},
+      {row:undefined},{row:NaN},{row:cast.row},{row:cast.row!-1},{t:cast.t+.1}]) {
+      expect(check(cast,{...stun,...patch})).toBeNull();
+    }
+    expect(check({...cast,target:null},stun)).toBeNull();
+    expect(check({...cast,row:undefined},stun)).toBeNull();
+    expect(check(bkb,{...immune,key:'modifier_stunned'})).toBeNull();
+    expect(check({...bkb,key:'item_blink'},immune)).toBeNull();
+    expect(check(cast,{...stun,kind:'death'},stun)).toBeNull();
+    expect(check(cast,stun,{...stun,kind:'revive'})).toBeNull();
+    expect(check(cast,{...cast,ref:'other'},stun)).toBeNull();
+    expect(check(bkb,{...bkb,ref:'other'},immune)).toBeNull();
+    expect(check(cast,stun,{...stun,ref:'other'})).toBeNull();
+    for (const seat of [cast.actor,cast.target]) {
+      const heroes=board.heroes.map((h,i)=>i===seat ? {...h,singleBody:undefined} : h);
+      expect(sameTimeEffect({...board,heroes},cast)).toBeNull();
+    }
   });
   it('never extends a question clip past the film, guesses a hero or invents entries in a gap',()=>{
     const at={time:board.from,focus:'beastmaster'};

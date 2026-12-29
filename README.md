@@ -34,7 +34,7 @@ Fight records separate the first recorded attack, the positions used to check wh
 
 **Waiting for match details?** A link with a hero can open a previously parsed replay first. If you move the clock or switch to 3D, you keep your view when the review arrives.
 
-**Out of free reviews?** If a replay is loaded, select a recorded ultimate, death, kill, building or Roshan to play the five seconds on either side. Your question limit is separate. If you run out of questions, the original timestamp stays with your question. Replay the surrounding ten seconds or jump to a nearby recorded action. Retry a question at its original time and hero even after moving the clock. Any retry time is shown in local time. Nothing resubmits automatically.
+**Out of free reviews?** Select an ultimate, death, kill, building or Roshan in a loaded replay to watch the five seconds on either side. Questions have a separate allowance. If it runs out, play the moment from your question or jump to a nearby event. A cast can show a separately recorded state, such as a stun or debuff immunity, at the same instant. A cast alone cannot confirm a hit. Retrying keeps the original time and hero. Retry times are local. Nothing resubmits automatically.
 
 If the replay has expired, you can opt into a review based on parsed OpenDota records. A final scoreboard alone cannot establish your route, casting window or when you should have left a lane.
 

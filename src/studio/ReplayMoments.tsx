@@ -1,5 +1,6 @@
 import React, {useLayoutEffect, useMemo, useRef, useState} from 'react';
-import {CLOCK_ONLY, fmt, matchesEvent, parseClock, replayRange, type Lang, type Playback, type ReplayEvent, type Shot} from './playback';
+import {modifierImpact} from '../../packages/review-engine/src/trace/modifierImpact.js';
+import {CLOCK_ONLY, eventIndex, fmt, matchesEvent, parseClock, replayRange, type Lang, type Playback, type ReplayEvent, type Shot} from './playback';
 import type {Playhead} from '../agent/ChatRail';
 import {eventText, label} from './replayCopy';
 import {CirclePlay} from '../coach/Icons';
@@ -24,6 +25,49 @@ export function replayMoments(board:Playback){
 }
 
 type Props={board:Playback;lang:Lang;shot:Shot;play:(e:ReplayEvent)=>void};
+
+// A cast and an applied state are separate log entries. Pair observations
+// only at the same recorded tenth with matching names and source order.
+// The log cannot establish causality (a namesake illusion can share credit).
+// Never project a sampled flag back onto the cast or infer a miss.
+export function sameTimeEffect(board:Playback, action:ReplayEvent, shown?:ReplayEvent[]) {
+  const {kind,key,actor,t,row}=action;
+  if ((kind!=='cast' && kind!=='item') || !key || row==null || !Number.isSafeInteger(row) || row<0) return null;
+  if (!Array.isArray(board.gaps) || board.gaps.some(k=>['deaths','casts','item_uses','modifiers'].includes(k))) return null;
+  const bkb=kind==='item' && key==='item_black_king_bar';
+  const target=action.target ?? (bkb ? actor : null);
+  if (actor==null || target==null || !board.heroes[actor]?.singleBody || !board.heroes[target]?.singleBody ||
+      (bkb && target!==actor)) return null;
+  let effect:ReplayEvent|undefined, seen=false;
+  for(let j=eventIndex(board.events,t);j>=0 && board.events[j].t===t;j--){
+    const e=board.events[j];
+    if ((e.kind==='death'||e.kind==='revive') && (e.target===target || e.target===actor)) return null;
+    if (e.actor!==actor) continue;
+    if (e.kind==='cast' || e.kind==='item') {
+      // The immunity modifier names BKB explicitly even if another spell
+      // was logged too. A generic stun gives us no such distinction.
+      if (bkb && e.key!==key) continue;
+      if (seen || e!==action) return null;
+      seen=true;
+    }
+    if (e.kind!=='effect' || e.target!==target) continue;
+    if (effect || e.row==null || !Number.isSafeInteger(e.row) || e.row<=row) return null;
+    effect=e;
+  }
+  const state=modifierImpact(effect?.key);
+  if (!seen || !effect || !state || bkb!==(state==='debuff_immune')) return null;
+  if (shown?.some(e=>e.ref===effect.ref)) return null;
+  return {state,ref:effect.ref};
+}
+
+function RecordedState({board,action,lang,shown}:Pick<Props,'board'|'lang'> & {action:ReplayEvent;shown?:ReplayEvent[]}) {
+  const effect=sameTimeEffect(board,action,shown);
+  if (!effect) return null;
+  const t=label(lang);
+  return <small className="rd-log-state" data-record={effect.ref}>
+    {t('sameTime')} <strong>{t(effect.state)}</strong>
+  </small>;
+}
 
 // A different minute typed by the reader is a link to that clock only.
 // Never pair it with the events at the cursor, choose between two clocks
@@ -75,7 +119,8 @@ export function QuestionReplay({board,at,lang,onOpen}:Pick<Props,'board'|'lang'>
         ? fmt(at.time,at.time%1!==0) : <>{fmt(from,true)}–{fmt(to,true)}</>}</time>
     </button>
     {excerpt.rows.map(e=><button type="button" key={e.ref} onClick={()=>onOpen(e)}>
-      <time>{fmt(e.t,true)}</time><span>{eventText(board,e,lang)}</span>
+      <time>{fmt(e.t,true)}</time>
+      <span className="rd-log-entry">{eventText(board,e,lang)}<RecordedState board={board} action={e} lang={lang} shown={excerpt.rows}/></span>
     </button>)}
   </div>;
 }
@@ -104,7 +149,8 @@ export function ReplayMoments({board,lang,shot,play}:Props){
       const a=board.heroes[e.actor], victim=board.heroes[e.target];
       if(a && victim && board.names[a.hero] && board.names[victim.hero]) return [board.names[a.hero],t('killed'),board.names[victim.hero]].join(' ');
     }
-    return eventText(board,e,lang);
+    // Every ultimate in this list belongs to the selected player.
+    return eventText(board,e,lang,{omitCaster:e.kind==='cast'});
   }
   if(!current) return null;
   return <section className="rd-moments" aria-label={t('momentList')}>
@@ -115,7 +161,9 @@ export function ReplayMoments({board,lang,shot,play}:Props){
     <div className="rd-moments-list" key={current.k} ref={list}>
       {current.rows.map(e=><button key={e.ref} type="button" onClick={()=>play(e)}
         aria-current={shot.eventRef===e.ref?'true':undefined}>
-        <time>{fmt(e.t,true)}</time><span>{describe(e)}</span><CirclePlay size={17}/>
+        <time>{fmt(e.t,true)}</time>
+        <span className="rd-log-entry">{describe(e)}<RecordedState board={board} action={e} lang={lang}/></span>
+        <CirclePlay size={17}/>
       </button>)}
     </div>
   </section>;

@@ -106,6 +106,7 @@ const strings = {
   fort: ['Ancient','遗迹','Древний','Ancestro'],
   barracks: ['Barracks','兵营','Казармы','Barracones'],
   stunned: ['Stun','眩晕','Оглушение','Aturdimiento'],
+  sameTime: ['Same time','同时','Тогда же','A la vez'],
   rooted: ['Root','缠绕','Оцепенение','Inmovilización'],
   feared: ['Fear','恐惧','Страх','Miedo'],
   taunted: ['Taunt','嘲讽','Провокация','Provocación'],
@@ -128,7 +129,7 @@ export function mapName(b: Playback, key: string, lang: Lang) {
   const aliases: string[] = id && (HERO_INPUT_ALIASES as Record<number,string[]>)[id] || [];
   return aliases.find(a => a.length < full.length && /^\p{Script=Han}+$/u.test(a)) ?? full;
 }
-export function eventText(b: Playback, e: ReplayEvent, lang: Lang) {
+export function eventText(b: Playback, e: ReplayEvent, lang: Lang, {omitCaster=false}={}) {
   const t = label(lang);
   const who = (i?: number | null) => i == null ? '' : b.names[b.heroes[i]?.hero] ?? '';
   const a = who(e.actor), z = who(e.target);
@@ -142,5 +143,5 @@ export function eventText(b: Playback, e: ReplayEvent, lang: Lang) {
   }
   const impact = modifierImpact(key);
   const name = impact ? t(impact) : b.names[key] ?? t('cast');
-  return [a, name, z && z !== a ? '→ ' + z : ''].filter(Boolean).join(' ');
+  return [omitCaster ? '' : a, name, z && z !== a ? '→ ' + z : ''].filter(Boolean).join(' ');
 }
