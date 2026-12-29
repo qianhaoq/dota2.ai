@@ -362,6 +362,36 @@ test('a coach clock points at the cited play even when the same sentence starts 
   await fits(page);
 });
 
+test('the coach names a tower fall even when the chapter inherits the first hit', async ({page})=>{
+  const review={match_id:9100904020,hero:'beastmaster',lang:'zh',verdict:'二塔拆完就撤。',
+    game_plan:{why:'25:05 拿塔没走，25:25 尸王阵亡，30:26 又接团。',evidence:[]},
+    story:[
+      {clock:'10:00',title:'对线结束',detail:'转到中路。',evidence:[{clock:'10:00',refs:['phase:beastmaster:2'],fact:'换线'}]},
+      {clock:'25:00',title:'25:05拿下二塔',detail:'25:25 尸王倒了。',evidence:[
+        {clock:'25:00',refs:['sieges:beastmaster:7','state:beastmaster:1505'],fact:'25:05 拆塔。'},
+        {clock:'25:00',refs:['timeline:1500-1560','fights:beastmaster:9'],fact:'25:25 尸王死亡。'},
+      ]},
+      {clock:'30:26',title:'后续团战',detail:'继续打。',evidence:[{clock:'30:26',refs:['fights:beastmaster:11'],fact:'接团'}]},
+    ],findings:[],highlights:[],blind_spots:[]};
+  await page.route('**/api/agent/9100904020/review?*',route=>route.fulfill({json:{status:'ready',review}}));
+  await page.goto('/r/9100904020?internal=1&hero=beastmaster&lang=zh');
+  const desk=page.locator('.rd-desk');
+  const time=desk.getByRole('slider',{name:'比赛时间'});
+  const caption=desk.locator('.rd-events summary');
+  await expect(time).toHaveValue('1505.9');
+  await expect(caption).toContainText('二塔');
+  await desk.locator('.rd-opening .ag-clock-jump').filter({hasText:'25:05'}).click();
+  await expect(desk.locator('.rd-chapter h1')).toHaveText('25:05拿下二塔');
+  await desk.locator('.rd-chapter .cp-prose .ag-clock-jump').filter({hasText:'25:25'}).click();
+  await expect(time).toHaveValue('1525.5');
+  await expect(caption).toContainText('尸王');
+  await desk.getByRole('button',{name:'核对录像'}).click();
+  await desk.locator('.rd-facts button').first().click();
+  await expect(time).toHaveValue('1500');
+  await expect(caption.locator('time')).toHaveCount(0);
+  await fits(page);
+});
+
 test('pasting a declared hero starts a guided replay without a second form', async ({ page }) => {
   await page.goto('/?internal=1&lang=zh');
   const field = page.locator('.hm-ford input');

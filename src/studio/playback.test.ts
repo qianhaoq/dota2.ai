@@ -172,6 +172,61 @@ describe('what a viewer can verify in the full recording',()=>{
     expect(pause('','25:00',[ref],instant)).toBe(1500);
     expect(pause('25:00','25:00',[ref],instant)).toBe(1500.9);
   });
+  it('separates the push clock, the named fall and the first death in a cited timeline',()=>{
+    const siege='sieges:beastmaster:7', fight='fights:beastmaster:9';
+    const first={clock:'25:00',refs:[siege,'state:beastmaster:1505'],fact:'25:05 tower fell'};
+    const next={clock:'25:00',refs:['timeline:1500-1560',fight],fact:'25:25 first death'};
+    const story={clock:'25:00',title:'25:05 Take the tower',detail:'25:25 your support died',evidence:[first,next]};
+    const stops=(change:Partial<typeof story>={},film=board)=>coachStops({
+      match_id:9100904020,hero:film.me,story:[{...story,...change}],
+    } as DeepReview,film);
+    const chapter=stops();
+    expect(chapter[0]).toMatchObject({t:1505.9,pair:{cue:{ref:'log:building:5'},primary:{ref:'log:death:51'}}});
+    expect(proseTarget(chapter,board,1525,0)).toEqual({index:0,time:1525.5,ref:'log:death:51'});
+    expect(linkedStop(chapter,board,1525.5,'log:death:51')).toBe(0);
+    expect(proseTarget(chapter,board,1500,0)).toEqual({index:0,time:1500,ref:'clock'});
+    expect(evidenceTime(first,board)).toBe(1500);
+    expect(next.refs[0]).toBe('timeline:1500-1560');
+    for(const title of ['25:05拿塔','Torre a las 25:05','Башня в 25:05']) expect(stops({title})[0].t).toBe(1505.9);
+    for(const title of ['25:05–25:25','25:06','25:05.9','https://example.org/25:05','']) expect(stops({title})[0].t).toBe(1500);
+    expect(stops({clock:'25:01'})[0].t).toBe(1500);
+    expect(stops({evidence:[{...first,fact:'Took a tower'}]})[0].t).toBe(1500);
+    const ward='cast:venomancer:plague_ward:122';
+    for(const evidence of [[first,next,{refs:[ward],clock:'25:05',fact:'25:05 Plague Ward'}],
+      [{...first,refs:[...first.refs,ward]},next]]) {
+      const competing=stops({title:'25:05 Plague Ward',evidence});
+      expect(competing[0].t).toBe(1500);
+      expect(proseTarget(competing,board,1505,0)).toEqual({index:0,time:1505,ref:'clock'});
+    }
+    const building=board.events.find(e=>e.ref==='log:building:5')!;
+    for(const events of [board.events.filter(e=>e!==building),[...board.events,building],
+      board.events.map(e=>e===building?{...building,pushFrom:undefined}:e)]) {
+      expect(stops({},{...board,events})[0].t).toBe(1500);
+    }
+    for(const other of [{...next,refs:[next.refs[0]]},{...next,clock:'25:01'},{...next,fact:'fight'},
+      {...next,refs:['timeline:1500-1525',fight]},{...next,refs:['timeline:1500-1560','fights:sven:9']},
+      {...next,refs:[...next.refs,'log:cast:1015']}]) {
+      const ch=stops({evidence:[first,other]});
+      expect(ch[0].t).toBe(1505.9);
+      expect(ch[0].pair).toBeUndefined();
+      expect(proseTarget(ch,board,1525,0)).toEqual({index:0,time:1525,ref:'clock'});
+    }
+    expect(stops({detail:'you lost a hero'})[0].pair).toBeUndefined();
+    const death=board.events.find(e=>e.ref==='log:death:51')!;
+    expect(stops({},{...board,events:[...board.events,death]})[0].pair).toBeUndefined();
+    // A second siege citation can also supply the earlier precision to a fight-first chapter.
+    const mixed=stops({clock:'25:05',evidence:[{...next,refs:[fight],clock:'25:25'},first]});
+    expect(mixed[0]).toMatchObject({t:1505.9,pair:{primary:{ref:'log:death:51'}}});
+    const finding={title:'Why it mattered',claim:'25:05 tower fell. 25:25 Undying died.',evidence:[first,next]};
+    const both=(evidence=[first,next].map(e=>({...e})))=>coachStops({
+      match_id:9100904020,hero:board.me,story:[story],findings:[{...finding,evidence}],
+    } as DeepReview,board);
+    expect(both()).toHaveLength(1);
+    expect(both()[0].anchors).toHaveLength(2);
+    expect(both([{...first,fact:'push'},next]).map(s=>s.t)).toEqual([1505.9,1500]);
+    // Same building but no fight in the finding cannot borrow that death.
+    expect(both([first]).map(s=>s.pair?.primary.t)).toEqual([1525.5,undefined]);
+  });
   it('shares the exact fall across the building log, farm report and allies, without swapping sides',()=>{
     const at=(ref:string,clock='25:05',film=board)=>evidenceTime({refs:[ref],clock,fact:'天辉上路二塔'},film);
     for(const ref of ['building:goodguys_tower2_top','farm:beastmaster:b4','farm:sven:b4']) {

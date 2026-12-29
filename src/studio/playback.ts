@@ -1,5 +1,6 @@
 import { modifierImpact } from '../../packages/review-engine/src/trace/modifierImpact.js';
 import type { DeepReview, EvidenceItem } from '../agent/api';
+import { splitClockSegments } from '../agent/reviewShareCard';
 import { runtimeFetch } from '../runtime/dota2aiRuntime';
 
 export type Lang = DeepReview['lang'];
@@ -282,24 +283,63 @@ function pairedAction(e: EvidenceItem, evidence: EvidenceItem[], b: Playback, cu
   const candidates = b.events.filter(row => Math.floor(row.t) === start &&
     (e.refs.some((ref,i) => i > 0 && matchesEvent(row,ref)) ||
       evidence.some(other => other !== e && matchesEvent(row,other.refs[0]) &&
-        pauseAt(other,b,cue) === row.t)));
+        pauseAt(other,b,cue).t === row.t)));
   if (candidates.length === 1 && candidates[0].t >= b.from && candidates[0].t <= b.to) {
     return {cue:candidates[0],primary:first[0]};
+  }
+}
+
+const secondsIn = (text:string) => splitClockSegments(text).flatMap(p => p.kind === 'clock' ? [p.sec] : []);
+
+// The chapter clock can be inherited from the siege's first hit. Its title
+// can instead name the fall. Require the same second in the siege record
+// and a unique matching building in this replay.
+function pauseAt(e: EvidenceItem, b: Playback, cue?: string,
+  chapter?: Pick<Stop,'title'|'detail'|'evidence'>): { t: number | null; fall?: ReplayEvent } {
+  const anchor = evidenceTime(e,b);
+  if (anchor != null && e.refs[0].startsWith('sieges:'+b.me+':')) {
+    const rows = b.events.filter(row => row.kind==='building' && row.cite===e.refs[0]);
+    const [fall] = rows;
+    if (rows.length===1 && fall.pushFrom===anchor && fall.t>=anchor && fall.t<=b.to) {
+      const sec = Math.floor(fall.t), at = parseClock(cue);
+      if (at===sec) return {t:fall.t,fall};
+      if (!chapter) return {t:anchor};
+      // Findings have no separate clock. Only take their opening timestamp,
+      // and only with their own evidence, even when a story shares this play.
+      const named = secondsIn(chapter.title), lead = splitClockSegments(chapter.detail.trimStart())[0];
+      const pointsHere = cue ? at===anchor && named.length===1 && named[0]===sec
+        : lead?.kind==='clock' && lead.sec===sec;
+      if (pointsHere && secondsIn(e.fact).includes(sec) && !b.events.some(other =>
+        other!==fall && Math.floor(other.t)===sec && chapter.evidence.some(record =>
+          record.refs.some(ref => matchesEvent(other,ref))))) {
+        return {t:fall.t,fall};
+      }
+    }
+  }
+  return {t:timelineAt(e,b,anchor,cue)};
+}
+
+// A minute-long timeline does not identify a death. Its separate fight
+// citation must resolve to a unique row at the time named in the prose.
+function afterFall(cue:ReplayEvent, evidence:EvidenceItem[], b:Playback, detail:string) {
+  const named = secondsIn(detail).filter(sec => sec>Math.floor(cue.t));
+  if (!named.length) return;
+  const cited = b.events.filter(row => row.t<=b.to && named.includes(Math.floor(row.t)) &&
+    evidence.some(e => e.refs.some(ref => matchesEvent(row,ref))));
+  const [primary] = cited;
+  if (cited.length!==1 || primary.kind!=='death') return;
+  for (const e of evidence) {
+    const window = /^timeline:(-?\d+)-(-?\d+)$/.exec(e.refs[0]);
+    if (!window || parseClock(e.clock)!==Number(window[1]) || Number(window[1])>cue.t || primary.t>Number(window[2])) continue;
+    if (secondsIn(e.fact).includes(Math.floor(primary.t)) && e.refs.some(ref =>
+      ref.startsWith('fights:'+b.me+':') && matchesEvent(primary,ref))) return {cue,primary};
   }
 }
 
 // A timeline citation opens at its left edge. When the coach called out a
 // particular second inside it, pause there only if the film has an event in
 // that second. A range alone cannot identify a particular log row.
-function pauseAt(e: EvidenceItem, b: Playback, cue?: string) {
-  const anchor = evidenceTime(e, b);
-  // A push has two certified clocks. Use the log's exact fall only when
-  // the coach named that second, and this citation points to its start.
-  if (anchor != null && cue && e.refs[0].startsWith('sieges:'+b.me+':')) {
-    const falls = b.events.filter(x => x.kind==='building' && x.cite===e.refs[0]);
-    const [fall] = falls;
-    if (falls.length===1 && fall.pushFrom===anchor && Math.floor(fall.t)===parseClock(cue)) return fall.t;
-  }
+function timelineAt(e: EvidenceItem, b: Playback, anchor:number | null, cue?: string) {
   const window = /^timeline:(-?\d+)-(-?\d+)$/.exec(e.refs[0]);
   if (!window || anchor == null || anchor !== Number(window[1])) return anchor;
   const sec = parseClock(cue);
@@ -316,8 +356,9 @@ export function coachStops(review: DeepReview | null, b: Playback) {
   const add = (title: string, detail: string, items: EvidenceItem[] = [], cue?: string) => {
     const evidence = items.filter(e => e.refs?.length && e.fact?.trim());
     for (const anchor of evidence) {
-      const pair = pairedAction(anchor,evidence,b,cue);
-      const t = pair?.cue.t ?? pauseAt(anchor,b,cue);
+      const {t:at,fall} = pauseAt(anchor,b,cue,{title,detail,evidence});
+      const pair = fall ? afterFall(fall,evidence,b,detail) : pairedAction(anchor,evidence,b,cue);
+      const t = pair?.cue.t ?? at;
       if (t == null || t < b.from || t > b.to) continue;
       // Identical clocks can refer to different casts and deaths. Only
       // coalesce notes that open on the same row with the same follow-up.
