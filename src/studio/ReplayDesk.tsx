@@ -7,7 +7,7 @@ import { CoachProse } from '../coach/CoachProse';
 import { useTheme } from '../coach/themeStore';
 import { Check, Copy, ArrowUpRight, ChevronDown, ArrowRight, ChevronLeft, CirclePlay } from '../coach/Icons';
 import { shareOrigin, useDota2AiRuntime } from '../runtime/dota2aiRuntime';
-import { clipFor, CLOCK_ONLY, coachStops, defaultCamera, fmt, limit, selectedEvent, evidenceTime, exactEventRef, linkedStop, sequenceOf, shareReplay, type Playback, type Lang } from './playback';
+import { clipFor, CLOCK_ONLY, coachStops, defaultCamera, fmt, limit, selectedEvent, evidenceTime, exactEventRef, proseTarget, sequenceOf, shareReplay, type Playback, type Lang } from './playback';
 import { eventText, label, mapName } from './replayCopy';
 import { useReplay, type ReplayBookmark } from './useReplay';
 import { useFigures } from './useFigures';
@@ -75,21 +75,18 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
   };
   // Follow a cited pause without throwing away its explanation. A manual
   // scrub or chat jump still owns the playhead independently of the coach.
-  const readAt=(time:number,eventRef?:string,source?:EvidenceItem)=>{
-    if (!Number.isFinite(time) || time<b.from || time>b.to) return;
-    const sourceIndex=source ? stops.findIndex(s=>s.evidence.includes(source) || s.anchors?.includes(source)) : -1;
-    let i=sourceIndex>=0 ? sourceIndex : linkedStop(stops,b,time);
-    if (i<0 && !source && Number.isInteger(time)) {
-      const matches=stops.filter(s=>Math.floor(s.t)===time);
-      if (matches.length===1) { i=stops.indexOf(matches[0]); time=matches[0].t; }
-    }
-    const ref=eventRef ?? (source ? CLOCK_ONLY : undefined);
+  const readAt=(at:number,chapter?:number,source?:EvidenceItem,eventRef?:string)=>{
+    if (!Number.isFinite(at) || at<b.from || at>b.to) return;
+    const {index:i,time,ref}=source ? {
+      index:stops.findIndex(s=>s.evidence.includes(source) || s.anchors?.includes(source)),
+      time:at,ref:eventRef ?? CLOCK_ONLY,
+    } : proseTarget(stops,b,at,chapter);
     if (i<0) seek(time,true,ref);
     else {
       if (i!==shot.stop || overview || shot.inspect || player.chatting) choose(i);
       // A sample or an unresolved action in a record is a time-only seek.
       // Keep the chapter open without borrowing the chapter's event.
-      player.cue(time,ref ?? (stops[i].t===time ? stops[i].anchors?.[0]?.refs[0] : undefined));
+      player.cue(time,ref);
     }
     intoView();
   };
@@ -208,7 +205,7 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
     }}>
     {record && <ReplayRecord board={b} lang={lang}
       context={evidenceContext} item={record} onClose={()=>setRecord(null)}
-      cue={(time,ref)=>readAt(time,ref,record)}/>}
+      cue={(time,ref)=>readAt(time,undefined,record,ref)}/>}
     <header className="rd-head">
       <div className="rd-id">
         <div className="rd-perspective">
@@ -267,7 +264,7 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
               showOnPhone('.rd-transport','end');
             }}/>
           </>}
-          {explanation && explanation!==title && <CoachProse text={explanation} onJumpTime={readAt} lang={lang}/>}
+          {explanation && explanation!==title && <CoachProse text={explanation} onJumpTime={at=>readAt(at,shot.stop ?? undefined)} lang={lang}/>}
           {current && <button type="button" className="rd-source" aria-expanded={facts} onClick={()=>setFacts(!facts)}>
             {t('basis')} <ChevronDown size={13}/>
           </button>}

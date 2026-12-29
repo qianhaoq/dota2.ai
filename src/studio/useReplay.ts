@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Playhead } from '../agent/ChatRail';
-import { advance, clipFor, CLOCK_ONLY, defaultCamera, eventAt, exactEventRef, fetchPlayback, fmt, limit, linkedStop, evidenceTime, sequenceOf, replayRange, type Playback, type Lang, type Shot, type Stop } from './playback';
+import { advance, clipFor, CLOCK_ONLY, defaultCamera, eventAt, exactEventRef, fetchPlayback, fmt, limit, linkedStop, stopRef, evidenceTime, sequenceOf, replayRange, type Playback, type Lang, type Shot, type Stop } from './playback';
 
 function readFilm(matchId:string,hero:string,lang:Lang,preview:boolean) {
   const ac=new AbortController();
@@ -47,7 +47,8 @@ export function usePlayback(matchId: string, hero: string | null, lang: Lang, pe
 // A language switch loads new labels. Only the camera and clock travel with it.
 export type ReplayBookmark = {
   current?: Pick<Shot,'time'|'rate'|'camera'|'inspect'|'frameAt'|'eventRef'> & {
-    overview?: boolean; focusHero: string; mode: 'map' | 'depth'; stopAt?: number; touched?: boolean;
+    overview?: boolean; focusHero: string; mode: 'map' | 'depth'; touched?: boolean;
+    stopAt?: number; stopEvent?: string; stopPrimary?: string;
   };
 };
 
@@ -66,8 +67,8 @@ export function useReplay(b: Playback, stops: Stop[], initial: number | null, qu
   const touched=useRef(resume?.touched ?? false);
   const [shot,setShot]=useState<Shot>(()=>({
     frameAt:resume ? resume.frameAt : hasStart ? start : undefined,
-    eventRef:resume ? resume.eventRef : !hasStart ? undefined
-      : initialEvent===CLOCK_ONLY ? CLOCK_ONLY : exactEventRef(b,start,initialEvent),
+    eventRef:resume ? resume.eventRef : !hasStart || !initialEvent ? undefined
+      : exactEventRef(b,start,initialEvent) ?? CLOCK_ONLY,
     time:hasStart?start:b.from, rate:resume?.rate ?? 1, playing:false,
     focus:resume?.focus ?? me, inspect:resume?.inspect ?? false,
     stop:null, overview:resume?.overview ?? (!hasStart && !question), mode:resume?.mode ?? 'map', camera:resume?.camera ?? defaultCamera,
@@ -75,10 +76,12 @@ export function useReplay(b: Playback, stops: Stop[], initial: number | null, qu
   useLayoutEffect(()=>{
     // Seat indices and translated chapter order need not survive reloading a trace.
     // A client clip is never automatically requested again.
+    const current = shot.stop!=null ? stops[shot.stop] : null;
     bookmark.current={
       frameAt:shot.frameAt, eventRef:shot.eventRef, time:shot.time, rate:shot.rate, overview:shot.overview, mode:shot.mode==='depth'?'depth':'map',
       focusHero:b.heroes[shot.focus].hero, inspect:shot.inspect, camera:shot.camera,
-      stopAt:shot.stop!=null ? stops[shot.stop]?.t : undefined, touched:touched.current,
+      stopAt:current?.t,stopEvent:current ? exactEventRef(b,current.t,stopRef(current)) : undefined,
+      stopPrimary:current?.pair?.primary.ref,touched:touched.current,
     };
   },[bookmark,b,shot,stops]);
   const [stack,setStack]=useState<Shot[]>([]);
@@ -127,20 +130,24 @@ export function useReplay(b: Playback, stops: Stop[], initial: number | null, qu
     interrupt(store || !overview);
     setChatting(false);
     lastStop.current=i;
-    setShot(s=>({...s,stop:i,overview,frameAt:stop.t,eventRef:stop.anchors?.[0]?.refs[0],time:stop.t,range:null,focus:me,inspect:false,playing:false}));
+    setShot(s=>({...s,stop:i,overview,frameAt:stop.t,eventRef:stopRef(stop),time:stop.t,range:null,focus:me,inspect:false,playing:false}));
   }
   useLayoutEffect(()=>{
     if (!auto.current || !stops.length) return;
     if (!hasStart) { choose(first,false,true); return; }
     auto.current=false;
-    const index=linkedStop(stops,b,resume?.stopAt ?? start);
+    if (resume && resume.stopAt == null && resume.touched) return;
+    const selected=resume ? (resume.stopAt!=null ? resume.stopEvent : resume.eventRef) : initialEvent;
+    const index=resume?.stopPrimary
+      ? stops.findIndex(s=>s.t===resume.stopAt && s.pair?.cue.ref===selected && s.pair?.primary.ref===resume.stopPrimary)
+      : linkedStop(stops,b,resume?.stopAt ?? start,selected);
     if (index<0) return;
     lastStop.current=index;
     const stop=stops[index];
-    const ref=stop.anchors?.[0]?.refs[0];
+    const ref=stopRef(stop);
     // Exact links for a fight or objective always carry their log id. A
     // time-only link may be a separate sample within the same report.
-    const anchor=!resume && stop.t===start && ref && !eventAt(b,start,ref)?.aliases?.includes(ref)
+    const anchor=!resume && !stop.pair && stop.t===start && ref && !eventAt(b,start,ref)?.aliases?.includes(ref)
       ? exactEventRef(b,start,ref) : undefined;
     setShot(s=>({...s,stop:index,eventRef:s.eventRef ?? anchor}));
   },[stops,b,start,hasStart,resume,first]);
@@ -187,11 +194,15 @@ export function useReplay(b: Playback, stops: Stop[], initial: number | null, qu
     if(!stop) return;
     interrupt();
     if(!s.range) remember();
+    // Chapter clocks are printed to whole seconds. Include the other
+    // cited action at the edge of a 20-second sequence, down to its tenth.
     const anchors=stop.evidence.map(e=>evidenceTime(e,b)).filter((t):t is number=>t!=null && Math.abs(t-stop.t)<=20);
+    const paired=stop.pair?.primary.t;
+    if (paired!=null && Math.abs(Math.floor(paired)-Math.floor(stop.t))<=20) anchors.push(paired);
     anchors.push(...sequenceOf(stop.evidence,b,stop.t).map(e=>e.t));
     const range={from:clamp(Math.min(stop.t,...anchors)-7),to:clamp(Math.max(stop.t,...anchors)+6)};
     const clip=allowVideo ? clipFor(b,stop.t,range) : null;
-    setShot({...s,range,overview:false,frameAt:stop.t,eventRef:stop.anchors?.[0]?.refs[0],mode:clip?'video':s.mode==='video'?'map':s.mode,clip,time:range.from,playing:true,inspect:false});
+    setShot({...s,range,overview:false,frameAt:stop.t,eventRef:stopRef(stop),mode:clip?'video':s.mode==='video'?'map':s.mode,clip,time:range.from,playing:true,inspect:false});
   }
   // A log entry can anchor a clip even if no review could be written.
   // Keep the exact row for simultaneous casts. Do not start a video request.

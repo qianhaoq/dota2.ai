@@ -90,6 +90,79 @@ describe('reading a replay while waiting for the scoreboard',()=>{
 });
 
 describe('the camera and the chosen log row',()=>{
+  it('keeps a dagger and a death at the very same tenth in their own chapters after a language switch',()=>{
+    const film=playbackOf(trace,'beastmaster','zh') as Playback;
+    const chapter=(title:string,clock:string,refs:string[])=>({
+      title,detail:title,clock:'25:25',evidence:[{clock,refs,fact:title}],
+    });
+    const story=[
+      chapter('Dagger','25:27',['death:axe:8','cast:phantom_assassin:stifling_dagger:38']),
+      chapter('First trade','25:27',['death:axe:8','fights:beastmaster:9']),
+      chapter('Death','25:30',['death:beastmaster:7','fights:beastmaster:9']),
+    ];
+    const chapters = coachStops({match_id:Number(film.match_id),hero:film.me,story} as DeepReview,film);
+    expect(chapters.map(s=>[s.t,s.pair?.cue.ref,s.pair?.primary.t])).toEqual([
+      [1525.5,'log:cast:1015',1527.2],[1525.5,'log:death:51',1527.2],[1525.5,'log:death:51',1530.6],
+    ]);
+    const memory:ReplayBookmark={};
+    const start=renderHook(()=>useReplay(film,chapters,null,'',memory));
+    act(()=>start.result.current.choose(2));
+    expect(selectedEvent(film,start.result.current.shot)?.ref).toBe('log:death:51');
+    act(()=>start.result.current.cue(1530.6,'log:death:53'));
+    start.unmount();
+    const other=playbackOf(trace,'beastmaster','en') as Playback;
+    const translated=coachStops({match_id:Number(other.match_id),hero:other.me,story:[story[1],story[2],story[0]]} as DeepReview,other);
+    const restored=renderHook(()=>useReplay(other,translated,null,'',memory)).result.current.shot;
+    expect(restored.stop).toBe(1);
+    expect(selectedEvent(other,restored)?.ref).toBe('log:death:53');
+    const shared=renderHook(()=>useReplay(film,chapters,1525.5,'',{},0,'log:cast:1015')).result.current.shot;
+    expect(shared.stop).toBe(0);
+    expect(selectedEvent(film,shared)?.ref).toBe('log:cast:1015');
+  });
+  it('opens the tower, keeps the later death in the clip and never rewrites the evidence clock',()=>{
+    const first = 'fights:dark_willow:9', second = 'sieges:dark_willow:7';
+    const e = {clock:'25:25',refs:[first,second,'timeline:1495-1555'],fact:'The tower fell before the first death.'};
+    const chapters = coachStops({match_id:Number(b.match_id),hero:b.me,story:[{
+      clock:'25:05',title:'Back off',detail:e.fact,evidence:[e],
+    }]} as DeepReview,b);
+    expect(chapters[0]).toMatchObject({t:1505.9,pair:{cue:{ref:'log:building:5'}},anchors:[e]});
+    const bookmark={};
+    const {result}=renderHook(()=>useReplay(b,chapters,null,'',bookmark));
+    const shot=()=>result.current.shot;
+    expect(selectedEvent(b,shot())?.cite).toEqual(second);
+    expect(shareReplay('https://dota2.ai',b,'zh',shot().time,shot().eventRef)).toContain('event=log%3Abuilding%3A5');
+    act(()=>result.current.watch(false));
+    expect(shot().range).toEqual({from:1498.9,to:1531.5});
+    expect(shot()).toMatchObject({playing:true,frameAt:1505.9,eventRef:'log:building:5'});
+    act(()=>result.current.cue(1525.5,first));
+    expect(selectedEvent(b,shot())?.ref).toBe('log:death:51');
+    act(()=>result.current.choose(0));
+    expect(selectedEvent(b,shot())?.ref).toBe('log:building:5');
+    expect(e.clock).toBe('25:25');
+    expect(e.refs[0]).toBe(first);
+    const mount=(time:number,event?:string)=>renderHook(()=>useReplay(b,chapters,time,'',{},0,event)).result.current.shot;
+    const row=mount(1525.5,'log:death:51');
+    expect(row.stop).toBe(0);
+    expect(selectedEvent(b,row)?.ref).toBe('log:death:51');
+    const dagger=mount(1525.5,'log:cast:1015');
+    expect(dagger.stop).toBeNull();
+    expect(selectedEvent(b,dagger)?.ref).toBe('log:cast:1015');
+    for(const [time,action] of [[1525.5,'log:cast:1015'],[1505.9,CLOCK_ONLY]] as const) {
+      const memory:ReplayBookmark={};
+      const firstMount=renderHook(()=>useReplay(b,chapters,time,'',memory,0,action));
+      firstMount.unmount();
+      const restored=renderHook(()=>useReplay(b,chapters,null,'',memory)).result.current.shot;
+      expect(restored).toMatchObject({time,eventRef:action,stop:null});
+    }
+    for(const event of ['log:cast:986','log:cast:99999',CLOCK_ONLY]) {
+      const stale=mount(1505.9,event);
+      expect(stale.eventRef).toBe(CLOCK_ONLY);
+      expect(selectedEvent(b,stale)).toBeNull();
+      expect(shareReplay('https://dota2.ai',b,'zh',stale.time,stale.eventRef)).toMatch(/t=1505\.9&frame=clock$/);
+    }
+    expect(selectedEvent(b,mount(1505.9))).toBeNull();
+    expect(selectedEvent(b,mount(1505.9,'log:building:5'))?.ref).toBe('log:building:5');
+  });
   it.each([2011,2017.5,188.9])('can share a clock alone at %s even without a matching chapter',time=>{
     const url=new URL(shareReplay('https://dota2.ai',b,'zh',time,CLOCK_ONLY));
     expect(url.searchParams.has('event')).toBe(false);
@@ -154,12 +227,20 @@ describe('the camera and the chosen log row',()=>{
     expect(mapLink(b,result.current.shot)?.ref).toBe(ref);
   });
   it('round trips a deliberate choice and never borrows another second or a private ref',()=>{
-    const url=(time:number|null, ref:string)=>new URL(shareReplay('https://dota2.ai',b,'zh',time,ref)).searchParams;
+    const url=(time:number|null, ref?:string)=>new URL(shareReplay('https://dota2.ai',b,'zh',time,ref)).searchParams;
     expect(url(188.9,cited).get('event')).toBe('log:cast:85');
     expect(url(null,cited).has('event')).toBe(false);
     expect(url(189,cited).has('event')).toBe(false);
     expect(url(188.9,'private').has('event')).toBe(false);
-    expect(open('log:cast:834').result.current.shot.eventRef).toBe('log:cast:85');
+    // Without a requested row the original guided chapter still opens.
+    // A stale action ID must not be silently relabeled as its cast.
+    expect(open().result.current.shot.eventRef).toBe('log:cast:85');
+    const stale=open('log:cast:834').result.current.shot;
+    expect(stale).toMatchObject({time:188.9,eventRef:CLOCK_ONLY,stop:null});
+    expect(selectedEvent(b,stale)).toBeNull();
+    expect(mapLink(b,stale)).toBeNull();
+    expect(url(stale.time,stale.eventRef).get('frame')).toBe('clock');
+    expect(url(stale.time,stale.eventRef).has('event')).toBe(false);
     const bookmark:ReplayBookmark={};
     const a=open('log:cast:83',bookmark);
     expect(a.result.current.shot.eventRef).toBe('log:cast:83');

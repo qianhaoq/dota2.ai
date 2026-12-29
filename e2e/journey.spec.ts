@@ -329,6 +329,39 @@ test('a question survives picking the hero once; a delayed answer cannot take th
   expect(calls).toHaveLength(2);
 });
 
+test('a coach clock points at the cited play even when the same sentence starts with a later fight', async ({page})=>{
+  const evidence=[{clock:'25:25',refs:['fights:beastmaster:9','sieges:beastmaster:7','timeline:1495-1555'],
+    fact:'25:05 拆掉二塔，25:25 尸王阵亡。'}];
+  const review={match_id:9100904020,hero:'beastmaster',lang:'zh',verdict:'塔拆完就撤。',
+    game_plan:{why:'25:04 看斯温的位置。25:05 拆完塔，25:25 尸王阵亡。',evidence:[]},
+    story:[{clock:'25:05',title:'拿到二塔',detail:evidence[0].fact,evidence}],findings:[],highlights:[],blind_spots:[]};
+  await page.route('**/api/agent/9100904020/review?*',route=>route.fulfill({json:{status:'ready',review}}));
+  await page.goto('/r/9100904020?internal=1&hero=beastmaster&lang=zh');
+  const desk=page.locator('.rd-desk');
+  const time=desk.getByRole('slider',{name:'比赛时间'});
+  const clock=(at:string)=>desk.locator('.rd-opening .ag-clock-jump').filter({hasText:at});
+  const caption=desk.locator('.rd-events summary');
+  await clock('25:05').click();
+  await expect(time).toHaveValue('1505.9');
+  await expect(caption).toContainText('二塔');
+  await expect(desk.locator('.rd-chapter h1')).toHaveText('拿到二塔');
+  const chapterClock=(at:string)=>desk.locator('.rd-chapter .cp-prose .ag-clock-jump').filter({hasText:at});
+  await chapterClock('25:25').click();
+  await expect(time).toHaveValue('1525.5');
+  await expect(caption).toContainText('尸王');
+  await chapterClock('25:05').click();
+  await expect(time).toHaveValue('1505.9');
+  await desk.getByRole('button',{name:'核对录像'}).click();
+  await desk.locator('.rd-facts button').first().click();
+  await expect(time).toHaveValue('1525.5');
+  await expect(caption).toContainText('尸王');
+  await desk.locator('.rd-kicker .rd-back').last().click();
+  await clock('25:04').click();
+  await expect(time).toHaveValue('1504');
+  await expect(caption.locator('time')).toHaveCount(0);
+  await fits(page);
+});
+
 test('pasting a declared hero starts a guided replay without a second form', async ({ page }) => {
   await page.goto('/?internal=1&lang=zh');
   const field = page.locator('.hm-ford input');

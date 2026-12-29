@@ -56,7 +56,7 @@ function actionLine(action: FindingAction, lang: Lang) {
   return [action.when, action.do].filter(Boolean).join(lang === 'zh' ? '，' : ' — ');
 }
 
-type ReadingProps = { review: DeepReview; lang: Lang; jump?: (time: number) => void; pause?: Stop };
+type ReadingProps = { review: DeepReview; lang: Lang; jump?: (time: number, chapter?: number) => void; pause?: Stop };
 
 export function MatchReading({ review, lang, jump, pause }: ReadingProps) {
   const t = label(lang);
@@ -124,7 +124,8 @@ export function MatchNotes({ review, lang, stops, choose, inspect, selected, jum
   const t = label(lang);
   const notes = matchNotes(review, stops);
   const why = review.game_plan?.why;
-  const prose = (text: string) => renderInlineProse(text, { lang, onJumpTime: jump });
+  const prose = (text: string, chapter?: number) =>
+    renderInlineProse(text, { lang, onJumpTime: jump && (at => jump(at,chapter)) });
   const explain = !review.story?.length && why && distinct(why,review.verdict) && width(why) >= 210;
   if (!notes.length && !explain) return null;
   return <section className="rd-notes" aria-label={t('moments')}>
@@ -136,10 +137,10 @@ export function MatchNotes({ review, lang, stops, choose, inspect, selected, jum
         <time>{fmt(stops[i].t)}</time><ArrowUpRight size={18}/>
       </button>}
       <div>{rows.map((note,n)=><article key={n}>
-        <h3>{note.kind !== 'beat' && <span className={'rd-'+note.kind}>{t(note.kind)}</span>}{prose(note.title)}</h3>
-        {distinct(note.detail, note.title) && <p>{prose(note.detail)}</p>}
-        {note.action && <p className="rd-choice"><strong>{prose(actionLine(note.action,lang))}</strong>
-          {note.action.why && <> {prose(note.action.why)}</>}</p>}
+        <h3>{note.kind !== 'beat' && <span className={'rd-'+note.kind}>{t(note.kind)}</span>}{prose(note.title,i)}</h3>
+        {distinct(note.detail, note.title) && <p>{prose(note.detail,i)}</p>}
+        {note.action && <p className="rd-choice"><strong>{prose(actionLine(note.action,lang),i)}</strong>
+          {note.action.why && <> {prose(note.action.why,i)}</>}</p>}
         {!!note.evidence?.length && <div className="rd-notes-log">{note.evidence.map((e,k) =>
           <button type="button" key={k} onClick={()=>inspect(e)} aria-haspopup="dialog">
             {t('replayLog')} {e.clock || (note.evidence.length>1?k+1:'')}

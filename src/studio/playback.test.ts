@@ -10,7 +10,7 @@ import { groupMarks, readClock } from './ReplayTimeline';
 import { questionExcerpt, questionPointer, replayMoments } from './ReplayMoments';
 import {
   activeControl, activeLink, advance, clipFor, coachStops, continuous, cooldownAt, defaultCamera, eventAt, eventIndex,
-  distanceFromPlayer, evidenceTime, fmt, healthRatio, impactAt, linkedStop, parseClock, positionAt, sampleAt, sequenceOf, shareReplay,
+  distanceFromPlayer, evidenceTime, fmt, healthRatio, impactAt, linkedStop, parseClock, positionAt, proseTarget, sampleAt, sequenceOf, shareReplay,
   type Playback, type Shot,
 } from './playback';
 
@@ -348,6 +348,42 @@ describe('what a viewer can verify in the full recording',()=>{
     expect(coachStops({...review,match_id:9100904021},board)).toEqual([]);
     expect(coachStops({...review,source_mode:'opendota_parsed_only'},board)).toEqual([]);
     expect(coachStops({...review,hero:'axe'},board)).toEqual([]);
+  });
+  it('requires two distinct log records for a chapter that opens on a second citation',()=>{
+    const death='fights:beastmaster:9', siege='sieges:beastmaster:7';
+    const action=(refs:string[],clock='25:05',at='25:25',film=board)=>{
+      const review={match_id:9100904020,hero:board.me,story:[
+        {clock,title:'Take the tower',detail:'and leave',evidence:[{refs,fact:'The fight followed',clock:at}]},
+      ]} as DeepReview;
+      return coachStops(review,film)[0];
+    };
+    expect(action([death,siege])).toMatchObject({t:1505.9,pair:{cue:{ref:'log:building:5'}}});
+    expect(action([death,'log:cast:986'])).toMatchObject({t:1505.5,pair:{cue:{ref:'log:cast:986'}}});
+    const chapters=[action([death,siege]),action(['log:cast:986'],'25:05','25:05')];
+    expect(proseTarget(chapters,board,1505,0)).toEqual({index:0,time:1505.9,ref:'log:building:5'});
+    expect(proseTarget(chapters,board,1505,1)).toEqual({index:1,time:1505.5,ref:'log:cast:986'});
+    expect(proseTarget(chapters,board,1505)).toEqual({index:-1,time:1505,ref:'clock'});
+    expect(proseTarget(chapters,board,1525,0)).toEqual({index:0,time:1525.5,ref:'log:death:51'});
+    expect(proseTarget(chapters,board,1525)).toEqual({index:0,time:1525.5,ref:'log:death:51'});
+    const conflict=[action([death,siege,'log:cast:986']),chapters[1]];
+    expect(proseTarget(conflict,board,1505,0)).toEqual({index:0,time:1505,ref:'clock'});
+    const separate=coachStops({match_id:9100904020,hero:board.me,story:[{
+      title:'Leave after the tower',detail:'Fall then death',clock:'25:05',evidence:[
+        {clock:'25:25',refs:[death],fact:'First death'},
+        {clock:'25:05',refs:['farm:beastmaster:b4'],fact:'Tower fell'},
+      ],
+    }]} as DeepReview,board);
+    expect(separate[0]).toMatchObject({t:1505.9,pair:{primary:{t:1525.5}}});
+    expect(action([death,siege,'log:cast:986']).t).toBe(1525.5);
+    expect(action([death,'timeline:1495-1555']).t).toBe(1525.5);
+    expect(action([death,siege],'25:05–25:17').t).toBe(1525.5);
+    expect(action([death,siege],'25:04').t).toBe(1525.5);
+    expect(action([death,siege],'25:05','25:24').t).toBe(1524);
+    expect(action(['state:beastmaster:1525',siege]).t).toBe(1525);
+    const events=board.events.filter(e=>e.ref!=='log:building:5');
+    expect(action([death,siege],'25:05','25:25',{...board,events}).t).toBe(1525.5);
+    const doubled=[...board.events,board.events.find(e=>e.ref==='log:building:5')!];
+    expect(action([death,siege],'25:05','25:25',{...board,events:doubled}).t).toBe(1525.5);
   });
   it('starts at a cited timeline cue only with an actual event inside that first range',()=>{
     const cue=(clock:string, refs=['timeline:1500-1530'], anchor='25:00')=>{

@@ -158,7 +158,18 @@ export function sequenceOf(evidence: EvidenceItem[], b: Playback, at: number) {
 
 /** Recover the relevant commentary on a shared frame without moving the playhead.
  * A matching pause has priority over mentions of that event in other chapters. */
-export function linkedStop(stops: Stop[], b: Playback, t: number) {
+export function linkedStop(stops: Stop[], b: Playback, t: number, eventRef?:string) {
+  if (eventRef) {
+    // An explicitly selected row cannot be replaced by a different chapter
+    // on the same tenth, even if the chosen row has since disappeared.
+    if (eventRef === CLOCK_ONLY || exactEventRef(b,t,eventRef) !== eventRef) return -1;
+    const direct = stops.findIndex(s => s.t === t && exactEventRef(b,t,stopRef(s)) === eventRef);
+    if (direct >= 0) return direct;
+    const pair = stops.findIndex(s => s.pair?.primary.t === t && s.pair.primary.ref === eventRef);
+    if (pair >= 0) return pair;
+    return stops.findIndex(s => Math.abs(t-s.t) <= 20 && s.evidence.some(e =>
+      e.refs.includes(eventRef) || (evidenceTime(e,b) === t && exactEventRef(b,t,e.refs[0]) === eventRef)));
+  }
   const exact = stops.findIndex(s => s.t === t);
   if (exact >= 0) return exact;
   return stops.findIndex(s => Math.abs(t-s.t) <= 20 && (
@@ -232,11 +243,54 @@ export type Stop = {
   // The first timed record is not necessarily the first citation. Preserve
   // the actual record behind each decision sharing this exact pause.
   anchors?: EvidenceItem[];
+  // A chapter can start at another explicitly cited action in the same play.
+  pair?: { cue: ReplayEvent; primary: ReplayEvent };
 };
+
+export const stopRef = (s: Stop) => s.pair?.cue.ref ?? s.anchors?.[0]?.refs[0];
+
+/** Only prose clicks may restore fractional clocks. An explicit sample,
+ * a shared clock and a scrub each keep the time the player chose. */
+export function proseTarget(stops: Stop[], b: Playback, time: number, chapter?: number) {
+  const hits: {index: number; time: number; ref?: string}[] = [];
+  const matches = (t: number) => time === t || time === Math.floor(t);
+  for (const [index,stop] of stops.entries()) {
+    if (matches(stop.t)) {
+      const ref = stopRef(stop);
+      hits.push({index,time:stop.t,ref:exactEventRef(b,stop.t,ref) ?? ref});
+    }
+    const row = stop.pair?.primary;
+    if (row && matches(row.t)) hits.push({index,time:row.t,ref:row.ref});
+  }
+  const local = hits.find(hit => hit.index === chapter);
+  if (chapter !== undefined) return local ?? {index:chapter,time,ref:CLOCK_ONLY};
+  const first = hits[0];
+  if (!first) return {index:linkedStop(stops,b,time),time,ref:CLOCK_ONLY};
+  if (hits.every(hit => hit.time === first.time && hit.ref === first.ref)) return first;
+  return {index:-1,time,ref:CLOCK_ONLY};
+}
+
+// A coach can cite the fight first, but start the chapter at the tower
+// falling. Require two independently identified actions in this chapter.
+// The evidence button still opens at the first record's original clock.
+function pairedAction(e: EvidenceItem, evidence: EvidenceItem[], b: Playback, cue?: string) {
+  const at = parseClock(e.clock), start = parseClock(cue);
+  if (at == null || start == null || at === start || (e.refs.length < 2 && evidence.length < 2) ||
+      !Number.isInteger(start) || e.refs[0].startsWith('sieges:')) return;
+  const first = b.events.filter(row => Math.floor(row.t) === at && matchesEvent(row,e.refs[0]));
+  if (first.length !== 1 || first[0].t < b.from || first[0].t > b.to) return;
+  const candidates = b.events.filter(row => Math.floor(row.t) === start &&
+    (e.refs.some((ref,i) => i > 0 && matchesEvent(row,ref)) ||
+      evidence.some(other => other !== e && matchesEvent(row,other.refs[0]) &&
+        pauseAt(other,b,cue) === row.t)));
+  if (candidates.length === 1 && candidates[0].t >= b.from && candidates[0].t <= b.to) {
+    return {cue:candidates[0],primary:first[0]};
+  }
+}
 
 // A timeline citation opens at its left edge. When the coach called out a
 // particular second inside it, pause there only if the film has an event in
-// that second. Do not guess a frame from a range, free text or a second ref.
+// that second. A range alone cannot identify a particular log row.
 function pauseAt(e: EvidenceItem, b: Playback, cue?: string) {
   const anchor = evidenceTime(e, b);
   // A push has two certified clocks. Use the log's exact fall only when
@@ -262,14 +316,19 @@ export function coachStops(review: DeepReview | null, b: Playback) {
   const add = (title: string, detail: string, items: EvidenceItem[] = [], cue?: string) => {
     const evidence = items.filter(e => e.refs?.length && e.fact?.trim());
     for (const anchor of evidence) {
-      const t = pauseAt(anchor,b,cue);
+      const pair = pairedAction(anchor,evidence,b,cue);
+      const t = pair?.cue.t ?? pauseAt(anchor,b,cue);
       if (t == null || t < b.from || t > b.to) continue;
-      const other = stops.find(s => s.t === t);
+      // Identical clocks can refer to different casts and deaths. Only
+      // coalesce notes that open on the same row with the same follow-up.
+      const ref = pair?.cue.ref ?? exactEventRef(b,t,anchor.refs[0]);
+      const other = stops.find(s => s.t === t && s.pair?.primary.ref === pair?.primary.ref &&
+        exactEventRef(b,t,stopRef(s)) === ref);
       if (other) {
         // Share a marker, not the analysis. Keep the original sequence of
         // evidence for this beat separate from another decision at the same time.
         other.anchors?.push(anchor);
-      } else stops.push({ t, title, detail, evidence, anchors:[anchor] });
+      } else stops.push({ t, title, detail, evidence, anchors:[anchor], ...(pair && {pair}) });
       return;
     }
   };
