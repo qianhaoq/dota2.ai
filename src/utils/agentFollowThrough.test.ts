@@ -176,6 +176,8 @@ describe('facts from the same cast still have to refer to the right period', () 
   it.each([
     ['27:27 斯温在眩晕期间打了 1288 点伤害。','ability_audit',{hero,ability:'primal_roar'}],
     ['27:27 sven 在眩晕期间打了 1288 点伤害。','ability_audit',{hero,ability:'primal_roar'}],
+    ['27:27 Sven 在眩晕期间打了 1288 点伤害。','ability_audit',{hero,ability:'primal_roar'}],
+    ['27:27 SVEN 在眩晕期间打了 1288 点伤害。','ability_audit',{hero,ability:'primal_roar'}],
     ['27:27 斯温在眩晕期间打了 8704 点伤害。','ability_audit',{hero,ability:'primal_roar'}],
     ['25:05 拆掉夜魇上路二塔。','fight_timeline',{from:1500,to:1545}],
   ])('removes a factual contradiction even after a stubborn chat repair — %s',async(text,name,args)=>{
@@ -191,7 +193,10 @@ describe('facts from the same cast still have to refer to the right period', () 
   it('does not put death-window damage in the stun window and accepts a confirmed minimum', () => {
     const line = '斯温在眩晕期间打了 1288 点伤害。';
     expect(issues(check(line))).toMatchObject([{ where:'story', text:expect.stringContaining('27:34') }]);
-    for (const claim of ['斯温在幻影刺客眩晕期间打了 1288 点伤害。','斯温在眩晕期间打了 8704 点伤害。','sven 在 phantom_assassin 眩晕期间打了 1288 点伤害。']) {
+    for (const claim of [
+      '斯温在幻影刺客眩晕期间打了 1288 点伤害。','斯温在眩晕期间打了 8704 点伤害。',
+      ...['sven','Sven','SVEN','sVeN','流浪剑客'].map(name => name+' 在 phantom_assassin 眩晕期间打了 1288 点伤害。'),
+    ]) {
       expect(issues(check(claim))).toHaveLength(1);
       const text = '27:27 '+claim;
       expect(issues(verifyReview({verdict:text},[context,audit],[]))).toHaveLength(1);
@@ -208,6 +213,9 @@ describe('facts from the same cast still have to refer to the right period', () 
     expect(issues(check('幻影刺客在眩晕期间对斯温造成 1288 点伤害。'))).toEqual([]);
     expect(issues(check('phantom_assassin 在眩晕期间对 sven 造成 1288 点伤害。'))).toEqual([]);
     expect(issues(check('sven_storm_bolt 在眩晕期间打了 1288 点伤害。'))).toEqual([]);
+    expect(issues(check('Phantom Assassin 在眩晕期间对 SVEN 造成 1288 点伤害。'))).toEqual([]);
+    expect(issues(check('cast:sven:1 在眩晕期间打了 1288 点伤害。'))).toEqual([]);
+    expect(issues(check('Skywrath Mage 在眩晕期间至少打了 418 点伤害。'))).toEqual([]);
     expect(check('天怒法师在眩晕期间至少打了 418 点伤害。').problems.filter((x:any)=>x.where==='story')).toEqual([]);
     for (const [sven,claim] of [
       ['Sven','Sven dealt 1,288 damage during the stun.'],
