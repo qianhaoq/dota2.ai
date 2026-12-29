@@ -422,6 +422,156 @@ test('a follow-up returns to its original hero as well as its tenth of a second'
   await fits(page);
 });
 
+// Each new browser has a replay but no written review. Prepare the scripted
+// review in this context before observing a separate read-only visit.
+async function openStoredGame(page:Page) {
+  await page.goto('/r/9100904020?internal=1&hero=beastmaster&lang=zh&view=report');
+  const start=page.getByRole('button',{name:'开始复盘'});
+  const proof=page.getByRole('button',{name:'回看 27:27',exact:true});
+  await expect(start.or(proof).first()).toBeVisible();
+  if(await start.isVisible()) await start.click();
+  await expect(proof).toBeVisible();
+}
+
+test('a stored replay is playable while match details stall, with no model writes or lost playhead',async({page})=>{
+  await openStoredGame(page);
+  let release!:()=>void;
+  const gate=new Promise<void>(resolve=>{release=resolve;});
+  const reads:string[]=[],writes:string[]=[];
+  page.on('request',req=>{
+    if(!req.url().includes('/api/agent/'))return;
+    if(req.method()!=='GET')writes.push(req.url());
+    else reads.push(new URL(req.url()).pathname);
+  });
+  await page.route(/\/api\/agent\/9100904020(?:\/scoreboard)?$/,async route=>{
+    await gate;
+    await route.continue();
+  });
+  const desk=page.locator('.rd-desk');
+  const clock=desk.getByRole('slider',{name:'比赛时间'});
+  try{
+    await page.goto('/r/9100904020?internal=1&hero=beastmaster&lang=zh&t=2011&frame=clock');
+    await expect(desk.locator('.rd-moments')).toBeVisible();
+    await expect(clock).toHaveValue('2011');
+    await expect(desk.locator('.rd-events summary')).toHaveText('这一段的事件');
+    await expect(desk.locator('.rd-chapter')).toContainText('正在读取战报');
+    await expect(desk.locator('.rd-chapter form,.rd-details,.rd-retry')).toHaveCount(0);
+    expect(reads.some(path=>path.endsWith('/review'))).toBe(false);
+    await desk.getByRole('button',{name:'3D 重建'}).click();
+    await expect(desk.locator('.rd-space canvas')).toBeVisible();
+    await clock.press('ArrowRight');
+    await expect(clock).toHaveValue('2011.1');
+    await fits(page);
+  } finally {release();}
+  await expect(desk.locator('.rd-notes article').first()).toBeVisible();
+  await expect(clock).toHaveValue('2011.1');
+  await expect(desk.locator('.rd-space canvas')).toBeVisible();
+  await expect(desk.locator('.rd-chapter')).not.toContainText('正在读取战报');
+  expect(reads.filter(path=>path.endsWith('/playback'))).toHaveLength(1);
+  expect(writes).toEqual([]);
+});
+
+test('the coach may still open a late review when the viewer left the preview untouched',async({page})=>{
+  await openStoredGame(page);
+  let release!:()=>void;
+  const gate=new Promise<void>(resolve=>{release=resolve;});
+  await page.route('**/api/agent/9100904020',async route=>{await gate;await route.continue();});
+  const desk=page.locator('.rd-desk');
+  try{
+    await page.goto('/r/9100904020?internal=1&hero=beastmaster&lang=zh');
+    await expect(desk.locator('.rd-moments')).toBeVisible();
+    await expect(desk.locator('.rd-clock')).toHaveText('00:00.0');
+  } finally {release();}
+  await expect(desk.locator('.rd-opening')).toBeVisible();
+  await expect(desk.locator('.rd-clock')).not.toHaveText('00:00.0');
+});
+
+for (const repick of [false,true]) for (const tagged of [true,false]) test(
+  'the submitted question and preview keep independent clocks '+(tagged?'with a link':'without a timestamp')+
+  (repick?' after changing heroes':''),async({page})=>{
+  let release!:()=>void;
+  const gate=new Promise<void>(resolve=>{release=resolve;});
+  const question='这波能吼吗？';
+  const asks:{question:string;hero:string;playhead?:{time:number;focus:string};resolve_replay_time?:boolean}[]=[];
+  await page.route(/\/api\/agent\/9100904020(?:\/scoreboard)?$/,async route=>{await gate;await route.continue();});
+  await page.route('**/api/agent/9100904020/chat',async route=>{
+    asks.push(route.request().postDataJSON());
+    await route.fulfill({contentType:'text/event-stream',body:'data: {"text":"回到兽王开大的时候。"}\n\ndata: {"done":true,"replay_time":1647.4}\n\n'});
+  });
+  await page.goto('/?internal=1&lang=zh');
+  const field=page.locator('.hm-ford input');
+  await field.fill('https://dota2.ai/r/9100904020?hero=beastmaster'+(tagged?'&t=2011&frame=clock':'')+' '+question);
+  await field.press('Enter');
+  const desk=page.locator('.rd-desk'), clock=desk.getByRole('slider',{name:'比赛时间'});
+  try {
+    await expect(desk.locator('.rd-moments')).toBeVisible();
+    await desk.locator('.rd-clock').click();
+    await desk.locator('.rd-clock-edit input').fill('07:49.2');
+    await desk.locator('.rd-clock-edit input').press('Enter');
+    await expect(clock).toHaveValue('469.2');
+    if (repick) {
+      const angle=desk.getByRole('combobox',{name:'换英雄复盘'});
+      for (const hero of ['sven','beastmaster']) {
+        await angle.selectOption(hero);
+        await expect(angle).toHaveValue(hero);
+        await expect(clock).toHaveValue('469.2');
+        await expect(page).toHaveURL(/t=469\.2/);
+      }
+    }
+    expect(asks).toHaveLength(0);
+  } finally {release();}
+  await expect(desk.locator('.ag-answer')).toContainText('回到兽王开大的时候');
+  expect(asks).toHaveLength(1);
+  expect(asks[0]).toMatchObject({question,hero:'beastmaster'});
+  if (tagged) {
+    expect(asks[0].playhead).toEqual({time:2011,focus:'beastmaster'});
+    await expect(desk.locator('.rd-stamp')).toContainText('33:31');
+  } else {
+    expect(asks[0].playhead).toBeUndefined();
+    expect(asks[0].resolve_replay_time).toBe(true);
+  }
+  await expect(clock).toHaveValue('469.2');
+  await desk.getByRole('textbox').fill('那这里呢？');
+  await desk.getByRole('button',{name:'提问',exact:true}).click();
+  await expect.poll(()=>asks.length).toBe(2);
+  expect(asks[1].playhead).toEqual({time:469.2,focus:'beastmaster'});
+});
+
+test('a language change during the film download delivers the submitted question once at its own frame',async({page})=>{
+  let release!:()=>void;
+  const gate=new Promise<void>(resolve=>{release=resolve;});
+  const asks:unknown[]=[];
+  const question='斯温在哪？';
+  await page.route('**/api/agent/9100904020/playback?*',async route=>{
+    if (new URL(route.request().url()).searchParams.get('lang')==='zh') await gate;
+    await route.continue();
+  });
+  await page.route('**/api/agent/9100904020/review?*',route=>route.fulfill({json:{status:'none'}}));
+  await page.route('**/api/agent/9100904020/chat',route=>{
+    asks.push(route.request().postDataJSON());
+    return route.fulfill({contentType:'text/event-stream',body:'data: {"text":"Свен далеко."}\n\ndata: {"done":true}\n\n'});
+  });
+  await page.goto('/?internal=1&lang=zh');
+  const state=page.waitForResponse(/\/api\/agent\/9100904020\/review\?/);
+  const download=page.waitForRequest(/\/api\/agent\/9100904020\/playback\?/);
+  const field=page.locator('.hm-ford input');
+  await field.fill('https://dota2.ai/r/9100904020?hero=beastmaster&t=2011 '+question);
+  await field.press('Enter');
+  const desk=page.locator('.rd-desk');
+  try {
+    await download;
+    await (await state).finished();
+    await expect(desk).toHaveCount(0);
+    await page.locator('.cx-lang select').selectOption('ru');
+    await expect(desk.locator('.ag-answer')).toContainText('Свен далеко.');
+    expect(asks[0]).toMatchObject({lang:'ru',question,hero:'beastmaster',playhead:{time:2011,focus:'beastmaster'}});
+  } finally { release(); }
+  await page.locator('.cx-lang select').selectOption('zh');
+  await expect(desk).toHaveAttribute('lang','zh');
+  await expect(desk.getByRole('slider',{name:'比赛时间'})).toHaveValue('2011');
+  expect(asks).toHaveLength(1);
+});
+
 test('a capped player can browse recorded actions and retry a question at its original frame',async({page})=>{
   const starts:string[]=[];
   const chats:{question:string;playhead:{time:number;focus:string}}[]=[];

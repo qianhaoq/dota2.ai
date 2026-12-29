@@ -30,6 +30,8 @@ El plan de partida y tus decisiones clave aparecen junto a la repetición. Debaj
 3. El mapa táctico y la reconstrucción 3D comparten el reloj. Las posiciones se registran cada segundo. Los lanzamientos y efectos siguen el registro de combate. La vista global no permite saber qué veías. La web solo genera clips del cliente si hay una grabación autorizada, anonimizada y sincronizada con la partida. En 3D, selecciona un lanzamiento para encuadrar al héroe y a su objetivo. Elige un héroe para seguirlo o probar un [GLB local autorizado](docs/REPLAY_DESK.md#local-models) en esta pestaña.
 4. Abre **Análisis y pruebas** para ver las composiciones, la gráfica de oro, las peleas y el marcador. El enlace a un instante lleva solo el ID, héroe, idioma y tiempo. Cada visita empieza una conversación nueva. Los recordatorios fijados y las partidas recientes se guardan en tu dispositivo.
 
+**¿Tarda el resumen de la partida?** Si la repetición ya está procesada, abre un enlace con tu héroe y empieza a verla. Si mueves la barra de tiempo o cambias a 3D, conservarás tu vista cuando llegue el análisis.
+
 **¿Agotaste los análisis gratuitos?** Con la repetición cargada, selecciona una definitiva, muerte, baja, estructura o caída de Roshan para ver los cinco segundos anteriores y posteriores. Las preguntas tienen un cupo aparte. Al reintentarlo se conservan el héroe y el instante de la pregunta. Si se conoce la hora del próximo intento, se muestra en hora local. No hay reenvíos automáticos.
 
 Si caducó la repetición, puedes elegir un análisis con datos procesados de OpenDota. El marcador final por sí solo no permite determinar tu recorrido, si podías lanzar una habilidad ni cuándo debías dejar la línea.

@@ -23,6 +23,36 @@ const modernTrace = {
 };
 
 describe('re-parsing older traces when the replay still exists (#365)', () => {
+  it.each([0,4])('honors a replay that finishes during the match lookup without bypassing the mode check (lobby %s)',async lobby_type=>{
+    let ready=false, started!:()=>void, release!:()=>void;
+    const waiting=new Promise<void>(resolve=>{started=resolve;});
+    const gate=new Promise<void>(resolve=>{release=resolve;});
+    const current=structuredClone(modernTrace);
+    const complete=vi.fn();
+    const service=createAgentService({
+      complete, traces:{get:async()=>ready ? current : null},
+      getMatchDetail:async()=>{
+        started();
+        await gate;
+        return {match_id:ID,lobby_type,game_mode:22};
+      },
+    } as any);
+    const response=service.availability(String(ID));
+    await waiting;
+    ready=true;
+    expect(await service.playback(String(ID),'beastmaster','zh')).toMatchObject({status:'ok',me:'beastmaster'});
+    release();
+    const info=await response;
+    expect(info.trace).toBe(true);
+    if (lobby_type===4) {
+      expect(info).toMatchObject({review_supported:false,heroes:[],match_type:'pve'});
+    } else {
+      expect(info.heroes).toHaveLength(10);
+      expect(info.heroes).toContainEqual(expect.objectContaining({hero:'beastmaster'}));
+    }
+    expect(complete).not.toHaveBeenCalled();
+  });
+
   it('identifies traces built before creep_kills / roshan_kills / buybacks existed', () => {
     expect(traceIsOutdated(legacyTrace)).toBe(true);
     expect(traceIsOutdated(modernTrace)).toBe(false);

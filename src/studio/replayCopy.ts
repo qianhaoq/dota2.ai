@@ -79,6 +79,8 @@ const strings = {
   dshModel: ['To ask the coach, set up a model in DSH and reload.', '要问教练，先在 DSH 里配置模型，再刷新页面。', 'Чтобы задать вопрос, настройте модель в DSH и обновите страницу.', 'Configura un modelo en DSH y recarga para preguntar al entrenador.'],
   manual: ['Free replay','自由回看','Свободный просмотр','Repetición libre'],
   watchInstead: ['Watch the replay','直接看录像','Смотреть повтор','Ver la repetición'],
+  matchLoading: ['Loading match details…','正在读取战报…','Загружаем сводку матча…','Cargando datos de la partida…'],
+  matchDelayed: ['Match details unavailable.','战报暂时没拿到。','Сводка матча пока недоступна.','El resumen aún no está disponible.'],
   reviewRetry: ['Retry review','再试一次复盘','Повторить разбор','Reintentar el análisis'],
   momentList: ['Replay events','录像事件','События повтора','Eventos de la partida'],
   ultimates: ['Ultimates','大招','Ульты','Definitivas'],

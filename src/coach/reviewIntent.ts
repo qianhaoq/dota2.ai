@@ -10,6 +10,8 @@ export interface ReviewIntent {
   id: string;
   question: string;
   hero?: string;
+  /** The submitted question keeps its own clock even if the user switches heroes. */
+  time?: number | null;
   choice?: ModelChoice;
 }
 

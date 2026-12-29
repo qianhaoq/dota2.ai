@@ -572,7 +572,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
     if (key) next.set('hero', key); else next.delete('hero');
     if (typeof at==='number' && Number.isFinite(at) && at>=0) {
       const time=String(Math.floor(at*10+1e-6)/10);
-      if (time!==next.get('t')) next.delete('event');
+      if (time!==next.get('t')) { next.delete('event'); next.delete('frame'); }
       next.set('t',time);
     }
     setSearch(next, { replace: false });

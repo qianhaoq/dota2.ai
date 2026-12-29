@@ -30,6 +30,8 @@ Open a tower loss or the first death in a fight to jump to the exact event when 
 3. The tactical map and 3D reconstruction share one clock. Positions are sampled once a second. Casts and effects follow the combat log. This is an observer view. It cannot tell what you saw. The site can cut a client clip on demand only when an approved, de-identified recording is aligned to this match. Select a cast in 3D to frame the caster and target. Pick a hero to follow them or try an [authorized local GLB](docs/REPLAY_DESK.md#local-models) in this tab.
 4. Open **Match notes and evidence** for the draft, gold graph, fights and scoreboard. A shared link carries only the match, hero, language and clock. Each visit starts a new conversation. Pinned cues and recent reviews stay on your device.
 
+**Waiting for match details?** A link with a hero can open a previously parsed replay first. If you move the clock or switch to 3D, you keep your view when the review arrives.
+
 **Out of free reviews?** If a replay is loaded, select a recorded ultimate, death, kill, building or Roshan to play the five seconds on either side. Your question limit is separate. Retry a question at its original time and hero even after moving the clock. Any retry time is shown in local time. Nothing resubmits automatically.
 
 If the replay has expired, you can opt into a review based on parsed OpenDota records. A final scoreboard alone cannot establish your route, casting window or when you should have left a lane.

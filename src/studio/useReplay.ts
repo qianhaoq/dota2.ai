@@ -2,29 +2,52 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Playhead } from '../agent/ChatRail';
 import { advance, clipFor, CLOCK_ONLY, defaultCamera, eventAt, exactEventRef, fetchPlayback, fmt, limit, linkedStop, evidenceTime, sequenceOf, type Playback, type Lang, type Shot, type Stop } from './playback';
 
-export function usePlayback(matchId: string, hero: string | null, lang: Lang) {
+function readFilm(matchId:string,hero:string,lang:Lang,preview:boolean) {
+  const ac=new AbortController();
+  const timer=setTimeout(()=>ac.abort(),15000);
+  const result=fetchPlayback(matchId,hero,lang,ac.signal)
+    .catch(()=>null).finally(()=>clearTimeout(timer));
+  return {preview,result,cancel(){clearTimeout(timer);ac.abort();}};
+}
+
+export function usePlayback(matchId: string, hero: string | null, lang: Lang, pending = false) {
   const key=hero ? [matchId,hero,lang].join('/') : '';
-  const [value,setValue]=useState<{key:string; board: Playback | null} | null>(null);
+  const [value,setValue]=useState<{key:string; board: Playback | null; pending:boolean} | null>(null);
+  const loaded=value?.key===key && !!value.board;
+  const flight=useRef<ReturnType<typeof readFilm>|null>(null);
+  // Confirmation of the same seat can arrive partway through the download.
+  // Only a different game, player or language invalidates those bytes.
+  useEffect(()=>()=>{flight.current?.cancel(); flight.current=null;},[key]);
   useEffect(()=>{
     if (!key || !hero) { setValue(null); return; }
-    const ac=new AbortController();
-    const timer=setTimeout(()=>ac.abort(),15000);
+    if (loaded) return;
     let active=true;
-    void fetchPlayback(matchId,hero,lang,ac.signal).then(
-      board=>{ if(active) setValue({key,board}); },
-      ()=>{ if(active) setValue({key,board:null}); },
-    ).finally(()=>clearTimeout(timer));
-    return ()=>{active=false; clearTimeout(timer); ac.abort();};
-  },[key,matchId,hero,lang]);
+    const load=async()=>{
+      const request=flight.current ??= readFilm(matchId,hero,lang,pending);
+      const board=await request.result;
+      if (!active) return;
+      flight.current=null;
+      if (!board && request.preview && !pending) { void load(); return; }
+      setValue({key,board,pending});
+    };
+    // Fast metadata reads take the normal path. If an upstream match
+    // lookup stalls, a previously parsed replay can answer independently.
+    const timer=pending ? setTimeout(load,1200) : undefined;
+    if (!pending) void load();
+    return ()=>{active=false; clearTimeout(timer);};
+  },[key,matchId,hero,lang,pending,loaded]);
   // undefined while loading, null when no spatial reconstruction can be drawn.
-  return !key ? null : value?.key===key ? value.board : undefined;
+  // A failed preview doesn't rule out a replay once availability confirms it.
+  if (!key) return null;
+  if (value?.key!==key || (!pending && value.pending && !value.board)) return undefined;
+  return value.board;
 }
 
 // Owned by one mounted match page, scoped to the exact seat and entry link.
 // A language switch loads new labels. Only the camera and clock travel with it.
 export type ReplayBookmark = {
   current?: Pick<Shot,'time'|'rate'|'camera'|'inspect'|'frameAt'|'eventRef'> & {
-    overview?: boolean; focusHero: string; mode: 'map' | 'depth'; stopAt?: number;
+    overview?: boolean; focusHero: string; mode: 'map' | 'depth'; stopAt?: number; touched?: boolean;
   };
 };
 
@@ -40,6 +63,7 @@ export function useReplay(b: Playback, stops: Stop[], initial: number | null, qu
   const clamp=(n:number)=>limit(n,b.from,b.to);
   const hasStart=start!=null && Number.isFinite(start) && start>=b.from && start<=b.to;
   const auto=useRef(!question);
+  const touched=useRef(resume?.touched ?? false);
   const [shot,setShot]=useState<Shot>(()=>({
     frameAt:resume ? resume.frameAt : hasStart ? start : undefined,
     eventRef:resume ? resume.eventRef : !hasStart ? undefined
@@ -54,7 +78,7 @@ export function useReplay(b: Playback, stops: Stop[], initial: number | null, qu
     bookmark.current={
       frameAt:shot.frameAt, eventRef:shot.eventRef, time:shot.time, rate:shot.rate, overview:shot.overview, mode:shot.mode==='depth'?'depth':'map',
       focusHero:b.heroes[shot.focus].hero, inspect:shot.inspect, camera:shot.camera,
-      stopAt:shot.stop!=null ? stops[shot.stop]?.t : undefined,
+      stopAt:shot.stop!=null ? stops[shot.stop]?.t : undefined, touched:touched.current,
     };
   },[bookmark,b,shot,stops]);
   const [stack,setStack]=useState<Shot[]>([]);
@@ -62,7 +86,8 @@ export function useReplay(b: Playback, stops: Stop[], initial: number | null, qu
   const lastStop=useRef(first);
   const request=useRef<{changed:boolean} | null>(null);
   const recent=useRef(shot); recent.current=shot;
-  function interrupt() {
+  function interrupt(manual=true) {
+    if (manual) touched.current=true;
     if(request.current) request.current.changed=true;
     auto.current=false;
   }
@@ -99,7 +124,7 @@ export function useReplay(b: Playback, stops: Stop[], initial: number | null, qu
     const stop=stops[i];
     if(!stop) return;
     if(store) remember();
-    interrupt();
+    interrupt(store || !overview);
     setChatting(false);
     lastStop.current=i;
     setShot(s=>({...s,stop:i,overview,frameAt:stop.t,eventRef:stop.anchors?.[0]?.refs[0],time:stop.t,range:null,focus:me,inspect:false,playing:false}));
@@ -197,15 +222,16 @@ export function useReplay(b: Playback, stops: Stop[], initial: number | null, qu
     setShot(s=>({...s,focus:index,frameAt:undefined,eventRef:undefined,inspect:true,playing:false}));
   }
   function patch(change: Partial<Shot>) {
-    auto.current=false;
-    if (request.current) request.current.changed=true;
+    interrupt();
     setShot(s=>({...s,...change}));
   }
   // The clock belongs to the question at send time. Only a verified answer to
   // an untouched initial question may choose a different frame automatically.
-  function onStart(){
+  function onStart(fromHome=false){
     auto.current=false;
-    request.current={changed:false};
+    // The initial lookup was submitted at home, possibly before this film
+    // was available. Keep any camera move made before the request could run.
+    request.current={changed:fromHome && (touched.current || initial!=null)};
     setShot(s=>({...s,playing:false,inspect:false}));
     setChatting(true);
   }

@@ -22,20 +22,20 @@ import './desk.css';
 const BattleView = lazy(()=>import('./BattleView'));
 type Props = {
   bookmark: ReplayBookmark; evidenceContext?: EvidenceQueryContext;
-  report: (time:number)=>void; hasChat:boolean;
+  report?: (time:number)=>void; hasChat:boolean;
   board: Playback; lang: Lang; review: DeepReview | null;
   chatting: React.ReactElement<React.ComponentProps<typeof ChatRail>> | null;
   chat: React.RefObject<ChatHandle>; question: string; initialTime: number | null; initialEvent?: string;
-  questionChoice?: ModelChoice;
-  won: boolean | null; onPlayer: (hero:string,time?:number)=>void; start: ()=>void;
-  working: boolean; disabled: boolean; status?: React.ReactNode; selfReplay?: boolean;
-  team: React.ReactNode; problem?: string; startLabel: string | null; onQuestionSent?: () => void;
+  questionChoice?: ModelChoice; questionTime?: number | null;
+  won: boolean | null; onPlayer: (hero:string,time?:number)=>void; start?: ()=>void;
+  working?: boolean; disabled?: boolean; status?: React.ReactNode; selfReplay?: boolean;
+  team: React.ReactNode; problem?: string; startLabel?: string | null; onQuestionSent?: () => void;
 };
 export type DeskHandle = { jump: (time:number)=>void; ask: ()=>void };
 
 export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
   board:b,lang,review:result,bookmark,evidenceContext,chatting,chat,question,initialTime,initialEvent,won,onPlayer,working,
-  disabled,start,startLabel,team,report,hasChat,status,problem,onQuestionSent,selfReplay,questionChoice,
+  disabled,start,startLabel,team,report,hasChat,status,problem,onQuestionSent,selfReplay,questionChoice,questionTime,
 },ref){
   const theme=useTheme();
   const base=useDota2AiRuntime().surface==='dsh'?shareOrigin():'';
@@ -165,8 +165,10 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
   const active=chatting && React.cloneElement(chatting, {
     drawer:false, open:chatVisible, suggestions:[], onCollapse:undefined, onJumpTime:goTo,
     replay:{
-      cursor:()=>sendingInitial.current && startAt==null ? undefined : player.cursor(),
-      onStart:()=>{setConversation(true); player.onStart(); showOnPhone('.rd-dismiss','start');}, onAnswer:player.onAnswer,
+      cursor:()=>!sendingInitial.current ? player.cursor()
+        : questionTime!=null && questionTime>=b.from && questionTime<=b.to
+          ? {time:Math.floor(questionTime*10+1e-6)/10,focus:b.me} : undefined,
+      onStart:()=>{setConversation(true); player.onStart(sendingInitial.current); showOnPhone('.rd-dismiss','start');}, onAnswer:player.onAnswer,
       onDismiss:()=>{player.dismiss(); showOnPhone('.rd-chapter','start');},
       describe:at=>fmt(at.time,at.time%1!==0)+' · '+mapName(b,at.focus,lang),
       revisit:at=>{
@@ -273,7 +275,7 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
           </>}
           {problem && <p role="status">{problem}</p>}
           <div className="rd-actions">
-            {canStart && startLabel && <button type="button" className={selfReplay?'rd-retry':'rd-primary'} disabled={disabled}
+            {canStart && start && startLabel && <button type="button" className={selfReplay?'rd-retry':'rd-primary'} disabled={disabled}
               onClick={start}>{selfReplay?t('reviewRetry'):startLabel}<ArrowRight size={16}/></button>}
             {guided && <>
               <button type="button" className="rd-primary" onClick={()=>player.watch(!noClip && shot.mode!=='depth')}><CirclePlay size={18}/>{t('watch')}{overview && current && <time>{fmt(current.t)}</time>}</button>
@@ -318,8 +320,8 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
         choose={jumpMarker} whole={player.whole} toggle={toggle} pause={pauseHere} rate={rate=>patch({rate})}/>
     </div>
     {review && <MatchNotes review={review} lang={lang} jump={readAt} stops={stops} selected={shot.stop} choose={visit} inspect={proof}/>}
-    <div className="rd-details">
+    {report && <div className="rd-details">
       <button type="button" onClick={()=>report(shot.time)}>{t(review?'review':'record')}<ArrowRight size={16}/></button>
-    </div>
+    </div>}
   </section>;
 });

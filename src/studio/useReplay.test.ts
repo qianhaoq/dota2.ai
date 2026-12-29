@@ -9,7 +9,7 @@ import { linkHeroNames } from '../../packages/review-engine/src/trace/index.js';
 import type { DeepReview } from '../agent/api';
 import { battleBoard } from './battleBoard';
 import { CLOCK_ONLY, coachStops, eventAt, mapLink, selectedEvent, shareReplay, type Playback } from './playback';
-import { useReplay, type ReplayBookmark } from './useReplay';
+import { usePlayback, useReplay, type ReplayBookmark } from './useReplay';
 
 const trace=linkHeroNames(JSON.parse(gunzipSync(readFileSync(
   'packages/review-engine/test/fixtures/trace-9100904020.json.gz')).toString()));
@@ -24,7 +24,70 @@ function open(initialEvent?:string, bookmark:ReplayBookmark={}) {
   return renderHook(()=>useReplay(b,stops,188.9,'',bookmark,0,initialEvent));
 }
 
-afterEach(()=>{cleanup();vi.restoreAllMocks();});
+afterEach(()=>{cleanup();vi.restoreAllMocks();vi.unstubAllGlobals();vi.useRealTimers();});
+
+describe('reading a replay while waiting for the scoreboard',()=>{
+  it.each([true,false])('finishes the in-flight preview on confirmation, retrying only a failed download (success %s)',async ok=>{
+    vi.useFakeTimers();
+    let release!:(response:Response)=>void;
+    const flight=new Promise<Response>(resolve=>{release=resolve;});
+    const fetch=vi.fn(async(_url:string,_opts:RequestInit)=>Response.json(b)).mockReturnValueOnce(flight);
+    vi.stubGlobal('fetch',fetch);
+    const hook=renderHook(({early})=>usePlayback(b.match_id,b.me,'zh',early),{initialProps:{early:true}});
+    await act(()=>vi.advanceTimersByTimeAsync(1250));
+    expect(fetch).toHaveBeenCalledTimes(1);
+    hook.rerender({early:false});
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch.mock.calls[0][1].signal?.aborted).toBe(false);
+    await act(async()=>release(ok ? Response.json(b) : new Response(null,{status:404})));
+    expect(hook.result.current?.me).toBe(b.me);
+    expect(fetch).toHaveBeenCalledTimes(ok?1:2);
+  });
+  it('keeps a preview choice across translation and a delayed answer to an untimed lookup',()=>{
+    const bookmark:ReplayBookmark={};
+    const hook=renderHook(()=>useReplay(b,[],null,'',bookmark));
+    act(()=>hook.result.current.seek(469.2,true));
+    hook.unmount();
+    const english=playbackOf(trace,b.me,'en') as Playback;
+    const translated=renderHook(()=>useReplay(english,[],null,'',bookmark));
+    act(()=>translated.result.current.onStart(true));
+    act(()=>translated.result.current.onAnswer(1647.4,undefined));
+    expect(translated.result.current.shot.time).toBe(469.2);
+    act(()=>translated.result.current.onStart());
+    act(()=>translated.result.current.onAnswer(1647.4,undefined));
+    expect(translated.result.current.shot.time).toBe(1647.4);
+  });
+  it('does no early work on a fast match read and keeps its verified replay',async()=>{
+    vi.useFakeTimers();
+    const fetch=vi.fn(async()=>Response.json(b));
+    vi.stubGlobal('fetch',fetch);
+    const hook=renderHook(({early})=>usePlayback(b.match_id,b.me,'zh',early),{initialProps:{early:true}});
+    await act(()=>vi.advanceTimersByTimeAsync(1000));
+    expect(fetch).not.toHaveBeenCalled();
+    await act(async()=>hook.rerender({early:false}));
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(hook.result.current?.me).toBe(b.me);
+    await act(()=>vi.advanceTimersByTimeAsync(3000));
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+  it('retries a failed early read exactly once on server confirmation and hides another seat immediately',async()=>{
+    vi.useFakeTimers();
+    const fetch=vi.fn(async()=>Response.json(b)).mockResolvedValueOnce(new Response(null,{status:404}));
+    vi.stubGlobal('fetch',fetch);
+    const hook=renderHook(({hero,early})=>usePlayback(b.match_id,hero,'zh',early),
+      {initialProps:{hero:b.me,early:true}});
+    await act(()=>vi.advanceTimersByTimeAsync(1500));
+    expect(hook.result.current).toBeNull();
+    await act(async()=>hook.rerender({hero:b.me,early:false}));
+    expect(hook.result.current?.me).toBe(b.me);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    hook.rerender({hero:'sven',early:true});
+    expect(hook.result.current).toBeUndefined();
+    hook.unmount();
+    await act(()=>vi.advanceTimersByTimeAsync(3000));
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+});
 
 describe('the camera and the chosen log row',()=>{
   it.each([2011,2017.5,188.9])('can share a clock alone at %s even without a matching chapter',time=>{
