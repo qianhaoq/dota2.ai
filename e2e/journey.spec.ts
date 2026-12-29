@@ -193,6 +193,75 @@ test('a shared fractional frame is passive, inspectable in 2D and 3D, and stays 
   await expect(button('播放录像')).toBeVisible();
 });
 
+test('a distant cast frames both heroes and a same-second change selects the other pair',async({page})=>{
+  await page.goto('/r/9100904020?internal=1&hero=beastmaster&lang=zh&t=761.4');
+  const desk=page.locator('.rd-desk:has(.rd-scene)');
+  const depth=desk.getByRole('button',{name:'3D 重建',exact:true});
+  await depth.click();
+  const from=desk.locator('.rd-tags button:not([hidden])[data-link=from]');
+  const to=desk.locator('.rd-tags button:not([hidden])[data-link=to]');
+  await expect(from).toHaveAttribute('title','斯温');
+  await expect(to).toHaveAttribute('title','斧王');
+  await expect(from).toBeInViewport();
+  await expect(to).toBeInViewport();
+  await desk.locator('.rd-clock').click();
+  await desk.locator('.rd-clock-edit input').fill('21:58.7');
+  await desk.locator('.rd-clock-edit input').press('Enter');
+  await expect(from).toHaveAttribute('title','幻影刺客');
+  await expect(to).toHaveAttribute('title','天怒法师');
+  await desk.locator('.rd-event-details summary').click();
+  await desk.locator('.rd-event-list button').filter({hasText:'21:58.7'}).nth(1).click();
+  await expect(from).toHaveAttribute('title','天怒法师');
+  await expect(to).toHaveAttribute('title','斧王');
+  const a=await from.boundingBox(),b=await to.boundingBox();
+  expect(a&&b&&(a.x+a.width<=b.x||b.x+b.width<=a.x||a.y+a.height<=b.y||b.y+b.height<=a.y)).toBe(true);
+  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:undefined}));
+  await desk.getByRole('button',{name:'复制这一刻的链接'}).click();
+  const shared=new URL(await desk.locator('input.rd-share').inputValue());
+  expect(shared.searchParams.get('event')).toBe('log:cast:835');
+  expect(shared.searchParams.get('t')).toBe('1318.7');
+  await page.goto(shared.href);
+  await depth.click();
+  await expect(from).toHaveAttribute('title','天怒法师');
+  await expect(to).toHaveAttribute('title','斧王');
+  await to.click();
+  const slot=desk.locator('.rd-local');
+  await expect(slot).toBeVisible();
+  const requests:string[]=[];
+  page.on('request',r=>{if (r.url().includes('forbidden.example')||r.postData()?.includes('private-glb'))requests.push(r.url());});
+  const mesh=(external:boolean)=>{
+    const shape=new Float32Array([0,0,0,1,0,0,.5,1,0]);
+    const meta=JSON.stringify({
+      asset:{version:'2.0'},scenes:[{nodes:[0]}],nodes:[{mesh:0}],
+      meshes:[{primitives:[{attributes:{POSITION:0}}]}],
+      buffers:[{byteLength:shape.byteLength}],bufferViews:[{buffer:0,byteLength:shape.byteLength}],
+      accessors:[{bufferView:0,componentType:5126,count:3,type:'VEC3'}],
+      images:external?[{uri:'https://forbidden.example/private-glb.png'}]:[],
+    });
+    const bytes=Buffer.from(meta.padEnd(Math.ceil(meta.length/4)*4));
+    const size=28+bytes.length+shape.byteLength;
+    return {name:'private-glb.glb',mimeType:'model/gltf-binary',buffer:Buffer.concat([
+      Buffer.from(new Uint32Array([0x46546c67,2,size,bytes.length,0x4e4f534a]).buffer),bytes,
+      Buffer.from(new Uint32Array([shape.byteLength,0x004e4942]).buffer),Buffer.from(shape.buffer),
+    ])};
+  };
+  await slot.locator('input').setInputFiles(mesh(false));
+  const reset=slot.getByRole('button',{name:'恢复棋子'});
+  await expect(reset).toBeVisible();
+  await slot.locator('input').setInputFiles(mesh(true));
+  await expect(slot.getByRole('status')).toContainText('无法读取');
+  await expect(reset).toBeVisible();
+  await desk.locator('.rd-perspectives button').first().click();
+  await expect(slot).toBeHidden();
+  await depth.click();
+  await reset.click();
+  await expect(reset).toBeHidden();
+  await expect(desk.locator('.rd-clock')).toHaveText('21:58.7');
+  await expect(desk.locator('.rd-perspective select')).toHaveValue('beastmaster');
+  expect(requests).toEqual([]);
+  await fits(page);
+});
+
 test('a question survives picking the hero once; a delayed answer cannot take the camera away', async ({ page }) => {
   const question = '最后一波来得及吼幻刺吗？';
   const calls: {question:string; hero:string; playhead?:{time:number;focus:string}}[] = [];

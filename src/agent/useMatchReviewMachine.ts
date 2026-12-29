@@ -560,7 +560,11 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
     const next = new URLSearchParams(search);
     next.delete('p'); next.delete('pos');
     if (key) next.set('hero', key); else next.delete('hero');
-    if (typeof at==='number' && Number.isFinite(at) && at>=0) next.set('t',String(Math.floor(at*10+1e-6)/10));
+    if (typeof at==='number' && Number.isFinite(at) && at>=0) {
+      const time=String(Math.floor(at*10+1e-6)/10);
+      if (time!==next.get('t')) next.delete('event');
+      next.set('t',time);
+    }
     setSearch(next, { replace: false });
   };
 

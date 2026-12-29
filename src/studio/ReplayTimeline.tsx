@@ -190,7 +190,7 @@ export function EventLine({ b, shot, lang, jump, pause }: { pause:()=>void; b: P
   </div>;
 }
 
-export function UnitPanel({ b, shot, lang, close, portrait }: { b: Playback; shot: Shot; lang: Lang; close:()=>void; portrait?:string }) {
+export function UnitPanel({ b, shot, lang, close, portrait, children }: { b: Playback; shot: Shot; lang: Lang; close:()=>void; portrait?:string; children?:React.ReactNode }) {
   const t=label(lang), u=b.heroes[shot.focus], p=sampleAt(b,shot.focus,shot.time);
   const impact=impactAt(b,shot.focus,shot.time);
   const status=activeControl(u,shot.time);
@@ -230,5 +230,6 @@ export function UnitPanel({ b, shot, lang, close, portrait }: { b: Playback; sho
       })}
       {gear==null && t('unknown')}
     </div>
+    {children}
   </section>;
 }

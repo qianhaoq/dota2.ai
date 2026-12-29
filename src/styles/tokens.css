@@ -12,6 +12,8 @@
 .dota2ai-tool-card {
   color-scheme: light;
   --stem: 0px;
+  --stem-x: 50%;
+  --stem-y: 100%;
   --twist: 0rad;
   --rd-ink: #201e1c;
   --rd-paper: #fcfbf8;

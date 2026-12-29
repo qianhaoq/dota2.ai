@@ -25,6 +25,10 @@ describe('pasting a match and a question', () => {
     expect(splitReviewInput(link, 'match')).toEqual({ value: link, mode: 'match', hero: 'axe', time: 1647.4, question: '' });
     expect(splitReviewInput(link + ' 我是兽王，打谁？', 'match')).toEqual({ value: link, mode: 'match', hero: 'beastmaster', time: 1647.4, question: '打谁？' });
     expect(splitReviewInput('dota2.ai/r/12?t=0', 'match')).toHaveProperty('time', 0);
+    expect(splitReviewInput(link+'&event=log%3Acast%3A1081', 'match')).toHaveProperty('event','log:cast:1081');
+    for(const url of [link+'&event=private',link+'&event=log:cast:-1','dota2.ai/r/12?event=log:cast:1']) {
+      expect(splitReviewInput(url,'match')).not.toHaveProperty('event');
+    }
     expect(splitReviewInput('https://dota2.ai/r/12?t=1e3', 'match')).not.toHaveProperty('time');
     const other = 'https://opendota.com/matches/12?hero=axe&t=123';
     expect(splitReviewInput(other + ' here?', 'match')).toEqual({ value: other, mode: 'match', question: 'here?' });

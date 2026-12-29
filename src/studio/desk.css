@@ -98,7 +98,7 @@
 .rd-note {position:absolute;bottom:0;right:0;font-size:11.5px;color:var(--rd-muted);pointer-events:none;margin:0}
 .rd-depth,.rd-space,.rd-space canvas,.rd-tags {position:absolute;inset:0;width:100%;height:100%;display:block}
 .rd-depth {touch-action:none;user-select:none}
-.rd-space {cursor:grab;mask-image:radial-gradient(ellipse at 50% 48%,black 53%,transparent 87%)}
+.rd-space {cursor:grab;mask-image:radial-gradient(ellipse at 50% 48%,black 62%,transparent 90%)}
 .rd-space:active{cursor:grabbing}
 .rd-tags {pointer-events:none;overflow:hidden}
 .rd-desk .rd-stage .rd-tags button {
@@ -157,6 +157,11 @@
 .rd-unit-view p,.rd-gear{gap:7px;flex-wrap:wrap}
 .rd-unit-view p {color:var(--rd-ally)}
 .rd-unit-view strong{color:var(--rd-red)}
+.rd-local {display:flex;align-items:center;flex-wrap:wrap;gap:4px 14px;margin:15px 0 4px;border-top:1px solid var(--rd-line);padding-top:6px}
+.rd-local label,.rd-desk .rd-reading .rd-local button {position:relative;display:inline-flex;align-items:center;color:var(--rd-red);font-weight:650;font-size:13px;min-height:32px}
+.rd-local input {position:absolute;inset:0;cursor:pointer;width:100%;height:100%;opacity:0}
+.rd-local label:focus-within {outline:2px solid var(--rd-ink);outline-offset:2px}
+.rd-local small{flex-basis:100%;color:var(--rd-muted);font-size:12px;line-height:1.6}
 .rd-spell {padding:5px 0; gap:8px}
 .rd-spell strong,.rd-off-cd {font-variant-numeric:tabular-nums;text-align:right}
 .rd-off-cd {font-weight:600}
@@ -345,7 +350,9 @@
 .rd-php { position:absolute; bottom:-3px; height:3px; background:var(--rd-line); left:0; right:0; }
 .rd-php i { display:block; height:100%; background:var(--rd-ally); }
 .rd-pin.enemy .rd-php i { background:var(--rd-red); }
-.rd-depth .rd-tags .rd-pin:after { transform-origin:top; transform:rotate(var(--twist)); background:var(--rd-muted); }
+.rd-desk .rd-stage .rd-tags button:is([data-link=from],[data-link=to]) { box-shadow:0 0 0 1.5px currentColor,0 2px 7px #381b1130 }
+.rd-desk .rd-stage .rd-tags button[data-link=to] { box-shadow:0 0 0 2px #d19c4a,0 2px 7px #381b1130 }
+.rd-depth .rd-tags .rd-pin:after { left:var(--stem-x); top:var(--stem-y); pointer-events:none;transform-origin:top; transform:rotate(var(--twist)); background:var(--rd-muted); }
 .rd-aura { background:var(--rd-ink); color:var(--rd-paper); padding:3px 5px; border-radius:3px; letter-spacing:0; font-size:11px; }
 .rd-desk .rd-scene[data-mode=depth] .rd-note { right:6px; }
 

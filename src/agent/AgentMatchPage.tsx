@@ -11,7 +11,7 @@ import { MatchReading } from '../studio/MatchReading';
 import { ReplayDesk, type DeskHandle } from '../studio/ReplayDesk';
 import { usePlayback } from '../studio/useReplay';
 import { label as playbackLabel } from '../studio/replayCopy';
-import { leaveIntent, replayTime, useReviewIntent, type ReviewIntent } from '../coach/reviewIntent';
+import { leaveIntent, replayEvent, replayTime, useReviewIntent, type ReviewIntent } from '../coach/reviewIntent';
 import { TacticalStage, type TacticalStageHandle } from '../studio/TacticalStage';
 import { ChatRail, type ChatHandle, type MatchConversation } from './ChatRail';
 import { EventRecord } from './EventRecord';
@@ -144,9 +144,10 @@ export const AgentMatchPage: React.FC = () => {
   const [request,setRequest] = useState<{ id:number; selection:string; text:string } | null>(null);
   const desk=useRef<DeskHandle>(null);
   const startAt=replayTime(search.get('t'));
+  const startEvent=startAt==null ? undefined : replayEvent(search.get('event'));
   // Replacing the language reloads the translated trace. New games, questions,
   // seats and explicit links start separately, including browser back/forward.
-  const bookmark=useMemo(()=>({}),[matchId,heroKey,model,incoming?.ticket,startAt,isTeamMode,reportMode]);
+  const bookmark=useMemo(()=>({}),[matchId,heroKey,model,incoming?.ticket,startAt,startEvent,isTeamMode,reportMode]);
   const playback=usePlayback(matchId, hasTrace && !isTeamMode && !isPveUnsupported ? heroKey : null,lang);
   const initialQuestion=request && incoming && request.id===incoming.ticket && request.selection===selection ? request.text : '';
   // A submitted lookup is an explicit request. Opening a shared URL, changing
@@ -1190,7 +1191,7 @@ export const AgentMatchPage: React.FC = () => {
     };
     return <Shell wide>
       {studioContextBar}
-      <ReplayDesk key={selection+'-'+(incoming?.ticket??'')+'-'+startAt} ref={desk} bookmark={bookmark} evidenceContext={evidenceContext} board={playback} lang={lang} review={isReady ? state.review : null}
+      <ReplayDesk key={selection+'-'+(incoming?.ticket??'')+'-'+startAt+'-'+startEvent} initialEvent={startEvent} ref={desk} bookmark={bookmark} evidenceContext={evidenceContext} board={playback} lang={lang} review={isReady ? state.review : null}
         chatting={activeChatRail} chat={chat} question={initialQuestion} onQuestionSent={()=>setRequest(null)} initialTime={startAt} won={won}
         onPlayer={pickHero} start={again} startLabel={retryable ? t(failed || unavailable ? T.retry : T.go) : null}
         working={working || !state} disabled={Boolean(wait)} problem={problem()}

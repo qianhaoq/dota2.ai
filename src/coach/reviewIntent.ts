@@ -55,6 +55,11 @@ export function replayTime(raw: string | null) {
   return raw && /^\d{1,5}(\.\d{1,3})?$/.test(raw) ? Number(raw) : null;
 }
 
+// Public log rows only. The playback must still confirm the exact frame.
+export function replayEvent(raw: string | null) {
+  return raw && /^log:(?:cast|item_use|death|building|roshan_kill|effect):\d{1,9}$/.test(raw) ? raw : undefined;
+}
+
 // Only after parseMatchInput has validated this URL. Do not carry a provider's
 // query, a model, an arbitrary instruction or an unrelated player's identity.
 function pastedFrame(value: string) {
@@ -63,7 +68,8 @@ function pastedFrame(value: string) {
   if (!/(?:^|\.)dota2\.ai\.?$/i.test(url.hostname)) return {};
   const hero = heroByInput(url.searchParams.get('hero') ?? '')?.internalSlug;
   const time = replayTime(url.searchParams.get('t'));
-  return { ...(hero && { hero }), ...(time != null && { time }) };
+  const event = time != null && replayEvent(url.searchParams.get('event'));
+  return { ...(hero && { hero }), ...(time != null && { time }), ...(event && { event }) };
 }
 
 /** Validate the leading identifier. Never pull digits out of untrusted links. */

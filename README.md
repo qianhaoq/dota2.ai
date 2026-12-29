@@ -19,7 +19,7 @@
 
 **dota2.ai** is a Dota 2 replay coach (`v170`). Ask “Could I have roared PA in that last fight?” or just paste a match ID. The coach can use **23 lookup tools** to check both drafts, lanes, economy, items, spell timings and fights, then choose the decisions worth watching.
 
-The opening puts the game plan and your most consequential choices next to the replay. Read the key decisions in match order below the timeline. A direct link to a specific second still starts there.
+The opening puts the game plan and your most consequential choices next to the replay. Read the key decisions in match order below the timeline. Share a moment to open the same play, even when two spells land on the same tenth of a second.
 
 When a fight matters, compare who made first contact, when your damage or control landed, and which structures fell next. You can check death order within a second and the difference between a spell being off cooldown and being able to cast it. A last hit alone cannot establish a solo kill.
 
@@ -27,7 +27,7 @@ When a fight matters, compare who made first contact, when your damage or contro
 
 1. Press `/` on the [home page](https://dota2.ai/?lang=en) and enter `9100904020 I played Beastmaster, why back off after the tower?` OpenDota, Dotabuff and STRATZ links work too. If you don't name your hero, pick a seat from the draft. Mentioning PA as a target won't select her.
 2. Start with a question or use the coach’s opening. Select **Watch the play** to rewind. **Replay log** opens the records behind the call. On a measured, unambiguous stun, compare damage fully inside it with the first hits recorded afterwards. Damage in a second that crosses a boundary stays separate. Click a clock to check it on the map.
-3. The tactical map and 3D reconstruction share one clock. Positions are sampled once a second. Casts and effects follow the combat log. This is an observer view. It cannot tell what you saw. The site can cut a client clip on demand only when an approved, de-identified recording is aligned to this match.
+3. The tactical map and 3D reconstruction share one clock. Positions are sampled once a second. Casts and effects follow the combat log. This is an observer view. It cannot tell what you saw. The site can cut a client clip on demand only when an approved, de-identified recording is aligned to this match. Select a cast in 3D to frame the caster and target. Pick a hero to follow them or try an [authorized local GLB](docs/REPLAY_DESK.md#local-models) in this tab.
 4. Open **Match notes and evidence** for the draft, gold graph, fights and scoreboard. A shared link carries only the match, hero, language and clock. Each visit starts a new conversation. Pinned cues and recent reviews stay on your device.
 
 If the replay has expired, you can opt into a review based on parsed OpenDota records. A final scoreboard alone cannot establish your route, casting window or when you should have left a lane.

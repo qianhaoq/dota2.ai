@@ -9,6 +9,7 @@ import { shareOrigin, useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { clipFor, coachStops, defaultCamera, fmt, limit, eventAt, evidenceTime, linkedStop, sequenceOf, shareReplay, type Playback, type Lang } from './playback';
 import { eventText, label, mapName } from './replayCopy';
 import { useReplay, type ReplayBookmark } from './useReplay';
+import { useFigures } from './useFigures';
 import { MatchNotes, MatchReading, openingPause } from './MatchReading';
 import { ReplayRecord } from './ReplayRecord';
 import { ClientClip } from './ClientClip';
@@ -22,7 +23,7 @@ type Props = {
   report: (time:number)=>void; hasChat:boolean;
   board: Playback; lang: Lang; review: DeepReview | null;
   chatting: React.ReactElement<React.ComponentProps<typeof ChatRail>> | null;
-  chat: React.RefObject<ChatHandle>; question: string; initialTime: number | null;
+  chat: React.RefObject<ChatHandle>; question: string; initialTime: number | null; initialEvent?: string;
   won: boolean | null; onPlayer: (hero:string,time?:number)=>void; start: ()=>void;
   working: boolean; disabled: boolean; status?: React.ReactNode;
   team: React.ReactNode; problem?: string; startLabel: string | null; onQuestionSent?: () => void;
@@ -30,7 +31,7 @@ type Props = {
 export type DeskHandle = { jump: (time:number)=>void; ask: ()=>void };
 
 export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
-  board:b,lang,review:result,bookmark,evidenceContext,chatting,chat,question,initialTime,won,onPlayer,working,
+  board:b,lang,review:result,bookmark,evidenceContext,chatting,chat,question,initialTime,initialEvent,won,onPlayer,working,
   disabled,start,startLabel,team,report,hasChat,status,problem,onQuestionSent,
 },ref){
   const theme=useTheme();
@@ -42,7 +43,8 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
   const stops=useMemo(()=>coachStops(review,b),[b,review]);
   const startAt = initialTime != null && initialTime >= b.from && initialTime <= b.to ? initialTime : null;
   const first = useMemo(()=>openingPause(review,stops), [review,stops]);
-  const player=useReplay(b,stops,startAt,question,bookmark,first);
+  const player=useReplay(b,stops,startAt,question,bookmark,first,initialEvent);
+  const figures=useFigures(b);
   const {shot,choose,seek,patch,inspect,toggle}=player;
   const [copied,setCopied]=useState(false);
   const [plainLink,setPlainLink]=useState('');
@@ -110,7 +112,7 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
   useEffect(()=>{ setFacts(false); setRecord(null); },[shot.stop,review]);
   const shareTitle=t(copied?'copied':overview?'shareMatch':'share');
   const share=async()=>{
-    const url=shareReplay(base || window.location.origin,b,lang,overview ? null : shot.time);
+    const url=shareReplay(base || window.location.origin,b,lang,overview ? null : shot.time,shot.eventRef);
     try { await navigator.clipboard.writeText(url); setCopied(true); setPlainLink(''); }
     catch {setPlainLink(url);}
   };
@@ -144,7 +146,7 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
       revisit:at=>{
         const i=b.heroes.findIndex(u=>u.hero===at.focus);
         goTo(at.time);
-        if(i>=0) patch({focus:i,inspect:false});
+        if(i>=0) patch({focus:i,inspect:false,frameAt:undefined});
       },
       placeholder:(focused.side==='me'?t('here'):t('about').replace('{hero}',mapName(b,focused.hero,lang)))+
         ' · '+fmt(shot.time,!shot.playing && Math.floor(shot.time*10+1e-6)%10!==0),
@@ -203,7 +205,9 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
         {chatVisible && <h1 className="rd-heading-hidden">{b.names[b.me]} · {t('ask')}</h1>}
         {shot.inspect && <>
           <h1 className="rd-heading-hidden">{b.names[focused.hero]} · {fmt(shot.time,true)}</h1>
-          <UnitPanel key={focused.hero} b={b} lang={lang} shot={shot} close={closeUnit} portrait={base + heroRenderPath(focused.hero)}/>
+          <UnitPanel key={focused.hero} b={b} lang={lang} shot={shot} close={closeUnit} portrait={base + heroRenderPath(focused.hero)}>
+            {shot.mode==='depth' && figures.controls(focused.hero,lang)}
+          </UnitPanel>
         </>}
         {!chatVisible && !shot.inspect && <div className="rd-chapter" key={overview ? 'overview' : shot.stop ?? 'manual'}>
           {overview && review ? <MatchReading review={review} lang={lang} pause={current ?? undefined} jump={readAt}/> : <>
@@ -264,7 +268,7 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
           key={shot.clip.from+'/'+shot.clip.to} match={b.match_id} clip={shot.clip} shot={shot} lang={lang}
           update={patch} failed={()=>{setNoClip(true);patch({mode:'map',playing:false,clip:null});}}/>
           : shot.mode==='depth'?<Suspense fallback={<span className="rd-loading">{t('loading')}</span>}>
-          <BattleView board={b} shot={shot} lang={lang} onSelect={inspect}
+          <BattleView board={b} shot={shot} lang={lang} onSelect={inspect} models={figures.models}
             onMove={camera=>patch({camera,playing:false})} onLost={()=>{setNoDepth(true);patch({mode:'map'});}}/>
           <div className="rd-orbit">
             <button aria-label={t('in')} type="button" onClick={()=>patch({camera:{...shot.camera,zoom:limit(shot.camera.zoom*1.3,.45,3.4)}})}>+</button>
@@ -272,7 +276,7 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
             <button aria-label={t('reset')} type="button" onClick={()=>patch({camera:defaultCamera})}>↺</button>
           </div>
         </Suspense>:<InkMap board={b} shot={shot} lang={lang} onSelect={inspect}/>}
-        <p className="rd-note">{shot.mode==='video'?t('footage'):shot.mode==='depth'?t('tilt')+' · '+t('note'):noClip?t('noClip'):noDepth?t('unavailable'):t('note')}</p>
+        <p className="rd-note">{shot.mode==='video'?t('footage'):shot.mode==='depth'?t('tilt')+' · '+t('diagram'):noClip?t('noClip'):noDepth?t('unavailable'):t('note')}</p>
       </div>
       <EventLine b={b} shot={shot} lang={lang} pause={pauseHere} jump={(v,ref)=>seek(v,true,ref)}/>
       <ReplayTimeline b={b} shot={shot} lang={lang} stops={stops} jump={v=>seek(v)}

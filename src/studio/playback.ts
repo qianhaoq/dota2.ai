@@ -255,6 +255,9 @@ export function clipFor(board: Playback, time:number, range?:Clip): Clip | null 
 export type Camera = { yaw: number; pitch: number; zoom: number };
 export const defaultCamera: Camera = { yaw: -.46, pitch: .79, zoom: 1 };
 export type Shot = {
+  // The deliberate cue survives play, pause and theme changes. Playing a
+  // different event later cannot select a different camera target by itself.
+  frameAt?: number;
   eventRef?: string; overview?: boolean; time: number; playing: boolean; rate: number; mode: 'map' | 'depth' | 'video';
   clip?: Clip | null;
   // A temporary display/transport range. Clocks remain absolute in every view.
@@ -266,9 +269,23 @@ export const advance = (shot: Shot, elapsedMs: number, end: number): Shot => {
   const time = Math.min(shot.time + elapsedMs / 1000 * shot.rate, end);
   return { ...shot, time, playing: time < end };
 };
-export function shareReplay(origin: string, b: Playback, lang: Lang, time: number | null) {
+/** Only a known row on the chosen tenth may disambiguate simultaneous plays. */
+export function exactEventRef(b:Playback, time:number, ref?:string) {
+  const e=ref && eventAt(b,time,ref);
+  return e && e.t===time && matchesEvent(e,ref) && e.ref.startsWith('log:') ? e.ref : undefined;
+}
+
+export function shareReplay(origin: string, b: Playback, lang: Lang, time: number | null, chosen?:string) {
   const url = new URL('/r/' + b.match_id, origin);
   url.search = new URLSearchParams({ hero: b.me, lang }).toString();
-  if (time != null) url.searchParams.set('t',String(Math.floor(time * 10 + 1e-6) / 10));
+  if (time != null) {
+    const at=Math.floor(time * 10 + 1e-6) / 10;
+    url.searchParams.set('t',String(at));
+    const ref=exactEventRef(b,at,chosen);
+    if (ref) {
+      const last=eventIndex(b.events,at);
+      if (b.events[last-1]?.t===at || b.events[last].target==null) url.searchParams.set('event',ref);
+    }
+  }
   return url.toString();
 }
