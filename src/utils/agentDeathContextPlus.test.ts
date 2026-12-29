@@ -186,6 +186,32 @@ describe('death_context & ability_audit P1-1 enhancements', () => {
     expect(blanked.deaths_where.before_a_nearby_fight_within_30s).toEqual([]);
   });
 
+  it('keeps contact exactly 30s later even with a fractional first death and sparsely sampled positions', () => {
+    // 145.8 minus 15 seconds includes the 130 bucket, which is exactly 30
+    // seconds after this pickoff. The limit applies to contact, not deaths.
+    const read = (t:number, erase=false) => {
+      const tr=makeTrace({damage:[[130,2,1,-1,100]],deaths:[
+        [t,0,2,1],[145.8,1,2,2],[146,2,1,3],[148,3,1,4],
+      ]});
+      if (erase) tr.states[0].x.fill(null);
+      const result:any=runTraceTool(tr,'death_context',{hero:'enchantress'});
+      return result.deaths[0].nearby_fight;
+    };
+    expect(read(100)).toMatchObject({ref:'fight:1',engaged_at:'2:10',seconds_to_engaged:30});
+    expect(read(99.9)).toBe(false);
+    expect(read(100,true)).toBeNull();
+  });
+
+  it('keeps unsorted incoming damage in separate lives, including either end of the recorded window', () => {
+    const game=makeTrace({deaths:[[100.5,0,2,1],[180.5,0,3,2]],damage:[
+      [180,3,0,-1,11],[100,2,0,-1,70],[188,2,0,-1,300],[100,2,1,-1,700],
+      [168,3,0,-1,9],[88,2,0,-1,30],[87,2,0,-1,80],[101,3,0,-1,500],
+    ]});
+    const read=(tr:any) => (runTraceTool(tr,'death_context',{hero:'enchantress'}) as any).deaths;
+    expect(read(game).map((d:any)=>d.damage_taken)).toMatchObject([[{value:100}],[{value:20}]]);
+    expect(read({...game,damage:undefined}).map((d:any)=>d.damage_taken)).toEqual([null,null]);
+  });
+
   it('distinguishes neutral/tower death without enemy hero damage from enemy summon kill and unknown damage log', () => {
     const tr = makeTrace({
       extraNames: ['npc_dota_neutral_tadpole', 'npc_dota_warlock_golem', 'npc_dota_badguys_tower1_bot'],
