@@ -17,7 +17,7 @@
 
 ---
 
-**dota2.ai** es un entrenador de Dota 2 que repasa tus partidas (`v174`). Pregúntale «¿Me daba tiempo a usar el rugido contra PA?» o pega solo el ID. Tiene **23 herramientas de consulta** para revisar las composiciones, las líneas, la economía, los objetos, las habilidades y las peleas antes de elegir qué decisiones enseñarte.
+**dota2.ai** es un entrenador de Dota 2 que repasa tus partidas (`v175`). Pregúntale «¿Me daba tiempo a usar el rugido contra PA?» o pega solo el ID. Tiene **23 herramientas de consulta** para revisar las composiciones, las líneas, la economía, los objetos, las habilidades y las peleas antes de elegir qué decisiones enseñarte.
 
 El plan de partida y tus decisiones clave aparecen junto a la repetición. Debajo de la línea de tiempo puedes leer las jugadas en orden. El enlace abre la acción que elegiste aunque dos héroes lancen hechizos a la vez. El entrenador puede comprobar cuánto faltaba para tu definitiva al entrar en la pelea, a qué distancia estaban tus aliados y qué conseguisteis después.
 
