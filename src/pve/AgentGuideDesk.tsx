@@ -5,6 +5,8 @@ import { CoachProse } from '../coach/CoachProse';
 import { AgentApiError, type AdvisorEvidence, type ToolStep } from '../agent/api';
 import { askOnSurface } from '../agent/advisorClient';
 import { ByokKeyBar } from '../coach/OwnModel';
+import { captureModelChoice } from '../agent/byokStore';
+import { LimitNotice, modelLimit, type Limit } from '../coach/ModelLimit';
 import { getCachedGuide, type GuideSpec, type Hero, type View } from './api';
 import { choicesFor, inrun, n5Meta, references } from './guide';
 import { N5HeroDesk } from './N5HeroDesk';
@@ -52,6 +54,8 @@ const C = {
   rewriteBtn: words('Rewrite guide for my run', '按本局条件让 Agent 重写攻略', 'Переписать гайд под забег', 'Reescribir guía para mi partida'),
   resetDefault: words('Back to default guide', '恢复默认攻略', 'К базовому гайду', 'Volver a la guía base'),
   retryBtn: words('Generate guide again', '重新生成攻略', 'Повторить генерацию', 'Reintentar generación'),
+  newGuide: words('Generate guide', '生成攻略', 'Создать гайд', 'Generar guía'),
+  providerCost: words('Using your own model may incur charges.', '用自己的模型生成攻略可能产生费用。', 'Ваш провайдер может взимать плату за генерацию.', 'Tu proveedor puede cobrar por generar la guía.'),
   evidenceHead: words('Verified tool evidence', 'Agent 核验依据', 'Проверенные факты', 'Evidencia verificada'),
   dataDrawer: words(
     'Raw N5 Telemetry & Reference Drawer (25,790+ runs · Souvenirs · Sockets · Lv 1–15 · Antiques · 13 Clears)',
@@ -227,7 +231,7 @@ export function AgentGuideDesk({
   );
   const currentSignature = `${hero.key}|${lang}|${roll.join(',')}|${points}|${goal}|${queueMode}|${stuckFocus}`;
 
-  const [status, setStatus] = useState<'loading' | 'streaming' | 'ready' | 'error'>('loading');
+  const [status, setStatus] = useState<'loading' | 'streaming' | 'ready' | 'error' | 'idle'>('loading');
   const [guideSpec, setGuideSpec] = useState<GuideSpec | null>(null);
   const [guideText, setGuideText] = useState('');
   const [evidence, setEvidence] = useState<AdvisorEvidence[]>([]);
@@ -235,7 +239,7 @@ export function AgentGuideDesk({
   const [isCached, setIsCached] = useState(false);
   const [isCustomGuide, setIsCustomGuide] = useState(false);
   const [manifest, setManifest] = useState<string | null>(null);
-  const [errorCode, setErrorCode] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<string | Limit | null>(null);
   const [loadedSignature, setLoadedSignature] = useState<string>('');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -247,7 +251,7 @@ export function AgentGuideDesk({
   const [followTurns, setFollowTurns] = useState<FollowUpTurn[]>([]);
   const [followBusy, setFollowBusy] = useState(false);
   const [followDraft, setFollowDraft] = useState('');
-  const [followError, setFollowError] = useState<string | null>(null);
+  const [followError, setFollowError] = useState<string | Limit | null>(null);
 
   const activeAbort = useRef<AbortController | null>(null);
   const followAbort = useRef<AbortController | null>(null);
@@ -262,6 +266,7 @@ export function AgentGuideDesk({
   };
 
   const runGuideStream = async (opts: {
+    siteOnly?: boolean;
     sig: string;
     custom: boolean;
     payload: { hero: string; lang: string; roll: string[]; points: number; goal: string; queue: QueueMode; stuck: StuckFocus };
@@ -311,9 +316,10 @@ export function AgentGuideDesk({
         onMeta: (meta) => {
           if (meta.cached) setIsCached(true);
         },
-        onError: (code) => {
+        onError: (code,seconds) => {
+          if (opts.signal.aborted) return;
           gotError = true;
-          setErrorCode(code);
+          setErrorCode(modelLimit(code,seconds) ?? code);
           setStatus('error');
           setDrawerOpen(true);
         },
@@ -327,11 +333,11 @@ export function AgentGuideDesk({
             setDrawerOpen(true);
           }
         },
-      }, opts.signal);
+      }, opts.signal, {allowByok:!opts.siteOnly});
     } catch (err) {
       if (opts.signal.aborted) return;
       const code = err instanceof AgentApiError ? err.code : 'unavailable';
-      setErrorCode(code);
+      setErrorCode(modelLimit(code,err instanceof AgentApiError ? err.retryAfterSec : undefined) ?? code);
       setStatus('error');
       setDrawerOpen(true);
     }
@@ -353,6 +359,7 @@ export function AgentGuideDesk({
       stuck: stuckFocus,
     };
     const sig = currentSignature;
+    const source=captureModelChoice();
     let settleTimer: number | undefined;
 
     (async () => {
@@ -376,7 +383,18 @@ export function AgentGuideDesk({
       }
       settleTimer = window.setTimeout(() => {
         if (!ac.signal.aborted) {
-          void runGuideStream({ sig, custom: !isDefaultContext, payload, signal: ac.signal });
+          // A cache miss on page load is not permission to bill a saved key.
+          if(source.own || !source.current()){
+            setGuideText('');
+            setGuideSpec(null);
+            setEvidence([]);
+            setIsCached(false);
+            setIsCustomGuide(false);
+            setStatus('idle');
+            setDrawerOpen(true);
+            return;
+          }
+          void runGuideStream({ sig, custom: !isDefaultContext, payload, signal: ac.signal,siteOnly:true });
         }
       }, 150);
     })();
@@ -401,6 +419,7 @@ export function AgentGuideDesk({
   };
 
   const handleResetToDefault = async () => {
+    const source=captureModelChoice();
     onResetRunContext();
     setRoll([]);
     activeAbort.current?.abort();
@@ -423,7 +442,18 @@ export function AgentGuideDesk({
       setLoadedSignature(defSig);
       return;
     }
+    if(!source.current()){
+      setStatus('idle');
+      setGuideSpec(null);
+      setGuideText('');
+      setEvidence([]);
+      setIsCustomGuide(false);
+      setIsCached(false);
+      setDrawerOpen(true);
+      return;
+    }
     void runGuideStream({
+      siteOnly:!source.own,
       sig: defSig,
       custom: false,
       payload: { hero: hero.key, lang, roll: [], points: DEFAULT_POINTS, goal: DEFAULT_GOAL, queue: DEFAULT_QUEUE, stuck: DEFAULT_STUCK },
@@ -475,7 +505,11 @@ export function AgentGuideDesk({
         onText: (txt) => { if (ac.signal.aborted) return; answer = txt; setFollowDraft(txt); },
         onEvidence: (rows) => { if (ac.signal.aborted) return; turnEv = rows; },
         onManifest: (m) => { if (ac.signal.aborted) return; turnManifest = m; },
-        onError: (code) => { if (ac.signal.aborted) return; failed = true; setFollowError(code); },
+        onError: (code,seconds) => {
+          if (ac.signal.aborted) return;
+          failed = true;
+          setFollowError(modelLimit(code,seconds) ?? code);
+        },
         onDone: () => {
           if (ac.signal.aborted) return;
           if (!failed && answer.trim()) {
@@ -486,7 +520,7 @@ export function AgentGuideDesk({
         },
       }, ac.signal);
     } catch (err) {
-      if (!ac.signal.aborted) setFollowError(err instanceof AgentApiError ? err.code : 'failed');
+      if (!ac.signal.aborted) setFollowError(err instanceof AgentApiError ? modelLimit(err.code,err.retryAfterSec) ?? err.code : 'failed');
     } finally {
       if (!ac.signal.aborted) setFollowBusy(false);
     }
@@ -664,12 +698,17 @@ export function AgentGuideDesk({
           </div>
         )}
 
+        {status === 'idle' && <div className="mw-ag-error-actions">
+          <button type="button" className="mw-secondary" onClick={handleRewriteForRun}>{L(C.newGuide)}</button>
+          <span>{L(C.providerCost)}</span>
+        </div>}
         {status === 'error' && (
-          <div className="mw-ag-error" role="alert">
-            <p>{L(errorCode === 'rate_limited' || errorCode === 'daily_quota' ? C.rateLimited : C.unavailable)}</p>
+          <div className="mw-ag-error" role={errorCode && typeof errorCode==='object'?undefined:'alert'}>
+            {errorCode && typeof errorCode==='object' ? <LimitNotice limit={errorCode} scope="question" lang={lang}/>
+              : <p>{L(errorCode === 'rate_limited' || errorCode === 'daily_quota' ? C.rateLimited : C.unavailable)}</p>}
             <div className="mw-ag-error-actions">
               <button type="button" className="mw-secondary" onClick={handleRewriteForRun}>{L(C.retryBtn)}</button>
-              {(errorCode === 'unavailable' || errorCode === 'rate_limited' || errorCode === 'daily_quota') && (
+              {((errorCode && typeof errorCode==='object') || errorCode === 'unavailable' || errorCode === 'rate_limited' || errorCode === 'daily_quota') && (
                 <ByokKeyBar onSaved={() => handleRewriteForRun()} />
               )}
             </div>
@@ -903,7 +942,9 @@ export function AgentGuideDesk({
                 <div className="mw-ag-prose"><CoachProse text={followDraft} /></div>
               </div>
             )}
-            {followError && <p className="mw-error" role="alert">{L(followError === 'rate_limited' ? T.limited : T.failed)}</p>}
+            {followError && (typeof followError==='string'
+              ? <p className="mw-error" role="alert">{L(followError === 'rate_limited' ? T.limited : T.failed)}</p>
+              : <LimitNotice limit={followError} scope="question" lang={lang}/>)}
             <form className="mw-ag-follow-form" onSubmit={handleFollowUp}>
               <input
                 type="text"

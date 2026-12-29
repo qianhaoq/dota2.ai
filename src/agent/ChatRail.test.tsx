@@ -25,6 +25,39 @@ afterEach(() => {
 });
 
 describe('ChatRail PR-E upgrades', () => {
+  it('stopping a quota retry restores the blocked question at its original playhead and preserves the next draft',async()=>{
+    const bodies:any[]=[];
+    stubChatFetch((_u,init)=>{
+      bodies.push(JSON.parse(String(init?.body)));
+      if(bodies.length===1) return sse([{error:'unavailable',reason:'model_out_of_credit',retry_in_sec:300},{done:true}]);
+      if(bodies.length===2) return new Promise((_resolve,reject)=>{
+        init?.signal?.addEventListener('abort',()=>reject(new DOMException('Stopped','AbortError')));
+      });
+      return sse([{text:'Check the stun.'},{done:true}]);
+    });
+    let cursor={time:1647.4,focus:'beastmaster'};
+    render(<ChatRail matchId="9100904020" hero="beastmaster" lang="en" suggestions={[]} open
+      replay={{cursor:()=>cursor,describe:c=>c.focus+' at '+c.time,revisit:vi.fn(),
+        onStart:vi.fn(),onAnswer:vi.fn(),onDismiss:vi.fn(),placeholder:'Ask here'}}/>);
+    const box=screen.getByPlaceholderText('Ask here') as HTMLTextAreaElement;
+    fireEvent.change(box,{target:{value:'Was that early?'}});
+    fireEvent.submit(box.closest('form')!);
+    const alert=await screen.findByRole('alert');
+    expect(alert.textContent).toContain("The site's model has insufficient credit.");
+    expect(alert.querySelector('time')).toBeTruthy();
+    cursor={time:2100.7,focus:'sven'};
+    fireEvent.change(box,{target:{value:'Next question'}});
+    fireEvent.click(screen.getByRole('button',{name:'Retry'}));
+    fireEvent.click(await screen.findByRole('button',{name:'Stop'}));
+    const retry=await screen.findByRole('button',{name:'Retry'});
+    expect(screen.getByText('beastmaster at 1647.4')).toBeTruthy();
+    expect(box.value).toBe('Next question');
+    fireEvent.click(retry);
+    await screen.findByText('Check the stun.');
+    expect(bodies.map(b=>b.playhead)).toEqual(Array(3).fill({time:1647.4,focus:'beastmaster'}));
+    expect(bodies.map(b=>b.question)).toEqual(Array(3).fill('Was that early?'));
+    expect(box.value).toBe('Next question');
+  });
   it('renders Markdown prose with clickable clock jumps calling onJumpTime', async () => {
     const jumps: number[] = [];
     stubChatFetch(() => sse([

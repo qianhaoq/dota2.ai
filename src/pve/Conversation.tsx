@@ -3,6 +3,7 @@ import { useLang } from '../coach/ui';
 import { useCoachPreferences } from '../coach/coachStore';
 import { narrateToolStep } from '../../lib/agent/coachPersona.js';
 import { ByokKeyBar } from '../coach/OwnModel';
+import { LimitNotice, modelLimit, type Limit } from '../coach/ModelLimit';
 import { AgentApiError, type AdvisorEvidence, type ToolStep } from '../agent/api';
 import { askOnSurface } from '../agent/advisorClient';
 import { CoachReply, CoachSources } from './CoachReply';
@@ -217,7 +218,7 @@ export function Conversation({
   queueMode?: QueueMode; stuckFocus?: StuckFocus; setupTouched?: boolean;
   onSetupTouched?: () => void; onSelectPoints?: (points: number) => void;
   onSelectQueue?: (q: QueueMode) => void; onSelectStuck?: (s: StuckFocus) => void;
-  verifiedId?: string | null; externalPrompt?: { id: number; hero: string; text: string } | null;
+  verifiedId?: string | null; externalPrompt?: { id: number; hero: string; text: string; choice?:import('../agent/byokStore').ModelChoice } | null;
   onExternalPromptConsumed?: () => void;
 }) {
   const { lang, L } = useLang();
@@ -273,7 +274,7 @@ export function Conversation({
   const [turns, setTurns] = useState<Turn[]>([]);
   const [steps, setSteps] = useState<ToolStep[]>([]);
   const [draftStream, setDraftStream] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState<string | Limit>('');
   const [busy, setBusy] = useState(false);
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
@@ -300,7 +301,11 @@ export function Conversation({
     let answer = '';
     let evidence: AdvisorEvidence[] = [];
     let manifest: string | undefined;
-    let failure = '';
+    let failure:string | Limit = '';
+    const fail=(reason:string|Limit)=>{
+      setError(reason);
+      if(typeof reason!=='string') setQuestion(current=>current || q);
+    };
     try {
       await askOnSurface('/api/pve/chat', {
         lang, hero: hero.key, question: q, mode: run ? 'review' : 'ask', run, roll,
@@ -327,16 +332,16 @@ export function Conversation({
         onText: text => { answer = text; },
         onEvidence: rows => { evidence = rows; },
         onManifest: m => { manifest = m; },
-        onError: code => { failure = code; },
+        onError: (code,seconds) => { failure = modelLimit(code,seconds) ?? code; },
       }, ac.signal);
       if (ac.signal.aborted) return;
-      if (failure || !answer || !evidence.length) setError(failure || 'unsupported_answer');
+      if (failure || !answer || !evidence.length) fail(failure || 'unsupported_answer');
       else {
         setTurns(prev => [...prev, { q, a: answer, evidence, ...(manifest ? { turn_manifest: manifest } : {}) }]);
         setQuestion('');
       }
     } catch (e) {
-      if (!ac.signal.aborted) setError(e instanceof AgentApiError ? e.code : 'failed');
+      if (!ac.signal.aborted) fail(e instanceof AgentApiError ? modelLimit(e.code,e.retryAfterSec) ?? e.code : 'failed');
     } finally {
       if (controller.current === ac) {
         controller.current = null;
@@ -365,6 +370,7 @@ export function Conversation({
     lastExternalId.current = externalPrompt.id;
     onConsumedRef.current?.();
     setQuestion(externalPrompt.text);
+    if(externalPrompt.choice && !externalPrompt.choice.current()) return;
     void sendRef.current(externalPrompt.text);
   }, [externalPrompt, hero.key, busy]);
   const promptChips = [
@@ -480,6 +486,7 @@ export function Conversation({
             <Icon name={startReview ? 'review' : 'send'} size={16} />{L(startReview ? C.review : T.submit)}
           </button>}
         </form>
+        {typeof error==='object' && <LimitNotice limit={error} scope="question" lang={lang}/>}
         <div className="mw-composer-foot">
           <span className="mw-note">{L(C.privacy)}</span>
           <ByokKeyBar onSaved={() => setError('')} />
@@ -528,7 +535,7 @@ export function Conversation({
         </section>
       )}
       {busy && !draftStream && <p role="status" className="mw-note">{L(C.thinking)}</p>}
-      {error && <p role="alert" className="mw-error">{L(errorCopy(error))}</p>}
+      {typeof error==='string' && error && <p role="alert" className="mw-error">{L(errorCopy(error))}</p>}
       {!run && !docked && !options.length && !squad.length && !turns.length && !topic && !choice && <QuickAnswers hero={hero} />}
     </div>
   );

@@ -4,6 +4,8 @@ import { Shell } from '../coach/Shell';
 import { User, Users } from '../coach/Icons';
 import { useLang } from '../coach/ui';
 import { ByokKeyBar, OwnModelCallout } from '../coach/OwnModel';
+import { modelLimit, type Limit } from '../coach/ModelLimit';
+import { captureModelChoice, type ModelChoice } from './byokStore';
 import { WatchSpectraMatchLink } from '../coach/WatchSpectra';
 import { useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { StudioContextBar, type MatchOriginContext } from '../studio/StudioContextBar';
@@ -80,7 +82,6 @@ const TEAM_MODE_COPY = {
   },
   parseBtn: { en: 'Parse Replay & Start Party Recap', zh: '解析录像并开启开黑复盘', ru: 'Разобрать реплей и начать', es: 'Procesar repetición e iniciar resumen' },
   rateErr: { en: 'Too many requests right now. Try again in a minute.', zh: '当前请求较多，请稍候一分钟再试。', ru: 'Слишком много запросов. Попробуйте через минуту.', es: 'Demasiadas solicitudes en este momento. Inténtalo de nuevo en un minuto.' },
-  callerDailyErr: { en: "You've reached today's free quota for this feature. Come back tomorrow.", zh: '你今天的免费额度已用完，明天再来试试。', ru: 'Ваш бесплатный лимит на сегодня исчерпан. Попробуйте завтра.', es: 'Has alcanzado el límite gratuito de hoy para esta función. Vuelve mañana.' },
   busyErr: { en: 'The recap service is at capacity. Try again shortly.', zh: '复盘服务当前较忙，请稍后再试。', ru: 'Сервис сейчас перегружен. Попробуйте чуть позже.', es: 'El servicio de resumen está saturado. Inténtalo en breve.' },
   failErr: { en: 'Could not generate the party recap right now. Please try again.', zh: '暂时无法生成开黑复盘，请重试。', ru: 'Не удалось создать командный разбор. Попробуйте ещё раз.', es: 'No se pudo generar el resumen en grupo ahora mismo. Inténtalo de nuevo.' },
 };
@@ -131,7 +132,7 @@ export const AgentMatchPage: React.FC = () => {
     selectedPlayerAccountId, selectedPlayerRole, isPveUnsupported,
     offered, defaultModel, model, pickModel, labelForModel, waitForModel,
     writtenBy, goTime, workTime, hasTrace, degradedAvailable, canReview, parse, parsing,
-    state, notice, wait, waitNotice, ownModel, refreshing, byokKey,
+    state, notice, wait, waitNotice, ownModel, reviewLimit, refreshing, byokKey,
     awaitingReplay, retryingDownload, working, waitShown, selection,
     pickHero, go, again, statusOnly, retryOpen, clearLocalByok, prepareReplay, refreshAvailability,
   } = machine;
@@ -158,7 +159,7 @@ export const AgentMatchPage: React.FC = () => {
         (hasTrace && !state) || (!hasTrace && !avail.can_parse) || wait || notice) return;
     ticket.current={id:incoming.ticket,selection};
     setRequest({id:incoming.ticket,selection,text:incoming.question});
-    if (incoming.question || byokKey || !avail.model_configured) {
+    if (incoming.question || byokKey || !avail.model_configured || !incoming.choice?.current()) {
       if (!hasTrace && !parsing) void prepareReplay();
     } else if (!hasTrace || state?.status==='none') void go();
   },[incoming,avail,heroKey,isPveUnsupported,isTeamMode,degradedAvailable,hasTrace,state,wait,notice,selection,byokKey,parsing,prepareReplay,go]);
@@ -170,21 +171,25 @@ export const AgentMatchPage: React.FC = () => {
 
   const [teamState, setTeamState] = useState<TeamAuditResponse | null>(null);
   const [teamBusy, setTeamBusy] = useState(false);
-  const [teamError, setTeamError] = useState<string | null>(null);
+  const [teamError, setTeamError] = useState<string | Limit | null>(null);
   const [teamSteps, setTeamSteps] = useState<ToolStep[]>([]);
   const [teamPendingParse, setTeamPendingParse] = useState(false);
-  const teamAutoRunRef = useRef(false);
+  const teamTarget=[matchId,teamSide,teamTone,lang,model].join('|');
+  const teamAutoRunRef = useRef<{target:string;choice:ModelChoice}|null>(null);
+  useEffect(()=>{
+    if (!isTeamMode || teamAutoRunRef.current?.target!==teamTarget) teamAutoRunRef.current=null;
+  },[isTeamMode,teamTarget]);
   const teamReqSeq = useRef(0);
   const teamPostAbortRef = useRef<AbortController | null>(null);
   const pendingTeamAskRef = useRef<{ hero: string; label: string; refs: string[] } | null>(null);
   const canTeamAudit = hasTrace || degradedAvailable;
 
   const startTeamPrepare = async () => {
-    teamAutoRunRef.current = true;
+    teamAutoRunRef.current = {target:teamTarget,choice:captureModelChoice()};
     setTeamPendingParse(true);
     const ok = await prepareReplay();
     if (!ok) {
-      teamAutoRunRef.current = false;
+      teamAutoRunRef.current = null;
       setTeamPendingParse(false);
     }
   };
@@ -217,8 +222,19 @@ export const AgentMatchPage: React.FC = () => {
     setSearch(next, { replace: true });
   };
 
-  const runTeamAudit = async (refresh = false) => {
+  const applyTeamResponse = (result:TeamAuditResponse) => {
+    const limit=result.status==='unavailable' ? modelLimit(result.reason,result.retry_in_sec) :
+      result.status==='failed' ? modelLimit(result.reason) : undefined;
+    if(limit) {
+      teamAutoRunRef.current=null;
+      setTeamError(limit);
+    }
+    setTeamState(last => limit && last?.status==='ready' ? last : result);
+  };
+
+  const runTeamAudit = async (refresh = false, choice=captureModelChoice()) => {
     if (!canTeamAudit || teamBusy) return;
+    if(!choice.current()) return;
     teamPostAbortRef.current?.abort();
     const ac = new AbortController();
     teamPostAbortRef.current = ac;
@@ -244,6 +260,7 @@ export const AgentMatchPage: React.FC = () => {
           refresh,
         },
         {
+          allowByok:choice.own && avail?.byok_supported===true,
           onStep: (step) => {
             if (teamReqSeq.current !== seq || ac.signal.aborted) return;
             setTeamSteps((prev) => [...prev, step]);
@@ -252,7 +269,7 @@ export const AgentMatchPage: React.FC = () => {
         ac.signal,
       );
       if (teamReqSeq.current !== seq || ac.signal.aborted) return;
-      setTeamState(res);
+      applyTeamResponse(res);
       if (res.status === 'ready') {
         trackEvent('team_audit_ready', {
           matchId,
@@ -266,7 +283,8 @@ export const AgentMatchPage: React.FC = () => {
     } catch (e) {
       if ((e as Error)?.name === 'AbortError' || teamReqSeq.current !== seq || ac.signal.aborted) return;
       if (e instanceof AgentApiError) {
-        if (e.code === 'caller_daily_cap') setTeamError(t(TEAM_MODE_COPY.callerDailyErr));
+        const limited=modelLimit(e.code,e.retryAfterSec);
+        if (limited) setTeamError(limited);
         else if (e.status === 429) setTeamError(t(TEAM_MODE_COPY.rateErr));
         else if (e.status === 503) setTeamError(t(TEAM_MODE_COPY.busyErr));
         else setTeamError(t(TEAM_MODE_COPY.failErr));
@@ -284,7 +302,7 @@ export const AgentMatchPage: React.FC = () => {
   useEffect(() => {
     if (teamPendingParse && (hasTrace || parse?.status === 'failed' || Boolean(notice) || Boolean(wait))) {
       setTeamPendingParse(false);
-      if (!hasTrace) teamAutoRunRef.current = false;
+      if (!hasTrace) teamAutoRunRef.current = null;
     }
   }, [hasTrace, parse?.status, notice, wait, teamPendingParse]);
 
@@ -308,18 +326,21 @@ export const AgentMatchPage: React.FC = () => {
       try {
         const res = await fetchTeamAudit(matchId, { side: teamSide, lang, tone: teamTone, model }, ac.signal);
         if (teamReqSeq.current !== seq || ac.signal.aborted) return;
-        setTeamState(res);
+        applyTeamResponse(res);
         if (res.status === 'running') {
           pollTimer = setTimeout(() => { void loadStatus(); }, 2500);
         } else if (res.status === 'none' && teamAutoRunRef.current) {
-          teamAutoRunRef.current = false;
-          void runTeamAuditRef.current(false);
-        } else if (res.status === 'ready') {
-          teamAutoRunRef.current = false;
+          const pending=teamAutoRunRef.current;
+          teamAutoRunRef.current = null;
+          if (pending.target===teamTarget && pending.choice.current()) void runTeamAuditRef.current(false,pending.choice);
+        } else {
+          teamAutoRunRef.current = null;
         }
       } catch (e) {
         if ((e as Error).name === 'AbortError' || teamReqSeq.current !== seq) return;
-        setTeamState({ status: 'failed' });
+        if(e instanceof AgentApiError && modelLimit(e.code)) {
+          applyTeamResponse({status:'unavailable',reason:e.code,retry_in_sec:e.retryAfterSec});
+        } else setTeamState({ status: 'failed' });
       }
     };
 
@@ -641,9 +662,10 @@ export const AgentMatchPage: React.FC = () => {
       } : undefined}
     />
   ) : null;
-  const ownModelNote = ownModel && (
+  const ownModelNote = (ownModel || reviewLimit) && (
     <OwnModelCallout
       where="refused"
+      limit={reviewLimit}
       daily={ownModel === 'daily'}
       callerDaily={ownModel === 'caller_daily'}
       byokSupported={byokAvailable}
@@ -664,7 +686,18 @@ export const AgentMatchPage: React.FC = () => {
     <DemUploadCard key={matchId} matchId={matchId} lang={lang} mode={demCardMode} compact onUploaded={handleDemUploaded} />
   ) : null;
   const dead = (title: Bi, body: Bi, retry = false, own = false, onRetry: () => void = again, extra: React.ReactNode = null) => (
-    <Shell>{header}<div className="ag-state"><StateTitle>{t(title)}</StateTitle><p>{t(body)}</p>{retry && <button type="button" className="ag-btn is-primary" onClick={onRetry} disabled={Boolean(wait)}>{t(T.retry)}</button>}{(notice ?? waitNotice) && <p className="ag-warn" role="alert">{notice ?? waitNotice}</p>}{own ? <OwnModelCallout where="refused" byokSupported={byokAvailable} matchId={matchId} onByokReady={() => void go()} /> : ownModelNote}{extra}</div>{scoreboard}</Shell>
+    <Shell>{header}
+      <div className="ag-state">
+        <StateTitle>{t(title)}</StateTitle>
+        {reviewLimit ? ownModelNote : <p>{t(body)}</p>}
+        {retry && <button type="button" className="ag-btn is-primary" onClick={onRetry} disabled={Boolean(wait)}>{t(T.retry)}</button>}
+        {!reviewLimit && <>
+          {(notice ?? waitNotice) && <p className="ag-warn" role="alert">{notice ?? waitNotice}</p>}
+          {own ? <OwnModelCallout where="refused" byokSupported={byokAvailable} matchId={matchId} onByokReady={() => void go()} /> : ownModelNote}
+        </>}
+        {extra}
+      </div>{scoreboard}
+    </Shell>
   );
 
   const degradedBanner = (
@@ -775,7 +808,7 @@ export const AgentMatchPage: React.FC = () => {
               >
                 {t(TEAM_MODE_COPY.parseBtn)}
               </button>
-              {(notice ?? waitNotice) && <p className="ag-warn" role="alert">{notice ?? waitNotice}</p>}
+              {!reviewLimit && (notice ?? waitNotice) && <p className="ag-warn" role="alert">{notice ?? waitNotice}</p>}
               {ownModelNote}
             </div>
           </div>
@@ -857,7 +890,7 @@ export const AgentMatchPage: React.FC = () => {
       return dead(T.failedTitle, T.failedBody, true);
     }
     if (inDsh && canReview && !avail.model_configured) return dead(T.dshNoModelTitle, T.dshNoModel);
-    if (state?.status === 'unavailable' || (canReview && !avail.model_configured && !(byokAvailable && byokKey))) return dead(T.unavailableTitle, T.unavailable, state?.status === 'unavailable' && state.retry_in_sec != null, true);
+    if (state?.status === 'unavailable' || (canReview && !avail.model_configured && !(byokAvailable && byokKey))) return dead(T.unavailableTitle, T.unavailable, state?.status === 'unavailable' && (state.retry_in_sec != null || Boolean(reviewLimit)), true);
   }
 
   let readySubnav: React.ReactNode = null;
@@ -1000,7 +1033,7 @@ export const AgentMatchPage: React.FC = () => {
                 </button>
               )}
             </div>
-            {(notice ?? waitNotice ?? refreshFailedMsg) && <p className="ag-warn" role="alert">{notice ?? waitNotice ?? refreshFailedMsg}</p>}
+            {!reviewLimit && (notice ?? waitNotice ?? refreshFailedMsg) && <p className="ag-warn" role="alert">{notice ?? waitNotice ?? refreshFailedMsg}</p>}
             {ownModelNote}
           </aside>
         )}
@@ -1122,7 +1155,7 @@ export const AgentMatchPage: React.FC = () => {
               <div className="ag-start-cta">
                 <button type="button" className="ag-btn is-primary" onClick={go} disabled={Boolean(wait)}>{t(degradedAvailable ? T.degradedGo : T.go)}</button>
                 {state?.status === 'unknown_hero' && <p className="ag-warn">{t(T.unknownHero)}</p>}
-                {(notice ?? waitNotice) && <p className="ag-warn" role="alert">{notice ?? waitNotice}</p>}
+                {!reviewLimit && (notice ?? waitNotice) && <p className="ag-warn" role="alert">{notice ?? waitNotice}</p>}
                 {ownModelNote}
                 {byokAvailable && !ownModel && <ByokKeyBar onSaved={() => void go()} />}
                 <p className="ag-cache-boundary is-start">{t(inDsh ? T.cacheStartDsh : (byokAvailable && byokKey ? T.cacheLocalByok : T.cacheStartWeb))}</p>
@@ -1180,9 +1213,9 @@ export const AgentMatchPage: React.FC = () => {
     const failed=state?.status==='failed';
     const unavailable=state?.status==='unavailable';
     const internal=failed && state.reason==='internal_error';
-    const retryable=statusOnly || (!noModel && !internal && (!unavailable || state.retry_in_sec!=null));
+    const retryable=statusOnly || (!noModel && !internal && (!unavailable || state.retry_in_sec!=null || Boolean(reviewLimit)));
     const problem=()=>{
-      if (isReady || notice || waitNotice) return;
+      if (isReady || notice || waitNotice || reviewLimit) return;
       if (statusOnly) return copy('unread');
       if (noModel) return inDsh ? copy('dshModel') : t(T.unavailable);
       if (unavailable) return t(T.unavailable);
@@ -1192,12 +1225,13 @@ export const AgentMatchPage: React.FC = () => {
     return <Shell wide>
       {studioContextBar}
       <ReplayDesk key={selection+'-'+(incoming?.ticket??'')+'-'+startAt+'-'+startEvent} initialEvent={startEvent} ref={desk} bookmark={bookmark} evidenceContext={evidenceContext} board={playback} lang={lang} review={isReady ? state.review : null}
-        chatting={activeChatRail} chat={chat} question={initialQuestion} onQuestionSent={()=>setRequest(null)} initialTime={startAt} won={won}
+        chatting={activeChatRail} chat={chat} question={initialQuestion} questionChoice={incoming?.choice}
+        onQuestionSent={()=>setRequest(null)} initialTime={startAt} won={won}
         onPlayer={pickHero} start={again} startLabel={retryable ? t(failed || unavailable ? T.retry : T.go) : null}
-        working={working || !state} disabled={Boolean(wait)} problem={problem()}
+        working={working || !state} disabled={Boolean(wait)} problem={problem()} selfReplay={Boolean(reviewLimit && !isReady)}
         status={<>
-          {byokAvailable && !isReady && !byokKey && noModel && <ByokKeyBar onSaved={()=>void go()}/>}
-          {(notice ?? waitNotice) && <p role="alert">{notice ?? waitNotice}</p>}
+          {byokAvailable && !reviewLimit && !isReady && !byokKey && noModel && <ByokKeyBar onSaved={()=>void go()}/>}
+          {!reviewLimit && (notice ?? waitNotice) && <p role="alert">{notice ?? waitNotice}</p>}
           {ownModelNote}
         </>} team={switchPerspective} report={time=>switchView(true,time)} hasChat={!!visit.turns?.length}/>
     </Shell>;

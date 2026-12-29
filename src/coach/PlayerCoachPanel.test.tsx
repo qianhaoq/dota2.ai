@@ -168,6 +168,27 @@ describe('PlayerCoachPanel v2', () => {
     expect(screen.getByRole('button', { name: 'Review these 7 losses' })).toBeTruthy();
   });
 
+  it('keeps local match data and reports a personal limit from a streamed error exactly once',async()=>{
+    const fetchSpy=vi.fn(async(input:string,_init?:RequestInit)=>{
+      if(input.includes('/dossier')) return Response.json({},{status:404});
+      return new Response('data: {"error":"caller_daily_cap","retryAfterSec":300}\n\ndata: {"done":true}\n\n',{
+        headers:{'content-type':'text/event-stream'},
+      });
+    });
+    vi.stubGlobal('fetch',fetchSpy);
+    const matches=Array.from({length:3},(_,i)=>mkMatch(i,{match_id:9100000900-i}));
+    render(<MemoryRouter><PlayerCoachPanel accountId="86745912" recentMatches={matches}/></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button',{name:'看看这 3 局怎么输的'}));
+    const warning=await screen.findByRole('alert');
+    expect(warning.textContent).toContain('今天的免费玩家分析次数已用完');
+    expect(warning.querySelector('time')).toBeTruthy();
+    expect(screen.getByRole('button',{name:'重新诊断'})).toBeTruthy();
+    expect(fetchSpy.mock.calls.map(([url,init])=>[url.split('?')[0],init?.method??'GET'])).toEqual([
+      ['/api/agent/players/86745912/dossier','GET'],
+      ['/api/agent/players/86745912/coach','POST'],
+    ]);
+  });
+
   it('shows live progress with elapsed timer and inline retry button on failure, then succeeds on retry', async () => {
     const matches: RecentMatch[] = Array.from({ length: 3 }, (_, i) => mkMatch(i, { match_id: 9100000900 - i }));
     let attempt = 0;

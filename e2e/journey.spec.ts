@@ -262,6 +262,29 @@ test('a distant cast frames both heroes and a same-second change selects the oth
   await fits(page);
 });
 
+test('a model change during hero selection leaves a draft and waits for an explicit send',async({page})=>{
+  const calls:boolean[]=[];
+  await page.route('**/api/agent/9100904020/chat',async route=>{
+    calls.push(Boolean(route.request().headers()['x-deepseek-api-key']));
+    await route.fulfill({status:429,json:{code:'caller_daily_cap'}});
+  });
+  await page.goto('/?internal=1&lang=zh');
+  const field=page.locator('.hm-ford input');
+  const q='最后一波需要谁先手？';
+  await field.fill('9100904020 '+q);
+  await field.press('Enter');
+  const hero=page.getByRole('button',{name:/兽王/}).first();
+  await expect(hero).toBeVisible();
+  await page.evaluate(()=>localStorage.setItem('dota2ai.byok.deepseek.key.v1',['sk','local','0'.repeat(16),'7890'].join('-')));
+  await hero.click();
+  const desk=page.locator('.rd-desk');
+  await expect(desk.getByRole('textbox')).toHaveValue(q);
+  expect(calls).toHaveLength(0);
+  await desk.getByRole('button',{name:'提问',exact:true}).click();
+  await expect(desk.getByRole('alert')).toContainText('免费提问次数已用完');
+  expect(calls).toHaveLength(1);
+});
+
 test('a question survives picking the hero once; a delayed answer cannot take the camera away', async ({ page }) => {
   const question = '最后一波来得及吼幻刺吗？';
   const calls: {question:string; hero:string; playhead?:{time:number;focus:string}}[] = [];
@@ -396,6 +419,69 @@ test('a follow-up returns to its original hero as well as its tenth of a second'
   await expect(desk.getByRole('slider')).toHaveValue('1647.4');
   await expect(pa).toHaveAttribute('aria-pressed','true');
   await expect(desk.locator('.ag-answer')).toBeVisible();
+  await fits(page);
+});
+
+test('a capped player can browse recorded actions and retry a question at its original frame',async({page})=>{
+  const starts:string[]=[];
+  const chats:{question:string;playhead:{time:number;focus:string}}[]=[];
+  await page.route(/\/api\/agent\/9100904020\/review(?:\?|$)/,async route=>{
+    if(route.request().method()==='GET') return route.fulfill({json:{status:'none'}});
+    starts.push(route.request().method());
+    await route.fulfill({status:429,json:{code:'caller_daily_cap',retryAfterSec:300}});
+  });
+  await page.route('**/api/agent/9100904020/chat',async route=>{
+    chats.push(route.request().postDataJSON());
+    if(chats.length===1) return route.fulfill({status:503,json:{code:'daily_cap',retryAfterSec:180}});
+    await route.fulfill({contentType:'text/event-stream',body:'data: {"text":"先看斯温什么时候能跟上。"}\n\ndata: {"done":true}\n\n'});
+  });
+  await page.goto('/r/9100904020?internal=1&hero=beastmaster&lang=zh&t=1647.4');
+  const desk=page.locator('.rd-desk');
+  const clock=desk.getByRole('slider',{name:'比赛时间'});
+  await desk.getByRole('button',{name:'开始复盘',exact:true}).click();
+  await expect(desk.getByRole('alert')).toContainText('今天的免费复盘次数已用完');
+  await expect(desk.getByRole('alert').locator('time')).toHaveCount(1);
+  await expect(desk.locator('.om-switch')).not.toHaveAttribute('open','');
+  await expect(clock).toHaveValue('1647.4');
+  const index=desk.getByRole('region',{name:'录像事件'});
+  await expect(index.getByRole('button',{name:/大招/})).toHaveAttribute('aria-pressed','true');
+  await fits(page);
+  await accessible(page,'.rd-chapter[data-free]');
+  await desk.getByRole('button',{name:'3D 重建',exact:true}).click();
+  await expect(desk.locator('.rd-space canvas')).toBeVisible();
+  await index.getByRole('button',{name:/建筑/}).click();
+  await index.locator('.rd-moments-list button').first().click();
+  await expect(desk.locator('.rd-scene')).toHaveAttribute('data-mode','map');
+  await desk.getByRole('button',{name:'回到刚才'}).click();
+  await expect(desk.locator('.rd-space canvas')).toBeVisible();
+  await expect(clock).toHaveValue('1647.4');
+  await desk.getByRole('button',{name:'战术地图',exact:true}).click();
+  await index.getByRole('button',{name:/阵亡/}).click();
+  await index.locator('.rd-moments-list button').first().click();
+  await expect(clock).not.toHaveValue('1647.4');
+  await expect(clock).toBeInViewport();
+  await expect(index.locator('button[aria-current=true]')).toHaveCount(1);
+  expect(starts).toEqual(['POST']);
+  expect(chats).toHaveLength(0);
+  await clock.press('ArrowRight');
+  const at=Number(await clock.inputValue());
+  await desk.getByRole('textbox').fill('吼早了吗？');
+  await desk.getByRole('button',{name:'提问',exact:true}).click();
+  await expect(desk.getByRole('alert')).toContainText('全站的免费提问名额已用完');
+  await expect(desk.getByRole('alert')).toBeInViewport({ratio:.95});
+  await expect(desk.locator('.ag-chat-retry')).toBeInViewport();
+  await expect(desk.locator('.rd-stamp')).toBeInViewport();
+  expect(chats).toHaveLength(1);
+  expect(chats[0].playhead.focus).toBe('beastmaster');
+  expect(Math.abs(chats[0].playhead.time-at)).toBeLessThan(.11);
+  await clock.press('ArrowRight');
+  await desk.locator('.ag-chat-retry').click();
+  await expect(desk.locator('.ag-answer')).toContainText('先看斯温什么时候能跟上');
+  await expect(desk.getByRole('alert')).toHaveCount(0);
+  expect(chats).toHaveLength(2);
+  expect(chats[1].question).toBe(chats[0].question);
+  expect(chats[1].playhead).toEqual(chats[0].playhead);
+  expect(starts).toEqual(['POST']);
   await fits(page);
 });
 

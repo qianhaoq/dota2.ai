@@ -247,6 +247,22 @@ describe('dual-layer per-caller daily caps', () => {
     }
   });
 
+  it('reports only the public credit reason and retry time for a paused chat model, leaving a slot for the next question',async()=>{
+    const {service}=fakeQuickService();
+    const complete=service.chat;
+    service.chat=async()=>({status:'unavailable',reason:'model_out_of_credit',retry_in_sec:230,private_detail:'must stay private'});
+    const s=await serve(createAgentRouter({service,resolveClientIp:ipOf,llm:{acquire:()=>({ok:true})},chatCallerDailyMax:1}));
+    const ask=()=>s.post(`/api/agent/${MATCH}/chat`,{hero:'beastmaster',question:'Why?'},'10.2.0.1');
+    try {
+      const paused=await ask();
+      expect(parseSseFrames(paused.text)).toEqual([{error:'unavailable',reason:'model_out_of_credit',retry_in_sec:230},{done:true}]);
+      expect(paused.text).not.toContain('must stay private');
+      service.chat=complete;
+      const next=await ask();
+      expect(parseSseFrames(next.text)).toContainEqual(expect.objectContaining({text:'answer'}));
+    } finally {await s.close();}
+  });
+
   it('chatCallerDailyMax refuses caller A on /chat with 429 caller_daily_cap while caller B succeeds', async () => {
     const { service } = fakeQuickService();
     const router = createAgentRouter({
@@ -425,6 +441,17 @@ describe('stateless Web DeepSeek BYOK review & chat', () => {
 });
 
 describe('lib/patch/router dual-layer caller daily cap & BYOK', () => {
+  it('preserves the credit reason for a blocked advisor without submitting anything',async()=>{
+    const complete=vi.fn();
+    const s=await serve(createPatchRouter({complete,resolveClientIp:ipOf,
+      balanceMonitor:{down:()=>({reason:'model_out_of_credit',retry_in_sec:164})}}));
+    try {
+      const blocked=await s.post('/api/patch/chat',{lang:'en',question:'What changed?'},'10.5.0.1');
+      expect(blocked.status).toBe(503);
+      expect(blocked.body).toMatchObject({code:'unavailable',reason:'model_out_of_credit',retry_in_sec:164});
+      expect(complete).not.toHaveBeenCalled();
+    } finally {await s.close();}
+  });
   it('enforces chatCallerDailyMax and allows X-DeepSeek-Api-Key bypass even when server complete is null (skipping chatLog)', async () => {
     const chatLog = vi.fn();
     const runSpy = vi.fn(async ({ complete }: any) => {

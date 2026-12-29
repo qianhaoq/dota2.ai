@@ -138,6 +138,22 @@ export function getByokKey(): string | null {
   return getByokConfig()?.key ?? null;
 }
 
+/** A pending action may use the same provider, model and account that the
+ * player selected when they clicked. Only the predicate travels with it.
+ * Re-read storage at dispatch, including edits made from another tab. */
+export function captureModelChoice() {
+  const saved = () => getDota2AiRuntime().surface==='dsh' ? null : getByokConfig();
+  const choice = saved();
+  return {
+    own: Boolean(choice),
+    current() {
+      const now = saved();
+      return choice?.provider===now?.provider && choice?.model===now?.model && choice?.key===now?.key;
+    },
+  };
+}
+export type ModelChoice = ReturnType<typeof captureModelChoice>;
+
 /** Whether the user opted in to persist the key in `localStorage` across browser sessions. */
 export function getByokPersist(): boolean {
   if (parseStoredConfig(safeGet('local', BYOK_CONFIG_SLOT))) return true;

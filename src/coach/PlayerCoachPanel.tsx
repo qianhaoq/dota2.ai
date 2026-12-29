@@ -1,3 +1,4 @@
+import { LimitNotice, modelLimit, type Limit } from './ModelLimit';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { buildPlayerDossier } from '../../lib/agent/playerReview/dossier.js';
@@ -107,6 +108,7 @@ interface AskTurn {
 export interface PlayerCoachPanelProps {
   accountId: string;
   initialQuestion?: string;
+  questionChoice?: import('../agent/byokStore').ModelChoice;
   recentMatches: RecentMatch[];
   recentSource?: 'opendota' | 'steam_web_api';
 }
@@ -165,6 +167,7 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
   recentMatches,
   recentSource = 'opendota',
   initialQuestion = '',
+  questionChoice,
 }) => {
   const { lang, L } = useLang();
   const { coachId } = useCoachPreferences('pvp');
@@ -175,13 +178,13 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
   const [stepTrail, setStepTrail] = useState<string[]>([]);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [result, setResult] = useState<PlayerCoachReadyPayload | null>(null);
-  const [errMsg, setErrMsg] = useState<string | null>(null);
+  const [errMsg, setErrMsg] = useState<string | Limit | null>(null);
   const [askInput, setAskInput] = useState(initialQuestion);
   const submitted=useRef(false);
   const [asking, setAsking] = useState(false);
   const [askStepMsg, setAskStepMsg] = useState<string | null>(null);
   const [askTurns, setAskTurns] = useState<AskTurn[]>([]);
-  const [askErr, setAskErr] = useState<string | null>(null);
+  const [askErr, setAskErr] = useState<string | Limit | null>(null);
 
   const diagAbortRef = useRef<AbortController | null>(null);
   const askAbortRef = useRef<AbortController | null>(null);
@@ -277,8 +280,8 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
             gotReady = true;
             setResult(payload);
           },
-          onError: (code) => {
-            setErrMsg(errorCopy(code, 0, L));
+          onError: (code,seconds) => {
+            if (!ac.signal.aborted) setErrMsg(modelLimit(code,seconds) ?? errorCopy(code, 0, L));
           },
         },
         ac.signal,
@@ -288,7 +291,7 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
       }
     } catch (e) {
       if ((e as Error)?.name === 'AbortError' || ac.signal.aborted) return;
-      if (e instanceof CoachApiError) setErrMsg(errorCopy(e.code, e.status, L));
+      if (e instanceof CoachApiError) setErrMsg(modelLimit(e.code,e.retryAfterSec) ?? errorCopy(e.code, e.status, L));
       else setErrMsg(L(T.errFailed));
     } finally {
       if (diagAbortRef.current === ac) {
@@ -338,8 +341,8 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
             ]);
             setAskInput('');
           },
-          onError: (code) => {
-            if (!ac.signal.aborted) setAskErr(errorCopy(code, 0, L));
+          onError: (code,seconds) => {
+            if (!ac.signal.aborted) setAskErr(modelLimit(code,seconds) ?? errorCopy(code, 0, L));
           },
         },
         ac.signal,
@@ -349,7 +352,7 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
       }
     } catch (e2) {
       if ((e2 as Error)?.name === 'AbortError' || ac.signal.aborted) return;
-      if (e2 instanceof CoachApiError) setAskErr(errorCopy(e2.code, e2.status, L));
+      if (e2 instanceof CoachApiError) setAskErr(modelLimit(e2.code,e2.retryAfterSec) ?? errorCopy(e2.code, e2.status, L));
       else setAskErr(L(T.errFailed));
     } finally {
       if (askAbortRef.current === ac) {
@@ -365,10 +368,11 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
     const timer=setTimeout(()=>{
       if (submitted.current) return;
       submitted.current=true;
+      if(questionChoice && !questionChoice.current()) return;
       void ask(initialQuestion);
     },0);
     return ()=>clearTimeout(timer);
-  },[initialQuestion,ov.analyzed_games]);
+  },[initialQuestion,ov.analyzed_games,questionChoice]);
   const st = dossier.streak.current_streak;
   const excludedText = formatExcludedSummary(ov.excluded_non_standard, L);
   const diag = dossier.replay_diagnostics;
@@ -459,7 +463,8 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
           </button>}
         </form>
         {asking && askStepMsg && <p className="plc-working" role="status">{askStepMsg}</p>}
-        {askErr && <p className="cx-err" role="alert">{askErr}</p>}
+        {askErr && (typeof askErr==='string' ? <p className="cx-err" role="alert">{askErr}</p>
+          : <LimitNotice limit={askErr} scope="question" lang={lang}/>)}
       </div>
 
       )}
@@ -533,8 +538,9 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
 
       {excludedText && <p className="plc-excluded">{excludedText}</p>}
       {errMsg && (
-        <div className="plc-err-bar" role="alert">
-          <span className="cx-err">{errMsg}</span>
+        <div className="plc-err-bar" role={typeof errMsg==='string'?'alert':undefined}>
+          {typeof errMsg==='string' ? <span className="cx-err">{errMsg}</span>
+            : <LimitNotice limit={errMsg} scope="player" lang={lang}/>}
           {ov.analyzed_games > 0 && (
             <button
               type="button"

@@ -1166,3 +1166,33 @@
   .hm-mode button { font-size: 14px; }
   .hm-status-row { column-gap: 6px; }
 }
+
+/* Quota notices use the player's clock and keep provider settings opt-in. */
+.om-limit {
+  display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 5px;
+  font-size:14px;line-height:1.6;color:var(--text-2);
+  text-align:start;overflow-wrap:anywhere;
+}
+.om-limit strong {font-weight:600;color:var(--text)}
+.om-limit time {font-weight:650;color:var(--accent-text);font-variant-numeric:tabular-nums}
+.om-callout.is-limit {
+  background:none;border:0;border-radius:0;box-shadow:none;
+  display:block;padding:0;margin:10px 0 4px;min-width:0;
+}
+.om-switch {margin-top:4px}
+.om-switch>summary {
+  display:inline-flex;align-items:center;gap:9px;cursor:pointer;
+  font-size:13px;line-height:1.4;color:var(--text-2);font-weight:600;
+  min-height:34px;list-style:none;
+}
+.om-switch>summary::-webkit-details-marker {display:none}
+.om-switch>summary:after {
+  content:"";width:6px;height:6px;border-right:1.5px solid;border-bottom:1.5px solid;
+  transform:translateY(-2px) rotate(45deg);
+}
+.om-switch[open]>summary:after {transform:translateY(1px) rotate(225deg)}
+.om-switch>summary:is(:hover,:focus-visible){color:var(--accent-text)}
+.om-switch[open]{padding-bottom:10px}
+@media (prefers-reduced-motion:no-preference) {
+  .om-switch>summary:after {transition:transform .15s ease-out}
+}

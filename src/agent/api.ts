@@ -301,7 +301,7 @@ export class AgentApiError extends Error {
 
 async function json<T>(res: Response): Promise<T> {
   const body = await res.json().catch(() => ({}));
-  if (!res.ok && !body.status) throw new AgentApiError(body.code ?? 'failed', res.status, body.retryAfterSec);
+  if (!res.ok && !body.status) throw new AgentApiError(body.code ?? 'failed', res.status, body.retryAfterSec ?? body.retry_in_sec);
   return body as T;
 }
 const enc = encodeURIComponent;
@@ -535,8 +535,9 @@ export async function runTeamAuditStream(
         finalResp = { status: msg.status };
       } else if (msg.error) {
         const errCode = String(msg.error);
-        if (errCode === 'caller_daily_cap' || errCode === 'rate_limited') {
-          throw new AgentApiError(errCode, 429, msg.retry_in_sec);
+        if (errCode === 'caller_daily_cap' || errCode === 'daily_cap' || errCode === 'rate_limited' || errCode === 'byok_insufficient_balance' || errCode === 'model_out_of_credit') {
+          const status = errCode==='daily_cap'||errCode==='model_out_of_credit' ? 503 : errCode==='byok_insufficient_balance' ? 402 : 429;
+          throw new AgentApiError(errCode,status,msg.retryAfterSec ?? msg.retry_in_sec);
         }
         if (errCode === 'winner_unknown' || errCode === 'no_trace') {
           finalResp = { status: errCode };
@@ -756,12 +757,16 @@ export interface ChatEvents {
   onGuideSpec?: (spec: any) => void;
   onMeta?: (meta: { cached?: boolean; version?: number; generated_at?: string }) => void;
   onDone?: () => void;
-  onError: (code: string) => void;
+  onError: (code: string, retryAfterSec?: number) => void;
 }
 
 /** Read a chat answer sent as SSE: `{step}` frames while looking up, `{delta}` while streaming, `{text}` or `{replace_text}` (or `{error}`), then `{done}`. */
 export async function readChatStream(res: Response, ev: ChatEvents): Promise<void> {
-  if (!res.ok || !res.body) { const b = await res.json().catch(() => ({})); throw new AgentApiError(b.code ?? 'failed', res.status, b.retryAfterSec); }
+  if (!res.ok || !res.body) {
+    const b = await res.json().catch(() => ({}));
+    const code=b.code==='unavailable' && b.reason==='model_out_of_credit' ? b.reason : b.code;
+    throw new AgentApiError(code ?? 'failed', res.status, b.retryAfterSec ?? b.retry_in_sec);
+  }
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
@@ -804,7 +809,12 @@ export async function readChatStream(res: Response, ev: ChatEvents): Promise<voi
       } else if (typeof msg.text === 'string') {
         deliveredFinal = true;
         ev.onText(msg.text, msg.unverified ?? []);
-      } else if (msg.error) ev.onError(String(msg.error));
+      } else if (msg.error) {
+        const retry=msg.retryAfterSec ?? msg.retry_in_sec;
+        const code=msg.error==='unavailable' && msg.reason==='model_out_of_credit' ? msg.reason : String(msg.error);
+        if (Number.isFinite(retry)) ev.onError(code,retry);
+        else ev.onError(code);
+      }
       else if (msg.done) {
         if (!ev.onDelta && !deliveredFinal && streamed) {
           deliveredFinal = true;

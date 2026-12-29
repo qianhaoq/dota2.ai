@@ -7,10 +7,10 @@ import { accessSnippets, agentAsk, agentPrompt, dshDesktopPrompt, DSH_DOWNLOAD_U
 const T = {
   waysTitle: { en: 'Use it anywhere', zh: '选择接入方式', ru: 'Используйте где угодно', es: 'Úsalo donde quieras' },
   waysSub: {
-    en: 'The web includes 2 free reviews a day. Choose a client below to see setup instructions.',
-    zh: '网页每天可免费复盘 2 次。选择常用工具，查看安装步骤或复制命令。',
-    ru: 'На сайте доступны 2 бесплатных разбора в день. Выберите инструмент для настройки.',
-    es: 'La web incluye 2 análisis gratuitos al día. Elige una herramienta para ver cómo configurarla.',
+    en: 'Free web reviews have a daily limit. Choose a client to see its setup steps.',
+    zh: '网页免费复盘有每日限额。选一个常用工具，查看安装步骤。',
+    ru: 'На сайте есть дневной лимит бесплатных разборов. Выберите инструмент для настройки.',
+    es: 'Los análisis gratuitos en la web tienen un límite diario. Elige una herramienta para configurarla.',
   },
   grokInline: { en: 'Open Grok Bot', zh: '打开 Grok Bot', ru: 'Открыть Grok Bot', es: 'Abrir Grok Bot' },
   openWeb: { en: 'Review a game on the web', zh: '前往首页复盘', ru: 'Разобрать матч на сайте', es: 'Analizar una partida en la web' },

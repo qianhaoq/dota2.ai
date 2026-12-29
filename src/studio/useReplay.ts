@@ -163,6 +163,19 @@ export function useReplay(b: Playback, stops: Stop[], initial: number | null, qu
     const clip=allowVideo ? clipFor(b,stop.t,range) : null;
     setShot({...s,range,overview:false,frameAt:stop.t,eventRef:stop.anchors?.[0]?.refs[0],mode:clip?'video':s.mode==='video'?'map':s.mode,clip,time:range.from,playing:true,inspect:false});
   }
+  // A log entry can anchor a clip even if no review could be written.
+  // Keep the exact row for simultaneous casts. Do not start a video request.
+  function watchEvent(event:Playback['events'][number]) {
+    const s=recent.current;
+    interrupt();
+    remember();
+    const range={from:clamp(event.t-5),to:clamp(event.t+5)};
+    // The log may identify a structure without its coordinates. A close-up
+    // on the player would often miss a tower falling on a different lane.
+    const global=event.kind==='building' || event.kind==='roshan';
+    setShot({...s,focus:me,overview:false,stop:null,inspect:false,mode:global||s.mode==='video'?'map':s.mode,
+      clip:null,range,time:range.from,frameAt:event.t,eventRef:event.ref,playing:true});
+  }
   // Compare actions inside this beat without discarding its evidence panel.
   function cue(time:number,eventRef?:string) {
     if (!Number.isFinite(time) || time<b.from || time>b.to) return;
@@ -198,7 +211,7 @@ export function useReplay(b: Playback, stops: Stop[], initial: number | null, qu
     setShot(s=>({...s,time,frameAt:time,eventRef:undefined,stop:null,overview:false,range:null,playing:false}));
   }
   const cursor=()=>({time:Math.floor(recent.current.time*10+1e-6)/10,focus:b.heroes[recent.current.focus].hero});
-  return {me,shot,stack,chatting,choose,back,watch,video,whole,cue,seek,toggle,patch,inspect,cursor,onStart,onAnswer,
+  return {me,shot,stack,chatting,choose,back,watch,watchEvent,video,whole,cue,seek,toggle,patch,inspect,cursor,onStart,onAnswer,
     overview:()=>{
       if (stops.length) choose(first,true,true);
       else { remember(); patch({overview:true,playing:false,inspect:false,range:null}); }

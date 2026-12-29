@@ -30,6 +30,8 @@ When a fight matters, compare who made first contact, when your damage or contro
 3. The tactical map and 3D reconstruction share one clock. Positions are sampled once a second. Casts and effects follow the combat log. This is an observer view. It cannot tell what you saw. The site can cut a client clip on demand only when an approved, de-identified recording is aligned to this match. Select a cast in 3D to frame the caster and target. Pick a hero to follow them or try an [authorized local GLB](docs/REPLAY_DESK.md#local-models) in this tab.
 4. Open **Match notes and evidence** for the draft, gold graph, fights and scoreboard. A shared link carries only the match, hero, language and clock. Each visit starts a new conversation. Pinned cues and recent reviews stay on your device.
 
+**Out of free reviews?** If a replay is loaded, select a recorded ultimate, death, kill, building or Roshan to play the five seconds on either side. Your question limit is separate. Retry a question at its original time and hero even after moving the clock. Any retry time is shown in local time. Nothing resubmits automatically.
+
 If the replay has expired, you can opt into a review based on parsed OpenDota records. A final scoreboard alone cannot establish your route, casting window or when you should have left a lane.
 
 ### Start with a player
@@ -109,7 +111,7 @@ One review engine powers four surfaces in **English (`en`), 简体中文 (`zh`),
 | Surface | Best for | Setup | API Key | Limits |
 | --- | --- | --- | --- | --- |
 | **[1. DeepSeek Harness Desktop](#2-deepseek-harness-desktop-qianhaoqdsh-dota2ai)** *(Recommended)* | Unlimited private reviews with full embedded UI & local memory | Download desktop app + paste 1 sentence | Your own (any model in DSH) | **None** — local & private |
-| **[2. Web (`dota2.ai`)](https://dota2.ai)** | Instant browser review & battle-poster PNG sharing | Paste match ID, link, or friend code | None (or browser-local BYOK: DeepSeek / OpenRouter / SiliconFlow / GLM / Kimi / Qwen) | 2 free/day hosted DeepSeek cap; **unlimited** on own BYOK key |
+| **[2. Web (`dota2.ai`)](https://dota2.ai)** | Instant browser review & battle-poster PNG sharing | Paste match ID, link, or friend code | None (or browser-local BYOK: DeepSeek / OpenRouter / SiliconFlow / GLM / Kimi / Qwen) | Free daily allowance on the site. Your own provider’s prices and limits apply when using your key. |
 | **[3. MCP Server (`dota2.ai/mcp`)](#3-mcp-server-claude-code-claude-desktop-codex-gemini-cli-cursor-vs-code)** | Coding & AI assistants (and Grok Bot) | 1 command or 1-click install | None | Same hosted daily cap |
 | **[4. CLI (`packages/cli`) & HTTP API](#4-cli-packagescli--http-api)** | Scripts, pipelines & `<5 ms` offline Dota 2 Wiki | Clone repo + `npm ci` | None | Per-caller rate limit |
 

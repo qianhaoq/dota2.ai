@@ -3,6 +3,7 @@ import { AgentApiError, askAgent, type ChatTurn, type DeepReview, type ToolStep 
 import { trackEvent } from '../services/analytics';
 import { CoachProse } from '../coach/CoachProse';
 import { OwnModelCallout } from '../coach/OwnModel';
+import { modelLimit, type Limit } from '../coach/ModelLimit';
 import { SafeImg } from '../coach/ui';
 import { useCoachPreferences } from '../coach/coachStore';
 import { heroRenderSrc } from '../coach/HeroCoachStage';
@@ -57,9 +58,7 @@ const T = {
   charsLeft: { en: '{n} chars left', zh: '还可输入 {n} 字', ru: 'Осталось {n}', es: 'Quedan {n}' },
   charsOver: { en: '{n} chars over limit', zh: '超出 {n} 字', ru: 'Превышено на {n}', es: 'Te pasas por {n}' },
   rate: { en: 'Too many questions — wait a minute and try again.', zh: '提问太频繁了，请稍等一分钟再试。', ru: 'Слишком много вопросов — подождите минуту и попробуйте снова.', es: 'Demasiadas preguntas; espera un minuto e inténtalo de nuevo.' },
-  callerDaily: { en: "You've reached today's free question limit. Paste your own DeepSeek API key below to keep asking.", zh: '你今天的免费提问额度已用完。在下方填入你自己的 DeepSeek API Key 即可继续提问。', ru: 'Ваш бесплатный лимит вопросов на сегодня исчерпан. Вставьте свой ключ DeepSeek API ниже, чтобы продолжить.', es: 'Alcanzaste el límite gratuito de preguntas de hoy. Pega tu propia clave de DeepSeek API abajo para seguir preguntando.' },
   byokInvalidKey: { en: 'DeepSeek rejected your API key (401/403). Check or replace it below.', zh: 'DeepSeek 拒绝了你的 API Key（401/403），请在下方检查或更换。', ru: 'DeepSeek отклонил ваш ключ API (401/403). Проверьте или замените его ниже.', es: 'DeepSeek rechazó tu clave API (401/403). Revísala o cámbiala abajo.' },
-  byokInsufficientBalance: { en: 'Your DeepSeek balance is insufficient (402). Top up or change your key below.', zh: '你的 DeepSeek 余额不足（402），请充值或更换下方的 Key。', ru: 'Недостаточно средств на балансе DeepSeek (402). Пополните счёт или смените ключ ниже.', es: 'Tu saldo de DeepSeek es insuficiente (402). Recarga tu cuenta o cambia la clave abajo.' },
   byokRateLimited: { en: 'DeepSeek rate-limited your API key (429). Wait a moment and retry.', zh: '你的 DeepSeek Key 触发了上游限流（429），请稍等片刻后重试。', ru: 'DeepSeek ограничил частоту запросов для вашего ключа (429). Повторите чуть позже.', es: 'DeepSeek limitó la frecuencia de tu clave API (429). Espera un momento e inténtalo de nuevo.' },
   byokUnavailable: { en: 'DeepSeek API is temporarily unavailable. Try again shortly.', zh: 'DeepSeek 官方接口暂时不可用，请稍后重试。', ru: 'API DeepSeek временно недоступен. Попробуйте чуть позже.', es: 'La API de DeepSeek no está disponible temporalmente. Inténtalo en breve.' },
   busy: { en: 'The coach is at capacity right now. Try again in a few minutes.', zh: '教练现在忙不过来，过几分钟再试。', ru: 'Тренер сейчас перегружен. Попробуйте через пару минут.', es: 'El entrenador está saturado ahora mismo. Inténtalo en unos minutos.' },
@@ -162,6 +161,7 @@ interface Turn {
   error?: string;
   unverified?: string[];
   refused?: 'refused' | 'daily' | 'caller_daily';
+  limit?: Limit;
   context?: ChatContext | null;
   playhead?: Playhead;
   replayTime?: number;
@@ -395,9 +395,7 @@ export const ChatRail = forwardRef<ChatHandle, {
   };
 
   const errorCopy = (code?: string, status?: number) => {
-    if (code === 'caller_daily_cap') return T.callerDaily;
     if (code === 'byok_invalid_key') return T.byokInvalidKey;
-    if (code === 'byok_insufficient_balance') return T.byokInsufficientBalance;
     if (code === 'byok_rate_limited') return T.byokRateLimited;
     if (code === 'byok_unavailable') return T.byokUnavailable;
     if (status === 429) return T.rate;
@@ -423,7 +421,8 @@ export const ChatRail = forwardRef<ChatHandle, {
       return;
     }
     setNote(null);
-    const playhead = opts.replaceTurnId == null ? replay?.cursor() : turns.find(x=>x.id===opts.replaceTurnId)?.playhead;
+    const previous=opts.replaceTurnId==null ? undefined : turns.find(x=>x.id===opts.replaceTurnId);
+    const playhead = opts.replaceTurnId == null ? replay?.cursor() : previous?.playhead;
     replay?.onStart();
     // That a question was asked, never what: no text leaves in the event.
     trackEvent('chat_asked', { matchId, lang, hero });
@@ -461,6 +460,7 @@ export const ChatRail = forwardRef<ChatHandle, {
         unverified: undefined,
         replayTime: undefined,
         refused: undefined,
+        limit: undefined,
         context: usedContext,
         about: opts.about,
       }));
@@ -477,6 +477,19 @@ export const ChatRail = forwardRef<ChatHandle, {
     abortReason.current = null;
     const ac = new AbortController();
     abort.current = ac;
+    const discardPending=(stopped:boolean)=>{
+      // A stopped retry must preserve the earlier question and its original
+      // playhead, not refill the composer with a new, unpinned question.
+      if(previous) patchTurn(turnId,()=>previous);
+      else setTurns(prev=>prev.filter(x=>x.id!==turnId || x.verified===true));
+      if(!stopped) return;
+      if(!previous) {
+        setDraft(cur=>cur.trim()?cur:question);
+        if(usedContext) setContext(cur=>cur ?? usedContext);
+      }
+      setNote(null);
+      input.current?.focus();
+    };
     let sawDone = false;
     let sawError = false;
     try {
@@ -517,13 +530,14 @@ export const ChatRail = forwardRef<ChatHandle, {
           if (reqIdRef.current !== myReqId) return;
           sawDone = true;
         },
-        onError: (errCode) => {
+        onError: (errCode,retryAfterSec) => {
           if (reqIdRef.current !== myReqId) return;
           sawError = true;
           const isByokErr = typeof errCode === 'string' && errCode.startsWith('byok_');
           patchTurn(turnId, (x) => ({
             ...x,
             error: t(errorCopy(errCode)),
+            limit: modelLimit(errCode,retryAfterSec),
             ...(isByokErr ? { refused: 'refused' as const } : {}),
           }));
         },
@@ -531,10 +545,7 @@ export const ChatRail = forwardRef<ChatHandle, {
       if (reqIdRef.current !== myReqId) return;
       if (ac.signal.aborted && abortReason.current === 'stop') {
         abortReason.current = null;
-        setTurns((prev) => prev.filter((x) => x.id !== turnId || x.verified === true));
-        setDraft((cur) => (cur.trim() ? cur : question));
-        if (usedContext) setContext((cur) => (cur ? cur : usedContext));
-        input.current?.focus();
+        discardPending(true);
         return;
       }
       const finalized = sawDone && !sawError;
@@ -551,13 +562,7 @@ export const ChatRail = forwardRef<ChatHandle, {
         const reason = abortReason.current;
         abortReason.current = null;
         // Never retain an unverified mid-stream draft after Stop/abort: it has not passed server verifyText yet.
-        setTurns((prev) => prev.filter((x) => x.id !== turnId || x.verified === true));
-        if (reason === 'stop') {
-          setDraft((cur) => (cur.trim() ? cur : question));
-          if (usedContext) setContext((cur) => (cur ? cur : usedContext));
-          setNote(null);
-          input.current?.focus();
-        }
+        discardPending(reason==='stop');
         return;
       }
       const errCode = e instanceof AgentApiError ? e.code : undefined;
@@ -568,7 +573,8 @@ export const ChatRail = forwardRef<ChatHandle, {
       const refused = e instanceof AgentApiError && (e.status === 429 || e.status === 503 || isByokErr || e.code === 'unavailable')
         ? (e.code === 'caller_daily_cap' ? 'caller_daily' as const : e.code === 'daily_cap' ? 'daily' as const : 'refused' as const)
         : undefined;
-      patchTurn(turnId, (x) => ({ ...x, pending: false, verified: false, error: t(copy), refused }));
+      const limit=modelLimit(errCode,e instanceof AgentApiError ? e.retryAfterSec : undefined);
+      patchTurn(turnId, (x) => ({ ...x, pending: false, verified: false, error: t(copy), refused, limit }));
     }
   }
 
@@ -681,9 +687,20 @@ export const ChatRail = forwardRef<ChatHandle, {
                   </div>
                 )}
                 {turn.unverified && turn.unverified.length > 0 && <p className="ag-warn">{t(T.unverified)} {turn.unverified.join(', ')}</p>}
+                {(turn.refused || turn.limit) && (
+                  <OwnModelCallout
+                    where="chat"
+                    limit={turn.limit}
+                    daily={turn.refused === 'daily'}
+                    callerDaily={turn.refused === 'caller_daily'}
+                    byokSupported={byokSupported}
+                    matchId={matchId}
+                    onByokReady={() => void runTurn({ text: turn.q, about: turn.about ?? true, ctx: turn.context ?? null, replaceTurnId: turn.id })}
+                  />
+                )}
                 {turn.error && (
                   <div className="ag-chat-err-row">
-                    <p className="ag-warn" role="alert">{turn.error}</p>
+                    {!turn.limit && <p className="ag-warn" role="alert">{turn.error}</p>}
                     <button
                       type="button"
                       className="ag-link ag-chat-retry"
@@ -693,16 +710,6 @@ export const ChatRail = forwardRef<ChatHandle, {
                       {t(T.retry)}
                     </button>
                   </div>
-                )}
-                {turn.refused && (
-                  <OwnModelCallout
-                    where="chat"
-                    daily={turn.refused === 'daily'}
-                    callerDaily={turn.refused === 'caller_daily'}
-                    byokSupported={byokSupported}
-                    matchId={matchId}
-                    onByokReady={() => void runTurn({ text: turn.q, about: turn.about ?? true, ctx: turn.context ?? null, replaceTurnId: turn.id })}
-                  />
                 )}
               </div>
             </div>

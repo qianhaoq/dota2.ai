@@ -6,6 +6,7 @@ import { linkHeroNames } from '../../packages/review-engine/src/trace/index.js';
 import type { DeepReview } from '../agent/api';
 import { towerBearings } from './landmarks';
 import { groupMarks, readClock } from './ReplayTimeline';
+import { replayMoments } from './ReplayMoments';
 import {
   activeControl, activeLink, advance, clipFor, coachStops, continuous, cooldownAt, defaultCamera, eventAt, eventIndex,
   evidenceTime, fmt, healthRatio, impactAt, linkedStop, parseClock, positionAt, sampleAt, sequenceOf, shareReplay,
@@ -18,6 +19,21 @@ const project=(trace:ReturnType<typeof read>)=>playbackOf(trace,'beastmaster','z
 const board=project(read());
 
 describe('what a viewer can verify in the full recording',()=>{
+  it('indexes recorded events before a review, without deriving missing casts, kills or deaths',()=>{
+    const me=board.heroes.findIndex(h=>h.side==='me');
+    const get=(b:Playback)=>Object.fromEntries(replayMoments(b).map(({k,rows})=>[k,rows]));
+    const events=get(board);
+    expect(events.ultimates).toContainEqual(expect.objectContaining({actor:me,t:1647.4,key:'beastmaster_primal_roar'}));
+    expect(events.ultimates).toEqual(board.events.filter(e=>e.actor===me && e.kind==='cast' && e.key==='beastmaster_primal_roar'));
+    expect(events.deaths).toEqual(board.events.filter(e=>e.kind==='death' && e.target===me));
+    expect(events.kills).toEqual(board.events.filter(e=>e.kind==='death' && e.actor===me && e.target!=null && board.heroes[e.target]?.side==='enemy'));
+    expect(events.buildings).toEqual(board.events.filter(e=>e.kind==='building'));
+    const blanks=get({...board,heroes:board.heroes.map(h=>({...h,abilities:null})),events:board.events.map(e=>({...e,target:null}))});
+    expect(blanks.ultimates).toBeUndefined();
+    expect(blanks.kills).toBeUndefined();
+    expect(blanks.deaths).toBeUndefined();
+    expect(replayMoments({...board,events:[]})).toEqual([]);
+  });
   it('cuts at the ancient and reports the match from the selected hero’s side',()=>{
     expect(board).toMatchObject({status:'ok',me:'beastmaster',home:'northeast',from:0,end:'ancient',interval:1});
     expect(board.to).toBeGreaterThanOrEqual(2551);

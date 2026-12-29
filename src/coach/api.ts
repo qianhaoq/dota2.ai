@@ -493,7 +493,7 @@ export async function runPlayerCoachStream(
   }
   if (!res.ok || !res.body) {
     const b = await res.json().catch(() => ({}));
-    throw new CoachApiError(b.code ?? 'failed', b.error ?? `HTTP ${res.status}`, res.status, b.retryAfterSec);
+    throw new CoachApiError(b.code ?? 'failed', b.error ?? `HTTP ${res.status}`, res.status, b.retryAfterSec ?? b.retry_in_sec);
   }
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
@@ -518,7 +518,7 @@ export async function runPlayerCoachStream(
           turn_manifest: typeof msg.turn_manifest === 'string' && msg.turn_manifest ? msg.turn_manifest : null,
         });
       }
-      else if (msg.error) ev.onError(String(msg.error), msg.retry_in_sec);
+      else if (msg.error) ev.onError(String(msg.error), msg.retryAfterSec ?? msg.retry_in_sec);
       else if (msg.done) ev.onDone?.();
     }
   }

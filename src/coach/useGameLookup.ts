@@ -4,6 +4,7 @@ import { parseMatchInput } from '../v2/parseMatchInput';
 import { extractVanityName, parseAccountInput } from './accountInput';
 import { resolveVanityAccount } from './api';
 import { leaveIntent, splitReviewInput } from './reviewIntent';
+import { captureModelChoice } from '../agent/byokStore';
 import { useLang } from './ui';
 
 export type LookupMode = 'match' | 'account';
@@ -59,7 +60,7 @@ export function useGameLookup(onOpen?: () => void) {
     return () => pending.current?.abort();
   }, [lang, cancel]);
 
-  const open = (kind: 'match' | 'account', id: string) => {
+  const open = (kind: 'match' | 'account', id: string, choice=captureModelChoice()) => {
     onOpen?.();
     changeValue('');
     const hero = kind === 'match' && 'hero' in input ? input.hero : undefined;
@@ -68,7 +69,7 @@ export function useGameLookup(onOpen?: () => void) {
     if (kind === 'match' && 'time' in input && input.time != null) params.set('t', String(input.time));
     if (kind === 'match' && 'event' in input && input.event) params.set('event', input.event);
     navigate(`/${kind === 'match' ? 'r' : 'p'}/${id}?${params}`, {
-      state: leaveIntent({ kind, id, question: input.question, hero }),
+      state: leaveIntent({ kind, id, question: input.question, hero, choice }),
     });
   };
 
@@ -87,13 +88,14 @@ export function useGameLookup(onOpen?: () => void) {
     const vanity = extractVanityName(input.value);
     if (!vanity) { setError('vanity'); return; }
     const request = new AbortController();
+    const choice=captureModelChoice();
     pending.current = request;
     setBusy(true);
     setError(null);
     try {
       const id = await resolveVanityAccount(vanity, request.signal);
       if (request.signal.aborted) return;
-      if (id) open('account', id);
+      if (id) open('account', id, choice);
       else setError('vanity');
     } catch {
       if (!request.signal.aborted) setError('vanity');

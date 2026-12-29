@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CoachApiError, fetchScoreboard } from '../coach/api';
+import { limitText, modelLimit, type Limit } from '../coach/ModelLimit';
 import { normalizePublicAccountId } from '../user/userStore';
 import { markMatchReviewed, myAccountIdSet, useUserState } from '../user/userStore';
 import type { CoachReport } from '../coach/types';
@@ -19,6 +20,8 @@ import {
   type ReviewState,
 } from './api';
 import {
+  captureModelChoice,
+  type ModelChoice,
   deleteLocalByokReview,
   getByokConfig,
   getByokKey,
@@ -171,10 +174,7 @@ export const MATCH_PAGE_COPY = {
   },
   rate: { en: 'Too many reviews started from here. Try again in a few minutes.', zh: '从这里发起的复盘太多了，过几分钟再试。', ru: 'Слишком много разборов с вашего адреса. Попробуйте через несколько минут.', es: 'Se iniciaron demasiados análisis desde aquí. Inténtalo de nuevo en unos minutos.' },
   busy: { en: 'The coach is at capacity. Try again later.', zh: '教练现在忙不过来，稍后再试。', ru: 'Тренер сейчас перегружен. Попробуйте позже.', es: 'El entrenador está al límite de capacidad. Inténtalo de nuevo más tarde.' },
-  daily: { en: "Today's reviews on dota2.ai's own model are used up; they come back tomorrow.", zh: '今天 dota2.ai 自带模型的复盘名额用完了，明天恢复。', ru: 'Разборы на модели dota2.ai на сегодня закончились; завтра снова будут.', es: 'Se agotaron los análisis de hoy con el modelo propio de dota2.ai; vuelven mañana.' },
-  callerDaily: { en: "You've used today's 2 free reviews. Paste your own DeepSeek API key below or switch to DeepSeek Harness for unlimited reviews.", zh: '你今日的 2 次免费复盘额度已用完。在下方填入自己的 DeepSeek API Key，或使用 DeepSeek Harness 即可不限次继续复盘。', ru: 'Вы использовали 2 бесплатных разбора на сегодня. Вставьте свой ключ DeepSeek API ниже или перейдите в DeepSeek Harness для разборов без лимита.', es: 'Ya usaste tus 2 análisis gratuitos de hoy. Pega tu propia clave de DeepSeek API abajo o pásate a DeepSeek Harness para análisis ilimitados.' },
   byokInvalidKey: { en: 'DeepSeek rejected your API key (401/403). Check or replace the key below and try again.', zh: 'DeepSeek 拒绝了你的 API Key（401/403）。请核对或更换下方的 Key 后重试。', ru: 'DeepSeek отклонил ваш ключ API (401/403). Проверьте или замените ключ ниже и попробуйте снова.', es: 'DeepSeek rechazó tu clave API (401/403). Revísala o cámbiala abajo e inténtalo de nuevo.' },
-  byokInsufficientBalance: { en: 'Your DeepSeek account balance is insufficient (402). Top up your DeepSeek balance or change key and retry.', zh: '你的 DeepSeek 账户余额不足（402）。请充值或更换 Key 后重试。', ru: 'Недостаточно средств на балансе DeepSeek (402). Пополните счёт или смените ключ и повторите.', es: 'El saldo de tu cuenta de DeepSeek es insuficiente (402). Recarga tu saldo o cambia la clave y vuelve a intentarlo.' },
   byokRateLimited: { en: 'DeepSeek rate-limited your API key (429). Wait a moment and try again.', zh: '你的 DeepSeek API Key 触发了上游限流（429），请稍等片刻后重试。', ru: 'DeepSeek ограничил частоту запросов для вашего ключа (429). Подождите немного и попробуйте снова.', es: 'DeepSeek limitó la frecuencia de tu clave API (429). Espera un momento e inténtalo de nuevo.' },
   byokUnavailable: { en: 'DeepSeek API is temporarily unavailable. Try again in a moment.', zh: 'DeepSeek 官方接口暂时不可用，请稍后重试。', ru: 'API DeepSeek временно недоступен. Попробуйте чуть позже.', es: 'La API de DeepSeek no está disponible temporalmente. Inténtalo en un momento.' },
   byokLocalBadge: { en: 'Local BYOK · Your DeepSeek Key', zh: '本地私有复盘 · 自有 DeepSeek Key', ru: 'Локальный разбор · Ваш ключ DeepSeek', es: 'BYOK local · Tu clave de DeepSeek' },
@@ -298,6 +298,16 @@ export const heroLabel = (hero: AgentHero, lang: Lang) => hero[lang] ?? hero.en;
 const intentKey = (matchId: string, hero: string, model: string | null = null) => `dota2ai.review-intent.${matchId}.${hero}${model ? `.m-${model}` : ''}`;
 const legacyIntentKey = (matchId: string, hero: string, lang: Lang, model: string | null = null) => `dota2ai.review-intent.${matchId}.${hero}.${lang}${model ? `.m-${model}` : ''}`;
 const session = () => { try { return window.sessionStorage; } catch { return null; } };
+function dropStoredIntent(match:string,hero:string,model:string|null) {
+  try {
+    session()?.removeItem(intentKey(match,hero,model));
+    for(const lang of ['en','zh','ru','es'] as const) session()?.removeItem(legacyIntentKey(match,hero,lang,model));
+  } catch { /* storage blocked */ }
+}
+function limitFor(state:ReviewState|null) {
+  if(state?.status==='unavailable') return modelLimit(state.reason,state.retry_in_sec);
+  if(state?.status==='failed') return modelLimit(state.reason);
+}
 
 export function useMatchReviewMachine(matchId: string, lang: Lang) {
   const [search, setSearch] = useSearchParams();
@@ -323,7 +333,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   const [notice, setNotice] = useState<string | null>(null);
   // This site's model said no for now (a full day, caller daily cap, at capacity, the caller's limit): the page
   // also offers inline DeepSeek BYOK and DSH. Kept per selection: another hero or language is another request.
-  const [ownModelFor, setOwnModel] = useState<null | { sel: string; kind: 'refused' | 'daily' | 'caller_daily' }>(null);
+  const [ownModelFor, setOwnModel] = useState<null | { sel: string; kind: 'refused' | 'daily' | 'caller_daily'; limit?:Limit }>(null);
   // Each selection (match|hero|lang|plan) waits out its own refusal: a later one for another selection does not
   // replace it. A parse is the match's, so a refused one is waited out by every selection that joined it.
   const [waits, setWaits] = useState<Record<string, { until: number; kind: 'rate' | 'busy'; source: 'site' | 'byok' }>>({});
@@ -570,24 +580,38 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
 
   // The reader's "go" survives a reload of this tab and language toggles, because one review job generates all 3 languages.
   const baseSelection = `${matchId}|${heroKey}|${model ?? ''}`;
+  // A key authorised by a click before the replay was parsed is valid only
+  // for that preparation, in this tab. Stored intent is for the site only.
+  const paidPreparation = useRef<{sel:string;choice:ModelChoice}|null>(null);
   useEffect(() => {
+    paidPreparation.current=null;
     const s = session();
     const has = Boolean(heroKey && (s?.getItem(intentKey(matchId, heroKey, model)) === '1' || s?.getItem(legacyIntentKey(matchId, heroKey, lang, model)) === '1'));
-    setIntentOf(has ? baseSelection : null);
+    if(has && heroKey && !inDsh && getByokKey()) {
+      dropStoredIntent(matchId,heroKey,model);
+      setIntentOf(null);
+    } else setIntentOf(has ? baseSelection : null);
     setNotice(null);
-  }, [matchId, heroKey, lang, model, baseSelection]);
+  }, [matchId, heroKey, lang, model, baseSelection, inDsh]);
   const want = (on: boolean) => {
     if (!heroKey) return;
+    if(!on) paidPreparation.current=null;
     setIntentOf(on ? baseSelection : null);
     try {
       if (on) session()?.setItem(intentKey(matchId, heroKey, model), '1');
-      else {
-        session()?.removeItem(intentKey(matchId, heroKey, model));
-        for (const l of ['en', 'zh', 'ru', 'es'] as const) session()?.removeItem(legacyIntentKey(matchId, heroKey, l, model));
-      }
+      else dropStoredIntent(matchId,heroKey,model);
     } catch { /* storage blocked */ }
   };
   wantRef.current = want;
+  // Late refusals still own the intent of the seat that sent them. Do not
+  // erase the intent of an unrelated player now open in the same tab.
+  const cancelRequest=(sel:string)=>{
+    const [id,hero,,modelId]=sel.split('|');
+    if(!hero) return;
+    dropStoredIntent(id,hero,modelId||null);
+    setIntentOf(prev=>prev===`${id}|${hero}|${modelId}`?null:prev);
+    if(paidPreparation.current?.sel===sel) paidPreparation.current=null;
+  };
 
   // What the reader is looking at now. An answer that was asked for under another hero or language
   // belongs to that selection and is dropped when it arrives.
@@ -623,6 +647,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
     const baseSel = `${matchId}|${heroKey}|${model ?? ''}|${reviewSource}`;
     try {
       const next = await fetchReview(matchId, heroKey, lang, signal, model);
+      if(reviewSelected.current!==asked && limitFor(next)) cancelRequest(asked);
       if (reviewSelected.current === asked) {
         const local = !inDsh && (!model || model === DEFAULT_AGENT_MODEL)
           ? loadLocalByokReview({ matchId, hero: heroKey, lang, sourceMode: reviewSource })
@@ -640,7 +665,10 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
     } catch (e) {
       if ((e as Error).name === 'AbortError' || reviewSelected.current !== asked) return;
       // A request that failed is not a review that failed: while one is running, keep waiting and ask again.
-      setState((prev) => (prev?.status === 'running' ? prev : { status: 'failed', readError: true }));
+      if(e instanceof AgentApiError && modelLimit(e.code)) {
+        stateBaseRef.current=baseSel;
+        setState({status:'unavailable',reason:e.code,retry_in_sec:e.retryAfterSec});
+      } else setState((prev) => (prev?.status === 'running' ? prev : { status: 'failed', readError: true }));
     }
     if (reviewSelected.current === asked) setReviewTick((n) => n + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -720,14 +748,16 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
     const daily = errCode === 'daily_cap';
     const callerDaily = errCode === 'caller_daily_cap';
     const here = asked.includes(selected.current);
-    const autoWaits = !daily && !callerDaily && (status === 429 || status === 503) && after > 0 && after <= MAX_AUTO_WAIT_SEC;
+    const limit = modelLimit(errCode, after);
+    if(limit) for(const sel of asked) if(sel!==selected.current) cancelRequest(sel);
+    const autoWaits = !limit && (status === 429 || status === 503) && after > 0 && after <= MAX_AUTO_WAIT_SEC;
     trackEvent('review_refused', {
       matchId,
       reason: callerDaily ? 'caller_daily_cap' : daily ? 'daily_cap' : status === 429 ? 'rate' : status === 503 ? 'busy' : 'unavailable',
       waits: autoWaits,
     });
-    if (here && (status === 429 || status === 503)) {
-      setOwnModel({ sel: selected.current, kind: callerDaily ? 'caller_daily' : daily ? 'daily' : 'refused' });
+    if (here && (limit || status === 429 || status === 503)) {
+      setOwnModel({ sel: selected.current, kind: callerDaily ? 'caller_daily' : daily ? 'daily' : 'refused', limit });
     }
     if (autoWaits) {
       if (here) setNotice(null);
@@ -736,13 +766,12 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
       return;
     }
     if (!here) return;
-    setNotice(t(callerDaily ? T.callerDaily : daily ? T.daily : status === 429 ? T.rate : status === 503 ? T.busy : T.unavailable));
+    setNotice(limit ? limitText(limit,'review',lang) : t(status === 429 ? T.rate : status === 503 ? T.busy : T.unavailable));
     want(false);
   };
 
   const byokErrorNotice = (code: string | null | undefined): Bi => {
     if (code === 'byok_invalid_key') return T.byokInvalidKey;
-    if (code === 'byok_insufficient_balance') return T.byokInsufficientBalance;
     if (code === 'byok_rate_limited') return T.byokRateLimited;
     if (code === 'byok_unavailable') return T.byokUnavailable;
     if (code === 'rate_limited') return T.rate;
@@ -755,14 +784,22 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   const beginning = useRef<string | null>(null);
   const [refreshingFor, setRefreshingFor] = useState<string | null>(null);
   const refreshing = refreshingFor === selection;
-  const begin = useCallback(async (refresh = false) => {
+  const begin = useCallback(async (refresh = false, explicit = false) => {
     const asked = `${matchId}|${heroKey}|${lang}|${model ?? ''}`;
     const askedBase = baseSelection;
     const askedReview = `${asked}|${reviewSource}`;
     if (isPveUnsupported || !heroKey || beginning.current === asked) return;
+    const local = !inDsh && avail?.byok_supported === true ? getByokConfig() : null;
+    if(!explicit && (local || paidPreparation.current)) {
+      const permitted=paidPreparation.current;
+      if(!local || permitted?.sel!==asked || !permitted.choice.own || !permitted.choice.current()) {
+        want(false);
+        return;
+      }
+    }
     beginning.current = asked;
     if (refresh) setRefreshingFor(asked);
-    const localKey = !inDsh && avail?.byok_supported === true ? getByokKey() : null;
+    const localKey = local?.key;
     if (localKey) {
       // Never persist sessionStorage review-intent for paid BYOK runs: reloads or language switches
       // must never auto-restart and burn the user's DeepSeek balance without an explicit click.
@@ -822,7 +859,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
         if (!gotReady && reviewSelected.current === askedReview) {
           setState(prevReady ?? { status: 'none' });
           setNotice(t(byokErrorNotice(streamErrCode)));
-          setOwnModel({ sel: asked, kind: 'refused' });
+          setOwnModel({ sel: asked, kind: 'refused', limit:modelLimit(streamErrCode) });
           want(false);
         }
       } catch (e) {
@@ -837,7 +874,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
           } else {
             const code = e instanceof AgentApiError ? e.code : null;
             setNotice(t(byokErrorNotice(code)));
-            setOwnModel({ sel: asked, kind: 'refused' });
+            setOwnModel({ sel: asked, kind: 'refused', limit:modelLimit(code,e instanceof AgentApiError ? e.retryAfterSec : undefined) });
             want(false);
           }
         }
@@ -854,11 +891,13 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
     }
     try {
       const next = await startReview(matchId, heroKey, lang, model, refresh);
+      if(selected.current!==asked && limitFor(next)) cancelRequest(asked);
       if (reviewSelected.current === askedReview || selected.current === asked) {
         const nextBaseSel = `${askedBase}|${reviewSource}`;
         if (refresh && stateRef.current?.status === 'ready' && (next.status === 'unavailable' || next.status === 'failed')) {
           setNotice(t(next.status === 'unavailable' ? T.unavailable : T.cacheRegenFailed));
-          if (next.status === 'unavailable') setOwnModel({ sel: asked, kind: 'refused' });
+          const limit=limitFor(next);
+          if (next.status === 'unavailable' || limit) setOwnModel({ sel: asked, kind: 'refused', limit });
           const reason = next.status === 'unavailable' ? (typeof next.reason === 'string' ? next.reason : null) : (next.reason || 'unknown');
           if (reason) trackOnce(`${asked}.failed.review.${reason}`, 'review_failed', { matchId, hero: heroKey, lang, stage: 'review', reason, final: false });
           want(false);
@@ -889,7 +928,8 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   const joined = useRef<Set<string>>(new Set());
   async function go() {
     if (isPveUnsupported) return;
-    const willUseByokNow = canReview && !inDsh && avail?.byok_supported === true && Boolean(getByokKey());
+    const local = !inDsh && avail?.byok_supported === true ? getByokConfig() : null;
+    const willUseByokNow = canReview && Boolean(local);
     if (wait && !(willUseByokNow && wait.source === 'site')) return;
     if (wait && willUseByokNow && wait.source === 'site') {
       setWaits((prev) => { const { [selection]: _cleared, ...rest } = prev; return rest; });
@@ -897,9 +937,17 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
     const isStaleRefresh = stateRef.current?.status === 'ready' && stateRef.current.stale_version === true;
     trackEvent('review_requested', { matchId, lang, ...(heroKey ? { hero: heroKey } : {}), step: canReview ? 'review' : 'parse', ...(writtenBy ? { model: writtenBy } : {}) });
     setNotice(null); setOwnModel(null);
-    if (!willUseByokNow) want(true);
+    // A new attempt must not inherit the previous read's block. In
+    // particular, a short rate-limit wait needs its own visible countdown.
+    if(limitFor(stateRef.current)) setState({status:'none'});
+    if (!local) want(true);
+    else if(!canReview) {
+      want(false);
+      paidPreparation.current={sel:selection,choice:captureModelChoice()};
+      setIntentOf(baseSelection);
+    }
     resumed.current = true;
-    if (canReview) { await begin(isStaleRefresh); return; }
+    if (canReview) { await begin(isStaleRefresh,true); return; }
     await sendPrepare();
   }
 
@@ -949,7 +997,10 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   useEffect(() => {
     const was = waited.current;
     waited.current = { sel: selection, wait };
-    if (was.sel === selection && was.wait && !wait && intent) void goRef.current();
+    if (was.sel === selection && was.wait && !wait && intent) {
+      if(!inDsh && avail?.byok_supported && getByokKey()) wantRef.current(false);
+      else void goRef.current();
+    }
   }, [wait, intent, selection]);
   const waitNotice = wait ? t(wait.kind === 'rate' ? T.rateWait : T.busyWait).replace('{t}', clockOf(Math.max(0, Math.ceil((wait.until - Date.now()) / 1000)))) : null;
 
@@ -1040,6 +1091,13 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
   const statusOnly = canReview && state?.status === 'failed' && (state.readError || (!intent && !state.reason));
   const again = () => { if (statusOnly) void loadReview(); else void go(); };
   const ownModel = ownModelFor?.sel === selection ? ownModelFor.kind : null;
+  const offlineLimit = useMemo(()=>limitFor(state),[state]);
+  const reviewLimit = ownModel ? ownModelFor?.limit : wait ? undefined : offlineLimit;
+  // A blocked POST or a polling response ends this request. Keep the
+  // failure event above, then retire both in-memory and stored intent.
+  useEffect(()=>{
+    if(intent && offlineLimit && stateBaseRef.current===reviewBaseSelection) wantRef.current(false);
+  },[intent,offlineLimit,reviewBaseSelection]);
   const working = parsing || state?.status === 'running' || (intent && !notice && !wait && (!canReview || state === null || state.status === 'none'));
   const waitShown = valid && Boolean(avail) && !parseBlocked && state?.status !== 'failed' && state?.status !== 'unavailable' && working;
 
@@ -1048,7 +1106,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang) {
     selectedPlayerAccountId, selectedPlayerRole, isPveUnsupported,
     offered, defaultModel, model, pickModel, labelForModel, waitForModel,
     writer, writtenBy, slow, goTime, workTime, hasTrace, degradedAvailable, canReview, parse, parsing,
-    state, intent, notice, wait, waitNotice, ownModel, refreshing, byokKey,
+    state, intent, notice, wait, waitNotice, ownModel, reviewLimit, refreshing, byokKey,
     awaitingReplay, retryingDownload, working, waitShown, selection,
     pickHero, go, again, statusOnly, retryOpen, clearLocalByok, prepareReplay: sendPrepare, refreshAvailability: loadAvail,
   };

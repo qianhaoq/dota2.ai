@@ -30,6 +30,8 @@ En una pelea puedes comprobar quién inició, cuándo aportaste daño o control 
 3. El mapa táctico y la reconstrucción 3D comparten el reloj. Las posiciones se registran cada segundo. Los lanzamientos y efectos siguen el registro de combate. La vista global no permite saber qué veías. La web solo genera clips del cliente si hay una grabación autorizada, anonimizada y sincronizada con la partida. En 3D, selecciona un lanzamiento para encuadrar al héroe y a su objetivo. Elige un héroe para seguirlo o probar un [GLB local autorizado](docs/REPLAY_DESK.md#local-models) en esta pestaña.
 4. Abre **Análisis y pruebas** para ver las composiciones, la gráfica de oro, las peleas y el marcador. El enlace a un instante lleva solo el ID, héroe, idioma y tiempo. Cada visita empieza una conversación nueva. Los recordatorios fijados y las partidas recientes se guardan en tu dispositivo.
 
+**¿Agotaste los análisis gratuitos?** Con la repetición cargada, selecciona una definitiva, muerte, baja, estructura o caída de Roshan para ver los cinco segundos anteriores y posteriores. Las preguntas tienen un cupo aparte. Al reintentarlo se conservan el héroe y el instante de la pregunta. Si se conoce la hora del próximo intento, se muestra en hora local. No hay reenvíos automáticos.
+
 Si caducó la repetición, puedes elegir un análisis con datos procesados de OpenDota. El marcador final por sí solo no permite determinar tu recorrido, si podías lanzar una habilidad ni cuándo debías dejar la línea.
 
 ### Empezar por un jugador
@@ -98,7 +100,7 @@ Un único motor de revisión impulsa cuatro superficies en **Español (`es`), En
 | Superficie | Ideal para | Configuración | Clave API | Límites |
 | --- | --- | --- | --- | --- |
 | **[1. DeepSeek Harness Desktop](#2-deepseek-harness-desktop-qianhaoqdsh-dota2ai)** *(Recomendado)* | Revisiones privadas ilimitadas con UI integrada | Descargar app de escritorio + pegar 1 frase | Tu modelo (en DSH) | **Sin límites** — local y privado |
-| **[2. Web (`dota2.ai`)](https://dota2.ai/?lang=es)** | Revisión instantánea en navegador y póster PNG | Pegar ID de partida, enlace o código de amigo | Ninguna (o tu clave BYOK: DeepSeek / OpenRouter / SiliconFlow / GLM / Kimi / Qwen) | 2 análisis gratis/día alojados; **ilimitado** con tu propia clave |
+| **[2. Web (`dota2.ai`)](https://dota2.ai/?lang=es)** | Revisión instantánea en navegador y póster PNG | Pegar ID de partida, enlace o código de amigo | Ninguna (o tu clave BYOK: DeepSeek / OpenRouter / SiliconFlow / GLM / Kimi / Qwen) | Cupo diario gratuito del sitio. Si usas tu clave, se aplican las tarifas y los límites de tu proveedor. |
 | **[3. Servidor MCP (`dota2.ai/mcp`)](#3-servidor-mcp-claude-code-claude-desktop-codex-gemini-cli-cursor-vs-code)** | Asistentes de IA, IDEs y Grok Bot | 1 comando o instalación en 1 clic | Ninguna | Misma cuota diaria alojada |
 | **[4. CLI (`packages/cli`) y HTTP API](#4-cli-packagescli-y-http-api)** | Scripts, pipelines y Wiki offline de Dota 2 (`<5 ms`) | Clonar repo + `npm ci` | Ninguna | Límite por cliente |
 

@@ -15,6 +15,7 @@ import {
 import { DSH_DOWNLOAD_URL, DSH_PACKAGE_NAME, GROK_BOT_URL, dshDesktopPrompt } from './accessSnippets';
 import { useTheme } from './themeStore';
 import { useLang } from './ui';
+import { LimitNotice, modelLimit, type Limit } from './ModelLimit';
 import type { Bi } from './types';
 
 /**
@@ -27,12 +28,12 @@ import type { Bi } from './types';
  * 3) Site default fallback: DeepSeek (`deepseek-flash`), zero setup.
  */
 const T = {
+  alternatives: { en:'Other ways to continue',zh:'换个模型继续',ru:'Другие способы продолжить',es:'Otras formas de continuar' },
+  costs: {en:'Your provider may charge for use.',zh:'使用自己的模型可能产生费用。',ru:'Провайдер может взимать плату за запросы.',es:'Tu proveedor puede cobrar por el uso.'},
   downloadCta: { en: 'Download DeepSeek Harness', zh: '下载 DeepSeek Harness', ru: 'Скачать DeepSeek Harness', es: 'Descargar DeepSeek Harness' },
   grokCta: { en: 'Use Grok Bot', zh: '使用 Grok Bot', ru: 'Открыть Grok Bot', es: 'Usar Grok Bot' },
   agent: { en: 'or use CLI / MCP (Claude Code, Codex…)', zh: '或通过 CLI / MCP 接入（Claude Code、Codex…）', ru: 'или через CLI / MCP (Claude Code, Codex…)', es: 'o usa CLI / MCP (Claude Code, Codex…)' },
   refusedLead: { en: "Don't want to wait?", zh: '不想等？', ru: 'Не хотите ждать?', es: '¿No quieres esperar?' },
-  dailyLead: { en: "Today's free reviews on dota2.ai are used up.", zh: '今天 dota2.ai 的免费复盘名额用完了。', ru: 'Бесплатные разборы на dota2.ai на сегодня закончились.', es: 'Se agotaron los análisis gratuitos de hoy en dota2.ai.' },
-  callerDailyLead: { en: "You've used today's 2 free reviews.", zh: '你今日的 2 次免费复盘额度已用完。', ru: 'Вы использовали 2 бесплатных разбора на сегодня.', es: 'Ya usaste tus 2 análisis gratuitos de hoy.' },
   refusedBody: {
     en: 'Switch to DeepSeek Harness (recommended) or connect your own model API key below (DeepSeek, OpenRouter, SiliconFlow, GLM, Kimi, Qwen) — no queue, no daily limit.',
     zh: '推荐切到 DeepSeek Harness 桌面端，或在下方接入你自己的模型 API Key（支持 DeepSeek、OpenRouter、硅基流动、智谱、Kimi、通义千问）——不排队、不限次。',
@@ -444,15 +445,18 @@ export const ModelRuntimeControl: React.FC = () => {
  */
 export const OwnModelCallout: React.FC<{
   where: 'refused' | 'chat' | 'waiting';
+  limit?: Limit;
   daily?: boolean;
   callerDaily?: boolean;
   byokSupported?: boolean;
   matchId?: string;
   onByokReady?: () => void;
-}> = ({ where, daily = false, callerDaily = false, byokSupported = true, matchId, onByokReady }) => {
-  const { L } = useLang();
+}> = ({ where, daily = false, callerDaily = false, limit, byokSupported = true, matchId, onByokReady }) => {
+  const { lang,L } = useLang();
   const runtime = useDota2AiRuntime();
-  if (runtime.surface === 'dsh') return null;
+  const cap = limit ?? modelLimit(callerDaily?'caller_daily_cap':daily?'daily_cap':undefined);
+  const why = cap && <LimitNotice limit={cap} scope={where==='chat'?'question':'review'} lang={lang}/>;
+  if (runtime.surface === 'dsh') return why ?? null;
   const click = (to: 'dsh' | 'agent' | 'grok') => trackEvent('own_model_cta', { where, to, ...(daily || callerDaily ? { daily: true } : {}) });
   if (where === 'waiting') {
     return (
@@ -466,11 +470,7 @@ export const OwnModelCallout: React.FC<{
       </div>
     );
   }
-  const lead = callerDaily ? T.callerDailyLead : daily ? T.dailyLead : T.refusedLead;
-  return (
-    <div className="om-callout is-refused" role="note">
-      <p className="om-lead"><strong>{L(lead)}</strong></p>
-      <p className="om-body">{L(byokSupported ? T.refusedBody : T.refusedBodyNoByok)}</p>
+  const options = <>
       {byokSupported && <ByokKeyPanel compact={where === 'chat'} onSaved={onByokReady} />}
       {matchId && <p className="om-ask"><span>{L(T.thenAsk)}</span> <q>{L(ASK).replace('{id}', matchId)}</q></p>}
       <p className="om-links">
@@ -479,6 +479,22 @@ export const OwnModelCallout: React.FC<{
         <a href={GROK_BOT_URL} target="_blank" rel="noopener noreferrer" className="om-dl" onClick={() => click('grok')}>{L(T.grokCta)} ↗</a>
         <a href="/developers#ways" className="om-alt" onClick={() => click('agent')}>{L(T.agent)}</a>
       </p>
+    </>;
+  if (cap) return (
+    <div className="om-callout is-limit">
+      {why}
+      <details className="om-switch">
+        <summary>{L(T.alternatives)}</summary>
+        <p>{L(T.costs)}</p>
+        {options}
+      </details>
+    </div>
+  );
+  return (
+    <div className="om-callout is-refused" role="note">
+      <p className="om-lead"><strong>{L(T.refusedLead)}</strong></p>
+      <p className="om-body">{L(byokSupported ? T.refusedBody : T.refusedBodyNoByok)}</p>
+      {options}
     </div>
   );
 };

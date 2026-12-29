@@ -306,7 +306,7 @@ const PlayerPage: React.FC<{ accountId: string }> = ({ accountId }) => {
         </div>
         {data.matches.length > 0 && (
           <PlayerCoachPanel key={request?.ticket ?? accountId} accountId={accountId} recentMatches={data.matches}
-            recentSource={data.source} initialQuestion={request?.question}/>
+            recentSource={data.source} initialQuestion={request?.question} questionChoice={request?.choice}/>
         )}
         {bindNotice && <p className="cx-err" role="alert">{bindNotice}</p>}
 

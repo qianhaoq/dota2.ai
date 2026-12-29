@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { CoachReport } from '../coach/types';
 import { SafeImg } from '../coach/ui';
+import { LimitNotice, type Limit } from '../coach/ModelLimit';
 import { shareOrigin } from '../runtime/dota2aiRuntime';
 import { trackEvent } from '../services/analytics';
 import {
@@ -226,7 +227,7 @@ export interface TeamAuditViewProps {
   steps?: ToolStep[];
   state: TeamAuditResponse | null;
   busy: boolean;
-  error: string | null;
+  error: string | Limit | null;
   onChangeSide: (side: TeamAuditSide) => void;
   onChangeTone: (tone: TeamAuditTone) => void;
   onRun: (refresh?: boolean) => void;
@@ -594,7 +595,8 @@ export const TeamAuditView: React.FC<TeamAuditViewProps> = ({
         <p className="ag-ta-degraded-note" role="note">{t(COPY.degradedNote)}</p>
       )}
 
-      {error && <p className="ag-warn ag-ta-alert" role="alert">{error}</p>}
+      {error && (typeof error==='string' ? <p className="ag-warn ag-ta-alert" role="alert">{error}</p>
+        : <LimitNotice limit={error} scope="team" lang={lang}/>)}
 
       {state?.status === 'winner_unknown' && !audit && (
         <div className="ag-ta-empty">
@@ -636,8 +638,8 @@ export const TeamAuditView: React.FC<TeamAuditViewProps> = ({
             </ul>
           )}
           <p className="ag-ta-hint">{t(COPY.cacheHint)}</p>
-          {state?.status === 'failed' && <p className="ag-warn" role="alert">{t(COPY.failedMsg)}</p>}
-          {state?.status === 'unavailable' && <p className="ag-warn" role="alert">{t(COPY.unavailableMsg)}</p>}
+          {!error && state?.status === 'failed' && <p className="ag-warn" role="alert">{t(COPY.failedMsg)}</p>}
+          {!error && state?.status === 'unavailable' && <p className="ag-warn" role="alert">{t(COPY.unavailableMsg)}</p>}
           {!canGenerate ? (
             <p className="ag-warn">{t(COPY.noModel)}</p>
           ) : (

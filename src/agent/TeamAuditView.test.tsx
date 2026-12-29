@@ -252,6 +252,18 @@ describe('src/agent/TeamAuditView.tsx', () => {
     expect(onChangeTone).toHaveBeenCalledWith('objective');
   });
 
+  it('shows a single team limit with a local retry time even when the record is unavailable',()=>{
+    const run=vi.fn();
+    render(<TeamAuditView matchId="9100904020" lang="zh" roster={SAMPLE_ROSTER} board={null}
+      side="loser" tone="spicy" modelConfigured={true} state={{status:'unavailable',reason:'daily_cap'}}
+      busy={false} error={{cause:'shared',until:Date.now()+120000}} onChangeSide={vi.fn()}
+      onChangeTone={vi.fn()} onRun={run} onSwitchSolo={vi.fn()}/>);
+    const alert=screen.getByRole('alert');
+    expect(alert.textContent).toContain('今天全站的免费组队复盘名额已用完');
+    expect(alert.querySelector('time')).toBeTruthy();
+    expect(run).not.toHaveBeenCalled();
+  });
+
   it('renders en and ru copy cleanly and triggers Run CTA when status is none', () => {
     const onRun = vi.fn();
     const { rerender } = render(

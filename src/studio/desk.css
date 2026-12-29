@@ -233,6 +233,9 @@
   .rd-perspective{font-size:14px;gap:4px}
   .rd-tools{flex-shrink:0}
   .rd-stage {grid-template-columns:100%;grid-template-areas:'read' 'scene' 'events' 'transport' 'ask'}
+  .rd-stage:has(.rd-dismiss) {grid-template-areas:'read' 'ask' 'scene' 'events' 'transport'}
+  .rd-dismiss, .rd-chapter {scroll-margin-top:70px}
+  .rd-transport {scroll-margin-bottom:12px}
   .rd-reading {display:contents}
   .rd-chapter {grid-area:read;padding:20px 0 0}
   .rd-desk .rd-reading h1 {font-size:clamp(25px,7cqw,34px);line-height:1.22;letter-spacing:-.02em}
@@ -507,4 +510,55 @@
   .rd-notes .rd-beat {display:block;padding-block:15px}
   .rd-notes .rd-return {font-size:15px}
   .rd-notes p {font-size:15px;line-height:1.74}
+}
+
+/* The raw log is still useful when no new review can be written. */
+.rd-desk .rd-reading .rd-chapter[data-free] h1 {
+  margin:0 0 8px;font-size:clamp(23px,3.15cqw,38px);
+}
+.rd-chapter[data-free] .rd-kicker {margin-bottom:12px}
+.rd-chapter[data-free] .rd-actions {margin-top:10px;font-size:13px;color:var(--rd-muted)}
+.rd-desk .rd-chapter[data-free] .rd-retry{font-weight:650;color:var(--rd-ally)}
+.rd-reading .om-limit,.rd-reading .om-switch>summary{color:var(--rd-muted)}
+.rd-reading .om-limit strong{color:var(--rd-ink)}
+.rd-reading .om-limit time,.rd-reading .om-switch>summary:hover{color:var(--rd-red)}
+.rd-desk .rd-chapter .om-switch p{font-size:13px;line-height:1.55}
+.rd-moments{margin-top:9px}
+.rd-moments [role=group] {
+  display:flex;flex-wrap:wrap;align-items:center;gap:0 15px;
+  border-bottom:1px solid var(--rd-line)
+}
+.rd-desk .rd-moments [role=group] button{
+  display:inline-flex;gap:5px;align-items:baseline;color:var(--rd-muted);
+  font-size:14px;font-weight:620;min-height:36px;line-height:32px;
+  border-radius:0;border-bottom:2px solid transparent
+}
+.rd-moments [role=group] small{font-variant-numeric:tabular-nums;font-size:12px;font-weight:500}
+.rd-desk .rd-moments button[aria-pressed=true] {color:var(--rd-red);border-color:currentColor}
+.rd-moments-list {
+  max-height:221px;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--rd-line) transparent;
+  border-bottom:1px solid var(--rd-line);padding-right:4px;
+}
+.rd-desk .rd-moments-list button {
+  display:grid;grid-template-columns:67px 1fr auto;align-items:center;
+  gap:6px;width:100%;font-size:14px;line-height:1.45;min-height:44px;
+  text-align:start;padding:9px 3px 9px 0;font-weight:550;overflow-wrap:anywhere;
+}
+.rd-moments-list time{font-family:var(--heading);font-variant-numeric:tabular-nums;color:var(--rd-muted)}
+.rd-moments-list svg {color:var(--rd-muted)}
+.rd-desk .rd-moments-list button:is(:hover,[aria-current=true]),
+.rd-moments-list button:is(:hover,[aria-current=true]) :is(time,svg){color:var(--rd-red)}
+.rd-desk .rd-moments-list button:focus-visible{outline-offset:-2px}
+@media(prefers-reduced-motion:no-preference) {
+  .rd-moments-list {animation:rd-in .24s ease-out}
+}
+@container replay (max-width:715px) {
+  .rd-chapter[data-free] .rd-actions{margin-top:4px}
+  .rd-moments-list{max-height:133px}
+  .rd-chapter[data-free] .rd-kicker {margin-bottom:5px}
+  .rd-moments [role=group]{column-gap:11px}
+  .rd-desk .rd-moments [role=group] button{font-size:13px;gap:4px}
+  .rd-moments{margin-top:0}
+  .rd-reading .om-callout.is-limit{margin:4px 0}
+  .rd-reading .om-limit{font-size:13px}
 }

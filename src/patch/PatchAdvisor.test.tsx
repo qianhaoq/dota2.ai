@@ -25,6 +25,40 @@ const show = (lang: 'en' | 'zh' = 'en') => render(<PatchAdvisor lang={lang} vers
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe('PatchAdvisor', () => {
+  it('retries a capped question in its own row without sending or losing the next draft',async()=>{
+    const questions: string[]=[];
+    mockFetch({
+      '/api/patch?':overview('en'),
+      '/api/patch/chat':(_url:string, init?:RequestInit)=>{
+        questions.push(JSON.parse(String(init?.body)).question);
+        if(questions.length===2) return new Promise<Response>((_resolve,reject)=>{
+          init?.signal?.addEventListener('abort',()=>reject(new DOMException('Stopped','AbortError')));
+        });
+        return questions.length===1 ? refuse(429,'caller_daily_cap') : sse([{text:'Check the lane pair.'},{done:true}]);
+      },
+    });
+    show();
+    fireEvent.click(await screen.findByRole('button',{name:'Ask your own question…'}));
+    const box=screen.getByRole('textbox',{name:'Ask the advisor'}) as HTMLTextAreaElement;
+    fireEvent.change(box,{target:{value:'What changed?'}});
+    fireEvent.click(screen.getByRole('button',{name:'Ask'}));
+    const warning=await screen.findByRole('alert');
+    expect(warning.textContent).toContain("You've used today's free questions.");
+    expect(warning.querySelector('time')).toBeTruthy();
+    expect(questions).toEqual(['What changed?']);
+    fireEvent.change(box,{target:{value:'New question'}});
+    fireEvent.click(screen.getByRole('button',{name:'Retry question'}));
+    fireEvent.click(await screen.findByRole('button',{name:'Stop'}));
+    const retry=await screen.findByRole('button',{name:'Retry question'});
+    expect(box.value).toBe('New question');
+    expect(document.querySelectorAll('.pa-turn')).toHaveLength(1);
+    fireEvent.click(retry);
+    expect(await screen.findByText('Check the lane pair.')).toBeTruthy();
+    expect(box.value).toBe('New question');
+    expect(document.querySelectorAll('.pa-turn')).toHaveLength(1);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(questions).toEqual(['What changed?','What changed?','What changed?']);
+  });
   it('shows who moved since the patch, with the days compared and the credit', async () => {
     const o = overview('en');
     mockFetch({ '/api/patch?': o });

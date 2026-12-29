@@ -3,19 +3,21 @@ import { useLocation } from 'react-router-dom';
 import { heroByInput } from '../../packages/review-engine/src/staticHeroes.js';
 import { parseMatchInput } from '../v2/parseMatchInput';
 import { parseAccountInput } from './accountInput';
+import { captureModelChoice, type ModelChoice } from '../agent/byokStore';
 
 export interface ReviewIntent {
   kind: 'match' | 'account';
   id: string;
   question: string;
   hero?: string;
+  choice?: ModelChoice;
 }
 
 // One-use ticket. The question never enters history.state, the URL, storage or analytics.
 let pending: (ReviewIntent & { ticket: number }) | null = null;
 let sequence = 0;
 export function leaveIntent(value: ReviewIntent) {
-  pending = { ...value, ticket: ++sequence };
+  pending = { ...value, choice:value.choice ?? captureModelChoice(), ticket: ++sequence };
   return { reviewTicket: sequence };
 }
 export function useReviewIntent(kind: ReviewIntent['kind'], id: string) {

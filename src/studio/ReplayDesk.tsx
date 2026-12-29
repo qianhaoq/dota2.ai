@@ -2,6 +2,7 @@ import React, { forwardRef, lazy, Suspense, useEffect, useImperativeHandle, useM
 import type { DeepReview, EvidenceItem, EvidenceQueryContext } from '../agent/api';
 import { heroRenderPath } from '../agent/dotaAssets';
 import { ChatRail, type ChatHandle } from '../agent/ChatRail';
+import type { ModelChoice } from '../agent/byokStore';
 import { CoachProse } from '../coach/CoachProse';
 import { useTheme } from '../coach/themeStore';
 import { Check, Copy, ArrowUpRight, ChevronDown, ArrowRight, ChevronLeft, CirclePlay } from '../coach/Icons';
@@ -11,6 +12,7 @@ import { eventText, label, mapName } from './replayCopy';
 import { useReplay, type ReplayBookmark } from './useReplay';
 import { useFigures } from './useFigures';
 import { MatchNotes, MatchReading, openingPause } from './MatchReading';
+import { ReplayMoments } from './ReplayMoments';
 import { ReplayRecord } from './ReplayRecord';
 import { ClientClip } from './ClientClip';
 import { InkMap } from './InkMap';
@@ -24,15 +26,16 @@ type Props = {
   board: Playback; lang: Lang; review: DeepReview | null;
   chatting: React.ReactElement<React.ComponentProps<typeof ChatRail>> | null;
   chat: React.RefObject<ChatHandle>; question: string; initialTime: number | null; initialEvent?: string;
+  questionChoice?: ModelChoice;
   won: boolean | null; onPlayer: (hero:string,time?:number)=>void; start: ()=>void;
-  working: boolean; disabled: boolean; status?: React.ReactNode;
+  working: boolean; disabled: boolean; status?: React.ReactNode; selfReplay?: boolean;
   team: React.ReactNode; problem?: string; startLabel: string | null; onQuestionSent?: () => void;
 };
 export type DeskHandle = { jump: (time:number)=>void; ask: ()=>void };
 
 export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
   board:b,lang,review:result,bookmark,evidenceContext,chatting,chat,question,initialTime,initialEvent,won,onPlayer,working,
-  disabled,start,startLabel,team,report,hasChat,status,problem,onQuestionSent,
+  disabled,start,startLabel,team,report,hasChat,status,problem,onQuestionSent,selfReplay,questionChoice,
 },ref){
   const theme=useTheme();
   const base=useDota2AiRuntime().surface==='dsh'?shareOrigin():'';
@@ -97,13 +100,19 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
     // In StrictMode the first mount is torn down before an async turn can start.
     const timeout=setTimeout(()=>{
       if (!chat.current) return;
+      if(questionChoice && !questionChoice.current()){
+        chat.current.prefill(question);
+        initial.current=true;
+        onQuestionSent?.();
+        return;
+      }
       sendingInitial.current=true;
       initial.current=chat.current.send(question);
       if (initial.current) onQuestionSent?.();
       sendingInitial.current=false;
     },0);
     return ()=>clearTimeout(timeout);
-  },[askNow,chat,question,onQuestionSent]);
+  },[askNow,chat,question,onQuestionSent,questionChoice]);
   useEffect(()=>{
     if (!copied) return;
     const timer=setTimeout(()=>setCopied(false),2000);
@@ -125,6 +134,19 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
   const explanation=current?.detail ?? (review && !stops.length ? review.game_plan?.why : '');
   const plan=review?.draft_blueprint?.win_condition || review?.game_plan?.why;
   const chatVisible=player.chatting && Boolean(chatting) && !shot.inspect;
+  // On a phone the input starts below the map. Keep the reply and the
+  // submitted question in view even if the previous chapter was much taller.
+  function showOnPhone(selector:string, block:ScrollLogicalPosition) {
+    const desk=root.current;
+    if(!desk || desk.clientWidth>715) return;
+    requestAnimationFrame(()=>{
+      if(!desk.isConnected) return;
+      const el=desk.querySelector<HTMLElement>(selector);
+      if(!el) return;
+      const box=el.getBoundingClientRect();
+      if(box.top<64 || box.bottom>window.innerHeight) el.scrollIntoView({block,behavior:'instant'});
+    });
+  }
   const visit=(i:number)=>{
     jumpMarker(i);
     root.current?.querySelector<HTMLElement>('.rd-reading')?.focus({preventScroll:true});
@@ -140,8 +162,8 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
     drawer:false, open:chatVisible, suggestions:[], onCollapse:undefined, onJumpTime:goTo,
     replay:{
       cursor:()=>sendingInitial.current && startAt==null ? undefined : player.cursor(),
-      onStart:()=>{setConversation(true); player.onStart();}, onAnswer:player.onAnswer,
-      onDismiss:player.dismiss,
+      onStart:()=>{setConversation(true); player.onStart(); showOnPhone('.rd-dismiss','start');}, onAnswer:player.onAnswer,
+      onDismiss:()=>{player.dismiss(); showOnPhone('.rd-chapter','start');},
       describe:at=>fmt(at.time,at.time%1!==0)+' · '+mapName(b,at.focus,lang),
       revisit:at=>{
         const i=b.heroes.findIndex(u=>u.hero===at.focus);
@@ -209,7 +231,8 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
             {shot.mode==='depth' && figures.controls(focused.hero,lang)}
           </UnitPanel>
         </>}
-        {!chatVisible && !shot.inspect && <div className="rd-chapter" key={overview ? 'overview' : shot.stop ?? 'manual'}>
+        {!chatVisible && !shot.inspect && <div className="rd-chapter" data-free={selfReplay || undefined}
+          key={selfReplay?'free':overview ? 'overview' : shot.stop ?? 'manual'}>
           {overview && review ? <MatchReading review={review} lang={lang} pause={current ?? undefined} jump={readAt}/> : <>
           <div className="rd-kicker">
             {previous&&<button type="button" className="rd-back" onClick={back}><ChevronLeft size={14}/>{t('back')}</button>}
@@ -217,7 +240,14 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
             {review && <button type="button" className="rd-back" onClick={player.overview}>{t('overview')}</button>}
             {shot.stop==null && <span>{b.names[focused.hero]}</span>}
           </div>
-          <h1>{title}</h1>
+          <h1>{selfReplay?t('watchInstead'):title}</h1>
+          {selfReplay && <>
+            {status}
+            <ReplayMoments board={b} lang={lang} shot={shot} play={e=>{
+              player.watchEvent(e);
+              showOnPhone('.rd-transport','end');
+            }}/>
+          </>}
           {explanation && explanation!==title && <CoachProse text={explanation} onJumpTime={readAt} lang={lang}/>}
           {current && <button type="button" className="rd-source" aria-expanded={facts} onClick={()=>setFacts(!facts)}>
             {t('basis')} <ChevronDown size={13}/>
@@ -239,7 +269,8 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
           </>}
           {problem && <p role="status">{problem}</p>}
           <div className="rd-actions">
-            {canStart && startLabel && <button type="button" className="rd-primary" disabled={disabled} onClick={start}>{startLabel}<ArrowRight size={16}/></button>}
+            {canStart && startLabel && <button type="button" className={selfReplay?'rd-retry':'rd-primary'} disabled={disabled}
+              onClick={start}>{selfReplay?t('reviewRetry'):startLabel}<ArrowRight size={16}/></button>}
             {guided && <>
               <button type="button" className="rd-primary" onClick={()=>player.watch(!noClip && shot.mode!=='depth')}><CirclePlay size={18}/>{t('watch')}{overview && current && <time>{fmt(current.t)}</time>}</button>
               {next && !overview && <button type="button" className="rd-follow" onClick={player.next}
@@ -253,7 +284,7 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
             {!overview && (!next || !guided) && shot.time!==b.from && <button type="button" onClick={reset}>{t('start')}</button>}
             {conversation && <button type="button" onClick={()=>{player.setChatting(true); pauseHere();}}>{t('ask')}</button>}
           </div>
-          {status}
+          {!selfReplay && status}
         </div>}
         {active}
       </div>

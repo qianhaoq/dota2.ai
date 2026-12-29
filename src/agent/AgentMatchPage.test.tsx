@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { setByokKey, BYOK_HEADER } from './byokStore';
 import { configureDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AgentMatchPage, DOWNLOAD_RETRY, journeyStep, PARSE_STALL_RECOVERY, REPLAY_NOT_READY } from './AgentMatchPage';
@@ -148,7 +149,10 @@ describe('AgentMatchPage', () => {
     });
     page('/r/8000000063?hero=beastmaster&lang=en');
     fireEvent.click(await screen.findByRole('button', { name: 'Review my game' }));
-    expect(await screen.findByText('The coach is not available right now.')).toBeTruthy();
+    const credit = await screen.findByRole('alert');
+    expect(credit.querySelector('strong')?.textContent).toBe("The site's model has insufficient credit.");
+    expect(Math.abs(Date.parse(credit.querySelector('time')!.dateTime)-Date.now()-240_000)).toBeLessThan(5_000);
+    expect(screen.queryByText('The coach is not available right now.')).toBeNull();
     // This site's model cannot write it now: the reader's own can.
     expect(document.querySelector('.om-callout')?.textContent).toContain('DeepSeek Harness');
     await waitFor(async () => expect((await events()).map((e: any) => e.event)).toContain('review_failed'));
@@ -160,6 +164,8 @@ describe('AgentMatchPage', () => {
     mockFetch({ '/review?': { status: 'failed', reason: 'model_out_of_credit' }, '/api/agent/9100904020': { trace: true, model_configured: true, heroes } });
     page('/r/9100904020?hero=beastmaster&lang=en');
     expect(await screen.findByRole('heading', { name: 'The review did not come out' })).toBeTruthy();
+    expect(screen.getByRole('alert').querySelector('strong')?.textContent).toBe("The site's model has insufficient credit.");
+    expect(screen.getByRole('alert').querySelector('time')).toBeNull();
     await waitFor(async () => expect((await events()).map((e: any) => e.event)).toContain('review_failed'));
     await new Promise((r) => setTimeout(r, 50));
     expect((await events()).filter((e: any) => e.event === 'review_failed').map((e: any) => e.props)).toEqual([{ matchId: '9100904020', hero: 'beastmaster', lang: 'en', stage: 'review', reason: 'model_out_of_credit', final: false }]);
@@ -449,7 +455,10 @@ describe('AgentMatchPage', () => {
     page('/r/9100904020?hero=beastmaster&lang=en');
     fireEvent.click(await screen.findByRole('button', { name: 'Review my game' }));
     expect(await screen.findByRole('heading', { name: 'Cannot generate a review right now' })).toBeTruthy();
-    expect(await screen.findByText('The coach is not available right now.')).toBeTruthy();
+    const credit = await screen.findByRole('alert');
+    expect(credit.querySelector('strong')?.textContent).toBe("The site's model has insufficient credit.");
+    expect(Math.abs(Date.parse(credit.querySelector('time')!.dateTime)-Date.now()-240_000)).toBeLessThan(5_000);
+    expect(screen.queryByText('The coach is not available right now.')).toBeNull();
     expect(posts).toBe(1);
     // Not a dead end: the reader can ask again, and the page does.
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -1637,9 +1646,15 @@ describe('AgentMatchPage', () => {
     mockFetch({ '/review?': { status: 'none' }, '/review': { __status: 503, code: 'daily_cap', retryAfterSec: 40, alternatives: [] }, '/api/agent/9100904020': { trace: true, model_configured: true, heroes } });
     page('/r/9100904020?hero=beastmaster&lang=en');
     fireEvent.click(await screen.findByRole('button', { name: 'Review my game' }));
-    expect((await screen.findByRole('alert')).textContent).toBe("Today's reviews on dota2.ai's own model are used up; they come back tomorrow.");
+    const alert = await screen.findByRole('alert');
+    expect(alert.querySelector('strong')?.textContent).toBe("Today's free reviews are used up sitewide.");
+    expect(alert.textContent).not.toContain('tomorrow');
+    expect(Math.abs(Date.parse(alert.querySelector('time')!.dateTime)-Date.now()-40_000)).toBeLessThan(5_000);
     const note = document.querySelector('.om-callout') as HTMLElement;
-    expect(note.textContent).toContain("Today's free reviews on dota2.ai are used up.");
+    expect(within(note).getByRole('alert')).toBe(alert);
+    expect(note.querySelector('details')?.open).toBe(false);
+    fireEvent.click(within(note).getByText('Other ways to continue'));
+    expect(note.querySelector('details')?.open).toBe(true);
     expect(note.textContent).toContain('Review my Dota 2 match 9100904020');
     expect(within(note).getByRole('link', { name: /Set up DSH/ }).getAttribute('href')).toBe('/developers#ways-dsh');
     // A short retryAfter is not counted down for a full day: the button stays usable.
@@ -1990,7 +2005,10 @@ describe('AgentMatchPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Regenerate (v78)' }));
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toContain('The coach is not available right now.');
+    expect(alert.querySelector('strong')?.textContent).toBe("The site's model has insufficient credit.");
+    expect(Math.abs(Date.parse(alert.querySelector('time')!.dateTime)-Date.now()-240_000)).toBeLessThan(5_000);
+    fireEvent.click(screen.getByText('Other ways to continue'));
+    expect(document.querySelector<HTMLDetailsElement>('.om-switch')?.open).toBe(true);
     // Saved review remains readable instead of being replaced by the unavailable screen.
     expect(screen.getByText(review.verdict)).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Cannot generate a review right now' })).toBeNull();
@@ -2174,6 +2192,39 @@ describe('AgentMatchPage', () => {
       expect(await screen.findByText('Radiant recap finished after switch.')).toBeTruthy();
       expect(postCalls).toBe(2);
       releaseFirstPost({ status: 'failed' });
+    });
+
+    it.each([true,false])('keeps the party request on the model chosen before parsing (changed %s)',async(changed)=>{
+      let ready=false;
+      let release!:()=>void;
+      const pending=new Promise<void>(resolve=>{release=resolve;});
+      const seen:boolean[]=[];
+      const calls=mockFetch({
+        '/team-audit':(_u:string,init?:RequestInit)=>{
+          if(init?.method==='POST'){
+            seen.push(Boolean(new Headers(init.headers).get(BYOK_HEADER)));
+            return {__status:503,status:'unavailable',reason:'model_out_of_credit',retry_in_sec:240};
+          }
+          return {status:'none',side:'dire',won:false,tone:'spicy',lang:'en'};
+        },
+        '/scoreboard':board,
+        '/prepare':async()=>{await pending; ready=true; return {status:'ready'};},
+        '/api/agent/9100904020':()=>({trace:ready,model_configured:true,byok_supported:true,can_parse:true,
+          heroes:ready?heroes:[],parse:{status:ready?'ready':'none'}}),
+      });
+      page('/r/9100904020?mode=team&side=dire&lang=en');
+      fireEvent.click(await screen.findByRole('button',{name:'Parse Replay & Start Party Recap'}));
+      await waitFor(()=>expect(calls.some(c=>c.url.includes('/prepare'))).toBe(true));
+      if(changed) act(()=>{setByokKey(['sk','local','0'.repeat(16),'7890'].join('-'),true);});
+      await act(async()=>{release();});
+      if(changed){
+        const run=await screen.findByRole('button',{name:'Run 3-Phase Party Recap'});
+        expect(seen).toEqual([]);
+        fireEvent.click(run);
+      }
+      const warning=await screen.findByRole('alert');
+      expect(warning.querySelector('time')).toBeTruthy();
+      expect(seen).toEqual([changed]);
     });
 
     it('clears teamPendingParse and exposes refusal notice when replay preparation is refused', async () => {

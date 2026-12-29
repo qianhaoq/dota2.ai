@@ -12,6 +12,7 @@ import { battlesFor, equipmentRecord } from './combat';
 import { T } from './ui';
 import { resetN5HeroesForTests } from './n5HeroesStore';
 import { MidwayPage } from './MidwayPage';
+import { setByokKey } from '../agent/byokStore';
 
 const id = '9139904700';
 const record = {
@@ -96,6 +97,31 @@ const roster = () => Array.from(document.querySelectorAll<HTMLElement>('.mw-pick
 const team = () => Array.from(document.querySelectorAll<HTMLElement>('.mw-team .mw-tile'));
 
 describe('Midway of Madness · Agent-Core N5 Guide Stage', () => {
+  it('a missing public guide cannot silently charge a newly saved key',async()=>{
+    let release!:()=>void;
+    const pending=new Promise<void>(resolve=>{release=resolve;});
+    transport.mockImplementation(async(url:string)=>{
+      if(url.startsWith('/api/pve/guide/')){
+        await pending;
+        return Response.json({status:'miss'});
+      }
+      return sendFrames([{text:sampleGuideMarkdown('军团指挥官','zh')}]);
+    });
+    mount('hero=legion_commander&lang=zh');
+    await waitFor(()=>expect(transport).toHaveBeenCalled());
+    await act(async()=>{
+      setByokKey(['sk','local','0'.repeat(16),'7890'].join('-'),true);
+      release();
+    });
+    const btn=await screen.findByRole('button',{name:'生成攻略'});
+    const posts=()=>transport.mock.calls.filter(([u,init])=>u==='/api/pve/guide' && init?.method==='POST');
+    expect(posts()).toHaveLength(0);
+    expect((element('.mw-data-drawer') as HTMLDetailsElement).open).toBe(true);
+    fireEvent.click(btn);
+    await waitFor(()=>expect(document.querySelectorAll('.mw-ag-card')).toHaveLength(4));
+    expect(posts()).toHaveLength(1);
+    expect(new Headers(posts()[0][1]?.headers).has('X-DeepSeek-Api-Key')).toBe(true);
+  });
   it('loads the banner and Valve icons from the public site inside a desktop DSH panel', async () => {
     reset = configureDota2AiRuntime({ surface: 'dsh', apiFetch: transport });
     mount();
@@ -399,6 +425,35 @@ describe('Midway Clean 3-Desk In-Run Hub (Bosses, NPCs/Tools, Exchange)', () => 
 });
 
 describe('Midway AI Co-Pilot, Run Review & Live .dem Audit', () => {
+  it('keeps a refused run question editable and clears the limit only on an explicit resend',async()=>{
+    transport.mockResolvedValueOnce(Response.json({code:'caller_daily_cap',retryAfterSec:130},{status:429}));
+    mount('lang=zh&tab=ask&hero=sniper');
+    const q='二幕怎么站位？';
+    change('.mw-talk textarea',q);
+    fireEvent.submit(element('.mw-talk form'));
+    const warning=await screen.findByRole('alert');
+    expect(warning.textContent).toContain('免费提问次数已用完');
+    expect(warning.querySelector('time')).toBeTruthy();
+    expect((element('.mw-talk textarea') as HTMLTextAreaElement).value).toBe(q);
+    expect(transport).toHaveBeenCalledTimes(1);
+    transport.mockResolvedValueOnce(reply());
+    fireEvent.submit(element('.mw-talk form'));
+    await screen.findByText(advice);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(transport).toHaveBeenCalledTimes(2);
+  });
+  it('keeps a cached PvE guide visible after a balance refusal on its follow-up',async()=>{
+    transport.mockImplementation(async(url:string)=>cachedGuideResponse(url) ?? sendFrames([{error:'byok_insufficient_balance',retry_in_sec:123}]));
+    mount('hero=legion_commander&lang=zh');
+    await waitFor(()=>expect(document.querySelectorAll('.mw-ag-card')).toHaveLength(4));
+    change('.mw-ag-follow-form input','先点什么？');
+    fireEvent.submit(element('.mw-ag-follow-form'));
+    const alert=await screen.findByRole('alert');
+    expect(alert.textContent).toContain('你的模型账户余额不足');
+    expect(alert.querySelector('time')).toBeNull();
+    expect((element('.mw-ag-follow-form input') as HTMLInputElement).value).toBe('先点什么？');
+    expect(document.querySelectorAll('.mw-ag-card')).toHaveLength(4);
+  });
   it('defaults to Legion Commander (#2 67%), syncs 40/80 runbar with Agent guide rewrite & docked Co-Pilot on In-Run Hub, and renders quick N5 FAQ offline', async () => {
     transport.mockImplementation(async (url: string, init?: RequestInit) => {
       const cached = cachedGuideResponse(url);

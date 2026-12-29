@@ -4,6 +4,7 @@ import { RoomRecall } from './Rooms';
 import type { LiveBattle } from './BattleView';
 import { RunTimeline } from './RunTimeline';
 import { useReviewIntent } from '../coach/reviewIntent';
+import { captureModelChoice, type ModelChoice } from '../agent/byokStore';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { normalizeMatchId } from '../../packages/review-engine/src/parseMatchId.js';
 import { choicesFor, finalStage, heroDrillsFor, heroFor, labels, rollFor, stages, tactics, timeOf, type Move } from './guide';
@@ -702,7 +703,7 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
   const selectedBoss = early?.hero === hero.key && (stage === 'first' || stage === 'second') ? early : null;
   const [difficulty, setDifficulty] = useState<string | null>(null);
   const [traceState, setTraceState] = useState<MidwayTraceResponse | null>(null);
-  const [externalPrompt, setExternalPrompt] = useState<{ id: number; hero: string; text: string } | null>(null);
+  const [externalPrompt, setExternalPrompt] = useState<{ id: number; hero: string; text: string; choice:ModelChoice } | null>(null);
   const externalPromptSeq = useRef(0);
   const talkRef = useRef<HTMLDivElement | null>(null);
   const controller = useRef<AbortController | null>(null);
@@ -806,15 +807,15 @@ export function RunReview({ hero, selected, active, matchId, example, onMatch, o
 
   const incoming = useReviewIntent('match', id ?? '');
   const acted = useRef<number | null>(null);
-  const ask = useCallback((text: string) => {
-    setExternalPrompt({ id: ++externalPromptSeq.current, hero: hero.key, text });
+  const ask = useCallback((text: string,choice=captureModelChoice()) => {
+    setExternalPrompt({ id: ++externalPromptSeq.current, hero: hero.key, text, choice });
     talkRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, [hero.key]);
   useEffect(() => {
     if (!incoming || !active || !player || player.hero !== hero.key || record?.id !== incoming.id ||
         (incoming.hero && incoming.hero !== hero.key) || incoming.ticket === acted.current) return;
     acted.current = incoming.ticket;
-    ask(incoming.question || L(C.demDeepReviewQ));
+    ask(incoming.question || L(C.demDeepReviewQ),incoming.choice);
   }, [active, player, hero.key, record?.id, incoming, ask, L]);
 
   const manualPadContent = (
