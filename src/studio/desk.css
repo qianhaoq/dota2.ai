@@ -530,6 +530,34 @@
 .rd-reading .om-limit time,.rd-reading .om-switch>summary:hover{color:var(--rd-red)}
 .rd-desk .rd-chapter .om-switch p{font-size:13px;line-height:1.55}
 .rd-moments{margin-top:9px}
+.rd-desk .rd-reading .rd-rail .ag-chat-log:has(.ag-turn:last-child .rd-excerpt) {
+  max-height:clamp(420px,53svh,470px)
+}
+.rd-desk .rd-rail .ag-turn:has(.rd-excerpt) {gap:0}
+.rd-desk .rd-rail .ag-turn:has(.rd-excerpt) .ag-q {padding-block:5px;font-size:17px}
+.rd-desk .rd-rail .ag-turn:has(.rd-excerpt) .rd-stamp {
+  display:block;width:fit-content;min-height:28px;font-size:14px
+}
+.rd-desk .rd-rail .ag-a:has(>.rd-excerpt) {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:baseline
+}
+.rd-rail .ag-a:has(>.rd-excerpt)>* {grid-column:1/-1}
+.rd-rail .rd-excerpt+.om-callout.is-limit:has(.om-switch:not([open])) {display:contents}
+.rd-rail .rd-excerpt+.om-callout .om-limit {grid-column:1/-1}
+.rd-rail .rd-excerpt+.om-callout.is-limit:has(.om-switch:not([open]))+.ag-chat-err-row {grid-column:2}
+.rd-desk .rd-rail .rd-excerpt~.ag-chat-err-row .ag-chat-retry {min-height:34px;color:var(--rd-ally);font-weight:650}
+.rd-excerpt {display:grid;margin:4px 0 10px;border-block:1px solid var(--rd-line);padding-block:4px}
+.rd-desk .rd-excerpt button {
+  display:grid;grid-template-columns:68px minmax(0,1fr);text-align:start;align-items:baseline;
+  font-size:14px;font-weight:550;line-height:1.45;min-height:32px;overflow-wrap:anywhere;
+  gap:6px;padding:5px 0;color:var(--rd-ink)
+}
+.rd-excerpt time {font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--rd-muted);font-size:13px}
+.rd-desk .rd-excerpt .rd-excerpt-play {
+  display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-start;color:var(--rd-red);font-weight:700
+}
+.rd-excerpt-play time {font-weight:550;margin-inline-start:auto}
+.rd-desk .rd-excerpt button:hover {color:var(--rd-red);text-decoration:underline;text-underline-offset:3px}
 .rd-moments [role=group] {
   display:flex;flex-wrap:wrap;align-items:center;gap:0 15px;
   border-bottom:1px solid var(--rd-line)

@@ -1253,7 +1253,8 @@ export const AgentMatchPage: React.FC = () => {
     return <Shell wide>
       {studioContextBar}
       <ReplayDesk key={deskKey} initialEvent={startEvent} ref={desk} bookmark={bookmark} evidenceContext={evidenceContext} board={playback} lang={lang} review={isReady ? state.review : null}
-        chatting={activeChatRail} chat={chat} question={initialQuestion} questionChoice={incoming?.choice} questionTime={incoming?.time}
+        chatting={activeChatRail} chat={chat} question={initialQuestion} questionChoice={incoming?.choice}
+        questionTime={incoming?.time} questionEvent={incoming?.eventRef}
         onQuestionSent={()=>setRequest(null)} initialTime={startAt} won={won}
         onPlayer={pickHero} start={again} startLabel={retryable ? t(failed || unavailable ? T.retry : T.go) : null}
         working={working || !state} disabled={Boolean(wait)} problem={problem()} selfReplay={Boolean(reviewLimit && !isReady)}

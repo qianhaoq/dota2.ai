@@ -175,14 +175,17 @@ export type MatchConversation = { turns?:Turn[]; draft?:string };
 export interface Playhead {
   time: number;
   focus: string;
+  /** Local row the viewer selected, including multiple actions in one tenth. */
+  eventRef?: string;
 }
 export interface ReplayChat {
   cursor: () => Playhead | undefined;
   onStart: () => void;
   onAnswer: (time: number | undefined, at: Playhead | undefined) => void;
   onDismiss: () => void;
-  describe: (at:Playhead) => string;
+  describe: (at:Playhead,limitedQuestion?:string) => string;
   revisit: (at:Playhead) => void;
+  limitedReplay?: (at:Playhead,question:string) => React.ReactNode;
   placeholder: string;
 }
 
@@ -497,7 +500,7 @@ export const ChatRail = forwardRef<ChatHandle, {
         hero,
         lang,
         question: sent,
-        ...(playhead ? { playhead } : replay ? { resolve_replay_time: true } : {}),
+        ...(playhead ? { playhead: { time: playhead.time, focus: playhead.focus } } : replay ? { resolve_replay_time: true } : {}),
         history,
         coach: coachId,
         ...(model ? { model } : {}),
@@ -669,7 +672,7 @@ export const ChatRail = forwardRef<ChatHandle, {
               <p className="ag-q"><span>{t(T.you)}</span>
                 {turn.playhead && (replay || onJumpTime) && <button type="button" className="rd-stamp"
                   onClick={()=>replay ? replay.revisit(turn.playhead!) : onJumpTime?.(turn.playhead!.time)}>
-                  {replay ? replay.describe(turn.playhead) : Math.floor(turn.playhead.time/60)+':'+String(Math.floor(turn.playhead.time%60)).padStart(2,'0')}
+                  {replay ? replay.describe(turn.playhead,turn.limit ? turn.q : undefined) : Math.floor(turn.playhead.time/60)+':'+String(Math.floor(turn.playhead.time%60)).padStart(2,'0')}
                 </button>}
                 {turn.q}</p>
               <div className="ag-a">
@@ -687,6 +690,7 @@ export const ChatRail = forwardRef<ChatHandle, {
                   </div>
                 )}
                 {turn.unverified && turn.unverified.length > 0 && <p className="ag-warn">{t(T.unverified)} {turn.unverified.join(', ')}</p>}
+                {turn.limit && turn.playhead && replay?.limitedReplay?.(turn.playhead,turn.q)}
                 {(turn.refused || turn.limit) && (
                   <OwnModelCallout
                     where="chat"

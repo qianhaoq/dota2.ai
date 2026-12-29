@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Playhead } from '../agent/ChatRail';
-import { advance, clipFor, CLOCK_ONLY, defaultCamera, eventAt, exactEventRef, fetchPlayback, fmt, limit, linkedStop, evidenceTime, sequenceOf, type Playback, type Lang, type Shot, type Stop } from './playback';
+import { advance, clipFor, CLOCK_ONLY, defaultCamera, eventAt, exactEventRef, fetchPlayback, fmt, limit, linkedStop, evidenceTime, sequenceOf, replayRange, type Playback, type Lang, type Shot, type Stop } from './playback';
 
 function readFilm(matchId:string,hero:string,lang:Lang,preview:boolean) {
   const ac=new AbortController();
@@ -195,16 +195,23 @@ export function useReplay(b: Playback, stops: Stop[], initial: number | null, qu
   }
   // A log entry can anchor a clip even if no review could be written.
   // Keep the exact row for simultaneous casts. Do not start a video request.
-  function watchEvent(event:Playback['events'][number]) {
+  function watchAt(at:Playhead, pauseAt?:Playback['events'][number]) {
+    const focus=b.heroes.findIndex(u=>u.hero===at.focus);
+    if (focus<0 || !Number.isFinite(at.time) || at.time<b.from || at.time>b.to) return;
     const s=recent.current;
     interrupt();
     remember();
-    const range={from:clamp(event.t-5),to:clamp(event.t+5)};
+    const range=replayRange(b,at.time);
+    const frameAt=pauseAt?.t ?? at.time, eventRef=pauseAt?.ref ?? at.eventRef;
+    const event=pauseAt ?? (eventRef && eventRef!==CLOCK_ONLY ? eventAt(b,frameAt,eventRef) : null);
     // The log may identify a structure without its coordinates. A close-up
     // on the player would often miss a tower falling on a different lane.
-    const global=event.kind==='building' || event.kind==='roshan';
-    setShot({...s,focus:me,overview:false,stop:null,inspect:false,mode:global||s.mode==='video'?'map':s.mode,
-      clip:null,range,time:range.from,frameAt:event.t,eventRef:event.ref,playing:true});
+    const global=event?.t===frameAt && (event.kind==='building' || event.kind==='roshan');
+    setShot({...s,focus,overview:false,stop:null,inspect:false,mode:global||s.mode==='video'?'map':s.mode,
+      clip:null,range,time:pauseAt?.t ?? range.from,frameAt,eventRef,playing:!pauseAt});
+  }
+  function watchEvent(event:Playback['events'][number]) {
+    watchAt({time:event.t,focus:b.me,eventRef:event.ref});
   }
   // Compare actions inside this beat without discarding its evidence panel.
   function cue(time:number,eventRef?:string) {
@@ -241,8 +248,12 @@ export function useReplay(b: Playback, stops: Stop[], initial: number | null, qu
     if (recent.current.stop!=null) remember();
     setShot(s=>({...s,time,frameAt:time,eventRef:undefined,stop:null,overview:false,range:null,playing:false}));
   }
-  const cursor=()=>({time:Math.floor(recent.current.time*10+1e-6)/10,focus:b.heroes[recent.current.focus].hero});
-  return {me,shot,stack,chatting,choose,back,watch,watchEvent,video,whole,cue,seek,toggle,patch,inspect,cursor,onStart,onAnswer,
+  const cursor=(): Playhead => {
+    const s=recent.current;
+    const time=Math.floor(s.time*10+1e-6)/10;
+    return {time,focus:b.heroes[s.focus].hero,...(s.frameAt===time && s.eventRef ? {eventRef:s.eventRef} : {})};
+  };
+  return {me,shot,stack,chatting,choose,back,watch,watchAt,watchEvent,video,whole,cue,seek,toggle,patch,inspect,cursor,onStart,onAnswer,
     overview:()=>{
       if (stops.length) choose(first,true,true);
       else { remember(); patch({overview:true,playing:false,inspect:false,range:null}); }

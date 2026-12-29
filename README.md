@@ -32,7 +32,7 @@ Open a tower loss or the first death in a fight to jump to the exact event when 
 
 **Waiting for match details?** A link with a hero can open a previously parsed replay first. If you move the clock or switch to 3D, you keep your view when the review arrives.
 
-**Out of free reviews?** If a replay is loaded, select a recorded ultimate, death, kill, building or Roshan to play the five seconds on either side. Your question limit is separate. Retry a question at its original time and hero even after moving the clock. Any retry time is shown in local time. Nothing resubmits automatically.
+**Out of free reviews?** If a replay is loaded, select a recorded ultimate, death, kill, building or Roshan to play the five seconds on either side. Your question limit is separate. If you run out of questions, the original timestamp stays with your question. Replay the surrounding ten seconds or jump to a nearby recorded action. Retry a question at its original time and hero even after moving the clock. Any retry time is shown in local time. Nothing resubmits automatically.
 
 If the replay has expired, you can opt into a review based on parsed OpenDota records. A final scoreboard alone cannot establish your route, casting window or when you should have left a lane.
 

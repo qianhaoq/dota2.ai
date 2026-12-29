@@ -7,7 +7,7 @@ import { linkHeroNames } from '../../packages/review-engine/src/trace/index.js';
 import type { DeepReview } from '../agent/api';
 import { towerBearings } from './landmarks';
 import { groupMarks, readClock } from './ReplayTimeline';
-import { replayMoments } from './ReplayMoments';
+import { questionExcerpt, questionPointer, replayMoments } from './ReplayMoments';
 import {
   activeControl, activeLink, advance, clipFor, coachStops, continuous, cooldownAt, defaultCamera, eventAt, eventIndex,
   distanceFromPlayer, evidenceTime, fmt, healthRatio, impactAt, linkedStop, parseClock, positionAt, sampleAt, sequenceOf, shareReplay,
@@ -20,6 +20,38 @@ const project=(trace:ReturnType<typeof read>)=>playbackOf(trace,'beastmaster','z
 const board=project(read());
 
 describe('what a viewer can verify in the full recording',()=>{
+  it('keeps the playback cursor separate from any clock written in a refused question',()=>{
+    const at={time:1647.4,focus:'beastmaster',eventRef:'log:cast:1081'};
+    expect(questionPointer(at,'27:27 这波该吼吗？')).toBe(at);
+    expect(questionPointer(at,'27:27.4 这波该吼吗？')).toBe(at);
+    expect(questionPointer(at,'https://example.org/21:58.7 这一波呢')).toBe(at);
+    const point=questionPointer(at,'21:58.7 天怒的技能打了谁？')!;
+    expect(point).toEqual({time:1318.7,focus:'beastmaster',eventRef:'clock'});
+    expect(questionPointer(at,'２１：５８，７ 这波呢？')).toEqual(point);
+    expect(questionExcerpt(board,point)).toEqual({range:{from:1313.7,to:1323.7},rows:[]});
+    expect(questionPointer(at,'21:58 和 27:27 哪个更好？')).toBeNull();
+    expect(questionPointer(at,'-0:28 出门')).toBeNull();
+    expect(questionExcerpt(board,questionPointer(at,'50:00 那一波')!)).toBeNull();
+  });
+  it('keeps the original question time and participants when the model cannot answer', () => {
+    const at={time:1647.4,focus:'beastmaster'};
+    const clip=questionExcerpt(board,at)!;
+    expect(clip.range).toEqual({from:1642.4,to:1652.4});
+    expect(clip.rows.map(e=>e.ref)).toEqual(['log:item_use:712','log:cast:1081']);
+    expect(clip.rows.map(e=>e.key)).toEqual(['item_black_king_bar','beastmaster_primal_roar']);
+    // A chosen row wins even if a different fight is closer to the player's hero.
+    const sameTenth=questionExcerpt(board,{...at,time:1318.7,eventRef:'log:cast:835'})!;
+    expect(sameTenth.rows.map(e=>e.ref)).toEqual(['log:cast:834','log:cast:835']);
+    const tower=questionExcerpt(board,{...at,time:1505.9,eventRef:'log:building:5'})!;
+    expect(tower.rows.map(e=>e.ref)).toEqual(['log:building:5']);
+  });
+  it('never extends a question clip past the film, guesses a hero or invents entries in a gap',()=>{
+    const at={time:board.from,focus:'beastmaster'};
+    expect(questionExcerpt({...board,events:[]},at)).toEqual({range:{from:board.from,to:board.from+5},rows:[]});
+    expect(questionExcerpt(board,{...at,time:board.to})?.range).toEqual({from:board.to-5,to:board.to});
+    for (const time of [NaN,-Infinity,board.from-1,board.to+1]) expect(questionExcerpt(board,{...at,time})).toBeNull();
+    expect(questionExcerpt(board,{...at,focus:'unknown'})).toBeNull();
+  });
   it('uses the recorded player and selected hero at one second, never interpolated movement or the next sample',()=>{
     const pa=board.heroes.findIndex(h=>h.hero==='phantom_assassin');
     const me=board.heroes.findIndex(h=>h.side==='me');

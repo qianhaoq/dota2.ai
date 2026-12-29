@@ -37,6 +37,7 @@ const strings = {
   rewind: ['Back 5 seconds','退 5 秒','На 5 с назад','Retroceder 5 s'],
   forward: ['Forward 5 seconds','进 5 秒','На 5 с вперёд','Avanzar 5 s'],
   seek: ['Match clock','比赛时间','Время матча','Reloj de partida'],
+  atSend: ['Playhead at send','提问时的播放位置','Кадр при отправке','Posición al preguntar'],
   before: ['Previous event','上个事件','Предыдущее событие','Evento anterior'],
   after: ['Next event','下个事件','Следующее событие','Evento siguiente'],
   record: ['Match stats and progress','查看战报与进度','Статистика и ход разбора','Estadísticas y progreso'],

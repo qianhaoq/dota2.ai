@@ -625,15 +625,132 @@ test('a capped player can browse recorded actions and retry a question at its or
   expect(chats).toHaveLength(1);
   expect(chats[0].playhead.focus).toBe('beastmaster');
   expect(Math.abs(chats[0].playhead.time-at)).toBeLessThan(.11);
+  const excerpt=desk.locator('.rd-excerpt');
+  await expect(excerpt).toBeVisible();
+  await excerpt.locator('.rd-excerpt-play').click();
+  await expect(desk.locator('.rd-transport')).toHaveAttribute('data-window','true');
+  await expect(clock).toBeInViewport();
+  await desk.getByRole('button',{name:'暂停录像',exact:true}).click();
+  expect(chats).toHaveLength(1);
+  await desk.locator('.rd-stamp').click();
+  await expect(clock).toHaveValue(String(chats[0].playhead.time));
   await clock.press('ArrowRight');
   await desk.locator('.ag-chat-retry').click();
   await expect(desk.locator('.ag-answer')).toContainText('先看斯温什么时候能跟上');
+  await expect(excerpt).toHaveCount(0);
   await expect(desk.getByRole('alert')).toHaveCount(0);
   expect(chats).toHaveLength(2);
   expect(chats[1].question).toBe(chats[0].question);
   expect(chats[1].playhead).toEqual(chats[0].playhead);
   expect(starts).toEqual(['POST']);
   await fits(page);
+});
+
+test('a question at a chosen action can open its recorded neighbours without calling the model again', async ({page})=>{
+  const requests:{question:string;playhead?:{time:number;focus:string}}[]=[];
+  await page.route('**/api/agent/9100904020/chat',async route=>{
+    requests.push(route.request().postDataJSON());
+    await route.fulfill({status:429,json:{code:'caller_daily_cap',retryAfterSec:600}});
+  });
+  await page.goto('/r/9100904020?internal=1&hero=beastmaster&lang=zh&t=1647.4&event=log%3Acast%3A1081');
+  const desk=page.locator('.rd-desk:has(.rd-scene)'), excerpt=desk.locator('.rd-excerpt');
+  const clock=desk.getByRole('slider',{name:'比赛时间'});
+  const question='幻刺开 BKB 时，我吼上了吗？';
+  await expect(clock).toHaveValue('1647.4');
+  await desk.getByRole('textbox').fill(question);
+  await desk.getByRole('button',{name:'提问',exact:true}).click();
+  await expect(excerpt).toBeVisible();
+  await expect(desk.locator('.rd-stamp')).toBeInViewport({ratio:.95});
+  await expect(desk.locator('.ag-q')).toContainText(question);
+  await expect(desk.locator('.ag-chat-retry')).toBeInViewport();
+  await expect(excerpt.locator('button')).toHaveCount(3);
+  await expect(excerpt).toContainText('27:22.4–27:32.4');
+  await expect(excerpt).toContainText('幻影刺客 黑皇杖');
+  await expect(excerpt).toContainText('兽王 原始咆哮 → 幻影刺客');
+  await accessible(page,'.rd-excerpt');
+  await excerpt.getByRole('button',{name:/27:27\.3/}).click();
+  await expect(clock).toHaveValue('1647.3');
+  await expect(clock).toHaveAttribute('min','1642.4');
+  await expect(clock).toHaveAttribute('max','1652.4');
+  await desk.locator('.rd-stamp').click();
+  await expect(clock).toHaveValue('1647.4');
+  await expect(desk.locator('.rd-event-details summary')).toContainText('原始咆哮');
+  await excerpt.getByRole('button',{name:/27:27\.4/}).click();
+  await expect(clock).toHaveValue('1647.4');
+  await fits(page);
+  expect(requests).toHaveLength(1);
+  expect(requests[0].playhead).toEqual({time:1647.4,focus:'beastmaster'});
+});
+
+for (const exact of [true,false]) test('pasted question keeps '+(exact?'one of two actions':'only the clock')+' after quota refusal', async ({page})=>{
+  const asks:{playhead?:{time:number;focus:string}}[]=[];
+  await page.route('**/api/agent/9100904020/chat',async route=>{
+    asks.push(route.request().postDataJSON());
+    await route.fulfill({status:503,json:{code:'daily_cap',retryAfterSec:600}});
+  });
+  await page.goto('/?internal=1&lang=zh');
+  const field=page.locator('.hm-ford input');
+  await field.fill('https://dota2.ai/r/9100904020?hero=beastmaster&t=1318.7&'+
+    (exact?'event=log%3Acast%3A835':'frame=clock')+' 这次天怒用了什么？');
+  await field.press('Enter');
+  const desk=page.locator('.rd-desk'), excerpt=desk.locator('.rd-excerpt');
+  const clock=desk.getByRole('slider',{name:'比赛时间'});
+  await expect(excerpt).toBeVisible();
+  if(exact) {
+    await expect(excerpt.locator('button')).toHaveCount(3);
+    await expect(excerpt).toContainText('天怒法师 奥法鹰隼');
+    await excerpt.locator('button').nth(1).click();
+    await expect(desk.locator('.rd-event-details summary')).toContainText('幻影突袭');
+  } else {
+    await expect(excerpt.locator('button')).toHaveCount(1);
+    await clock.press('ArrowLeft');
+  }
+  await desk.locator('.rd-stamp').click();
+  await expect(clock).toHaveValue('1318.7');
+  await expect(desk.locator('.rd-event-details summary')).toContainText(exact?'奥法鹰隼':'这一段的事件');
+  expect(asks).toHaveLength(1);
+  expect(asks[0].playhead).toEqual({time:1318.7,focus:'beastmaster'});
+});
+
+test('a typed clock can replay locally without moving the original question or showing unrelated events',async({page})=>{
+  const asks:{playhead:{time:number;focus:string};question:string}[]=[];
+  await page.route('**/api/agent/9100904020/chat',async route=>{
+    asks.push(route.request().postDataJSON());
+    await route.fulfill({status:429,json:{code:'caller_daily_cap',retryAfterSec:60}});
+  });
+  await page.goto('/r/9100904020?internal=1&hero=beastmaster&lang=zh&t=1647.4&event=log%3Acast%3A1081');
+  const desk=page.locator('.rd-desk:has(.rd-scene)'), excerpt=desk.locator('.rd-excerpt');
+  const question='21:58.7 天怒的技能打了谁？';
+  await desk.getByRole('textbox').fill(question);
+  await desk.getByRole('button',{name:'提问',exact:true}).click();
+  await expect(desk.locator('.rd-stamp')).toContainText('提问时的播放位置 27:27.4');
+  await expect(excerpt.locator('button')).toHaveCount(1);
+  await excerpt.getByRole('button',{name:/21:58\.7/}).click();
+  const clock=desk.getByRole('slider',{name:'比赛时间'});
+  await expect(clock).toHaveAttribute('min','1313.7');
+  await expect(clock).toHaveAttribute('max','1323.7');
+  expect(asks).toHaveLength(1);
+  await desk.locator('.ag-chat-retry').click();
+  await expect.poll(()=>asks.length).toBe(2);
+  for(const req of asks) expect(req).toMatchObject({question,playhead:{time:1647.4,focus:'beastmaster'}});
+});
+
+test('a capped question without a timestamp never gets a guessed excerpt from the replay clock', async ({page})=>{
+  const requests:{playhead?:unknown;resolve_replay_time?:boolean}[]=[];
+  await page.route('**/api/agent/9100904020/chat',async route=>{
+    requests.push(route.request().postDataJSON());
+    await route.fulfill({status:503,json:{code:'daily_cap',retryAfterSec:900}});
+  });
+  await page.goto('/?internal=1&lang=zh');
+  const field=page.locator('.hm-ford input');
+  await field.fill('https://dota2.ai/r/9100904020?hero=beastmaster 这局怎么赢？');
+  await field.press('Enter');
+  const desk=page.locator('.rd-desk');
+  await expect(desk.locator('.ag-chat .om-limit')).toBeVisible();
+  await expect(desk.locator('.rd-excerpt, .rd-stamp')).toHaveCount(0);
+  expect(requests).toHaveLength(1);
+  expect(requests[0].resolve_replay_time).toBe(true);
+  expect(requests[0].playhead).toBeUndefined();
 });
 
 test('a failed status read stays read-only and keeps the chosen frame through coach failures', async ({page})=>{

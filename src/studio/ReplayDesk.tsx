@@ -7,12 +7,12 @@ import { CoachProse } from '../coach/CoachProse';
 import { useTheme } from '../coach/themeStore';
 import { Check, Copy, ArrowUpRight, ChevronDown, ArrowRight, ChevronLeft, CirclePlay } from '../coach/Icons';
 import { shareOrigin, useDota2AiRuntime } from '../runtime/dota2aiRuntime';
-import { clipFor, CLOCK_ONLY, coachStops, defaultCamera, fmt, limit, selectedEvent, evidenceTime, linkedStop, sequenceOf, shareReplay, type Playback, type Lang } from './playback';
+import { clipFor, CLOCK_ONLY, coachStops, defaultCamera, fmt, limit, selectedEvent, evidenceTime, exactEventRef, linkedStop, sequenceOf, shareReplay, type Playback, type Lang } from './playback';
 import { eventText, label, mapName } from './replayCopy';
 import { useReplay, type ReplayBookmark } from './useReplay';
 import { useFigures } from './useFigures';
 import { MatchNotes, MatchReading, openingPause } from './MatchReading';
-import { ReplayMoments } from './ReplayMoments';
+import { questionPointer, QuestionReplay, ReplayMoments } from './ReplayMoments';
 import { ReplayRecord } from './ReplayRecord';
 import { ClientClip } from './ClientClip';
 import { InkMap } from './InkMap';
@@ -26,7 +26,7 @@ type Props = {
   board: Playback; lang: Lang; review: DeepReview | null;
   chatting: React.ReactElement<React.ComponentProps<typeof ChatRail>> | null;
   chat: React.RefObject<ChatHandle>; question: string; initialTime: number | null; initialEvent?: string;
-  questionChoice?: ModelChoice; questionTime?: number | null;
+  questionChoice?: ModelChoice; questionTime?: number | null; questionEvent?: string;
   won: boolean | null; onPlayer: (hero:string,time?:number)=>void; start?: ()=>void;
   working?: boolean; disabled?: boolean; status?: React.ReactNode; selfReplay?: boolean;
   team: React.ReactNode; problem?: string; startLabel?: string | null; onQuestionSent?: () => void;
@@ -35,7 +35,7 @@ export type DeskHandle = { jump: (time:number)=>void; ask: ()=>void };
 
 export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
   board:b,lang,review:result,bookmark,evidenceContext,chatting,chat,question,initialTime,initialEvent,won,onPlayer,working,
-  disabled,start,startLabel,team,report,hasChat,status,problem,onQuestionSent,selfReplay,questionChoice,questionTime,
+  disabled,start,startLabel,team,report,hasChat,status,problem,onQuestionSent,selfReplay,questionChoice,questionTime,questionEvent,
 },ref){
   const theme=useTheme();
   const base=useDota2AiRuntime().surface==='dsh'?shareOrigin():'';
@@ -165,16 +165,29 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
   const active=chatting && React.cloneElement(chatting, {
     drawer:false, open:chatVisible, suggestions:[], onCollapse:undefined, onJumpTime:goTo,
     replay:{
-      cursor:()=>!sendingInitial.current ? player.cursor()
-        : questionTime!=null && questionTime>=b.from && questionTime<=b.to
-          ? {time:Math.floor(questionTime*10+1e-6)/10,focus:b.me} : undefined,
+      cursor:()=>{
+        if(!sendingInitial.current) return player.cursor();
+        if(questionTime==null || !Number.isFinite(questionTime) || questionTime<b.from || questionTime>b.to) return;
+        // Preserve the submitted log row even if the preview has since moved.
+        // A stale row or a clock-only link must not select a different action.
+        const eventRef=questionEvent && (exactEventRef(b,questionTime,questionEvent) ?? CLOCK_ONLY);
+        return {time:Math.floor(questionTime*10+1e-6)/10,focus:b.me,eventRef};
+      },
       onStart:()=>{setConversation(true); player.onStart(sendingInitial.current); showOnPhone('.rd-dismiss','start');}, onAnswer:player.onAnswer,
       onDismiss:()=>{player.dismiss(); showOnPhone('.rd-chapter','start');},
-      describe:at=>fmt(at.time,at.time%1!==0)+' · '+mapName(b,at.focus,lang),
+      describe:(at,q)=>(q && questionPointer(at,q)!==at ? t('atSend')+' ' : '')+
+        fmt(at.time,at.time%1!==0)+' · '+mapName(b,at.focus,lang),
+      limitedReplay:(at,q)=>{
+        const point=questionPointer(at,q);
+        return point && <QuestionReplay board={b} at={point} lang={lang} onOpen={row=>{
+          player.watchAt(point,row);
+          showOnPhone('.rd-transport','end');
+        }}/>;
+      },
       revisit:at=>{
         const i=b.heroes.findIndex(u=>u.hero===at.focus);
         goTo(at.time);
-        if(i>=0) patch({focus:i,inspect:false,frameAt:undefined});
+        if(i>=0) patch({focus:i,inspect:false,eventRef:at.eventRef,frameAt:at.eventRef ? at.time : undefined});
       },
       placeholder:(focused.side==='me'?t('here'):t('about').replace('{hero}',mapName(b,focused.hero,lang)))+
         ' · '+fmt(shot.time,!shot.playing && Math.floor(shot.time*10+1e-6)%10!==0),

@@ -6,6 +6,7 @@ export type Lang = DeepReview['lang'];
 // A choice to show the clock alone survives sharing, including when there
 // is no matching chapter in another language or version of the review.
 export const CLOCK_ONLY = 'clock';
+export const replayRange = (b:Playback, t:number) => ({from:Math.max(b.from,t-5),to:Math.min(b.to,t+5)});
 export type Sample = [number, number, number | null, number | null, number | null, number | null, number | null];
 type Spans = [number,number,number?][] | null;
 export type Unit = {

@@ -1,5 +1,6 @@
 import React, {useLayoutEffect, useMemo, useRef, useState} from 'react';
-import {fmt, type Lang, type Playback, type ReplayEvent, type Shot} from './playback';
+import {CLOCK_ONLY, fmt, matchesEvent, parseClock, replayRange, type Lang, type Playback, type ReplayEvent, type Shot} from './playback';
+import type {Playhead} from '../agent/ChatRail';
 import {eventText, label} from './replayCopy';
 import {CirclePlay} from '../coach/Icons';
 
@@ -23,6 +24,62 @@ export function replayMoments(board:Playback){
 }
 
 type Props={board:Playback;lang:Lang;shot:Shot;play:(e:ReplayEvent)=>void};
+
+// A different minute typed by the reader is a link to that clock only.
+// Never pair it with the events at the cursor, choose between two clocks
+// or change the original playhead sent when retrying a question.
+export function questionPointer(at:Playhead,question:string) {
+  const text=question.normalize('NFKC').replace(/https?:\/\/\S+/gi,'');
+  const tokens=text.match(/(?<![a-zA-Z0-9_:/])[-−]?\d{1,4}:[0-5]\d(?:[.,]\d+)?(?![\d:])/g);
+  if (!tokens) return at;
+  const times=new Set(tokens.map(t=>t.replace(',','.')));
+  if (times.size!==1) return null;
+  const [clock]=times, time=parseClock(clock);
+  if (time==null || time<0) return null;
+  if (time===(clock.includes('.') ? at.time : Math.floor(at.time))) return at;
+  return {time,focus:at.focus,eventRef:CLOCK_ONLY};
+}
+
+// Two nearby log rows for a question we couldn't send to the coach. Prefer
+// the selected row, then a player action and an adjacent action involving
+// either participant. The full window still plays when there are no rows.
+export function questionExcerpt(board:Playback, at:Playhead) {
+  const seat=board.heroes.findIndex(h=>h.hero===at.focus);
+  if (seat<0 || !Number.isFinite(at.time) || at.time<board.from || at.time>board.to) return null;
+  const range=replayRange(board,at.time);
+  if (at.eventRef===CLOCK_ONLY) return {range,rows:[]};
+  const rows=board.events.filter(e=>e.t>=range.from && e.t<=range.to);
+  const involves=(e:ReplayEvent,i:number|null|undefined)=>i!=null && (e.actor===i || e.target===i);
+  // Compare in milliseconds so equidistant tenths keep log order.
+  const gap=(event:ReplayEvent,time:number)=>Math.round(Math.abs(event.t-time)*1000);
+  const closest=(time:number,candidates:ReplayEvent[])=>candidates.reduce<ReplayEvent|undefined>((best,e)=>
+    !best || gap(e,time)<gap(best,time) ? e : best,undefined);
+  const actions=rows.filter(e=>e.kind!=='effect');
+  const first=rows.find(e=>e.t===at.time && matchesEvent(e,at.eventRef))
+    ?? closest(at.time,actions.filter(e=>involves(e,seat) || (e.t===at.time && (e.kind==='roshan'||e.kind==='building'))));
+  const second=first && closest(first.t,actions.filter(e=>e!==first &&
+    (involves(e,first.actor) || involves(e,first.target)) &&
+    !(e.kind===first.kind && e.key===first.key && e.actor===first.actor && e.target===first.target)));
+  return {range,rows:rows.filter(e=>e===first || e===second)};
+}
+
+export function QuestionReplay({board,at,lang,onOpen}:Pick<Props,'board'|'lang'> & {
+  at: Playhead; onOpen: (row?:ReplayEvent)=>void;
+}) {
+  const excerpt=useMemo(()=>questionExcerpt(board,at),[board,at]);
+  if (!excerpt) return null;
+  const {from,to}=excerpt.range, t=label(lang);
+  return <div className="rd-excerpt" role="group" aria-label={t('replayLog')}>
+    <button type="button" className="rd-excerpt-play" onClick={()=>onOpen()}>
+      <CirclePlay size={17}/>{t('watch')} <time>{at.eventRef===CLOCK_ONLY
+        ? fmt(at.time,at.time%1!==0) : <>{fmt(from,true)}–{fmt(to,true)}</>}</time>
+    </button>
+    {excerpt.rows.map(e=><button type="button" key={e.ref} onClick={()=>onOpen(e)}>
+      <time>{fmt(e.t,true)}</time><span>{eventText(board,e,lang)}</span>
+    </button>)}
+  </div>;
+}
+
 export function ReplayMoments({board,lang,shot,play}:Props){
   const groups=useMemo(()=>replayMoments(board),[board]);
   const [group,setGroup]=useState<{k:Category;ref?:string}>();
