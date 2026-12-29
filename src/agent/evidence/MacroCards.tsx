@@ -15,7 +15,7 @@ export function renderMacroCard({ data, r, lang, t, N, doingOf, clockLink }: Evi
         : null;
     return (
       <div className="ag-rec">
-        <p className="ag-rec-head">{r.clock && <><b>{r.clock}</b> · </>}{r.building ? buildingLabel(r.building, lang) : '—'}</p>
+        <p className="ag-rec-head">{r.clock && <><b>{clockLink ? clockLink(r.clock, r) : r.clock}</b> · </>}{r.building ? buildingLabel(r.building, lang) : '—'}</p>
         {sideChip && <p className="ag-rec-line">{sideChip}</p>}
       </div>
     );

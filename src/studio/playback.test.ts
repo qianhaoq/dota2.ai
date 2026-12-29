@@ -110,6 +110,69 @@ describe('what a viewer can verify in the full recording',()=>{
     expect(pause('','25:00',[ref],instant)).toBe(1500);
     expect(pause('25:00','25:00',[ref],instant)).toBe(1500.9);
   });
+  it('shares the exact fall across the building log, farm report and allies, without swapping sides',()=>{
+    const at=(ref:string,clock='25:05',film=board)=>evidenceTime({refs:[ref],clock,fact:'天辉上路二塔'},film);
+    for(const ref of ['building:goodguys_tower2_top','farm:beastmaster:b4','farm:sven:b4']) {
+      expect(at(ref)).toBe(1505.9);
+      expect(eventAt(board,1505.9,ref)).toMatchObject({ref:'log:building:5',row:51194});
+      expect(shareReplay('https://dota2.ai',board,'zh',1505.9,ref)).toContain('event=log%3Abuilding%3A5');
+      expect(at(ref,'25:04')).toBe(1504);
+    }
+    const evidence=[{clock:'25:05',refs:['farm:beastmaster:b4'],fact:'上路二塔'}];
+    const review={hero:'beastmaster',match_id:9100904020,story:[{title:'塔倒了',detail:'撤',evidence}]};
+    expect(coachStops(review as any,board)[0].t).toBe(1505.9);
+    expect(at('farm:axe:b4')).toBe(1505);
+    expect(at('farm:axe:b4','31:35')).toBe(1895.4);
+    for (const ref of ['farm:beastmaster:w4','farm:beastmaster:4','farm:unknown:b4','building:badguys_tower2_top']) {
+      expect(at(ref)).toBe(1505);
+    }
+    const tower=board.events.find(e=>e.ref==='log:building:5')!;
+    const duplicated={...board,events:[...board.events,{...tower,t:1505.8}]};
+    expect(at('farm:beastmaster:b4','25:05',duplicated)).toBe(1505);
+    const twice=read();twice.buildings.push([...twice.buildings[5]]);
+    const film=project(twice);
+    expect(at('building:goodguys_tower2_top','25:05',film)).toBe(1505);
+    expect(at('farm:beastmaster:b4','25:05',film)).toBe(1505);
+    expect(board.events.filter(e=>e.key==='tower4').map(e=>e.aliases)).toEqual([undefined,undefined]);
+    expect(board.events.find(e=>e.key==='fort')?.aliases).toContain('farm:axe:b18');
+    const partial=read();partial.buildings.splice(1,0,null);
+    const sparse=project(partial);
+    expect(at('farm:beastmaster:b4','25:05',sparse)).toBe(1505);
+    expect(at('building:goodguys_tower2_top','25:05',sparse)).toBe(1505.9);
+  });
+  it('links a fight to its first real death only if unambiguous, preserving other clocks',()=>{
+    const at=(ref:string,clock='25:25',film=board)=>evidenceTime({refs:[ref],clock,fact:'尸王阵亡'},film);
+    for (const ref of ['fight:9','fights:beastmaster:9','fights:axe:9','death:undying:8','log:death:51']) {
+      expect(at(ref)).toBe(1525.5);
+      expect(at(ref,'25:10')).toBe(1510);
+      expect(eventAt(board,1525.5,ref)).toMatchObject({ref:'log:death:51',row:52644});
+      expect(at(ref,'25:27')).toBe(1527);
+    }
+    expect(at('fight:8')).toBe(1525);
+    expect(at('fights:unknown:9')).toBe(1525);
+    const tie=read();tie.deaths[52][0]=tie.deaths[51][0];
+    const film=project(tie);
+    expect(at('fight:9','25:25',film)).toBe(1525);
+    expect(at('death:undying:8','25:25',film)).toBe(1525.5);
+  });
+  it('keeps unrelated logs playable without renumbering casts or guessing deaths across an invalid row',()=>{
+    const corrupt=read();
+    corrupt.casts.splice(3,0,null);
+    corrupt.deaths.splice(3,0,null);
+    const film=project(corrupt);
+    expect(film.events.find(e=>e.ref==='log:cast:836')).toMatchObject({t:1318.7,kind:'cast'});
+    expect(film.events.some(e=>e.kind==='cast' && e.cite)).toBe(false);
+    expect(film.gaps).toContain('deaths');
+    expect(film.events.some(e=>e.kind==='death'||e.kind==='revive')).toBe(false);
+    expect(film.events.find(e=>e.ref==='log:building:5')?.aliases).toContain('farm:beastmaster:b4');
+  });
+  it('distinguishes Aegis from a spell cast on the same tenth before loading any evidence',()=>{
+    const ref='resurrection:phantom_assassin:1';
+    expect(evidenceTime({refs:[ref],clock:'36:43',fact:'不朽盾'},board)).toBe(2203.2);
+    expect(eventAt(board,2203.2,ref)).toMatchObject({kind:'revive',row:80889,ref:'log:death:78'});
+    expect(eventAt(board,2203.2,'log:cast:1517')).toMatchObject({kind:'cast',row:80891,ref:'log:cast:1517'});
+    expect(shareReplay('https://dota2.ai',board,'zh',2203.2,ref)).toContain('event=log%3Adeath%3A78');
+  });
   it('keeps the raw building log usable when a siege lookup cannot read the trace',()=>{
     for (const field of ['mana','hp','max_hp','level','damage','buildings']) {
       const sparse=read();

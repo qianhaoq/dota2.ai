@@ -7,7 +7,7 @@ import { CoachProse } from '../coach/CoachProse';
 import { useTheme } from '../coach/themeStore';
 import { Check, Copy, ArrowUpRight, ChevronDown, ArrowRight, ChevronLeft, CirclePlay } from '../coach/Icons';
 import { shareOrigin, useDota2AiRuntime } from '../runtime/dota2aiRuntime';
-import { clipFor, coachStops, defaultCamera, fmt, limit, eventAt, evidenceTime, linkedStop, sequenceOf, shareReplay, type Playback, type Lang } from './playback';
+import { clipFor, CLOCK_ONLY, coachStops, defaultCamera, fmt, limit, selectedEvent, evidenceTime, linkedStop, sequenceOf, shareReplay, type Playback, type Lang } from './playback';
 import { eventText, label, mapName } from './replayCopy';
 import { useReplay, type ReplayBookmark } from './useReplay';
 import { useFigures } from './useFigures';
@@ -63,7 +63,7 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
   const current=shot.stop!=null?stops[shot.stop]:null;
   const guided=Boolean(current);
   const overview=Boolean(review && shot.overview && !shot.inspect && !player.chatting);
-  const activeEvent=eventAt(b,shot.time,shot.eventRef);
+  const activeEvent=selectedEvent(b,shot);
   const sequence = useMemo(()=>current ? sequenceOf(current.evidence,b,current.t) : [],[current,b]);
   const focused=b.heroes[shot.focus];
   const pauseHere=()=>patch({ playing:false });
@@ -83,10 +83,13 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
       const matches=stops.filter(s=>Math.floor(s.t)===time);
       if (matches.length===1) { i=stops.indexOf(matches[0]); time=matches[0].t; }
     }
-    if (i<0) seek(time,true,eventRef);
+    const ref=eventRef ?? (source ? CLOCK_ONLY : undefined);
+    if (i<0) seek(time,true,ref);
     else {
       if (i!==shot.stop || overview || shot.inspect || player.chatting) choose(i);
-      player.cue(time,eventRef ?? (stops[i].t===time ? stops[i].anchors?.[0]?.refs[0] : undefined));
+      // A sample or an unresolved action in a record is a time-only seek.
+      // Keep the chapter open without borrowing the chapter's event.
+      player.cue(time,ref ?? (stops[i].t===time ? stops[i].anchors?.[0]?.refs[0] : undefined));
     }
     intoView();
   };
@@ -121,7 +124,8 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
   useEffect(()=>{ setFacts(false); setRecord(null); },[shot.stop,review]);
   const shareTitle=t(copied?'copied':overview?'shareMatch':'share');
   const share=async()=>{
-    const url=shareReplay(base || window.location.origin,b,lang,overview ? null : shot.time,shot.eventRef);
+    const ref=shot.frameAt===shot.time ? shot.eventRef : activeEvent?.ref;
+    const url=shareReplay(base || window.location.origin,b,lang,overview ? null : shot.time,ref);
     try { await navigator.clipboard.writeText(url); setCopied(true); setPlainLink(''); }
     catch {setPlainLink(url);}
   };

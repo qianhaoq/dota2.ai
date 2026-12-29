@@ -105,7 +105,7 @@ function buildFarmSplitSegments(split: Record<string, any> | null | undefined, t
   ];
 }
 
-export function renderEconomyCard({ data, r, lang, t, N }: EvidenceRenderCtx): React.ReactElement | null {
+export function renderEconomyCard({ data, r, lang, t, N, clockLink }: EvidenceRenderCtx): React.ReactElement | null {
   const medianSuffix = (i: any) => (Number.isInteger(i?.median_minute) ? ` · ${t(T.pubItemMedian)} ${i.median_minute}${t(T.minShort)}` : '');
   if (data.kind === 'item') {
     const isEnemyCourier = Array.isArray(r.enemy_team_courier_deaths_during_delivery);
@@ -280,11 +280,19 @@ export function renderEconomyCard({ data, r, lang, t, N }: EvidenceRenderCtx): R
     }
     // One building the team took.
     if (r.building) {
+      const defending = data.subject_side === 'enemy';
+      const near = r.enemy_heroes_near_your_team;
       return (
         <div className="ag-rec">
-          <p className="ag-rec-head"><b>{r.clock}</b> · {buildingLabel(r.building, lang)}</p>
-          <p className="ag-rec-line"><span className="ag-chip">{t(T.fmAlive)} <em>{r.enemy_heroes_alive}</em></span></p>
-          <p className="ag-rec-line"><span>{t(T.fmNear)}</span>{r.enemy_heroes_near_your_team == null ? <span className="ag-chip">{t(T.fmUnknown)}</span> : r.enemy_heroes_near_your_team.length ? r.enemy_heroes_near_your_team.map((h: string) => <span key={h} className="ag-chip is-enemy">{N(h)}</span>) : <span className="ag-chip">{t(T.fmNobody)}</span>}</p>
+          <p className="ag-rec-head"><b>{clockLink && r.clock ? clockLink(r.clock, r) : r.clock}</b> · {buildingLabel(r.building, lang)}</p>
+          {data.subject_side !== null && <>
+            <p className="ag-rec-line"><span className="ag-chip">{t(defending ? T.fmAllyAlive : T.fmAlive)} <em>{r.enemy_heroes_alive ?? t(T.fmUnknown)}</em></span></p>
+            <p className="ag-rec-line"><span>{t(defending ? T.fmNearEnemy : T.fmNear)}</span>
+              {near == null ? <span className="ag-chip">{t(T.fmUnknown)}</span> : near.length
+                ? near.map((h: string) => <span key={h} className={defending ? 'ag-chip is-ally' : 'ag-chip is-enemy'}>{N(h)}</span>)
+                : <span className="ag-chip">{t(T.fmNobody)}</span>}
+            </p>
+          </>}
         </div>
       );
     }

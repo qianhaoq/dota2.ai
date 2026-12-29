@@ -71,7 +71,8 @@ function pastedFrame(value: string) {
   const hero = heroByInput(url.searchParams.get('hero') ?? '')?.internalSlug;
   const time = replayTime(url.searchParams.get('t'));
   const event = time != null && replayEvent(url.searchParams.get('event'));
-  return { ...(hero && { hero }), ...(time != null && { time }), ...(event && { event }) };
+  const clockOnly = time != null && !event && url.searchParams.get('frame') === 'clock';
+  return { ...(hero && { hero }), ...(time != null && { time }), ...(event && { event }), ...(clockOnly && { clockOnly }) };
 }
 
 /** Validate the leading identifier. Never pull digits out of untrusted links. */

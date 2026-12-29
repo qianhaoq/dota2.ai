@@ -3,6 +3,9 @@ import type { DeepReview, EvidenceItem } from '../agent/api';
 import { runtimeFetch } from '../runtime/dota2aiRuntime';
 
 export type Lang = DeepReview['lang'];
+// A choice to show the clock alone survives sharing, including when there
+// is no matching chapter in another language or version of the review.
+export const CLOCK_ONLY = 'clock';
 export type Sample = [number, number, number | null, number | null, number | null, number | null, number | null];
 type Spans = [number,number,number?][] | null;
 export type Unit = {
@@ -15,6 +18,7 @@ export type ReplayEvent = {
   t: number; kind: 'cast' | 'item' | 'death' | 'revive' | 'effect' | 'building' | 'roshan';
   actor?: number | null; target?: number | null; key?: string | null;
   lane?: string; side?: string; ref: string; row?: number; cite?: string; pushFrom?: number;
+  aliases?: string[];
 };
 export type Playback = {
   status: 'ok'; match_id: string; me: string; from: number; to: number; half: number;
@@ -121,6 +125,7 @@ export function positionAt(b: Playback,i: number,t: number): [number,number] | n
 }
 
 export const matchesEvent = (e: ReplayEvent, ref?: string) => Boolean(ref && (e.ref === ref ||
+  e.aliases?.includes(ref) ||
   e.cite === ref || (e.kind === 'death' && e.cite === ref.replace(/:w\d+$/, ''))));
 
 // The review verifier prints only whole seconds. Restore a fraction only from
@@ -129,8 +134,8 @@ export function evidenceTime(e: EvidenceItem, b: Playback) {
   const at = parseClock(e.clock);
   if (at == null || at < b.from || at > b.to) return null;
   if (e.refs?.[0]?.startsWith('sieges:')) return at;
-  const row = b.events.find(event => matchesEvent(event,e.refs?.[0]));
-  return row && Math.floor(row.t) === at ? row.t : at;
+  const rows = b.events.filter(event => Math.floor(event.t) === at && matchesEvent(event,e.refs?.[0]));
+  return rows.length === 1 ? rows[0].t : at;
 }
 
 export function sequenceOf(evidence: EvidenceItem[], b: Playback, at: number) {
@@ -167,6 +172,21 @@ export function eventAt(b: Playback, time: number, chosen?: string): ReplayEvent
     if (!main && targeted(e)) main = e;
   }
   return main ?? b.events[first];
+}
+
+// At a deliberate evidence pause only an identified event may claim the
+// caption, selection and target line. Playing and scrubbing use the live log.
+export const reading = (s: Shot) => !s.playing &&
+  (s.overview || ((s.stop != null || s.eventRef === CLOCK_ONLY) && s.frameAt === s.time));
+export function selectedEvent(b: Playback, s: Shot) {
+  const e = eventAt(b,s.time,s.eventRef);
+  return reading(s) && (!e || e.t !== s.time || !matchesEvent(e,s.eventRef)) ? null : e;
+}
+
+export function mapLink(b: Playback, s: Shot) {
+  if (!reading(s)) return activeLink(b,s.time,s.eventRef);
+  const e = selectedEvent(b,s);
+  return e && targeted(e) ? e : null;
 }
 
 export function activeLink(b: Playback, time: number, chosen?: string) {
@@ -290,10 +310,8 @@ export function shareReplay(origin: string, b: Playback, lang: Lang, time: numbe
     const at=Math.floor(time * 10 + 1e-6) / 10;
     url.searchParams.set('t',String(at));
     const ref=exactEventRef(b,at,chosen);
-    if (ref) {
-      const last=eventIndex(b.events,at);
-      if (b.events[last-1]?.t===at || b.events[last].target==null) url.searchParams.set('event',ref);
-    }
+    if (ref) url.searchParams.set('event',ref);
+    else if (chosen === CLOCK_ONLY) url.searchParams.set('frame',CLOCK_ONLY);
   }
   return url.toString();
 }

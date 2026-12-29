@@ -26,6 +26,10 @@ describe('pasting a match and a question', () => {
     expect(splitReviewInput(link + ' 我是兽王，打谁？', 'match')).toEqual({ value: link, mode: 'match', hero: 'beastmaster', time: 1647.4, question: '打谁？' });
     expect(splitReviewInput('dota2.ai/r/12?t=0', 'match')).toHaveProperty('time', 0);
     expect(splitReviewInput(link+'&event=log%3Acast%3A1081', 'match')).toHaveProperty('event','log:cast:1081');
+    expect(splitReviewInput(link+'&frame=clock','match')).toHaveProperty('clockOnly',true);
+    for (const url of [link+'&frame=private',link+'&frame=clock&event=log:cast:1','dota2.ai/r/12?frame=clock']) {
+      expect(splitReviewInput(url,'match')).not.toHaveProperty('clockOnly');
+    }
     for(const url of [link+'&event=private',link+'&event=log:cast:-1','dota2.ai/r/12?event=log:cast:1']) {
       expect(splitReviewInput(url,'match')).not.toHaveProperty('event');
     }

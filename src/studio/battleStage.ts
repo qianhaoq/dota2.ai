@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { type Playback, type Shot, positionAt, sampleAt, continuous, activeLink, impactAt } from './playback';
+import { type Playback, type Shot, positionAt, sampleAt, continuous, mapLink, impactAt } from './playback';
 import { battleCamera, UNITS, FIELD_OF_VIEW } from './battleCamera';
 import { battleBoard, softShadow } from './battleBoard';
 import { layoutPins, type LabelPoint } from './battleLabels';
@@ -129,7 +129,7 @@ export function stage(host: HTMLDivElement, b: Playback, tags: HTMLDivElement, o
     camera.updateProjectionMatrix(); camera.updateMatrixWorld();
     inset?.setAttribute('points',footprint(camera,b.half));
     board.update(s.time);
-    const cast=activeLink(b,s.time,s.eventRef);
+    const cast=mapLink(b,s);
     const hostBox=host.getBoundingClientRect();
     const reserved=Array.from(host.closest('.rd-scene')!.querySelectorAll(
       '.rd-perspectives,.rd-orbit,.rd-inset,.rd-note'

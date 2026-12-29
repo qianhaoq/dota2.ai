@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { activeControl, atTime, cooldownAt, sequenceOf, eventAt, eventIndex, fmt, parseClock, healthRatio, impactAt, recentDeath, sampleAt, type Lang, type Playback, type Shot, type Stop } from './playback';
+import { activeControl, atTime, cooldownAt, sequenceOf, eventAt, eventIndex, fmt, parseClock, healthRatio, impactAt, reading, selectedEvent, recentDeath, sampleAt, type Lang, type Playback, type Shot, type Stop } from './playback';
 import { label, eventText, type Label } from './replayCopy';
 import { ChevronLeft, ChevronRight, X } from '../coach/Icons';
 
@@ -167,6 +167,7 @@ export function EventLine({ b, shot, lang, jump, pause }: { pause:()=>void; b: P
   const at=events[i]?.t;
   while(i>0 && events[i-1].t===at) i--;
   const current=eventAt(b,shot.time,shot.eventRef);
+  const caption=selectedEvent(b,shot);
   let k=i;
   while (k<events.length-1 && events[k+1].t===at) k++;
   const prev=at<shot.time-.001?current:events[i-1], next=events[k+1];
@@ -176,12 +177,12 @@ export function EventLine({ b, shot, lang, jump, pause }: { pause:()=>void; b: P
     <details className="rd-event-details" onToggle={e=>{if(e.currentTarget.open && shot.playing) pause();}}
       onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();e.currentTarget.open=false;}}}>
       <summary aria-label={t('fight')}>
-        {current && shot.time-current.t<8 ? <><time>{fmt(current.t,true)}</time>
-          <span>{eventText(b,current,lang)}{k>i ? '  +'+(k-i):''}</span></> : t('all')}
+        {caption && shot.time-caption.t<8 ? <><time>{fmt(caption.t,true)}</time>
+          <span>{eventText(b,caption,lang)}{k>i ? '  +'+(k-i):''}</span></> : reading(shot) ? t('fight') : t('all')}
       </summary>
       <div className="rd-event-list">
         {events.slice(Math.max(0,i-5),Math.max(i+8,k+1)).map(e=>
-          <button type="button" key={e.ref} className={e.ref===current?.ref?'is-on':''} onClick={ev=>{ev.currentTarget.closest('details')!.open=false;jump(e.t,e.ref);}}>
+          <button type="button" key={e.ref} className={e.ref===caption?.ref?'is-on':''} onClick={ev=>{ev.currentTarget.closest('details')!.open=false;jump(e.t,e.ref);}}>
             <time>{fmt(e.t,true)}</time>{eventText(b,e,lang)}
           </button>)}
       </div>

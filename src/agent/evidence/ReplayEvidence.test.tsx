@@ -23,6 +23,21 @@ function card(ref: string, lang: 'zh' | 'en' | 'ru' | 'es' = 'zh', src = trace, 
 }
 
 describe('what the replay inspector shows the player', () => {
+  it('labels the defending side of farm objectives from the viewer and keeps missing counts unknown',()=>{
+    const mine=card('farm:beastmaster:b4');
+    expect(mine).toMatch(/对方存活.*4.*靠近我方的敌人.*is-enemy.*斧王/);
+    expect(card('farm:sven:b4')).toContain('对方存活');
+    const other=resolveRef(trace,'farm:axe:b4',{hero:'beastmaster',lang:'zh'}) as any;
+    expect(other.subject_side).toBe('enemy');
+    const enemy=card('farm:axe:b4');
+    expect(enemy).toMatch(/我方存活.*1.*靠近敌人的队友.*没有人/);
+    expect(enemy).not.toContain('对方存活');
+    const sparse=card('farm:axe:b4','zh',trace,{enemy_heroes_alive:null,enemy_heroes_near_your_team:null});
+    expect(sparse.match(/不清楚/g)).toHaveLength(2);
+    const historic=renderToStaticMarkup(<EvidenceRecordView data={{...other,subject_side:undefined}} viewer="beastmaster" lang="zh"/>);
+    expect(historic).toContain('31:35');
+    expect(historic).not.toMatch(/我方存活|对方存活|没有人/);
+  });
   it('distinguishes whole-second distances to the player from the center of each action', () => {
     const push = card('sieges:beastmaster:7');
     expect(push).toMatch(/距兽王.*25:05.*斯温<\/th><td>14579<\/td>/);

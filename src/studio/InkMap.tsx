@@ -1,5 +1,5 @@
 import React, { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { type Playback, type Shot, type Lang, limit, positionAt, continuous, sampleAt, healthRatio, activeLink, activeControl, impactAt } from './playback';
+import { type Playback, type Shot, type Lang, limit, positionAt, continuous, sampleAt, healthRatio, mapLink, activeControl, impactAt } from './playback';
 import { label, mapName } from './replayCopy';
 import { ROSHAN_PITS } from '../../lib/agent/mapBounds.js';
 import { INK_LANES as lanes, INK_RIVER as river, towerBearings } from './landmarks';
@@ -106,7 +106,7 @@ export function InkMap({ board: b, shot, lang, onSelect }: {
       return { ...d,text,width,natural,tag:leader(d.x,d.y,width,height,occupied) };
     });
   },[b,shot.time,shot.focus,lang,font,height]);
-  const link = activeLink(b,shot.time,shot.eventRef);
+  const link = mapLink(b,shot);
   const from = link && units.find(d=>d.i===link.actor), to = link && units.find(d=>d.i===link.target);
   return <svg ref={svg} className="rd-map" viewBox="0 0 600 600" role="group" aria-label={t('note')}>
     <Ground id={id} board={b}/>

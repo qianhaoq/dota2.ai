@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Playhead } from '../agent/ChatRail';
-import { advance, clipFor, defaultCamera, exactEventRef, fetchPlayback, fmt, limit, linkedStop, evidenceTime, sequenceOf, type Playback, type Lang, type Shot, type Stop } from './playback';
+import { advance, clipFor, CLOCK_ONLY, defaultCamera, eventAt, exactEventRef, fetchPlayback, fmt, limit, linkedStop, evidenceTime, sequenceOf, type Playback, type Lang, type Shot, type Stop } from './playback';
 
 export function usePlayback(matchId: string, hero: string | null, lang: Lang) {
   const key=hero ? [matchId,hero,lang].join('/') : '';
@@ -42,7 +42,8 @@ export function useReplay(b: Playback, stops: Stop[], initial: number | null, qu
   const auto=useRef(!question);
   const [shot,setShot]=useState<Shot>(()=>({
     frameAt:resume ? resume.frameAt : hasStart ? start : undefined,
-    eventRef:resume ? resume.eventRef : hasStart ? exactEventRef(b,start,initialEvent) : undefined,
+    eventRef:resume ? resume.eventRef : !hasStart ? undefined
+      : initialEvent===CLOCK_ONLY ? CLOCK_ONLY : exactEventRef(b,start,initialEvent),
     time:hasStart?start:b.from, rate:resume?.rate ?? 1, playing:false,
     focus:resume?.focus ?? me, inspect:resume?.inspect ?? false,
     stop:null, overview:resume?.overview ?? (!hasStart && !question), mode:resume?.mode ?? 'map', camera:resume?.camera ?? defaultCamera,
@@ -111,7 +112,11 @@ export function useReplay(b: Playback, stops: Stop[], initial: number | null, qu
     if (index<0) return;
     lastStop.current=index;
     const stop=stops[index];
-    const anchor=!resume && stop.t===start ? exactEventRef(b,start,stop.anchors?.[0]?.refs[0]) : undefined;
+    const ref=stop.anchors?.[0]?.refs[0];
+    // Exact links for a fight or objective always carry their log id. A
+    // time-only link may be a separate sample within the same report.
+    const anchor=!resume && stop.t===start && ref && !eventAt(b,start,ref)?.aliases?.includes(ref)
+      ? exactEventRef(b,start,ref) : undefined;
     setShot(s=>({...s,stop:index,eventRef:s.eventRef ?? anchor}));
   },[stops,b,start,hasStart,resume,first]);
   useEffect(()=>{

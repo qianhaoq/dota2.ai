@@ -8,7 +8,7 @@ import { playbackOf } from '../../lib/agent/playback.js';
 import { linkHeroNames } from '../../packages/review-engine/src/trace/index.js';
 import type { DeepReview } from '../agent/api';
 import { battleBoard } from './battleBoard';
-import { coachStops, eventAt, shareReplay, type Playback } from './playback';
+import { CLOCK_ONLY, coachStops, eventAt, mapLink, selectedEvent, shareReplay, type Playback } from './playback';
 import { useReplay, type ReplayBookmark } from './useReplay';
 
 const trace=linkHeroNames(JSON.parse(gunzipSync(readFileSync(
@@ -27,6 +27,42 @@ function open(initialEvent?:string, bookmark:ReplayBookmark={}) {
 afterEach(()=>{cleanup();vi.restoreAllMocks();});
 
 describe('the camera and the chosen log row',()=>{
+  it.each([2011,2017.5,188.9])('can share a clock alone at %s even without a matching chapter',time=>{
+    const url=new URL(shareReplay('https://dota2.ai',b,'zh',time,CLOCK_ONLY));
+    expect(url.searchParams.has('event')).toBe(false);
+    expect(url.searchParams.get('frame')).toBe('clock');
+    for (const chapters of [stops,[]]) {
+      const {result}=renderHook(()=>useReplay(b,chapters,time,'',{},0,url.searchParams.get('frame')!));
+      expect(result.current.shot.time).toBe(time);
+      expect(selectedEvent(b,result.current.shot)).toBeNull();
+      expect(mapLink(b,result.current.shot)).toBeNull();
+      act(()=>result.current.seek(time,true));
+      expect(selectedEvent(b,result.current.shot)).not.toBeNull();
+    }
+  });
+  it('keeps a time-only sample separate from the simultaneous death across a share and remount',()=>{
+    const ref='fights:dark_willow:9', at=1525.5;
+    const film:Playback={...b,events:[
+      {kind:'cast',t:at,actor:0,target:1,ref:'log:cast:1'},
+      {kind:'death',t:at,target:2,aliases:[ref],ref:'log:death:51'},
+    ]};
+    const evidence=[{clock:'25:25',refs:[ref],fact:'团战'}];
+    const rows=[{title:'同一时刻',detail:'',t:at,evidence,anchors:evidence}];
+    const mount=(event?:string)=>renderHook(()=>useReplay(film,rows,at,'',{},0,event)).result;
+    const first=mount('log:death:51');
+    expect(selectedEvent(film,first.current.shot)?.ref).toBe('log:death:51');
+    act(()=>first.current.cue(at));
+    const url=new URL(shareReplay('https://dota2.ai',film,'zh',at,first.current.shot.eventRef));
+    expect(url.searchParams.has('event')).toBe(false);
+    for (const {current} of [first,mount()]) {
+      expect(current.shot.eventRef).toBeUndefined();
+      expect(selectedEvent(film,current.shot)).toBeNull();
+      expect(mapLink(film,current.shot)).toBeNull();
+    }
+    const exact=mount('log:cast:1');
+    expect(mapLink(film,exact.current.shot)?.ref).toBe('log:cast:1');
+    expect(shareReplay('https://dota2.ai',b,'zh',at,ref)).toContain('event=log%3Adeath%3A51');
+  });
   it('returns to the actual cast on reload and after scrubbing a guided clip',()=>{
     expect(eventAt(b,188.9)?.ref).toBe('log:cast:83');
     expect(stops[0]?.t).toBe(188.9);
@@ -41,6 +77,18 @@ describe('the camera and the chosen log row',()=>{
     expect(eventAt(b,s.time,s.eventRef)?.ref).toBe('log:cast:85');
     act(()=>result.current.seek(188.9,true,'log:cast:83'));
     expect(result.current.shot.eventRef).toBe('log:cast:83');
+  });
+  it('keeps a lone targeted spell when a shared timeline opens on its first second',()=>{
+    const at=1299, ref='log:cast:821';
+    expect(b.events.filter(e=>e.t===at).map(e=>e.ref)).toEqual([ref]);
+    const evidence=[{clock:'21:39',refs:['timeline:1299-1304'],fact:'噬魂'}];
+    const rows=[{title:'噬魂',detail:'',t:at,evidence,anchors:evidence}];
+    const url=new URL(shareReplay('https://dota2.ai',b,'zh',at,ref));
+    const chosen=url.searchParams.get('event')!;
+    expect(chosen).toBe(ref);
+    const {result}=renderHook(()=>useReplay(b,rows,at,'',{},0,chosen));
+    expect(selectedEvent(b,result.current.shot)?.ref).toBe(ref);
+    expect(mapLink(b,result.current.shot)?.ref).toBe(ref);
   });
   it('round trips a deliberate choice and never borrows another second or a private ref',()=>{
     const url=(time:number|null, ref:string)=>new URL(shareReplay('https://dota2.ai',b,'zh',time,ref)).searchParams;

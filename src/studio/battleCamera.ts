@@ -66,7 +66,7 @@ export function battleCamera(b: Playback, s: Shot, aspect: number) {
   // A clock only, an economic milestone or a missing citation is not a
   // request to track whoever happened to use an item seconds earlier.
   if (!event || event.t !== at || (s.eventRef && !matchesEvent(event,s.eventRef)) ||
-      (!s.eventRef && event.target == null)) return fallback();
+      (!s.eventRef && (s.stop != null || event.target == null))) return fallback();
   const points: Point[] = [];
   for (const i of new Set([event.actor,event.target])) {
     if (i == null) continue;

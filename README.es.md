@@ -21,7 +21,7 @@
 
 El plan de partida y tus decisiones clave aparecen junto a la repetición. Debajo de la línea de tiempo puedes leer las jugadas en orden. El enlace abre la acción que elegiste aunque dos héroes lancen hechizos a la vez. El entrenador puede comprobar cuánto faltaba para tu definitiva al entrar en la pelea, a qué distancia estaban tus aliados y qué conseguisteis después.
 
-¿Seguir peleando o retirarse tras tirar la torre? Compara quién estaba cerca al caer la torre y al empezar la pelea. El entrenador puede comprobar quién inició, quién se llevó cada baja, cuándo se activó la BKB y en quién se usó un objeto. Iniciar un TP no confirma la llegada.
+¿Retirarse o seguir peleando? Pulsa la hora de la caída de la torre o de la primera baja para ver el momento exacto si hay un único evento que lo identifica. Compara las posiciones, registradas cada segundo. Puedes revisar quién inició, quién se llevó cada baja, cuándo se activó la BKB y en quién se usó un objeto. Iniciar un TP no confirma la llegada.
 
 ## Repasa la partida con el entrenador
 

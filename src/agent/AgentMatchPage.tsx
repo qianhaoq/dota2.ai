@@ -14,6 +14,7 @@ import { ReplayDesk, type DeskHandle } from '../studio/ReplayDesk';
 import { usePlayback } from '../studio/useReplay';
 import { label as playbackLabel } from '../studio/replayCopy';
 import { leaveIntent, replayEvent, replayTime, useReviewIntent, type ReviewIntent } from '../coach/reviewIntent';
+import { CLOCK_ONLY } from '../studio/playback';
 import { TacticalStage, type TacticalStageHandle } from '../studio/TacticalStage';
 import { ChatRail, type ChatHandle, type MatchConversation } from './ChatRail';
 import { EventRecord } from './EventRecord';
@@ -145,7 +146,8 @@ export const AgentMatchPage: React.FC = () => {
   const [request,setRequest] = useState<{ id:number; selection:string; text:string } | null>(null);
   const desk=useRef<DeskHandle>(null);
   const startAt=replayTime(search.get('t'));
-  const startEvent=startAt==null ? undefined : replayEvent(search.get('event'));
+  const startEvent=startAt==null ? undefined : replayEvent(search.get('event')) ??
+    (search.get('frame')===CLOCK_ONLY ? CLOCK_ONLY : undefined);
   // Replacing the language reloads the translated trace. New games, questions,
   // seats and explicit links start separately, including browser back/forward.
   const bookmark=useMemo(()=>({}),[matchId,heroKey,model,incoming?.ticket,startAt,startEvent,isTeamMode,reportMode]);

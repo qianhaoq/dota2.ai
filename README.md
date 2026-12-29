@@ -21,7 +21,7 @@
 
 The opening puts the game plan and your most consequential choices next to the replay. Read the key decisions in match order below the timeline. Share a moment to open the same play, even when two heroes cast on the same tenth of a second. To check a play, the coach can compare the cooldown when you went in with the one at the first death, see who was close enough to follow, and check what you took afterward.
 
-When a tower falls, compare who was close to you then and who was still there when the fight broke out. The coach can line up the initiator, kills, BKB uses and item targets. A TP command alone cannot confirm an arrival. The replay needs to show how the channel ended.
+Open a tower loss or the first death in a fight to jump to the exact event when the log identifies it. Compare who was nearby when the tower fell and when the fight began. Positions are sampled once a second. Check the initiator, kills, BKB uses and item targets separately. A TP command alone cannot confirm an arrival.
 
 ## Watch a match with the coach
 

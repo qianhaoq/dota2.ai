@@ -421,9 +421,11 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf, clockLink }: Ev
     );
   }
   if (data.kind === 'fight') {
+    const range = typeof r.clock === 'string' && r.clock.split('–');
     return (
       <div className="ag-rec">
-        <p className="ag-rec-head"><b>{eventClock(r)}</b> · {t(T.fight)}</p>
+        <p className="ag-rec-head"><b>{clockLink && range && range.length === 2
+          ? <>{clockLink(range[0])}–{range[1]}</> : eventClock(r)}</b> · {t(T.fight)}</p>
         <p className="ag-rec-line"><span>{t(T.lost)}</span><span className="ag-chip is-ally">{t(T.mine)} {r.my_team_deaths}</span><span className="ag-chip is-enemy">{t(T.theirs)} {r.enemy_deaths}</span></p>
         {r.my_team_gold_lead_before != null && <p className="ag-rec-line"><span>{t(T.gold)}</span><span className="ag-chip">{r.my_team_gold_lead_before}</span><span className="ag-chip">{t(T.goldAfter)} {r.my_team_gold_lead_2min_after ?? '—'}</span></p>}
         <p className="ag-rec-line">{r.victims.map((v: any, i: number) => <span key={i} className={`ag-chip ${SIDE_CLASS[v.side] ?? ''}`}>{N(v.hero)}</span>)}</p>
