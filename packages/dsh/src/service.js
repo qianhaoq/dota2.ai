@@ -285,7 +285,7 @@ export function createDshService({
       if (res.ok) {
         const raw = await res.json();
         if (raw && Number(raw.match_id) === Number(id) && Array.isArray(raw.players) && raw.players.length > 0) {
-          if (raw.game_mode !== 19 && Array.isArray(raw.players[0]?.gold_t)) await matchDocs.put(`${id}.raw.json`, raw);
+          if (raw.game_mode === 19 || Array.isArray(raw.players[0]?.gold_t)) await matchDocs.put(`${id}.raw.json`, raw);
           memoPut(id, raw);
           return raw;
         }
@@ -1405,15 +1405,25 @@ export function createDshService({
         if (MATCH_ID.test(id)) await models.refresh();
         const availRes = reply(await agentHandlers.availability(id));
         const activeLocal = inFlightLocalImport.get(id);
-        if (availRes.status === 200 && availRes.body && typeof availRes.body === 'object') {
+        let availBody = availRes.body;
+        if (availRes.status === 200 && availBody && typeof availBody === 'object') {
+          // PVE fix: when the local OpenDota lookup failed, ask the hosted availability for the PVE fields.
+          if (!availBody.trace && !availBody.midway_match_id && availBody.review_supported !== false) {
+            const res = await siteFetch(`${apiBase}/api/agent/${encodeURIComponent(id)}`, { signal: boundedSignal(apiTimeoutMs) }).catch(() => null);
+            const h = res?.ok ? await res.json().catch(() => null) : null;
+            if (h?.midway_match_id || h?.review_supported === false) {
+              delete h.models; delete h.default_model; delete h.model_configured;
+              availBody = { ...h, ...availBody, review_supported: false, can_parse: false };
+            }
+          }
           const patch = {
             ...(extractorBin ? { can_import_local_dem: true } : {}),
-            ...(activeLocal && !availRes.body.trace
+            ...(activeLocal && !availBody.trace
               ? { parse: { status: 'running', stage: activeLocal.stage } }
               : {}),
           };
-          if (Object.keys(patch).length > 0) {
-            return { ...availRes, body: { ...availRes.body, ...patch } };
+          if (Object.keys(patch).length > 0 || availBody !== availRes.body) {
+            return { ...availRes, body: { ...availBody, ...patch } };
           }
         }
         return availRes;
@@ -1484,11 +1494,13 @@ export function createDshService({
         const result = await midway.readMatchWithTrace(match[1], u.searchParams.get('lang'), {
           signal, souvenirs: u.searchParams.get('souvenirs') === '1', hero: u.searchParams.get('hero'),
         });
-        if (result.error) {
-          const status = result.error === 'invalid_match' ? 400 : result.error === 'not_midway' ? 422 : 502;
-          return { status, body: { code: result.error } };
+        if (!result.error) return { status: 200, body: result.match };
+        if (result.error !== 'invalid_match' && result.error !== 'not_midway') {
+          const res = await siteFetch(`${apiBase}/api/pve/matches/${match[1]}${u.search}`, { signal: boundedSignal(apiTimeoutMs) }).catch(() => null);
+          if (res?.ok) return { status: 200, body: await res.json() };
         }
-        return { status: 200, body: result.match };
+        const status = result.error === 'invalid_match' ? 400 : result.error === 'not_midway' ? 422 : 502;
+        return { status, body: { code: result.error } };
       }
       if (m === 'GET' && (match = path.match(/^\/api\/pve\/matches\/(\d+)\/trace$/))) {
         const result = await midway.readTraceSummary(match[1], u.searchParams.get('hero'), u.searchParams.get('lang'));
