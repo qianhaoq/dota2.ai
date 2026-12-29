@@ -99,7 +99,7 @@ export function xpLeadOf(trace, ctx = {}) {
 /**
  * @param {any} trace  a match trace, hero names linked
  * @param {{ match?: any }} [ctx]  the match record, when the caller has it (as the tools' ctx)
- * @returns {{ lead: number[], source: string, xpLead: number[] | null, xpSource: string | null, falls: [number, string][] } | { unknown: 'no_buildings' | 'no_gold_lead' | 'net_worth_only' }}
+ * @returns {{ lead: (number|null)[], source: string, xpLead: number[] | null, xpSource: string | null, falls: [number, string][] } | { unknown: 'no_buildings' | 'no_gold_lead' | 'net_worth_only' }}
  */
 export function modelInputs(trace, ctx = {}) {
   // A trace with no building rows at all does not know which barracks stand: that is not "none fell". An empty

@@ -40,7 +40,7 @@ const stripTool = ({ name, description, input_schema }: { name: string; descript
  *
  * Changing any of these requires raising `DEEP_REVIEW_PROMPT_VERSION` and updating `PIN`.
  */
-const PIN = { version: 173, hash: '4c3839ce0864ecf3fdd2a836cbb928dbf5c33c51592ca9d5acb53aacb0cd4c51' };
+const PIN = { version: 174, hash: 'ce04a7472e593c90704070316701ffa8cbaa2e3e8fde6618e6b4ae30c8eee007' };
 
 /**
  * Layer 2 — Independent Surface Change-Detection Pins (DECOUPLED from `DEEP_REVIEW_PROMPT_VERSION`).

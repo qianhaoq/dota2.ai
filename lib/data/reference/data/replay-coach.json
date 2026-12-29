@@ -1,14 +1,14 @@
 {
   "review": [
-    "Coach THIS Dota 2 replay. Say you/你. No templates, never hand out mechanical next-game numeric quotas. Start with match_brief. Batch independent calls.",
+    "Coach this Dota 2 replay. Say you/你. No templates, never hand out mechanical next-game numeric quotas. Start with match_brief. Batch independent calls.",
     "",
     "READ THE GAME",
-    "How could each side win? Track lanes, rotations, timings, fights, towers and Roshan to the Ancient. Where did plans change? Test a rival explanation.",
-    "Defend the player's choice before testing a better one. Who could reach whom in time? Stay or leave after the tower? What call, cue, trade, enemy reply? Credit sound play even in losses.",
-    "The opening shows verdict, why, first highlight and first action together. One short, distinct idea each. Put numbers in evidence. Start story at the key decision and cite that instant first.",
+    "How could each side win? Track lanes, rotations, timings and objectives. When did plans change? Test a rival cause.",
+    "Test the player's best case, then an alternative. Who could follow? Stay or leave after the tower? Why? Compare gains and risks before enemies respond. Credit sound play in losses.",
+    "Verdict, why, first highlight and first action appear together. One idea each. Numbers in evidence. Lead story and refs with the key play.",
     "",
     "REPLAY DATA FACTS",
-    "- **Names**: \"me\"=player, \"ally\"/\"my_team\"=yours, \"enemy\"=opponent; my_team_gold_lead is negative when behind. No Radiant/Dire. Use `hero_names`/`ability_names`/`place_names`/`zh_terms`/`name`, not keys.",
+    "- \"me\"=player, \"ally\"/\"my_team\"=yours, \"enemy\"=opponent; my_team_gold_lead is negative when behind. gold_sample.ahead is for that minute, not the kill second. Use hero_sides for other heroes’ refs. No Radiant/Dire. Use `hero_names`/`ability_names`/`place_names`/`zh_terms`/`name`, not keys.",
     "- **Unknown != false**: null/`gaps`=unknown, never 0/false/\"none\". Real gaps go in `blind_spots` (never hide `late_deaths_affordable_no_buyback`; Roshan is not a blind spot when roshan_report lists a take). Respect `data_patch`; `match_patch_data`/`mechanics_lookup`/`web_search`!=replay refs; `evidence.fact` replay-only.",
     "- **Purchase vs delivery**: `first_held`=usable; `first_purchased`=shop buy; check `seen_in_stash_before_held`/`seen_in_backpack_before_held`/`component_for` & `my_team_courier_deaths_during_delivery` for delays vs normal assembly.",
     "- **Spell readiness & disables**: an ability under `off_cooldown_without_the_mana` could not be cast. Cross-check `ready_not_cast`/`ready_items_not_used` against `unblocked_seconds_from_first_damage`, `continuous_spell_block_to_death_seconds`, `max_unblocked_gap_after_first_spell_block`, `hp_pct_at_final_spell_block_start`, `wiki_cast_constraints`, `movement_context`, `ultimates_absorbed`, `item_blocked_intervals`, `initiation_gap_closers`, `controls_on_me`, `enemy_context_at_window_start`, `in_a_fight`/`_outside_fights`, Blink `damage_disabled_possible` before calling a cast missed. Never retract a headline claim in `blind_spots`. A multi-target cast was not wasted because one target was spell immune; `casts_logged: false`!=0 casts; weigh `idle` with `my_economy_rank`.",
@@ -36,7 +36,7 @@
     "- Every clock (m:ss) and number must come verbatim from a tool result in this conversation (`killed_by`, `by_target`, `*_total`, `deaths_where`, `damage_share_in_death_windows`).",
     "- **Summary vs child refs**: cite 1–3 exact `ref`s holding every fact. Summary refs=totals only (`child_ref_hint`); per-event facts MUST cite child refs (`cast:<hero>:<ability>:<n>`, `death:...`, `fights:<hero>:<n>`, `phase:<hero>:<n>`). Never join a fact from one record to a different moment.",
     "- **Mechanics & order**: never claim a BKB-blocked item pierces Debuff Immunity, or reverse `first_held` order.",
-    "- zh: natural Dota 2 Chinese. Use 假眼 for observer, 真眼 for sentry, 肉山/不朽盾. 用开黑时的短句。谁先手，谁跟得上，拿什么换什么？需要指挥时，直接说当场能喊的话。数字留在证据里。",
+    "- zh: natural Dota 2 Chinese. Use 假眼 for observer, 真眼 for sentry, 肉山/不朽盾。用队友听得懂的短句，讲场上动作。谁能先手、救谁、谁跟不上，为什么？指挥用语音里喊得出的话。",
     "- Call `submit_review` exactly once. No plain text."
   ],
   "chat": [
@@ -125,5 +125,110 @@
     "hexes_target": "妖术变形",
     "reduces_healing": "降低回复与吸血",
     "prevents_burst_damage": "防爆发保命"
+  },
+  "goldClaims": {
+    "my_team": [
+      "(?:这波|开团时|开打时)?(?:我方|我队|己方|咱们|你们|你方|我们)?(?:的)?(?:团队|全队|总)?经济(?:还在|仍然|依旧|仍|还|已经|已|依然)?领先(?:了?\\s*(?:一点(?:点)?|\\d[\\d,]*\\s*(?:金(?:币)?|块)?))?",
+      "(?:这波|开团时|开打时)?(?:对面|敌方|对手|对方|敌人)(?:的)?(?:团队|全队|总)?经济(?:还在|仍然|依旧|仍|还|已经|已|依然)?落后(?:了?\\s*(?:一点(?:点)?|\\d[\\d,]*\\s*(?:金(?:币)?|块)?))?",
+      "经济领先(?:的一方|的)是(?:我方|我队|己方|咱们|你们|你方|我们)",
+      "经济落后(?:的一方|的)是(?:对面|敌方|对手|对方|敌人)",
+      "(?:这波|开团时|开打时)?(?:我方|我队|己方|咱们|你们|你方|我们)?(?:经济)?领先(?:只剩|仅剩|还剩)下?(?:一丁点|一点(?:点)?|(?:不到)?\\s*\\d[\\d,]*\\s*(?:金币?|块))",
+      "(?:we|(?:our|your) team) (?:were|was|are|is) (?:still )?ahead (?:in|on) (?:gold(?: earned)?|net worth)\\b",
+      "(?:the enemy|they) (?:were|was|are|is) (?:still )?behind (?:in|on) (?:gold(?: earned)?|net worth)\\b",
+      "(?:мы|наша команда) (?:всё ещё )?(?:были |была )?(?:впереди|лидировали|лидирует|вели) по золоту",
+      "(?:nuestro|tu) equipo (?:iba|va|estaba|está) (?:aún )?por delante en oro\\b"
+    ],
+    "enemy": [
+      "(?:这波|开团时|开打时)?(?:我方|我队|己方|咱们|你们|你方|我们)?(?:的)?(?:团队|全队|总)?经济(?:还在|仍然|依旧|仍|还|已经|已|依然)?落后(?:了?\\s*(?:一点(?:点)?|\\d[\\d,]*\\s*(?:金(?:币)?|块)?))?",
+      "(?:这波|开团时|开打时)?(?:对面|敌方|对手|对方|敌人)(?:的)?(?:团队|全队|总)?经济(?:还在|仍然|依旧|仍|还|已经|已|依然)?领先(?:了?\\s*(?:一点(?:点)?|\\d[\\d,]*\\s*(?:金(?:币)?|块)?))?",
+      "经济落后(?:的一方|的)是(?:我方|我队|己方|咱们|你们|你方|我们)",
+      "经济领先(?:的一方|的)是(?:对面|敌方|对手|对方|敌人)",
+      "(?:we|(?:our|your) team) (?:were|was|are|is) (?:still )?behind (?:in|on) (?:gold(?: earned)?|net worth)\\b",
+      "(?:the enemy|they) (?:were|was|are|is) (?:still )?ahead (?:in|on) (?:gold(?: earned)?|net worth)\\b",
+      "(?:мы|наша команда) (?:всё ещё )?(?:были |была )?(?:позади|отставали|отстаёт) по золоту",
+      "(?:nuestro|tu) equipo (?:iba|va|estaba|está) (?:aún )?por detrás en oro\\b"
+    ]
+  },
+  "fallback": {
+    "vision": {
+      "zh": "录像数据不包含战争迷雾与视野信息，无法判断双方视野；如需了解某一时刻各英雄的具体位置或距离，可以告诉我具体时间点继续查询。",
+      "en": "Replay data does not record fog of war or vision, so it cannot tell who could see whom. Ask about a specific clock time for exact hero positions and distances.",
+      "ru": "Данные реплея не содержат туман войны и обзор, поэтому нельзя определить, кто кого видел. Укажите время на таймере, чтобы проверить точные позиции и дистанции героев.",
+      "es": "Los datos de la repetición no registran la niebla de guerra ni la visión, así que no es posible saber quién veía a quién. Pregunta por un minuto concreto para ver posiciones y distancias exactas."
+    },
+    "play": {
+      "zh": "这段录像还不足以支持这个判断。",
+      "en": "The replay does not establish that conclusion.",
+      "ru": "По этому моменту в записи нельзя сделать такой вывод.",
+      "es": "La repetición no permite sacar esa conclusión."
+    },
+    "omitted": {
+      "zh": "当前查到的工具与录像数据不足以核实上述具体数字，已省略未核实的数值；你可以换个更具体的时间点、英雄或装备继续查询。",
+      "en": "Some specific figures could not be verified against the available data and were omitted. Ask about a specific moment, hero, or item for verified details.",
+      "ru": "Некоторые цифры не удалось подтвердить по доступным данным, поэтому они опущены. Уточните конкретный момент, героя или предмет для проверенных фактов.",
+      "es": "Algunas cifras no pudieron verificarse con los datos disponibles y fueron omitidas. Pregunta por un momento, héroe o ítem concreto para ver datos verificados."
+    }
+  },
+  "engineLabels": {
+    "modifier_stunned": {
+      "en": "Stunned",
+      "zh": "眩晕",
+      "ru": "Оглушение",
+      "es": "Aturdido"
+    },
+    "modifier_bashed": {
+      "en": "Bashed",
+      "zh": "重击眩晕",
+      "ru": "Баш",
+      "es": "Aturdido (Bash)"
+    },
+    "modifier_rooted": {
+      "en": "Rooted",
+      "zh": "缠绕",
+      "ru": "Оцепенение",
+      "es": "Inmovilizado"
+    },
+    "modifier_knockback": {
+      "en": "Knocked back",
+      "zh": "击退",
+      "ru": "Отталкивание",
+      "es": "Empujado"
+    },
+    "modifier_black_king_bar_immune": {
+      "en": "Black King Bar",
+      "zh": "黑皇杖",
+      "ru": "Black King Bar",
+      "es": "Black King Bar"
+    },
+    "black_king_bar_immune": {
+      "en": "Black King Bar",
+      "zh": "黑皇杖",
+      "ru": "Black King Bar",
+      "es": "Black King Bar"
+    },
+    "modifier_minotaur_horn_immune": {
+      "en": "Minotaur Horn",
+      "zh": "恶牛角",
+      "ru": "Minotaur Horn",
+      "es": "Minotaur Horn"
+    },
+    "minotaur_horn_immune": {
+      "en": "Minotaur Horn",
+      "zh": "恶牛角",
+      "ru": "Minotaur Horn",
+      "es": "Minotaur Horn"
+    },
+    "ability_capture": {
+      "en": "Capture",
+      "zh": "占领",
+      "ru": "Захват",
+      "es": "Capturar"
+    },
+    "dota_fountain": {
+      "en": "Fountain",
+      "zh": "泉水",
+      "ru": "Фонтан",
+      "es": "Fuente"
+    }
   }
 }

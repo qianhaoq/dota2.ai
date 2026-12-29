@@ -2,7 +2,7 @@
 import React from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { MatchBoard } from './MatchBoard';
+import { MatchBoard, MatchGoldCurve } from './MatchBoard';
 import type { CoachReport } from '../coach/types';
 
 const item = (key: string, en: string, zh: string) => ({ key, en, zh, cost: 0, img: `https://cdn.example/${key}.png` });
@@ -27,6 +27,14 @@ const report = {
 } as unknown as CoachReport;
 
 afterEach(cleanup);
+
+it('keeps minute indices intact across incomplete match and replay curves', () => {
+  const incomplete = { ...report, timeline: { radiant_gold_adv: [0, null, 12, 20] } } as unknown as CoachReport;
+  const { container } = render(<MatchGoldCurve report={incomplete} lang="en" replayLead={[0, 8, NaN, 15]} />);
+  expect(container.children).toHaveLength(0);
+  render(<MatchBoard report={incomplete} hero="ursa" lang="en" replayLead={[0, -100, -2000, -4000]} />);
+  expect(screen.getByRole('img', { name: /4,000/ })).toBeTruthy();
+});
 
 describe('MatchBoard', () => {
   it('both line-ups with level, K/D/A, last hits, net worth, GPM, damage and items; your side first and your row marked', () => {

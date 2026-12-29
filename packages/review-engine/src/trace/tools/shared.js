@@ -306,15 +306,24 @@ function earnedLead(trace) {
   if (!(last >= 0)) return null;
   // step[m]: what was gained in the minute before m:00 (gold before the horn counts into minute 0's).
   const step = new Array(last + 1).fill(0);
-  for (const [minute, who, reason, sum] of trace.gold) {
-    if (!(sum > 0) || reason === GOLD_SOLD) continue;
-    const h = heroOfName(trace, who);
-    const side = h < 0 ? 0 : trace.heroes[h].team === 2 ? 1 : trace.heroes[h].team === 3 ? -1 : 0;
+  let gap = step.length;
+  for (const row of trace.gold) {
+    if (!Array.isArray(row)) return null;
+    const [minute, who, reason, sum] = row;
+    if (reason === GOLD_SOLD || Number.isFinite(sum) && sum <= 0) continue;
+    if (!Number.isInteger(minute)) return null;
     const m = Math.max(0, minute + 1);
-    if (side && m <= last) step[m] += side * sum;
+    if (m >= gap) continue;
+    const h = heroOfName(trace, who);
+    // A named unit outside the roster doesn't contribute hero income.
+    if (Number.isInteger(who) && h < 0) continue;
+    const side = h < 0 ? 0 : trace.heroes[h].team === 2 ? 1 : trace.heroes[h].team === 3 ? -1 : 0;
+    // A partial credit can reverse the lead. Every later point is cumulative.
+    if (!side || !Number.isInteger(who) || !Number.isInteger(reason) || !Number.isFinite(sum)) gap = m;
+    else step[m] += side * sum;
   }
   let lead = 0;
-  return step.map((v) => (lead += v));
+  return step.map((v, m) => m < gap ? (lead += v) : null);
 }
 
 /**
@@ -340,7 +349,7 @@ export function netWorthGraph(trace) {
  *   a death or a buyback moves it), and which second of a minute a point was taken is not recorded: on the same
  *   17 games it is 2898 a minute away from the record on average.
  * Null when there is none of the three.
- * @returns {{ lead: number[], source: 'match_record' | 'replay_gold_log' | 'replay_net_worth' } | null}
+ * @returns {{ lead: (number|null)[], source: 'match_record' | 'replay_gold_log' | 'replay_net_worth' } | null}
  */
 export function goldLead(trace, ctx = {}) {
   if (Array.isArray(ctx.match?.radiant_gold_adv) && ctx.match.radiant_gold_adv.length) return { lead: ctx.match.radiant_gold_adv, source: 'match_record' };
@@ -349,7 +358,17 @@ export function goldLead(trace, ctx = {}) {
   const nw = netWorthGraph(trace);
   if (!nw) return null;
   const minutes = Math.min(...nw.map((g) => g.length));
-  return { lead: Array.from({ length: minutes }, (_, m) => trace.heroes.reduce((sum, h, i) => sum + (h.team === 2 ? 1 : h.team === 3 ? -1 : 0) * nw[i][m], 0)), source: 'replay_net_worth' };
+  // A missing player sample must not give the other team a spurious lead.
+  const lead = Array.from({ length: minutes }, (_, m) => {
+    let total = 0;
+    for (let i = 0; i < nw.length; i++) {
+      const side = trace.heroes[i]?.team;
+      if (!Number.isFinite(nw[i][m]) || (side !== 2 && side !== 3)) return null;
+      total += side === 2 ? nw[i][m] : -nw[i][m];
+    }
+    return total;
+  });
+  return { lead, source: 'replay_net_worth' };
 }
 
 /** Radiant's lead per game minute (goldLead), or null. */

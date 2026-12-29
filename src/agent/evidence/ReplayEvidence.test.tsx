@@ -22,6 +22,66 @@ function card(ref: string, lang: 'zh' | 'en' | 'ru' | 'es' = 'zh', src = trace, 
   return renderToStaticMarkup(<EvidenceRecordView data={body} lang={lang} />);
 }
 
+describe('the player’s perspective on an economic snapshot', () => {
+  const match = JSON.parse(readFileSync(new URL('../../fixtures/agent/match9100904020.scoreboard.json', import.meta.url), 'utf8'));
+  const from = (ref: string) => resolveRef(trace, ref, {hero:'beastmaster', lang:'zh', match}) as any;
+  const asText = (data: any, lang: 'en'|'zh'|'ru'|'es' = 'zh') =>
+    renderToStaticMarkup(<EvidenceRecordView data={data} viewer="beastmaster" lang={lang} />).replace(/<[^>]*>/g, '');
+
+  it('separates engagement and first death from gold, with the same sign across all three subjects', () => {
+    for (const actor of ['beastmaster','sven','axe']) {
+      for (const ref of ['fights:'+actor+':11','state:'+actor+':1811','decision:'+actor+':33']) {
+        const data = from(ref);
+        const source = structuredClone(data.record);
+        const view = readerRecord(data);
+        expect(source.gold_sample.ahead).toBe(actor === 'axe' ? 'my_team' : 'enemy');
+        expect(view.gold_sample.ahead).toBe('enemy');
+        expect(view.my_team_gold_lead).toBe(-745);
+        expect(asText(data)).toContain('30 分钟 · 我方经济落后 745');
+        expect(asText(data)).not.toContain('领先 -');
+        if (data.kind === 'fights') {
+          expect(asText(data)).toContain('参团站位 30:11 · 首个阵亡 30:26');
+          const glance = renderToStaticMarkup(<EvidenceGlance data={data} lang="zh" />);
+          expect(glance).toContain('30 分钟 · 我方经济落后 745');
+        } else if (data.kind === 'state') {
+          expect(view.my_team.heroes.map((x:any) => x.hero)).toContain('beastmaster');
+        } else {
+          expect(view.deaths).toEqual({ my_team:5, enemy:3 });
+          expect(view.items).toEqual(from('decision:beastmaster:33').record.items);
+        }
+        if (actor !== 'beastmaster') {
+          expect(asText({...data, subject_side:undefined})).not.toContain('经济落后');
+          expect(asText({...data, subject_side:null})).not.toContain('经济领先');
+        }
+        expect(data.record).toEqual(source);
+      }
+    }
+  });
+
+  it('describes the measured quantity and the leading team without implying an exact second', () => {
+    const overview = asText(from('fight:3'));
+    expect(overview).toContain('6 分钟 · 我方经济落后 2,585');
+    expect(overview).toContain('两分钟后 · 8 分钟');
+    expect(asText(from('fights:beastmaster:3'))).toContain('5 分钟 · 我方经济落后 1,654');
+    const d = from('state:beastmaster:1811');
+    for (const [lang,expected] of [
+      ['en','Min 30 · Your team trails by 745 in gold'],
+      ['ru','30 мин · Ваша команда отстаёт по золоту на 745'],
+      ['es','Min 30 · Tu equipo va 745 por detrás en oro'],
+    ] as const) expect(asText(d,lang)).toContain(expected);
+    d.record.gold_sample.source='replay_net_worth';
+    expect(asText(d)).toContain('30 分钟 · 我方净资产落后 745');
+    expect(asText(d)).not.toContain('30:00');
+    d.record.my_team_gold_lead=0;
+    expect(asText(d)).toContain('净资产持平');
+    d.record.my_team_gold_lead=2475;
+    d.record.gold_sample.source='replay_gold_log';
+    expect(asText(d)).toContain('我方累计收入领先 2,475');
+    d.record.my_team_gold_lead=null;
+    expect(asText(d)).not.toContain('我方累计收入');
+  });
+});
+
 describe('what the replay inspector shows the player', () => {
   it('does not blame a defender for missing position samples', () => {
     const t = linkHeroNames(structuredClone(trace));

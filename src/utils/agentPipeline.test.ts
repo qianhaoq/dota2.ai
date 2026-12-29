@@ -550,6 +550,9 @@ describe('parse jobs in the service', () => {
     expect(built.net_worth).toEqual([[600, 800], [600, 700]]);
     const svc: any = createAgentService({ traces: { get: async () => built }, complete: null });
     expect((await svc.availability(ID)).radiant_net_worth_lead).toEqual([0, 100]);
+    const missing = { ...built, net_worth: [[600, null], [600, 700]] };
+    const incomplete: any = createAgentService({ traces: { get: async () => missing }, complete: null } as any);
+    expect(await incomplete.availability(ID)).not.toHaveProperty('radiant_net_worth_lead');
     expect(await svc.availability(ID)).not.toHaveProperty('radiant_gold_lead');
     // A trace that kept its gold rows: the lead is gold earned, summed from them, and is named for what it is.
     // (This extract has no combat log, so its name table does not hold the heroes yet: the rows name them here.)

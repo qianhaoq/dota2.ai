@@ -52,7 +52,7 @@ export const T = {
   fight: { en: 'Fight', zh: '团战', ru: 'Драка', es: 'Pelea' },
   lost: { en: 'heroes lost', zh: '阵亡', ru: 'потери героев', es: 'héroes caídos' },
   mine: { en: 'Your team', zh: '我方', ru: 'Ваша команда', es: 'Tu equipo' }, theirs: { en: 'Enemy', zh: '敌方', ru: 'Враги', es: 'Enemigo' },
-  gold: { en: 'Your team\'s gold lead', zh: '我方经济领先', ru: 'Перевес вашей команды по золоту', es: 'Ventaja de oro de tu equipo' },
+  firstCasualty: { en: 'First death', zh: '首个阵亡', ru: 'Первая смерть', es: 'Primera muerte' },
   goldAfter: { en: '2 min later', zh: '两分钟后', ru: 'через 2 мин', es: '2 min después' },
   firstDeath: { en: 'Positions at the first death', zh: '首个阵亡时的站位', ru: 'Позиции при первой смерти', es: 'Posiciones en la primera muerte' },
   start: { en: 'Positions at the start', zh: '开始时的站位', ru: 'Позиции в начале', es: 'Posiciones al inicio' },
@@ -217,7 +217,8 @@ export const T = {
   spikeUlt: { en: 'Ultimate cooldown by level', zh: '大招各级冷却', ru: 'Перезарядка ульта по уровням', es: 'Recarga de definitiva por nivel' },
   tempoCols: { en: ['Stretch', 'Buildings taken', 'Buildings lost', 'Team deaths', 'Enemy deaths'], zh: ['阶段', '拆掉建筑', '丢掉建筑', '己方阵亡', '对方阵亡'], ru: ['Отрезок', 'Снесено построек', 'Потеряно построек', 'Смерти команды', 'Смерти врага'], es: ['Tramo', 'Estructuras tiradas', 'Estructuras perdidas', 'Muertes aliadas', 'Muertes enemigas'] },
   tempoWon: { en: 'Fights with fewer heroes lost', zh: '少死人的团战', ru: 'Драки с меньшими потерями', es: 'Peleas con menos bajas' },
-  engaged: { en: 'first damage', zh: '开打', ru: 'первый урон', es: 'primer daño' },
+  engaged: { en: 'Fight positions', zh: '参团站位', ru: 'Позиции в бою', es: 'Posiciones en pelea' },
+  fightAt: { en: 'Engagement', zh: '开打', ru: 'Начало боя', es: 'Combate' },
   fightOpener: { en: 'First strike', zh: '先手接触', ru: 'Первый контакт', es: 'Primer golpe' },
   firstImpact: { en: 'First hit or disable, including units', zh: '首次伤害或控制（含召唤物）', ru: 'Первый урон или контроль, включая юнитов', es: 'Primer daño o control, incluidas las unidades' },
   fightContribution: { en: 'Contribution', zh: '参战数据', ru: 'Вклад в драку', es: 'Aporte' },
@@ -515,7 +516,7 @@ export const T = {
     bounty_runes: { en: 'Bounty runes', zh: '赏金符', ru: 'Руны богатства', es: 'Runas de recompensa' },
     other: { en: 'Other', zh: '其他', ru: 'Прочее', es: 'Otros' },
   } as Record<string, Tri>,
-  winLead: { en: 'Your team\'s gold lead', zh: '我方经济领先', ru: 'Перевес вашей команды по золоту', es: 'Ventaja de oro de tu equipo' },
+  winLead: { en: 'Team gold difference', zh: '我方经济差', ru: 'Разница по золоту', es: 'Diferencia de oro' },
   winHigh: { en: 'Highest', zh: '最高', ru: 'Максимум', es: 'Máximo' }, winLow: { en: 'Lowest', zh: '最低', ru: 'Минимум', es: 'Mínimo' },
   winList: { en: 'Windows', zh: '窗口期', ru: 'Окна', es: 'Ventanas' },
   winOurs: { en: 'your team ahead', zh: '我方领先', ru: 'ваша команда впереди', es: 'tu equipo por delante' }, winTheirs: { en: 'enemy ahead', zh: '对方领先', ru: 'враги впереди', es: 'enemigo por delante' },
@@ -919,10 +920,20 @@ export function readerRecord({ kind, record: row, subject_side: side }: Evidence
   if (kind === 'sieges' && side === 'enemy' && row?.building) return {
     ...row, pushed_by: opposite(row.pushed_by),
   };
-  if (kind !== 'fights' || side !== 'enemy' || !row?.my_team || !row?.enemy) return row;
-  return {
-    ...row, my_team: row.enemy, enemy: row.my_team,
+  if (side !== 'enemy' || !row) return row;
+  const gold = {
     my_team_gold_lead: typeof row.my_team_gold_lead === 'number' ? -row.my_team_gold_lead : row.my_team_gold_lead,
+    gold_sample: row.gold_sample ? { ...row.gold_sample, ahead: opposite(row.gold_sample.ahead) } : row.gold_sample,
+  };
+  if (kind === 'decision' && row.kind === 'fight_after_a_big_item') return {
+    ...row, ...gold, lost_fewer: opposite(row.lost_fewer), items_from: opposite(row.items_from),
+    items: row.items?.map((item: any) => ({ ...item, side: opposite(item.side) })),
+    deaths: row.deaths && { my_team: row.deaths.enemy, enemy: row.deaths.my_team },
+  };
+  if (kind === 'state') return { ...row, ...gold, my_team: row.enemy, enemy: row.my_team };
+  if (kind !== 'fights') return row;
+  return {
+    ...row, ...gold, my_team: row.enemy, enemy: row.my_team,
     opener: row.opener ? { ...row.opener, side: opposite(row.opener.side) } : row.opener,
     logged_lane_towers_lost_before_engagement: row.logged_lane_towers_lost_before_engagement && {
       my_team: row.logged_lane_towers_lost_before_engagement.enemy,

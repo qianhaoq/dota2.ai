@@ -38,7 +38,9 @@ export function EvidenceRecordView({ data: source, lang, clockLink, viewer }: {
   let data = source;
   if (source.kind === 'cast' && viewer && actor === viewer) data = { ...source, subject_side:'me' };
   if (viewer && actor && actor !== viewer && source.subject_side === undefined &&
-      (source.kind === 'sieges' || source.kind === 'fights' || (source.kind === 'farm' && source.record?.building))) {
+      (source.kind === 'sieges' || source.kind === 'fights' || source.kind === 'state' ||
+        (source.kind === 'farm' && source.record?.building) ||
+        (source.kind === 'decision' && source.record?.kind === 'fight_after_a_big_item'))) {
     data = { ...source, subject_side:null };
   }
   const t = (b: Tri) => pickLang(b, lang);

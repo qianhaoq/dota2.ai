@@ -1,4 +1,5 @@
 import React from 'react';
+import { teamGold } from './teamGold';
 import type { EvidenceItem, EvidenceRecord } from '../api';
 import { DotaAbilityIcon, DotaHeroMini, DotaItemIcon } from '../DotaAssetIcons';
 import { pickLang, playerGotLabel, pretty, readerRecord, T, type Lang, type Tri } from './shared';
@@ -300,7 +301,7 @@ export const EvidenceGlance: React.FC<{ data: EvidenceRecord; lang: Lang }> = ({
     if (gold != null) {
       parts.push(
         <span key="gold" className="pz-glance-seg">
-          {t(G.goldLead)} <em>{signed(gold)}</em>
+          {r.gold_sample ? teamGold(gold, lang, r.gold_sample) : <>{t(G.goldLead)} <em>{signed(gold)}</em></>}
         </span>,
       );
     }

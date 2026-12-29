@@ -1,5 +1,6 @@
 import React from 'react';
 import { Distances } from './Distances';
+import { teamGold } from './teamGold';
 import { buildingLabel, pretty, runeLabel, T, type EvidenceRenderCtx } from './shared';
 
 export function renderMacroCard({ data, r, lang, t, N, doingOf, clockLink }: EvidenceRenderCtx): React.ReactElement | null {
@@ -91,14 +92,15 @@ export function renderMacroCard({ data, r, lang, t, N, doingOf, clockLink }: Evi
   }
   if (data.kind === 'decision' && r.kind === 'fight_after_a_big_item') {
     const items = Array.isArray(r.items) ? r.items : [];
+    const sideKnown = data.subject_side !== null;
     return (
       <div className="ag-rec">
-        <p className="ag-rec-head"><b>{r.clock}</b> · {t(T.afterItems)} · {r.deaths?.my_team ?? '–'} : {r.deaths?.enemy ?? '–'}</p>
-        <p className="ag-rec-line">{items.map((it: any, i: number) => <span key={i} className={`ag-chip ${it.side === 'my_team' ? 'is-ally' : 'is-enemy'}`}>{N(it.hero)} · {N(it.item)}<em>{it.clock}</em></span>)}</p>
-        <p className="ag-rec-line">
+        <p className="ag-rec-head"><b>{r.clock}</b> · {t(T.afterItems)}{sideKnown && <> · {r.deaths?.my_team ?? '–'} : {r.deaths?.enemy ?? '–'}</>}</p>
+        <p className="ag-rec-line">{items.map((it: any, i: number) => <span key={i} className={`ag-chip ${!sideKnown ? '' : it.side === 'my_team' ? 'is-ally' : 'is-enemy'}`}>{N(it.hero)} · {N(it.item)}<em>{it.clock}</em></span>)}</p>
+        {sideKnown && <p className="ag-rec-line">
           <span className={`ag-chip ${r.lost_fewer === 'my_team' ? 'is-good' : r.lost_fewer === 'enemy' ? 'is-warn' : ''}`}>{r.lost_fewer && T.lostFewer[r.lost_fewer] ? t(T.lostFewer[r.lost_fewer]) : t(T.states.unknown)}</span>
-          {r.my_team_gold_lead != null && <><span>{t(T.gold)}</span><span className="ag-chip">{r.my_team_gold_lead}</span></>}
-        </p>
+          {r.my_team_gold_lead != null && <span>{teamGold(r.my_team_gold_lead, lang, r.gold_sample)}</span>}
+        </p>}
       </div>
     );
   }
