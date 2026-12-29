@@ -55,6 +55,7 @@ const strings = {
   loading: ['Opening the replay…','正在打开录像…','Загрузка повтора…','Abriendo la repetición…'],
   level: ['Lv. {n}','{n} 级','Ур. {n}','Nv. {n}'],
   sample: ['HP / MP sample','血量、魔量采样','Замер здоровья и маны','Muestra de vida y maná'],
+  distance: ['Distance from {hero}','距{hero}','Расстояние до {hero}','Distancia a {hero}'],
   unknown: ['No sample','此刻缺记录','Нет данных','Sin datos'],
   fallen: ['Dead','已阵亡','Погиб','Muerto'],
   alive: ['Alive','存活','Жив','Con vida'],

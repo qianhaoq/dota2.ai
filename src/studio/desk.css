@@ -133,7 +133,8 @@
 .rd-reading .rd-unit-view header b {font-size:20px;line-height:1.2;overflow-wrap:anywhere}
 .rd-reading .rd-unit-view header {padding-bottom:12px;border-bottom:1px solid var(--rd-line);margin-bottom:10px}
 .rd-reading .rd-unit-view header small {flex-shrink:0}
-.rd-reading .rd-unit-view>small{color:var(--rd-muted)}
+.rd-reading .rd-unit-view>small{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 12px;color:var(--rd-muted)}
+.rd-reading .rd-unit-view>small strong{font-size:14px;color:var(--rd-ink);font-variant-numeric:tabular-nums}
 .rd-reading .rd-unit-view p {margin:5px 0;font-size:16px;font-weight:640;font-variant-numeric:tabular-nums}
 .rd-reading .rd-unit-view .rd-gear {font-size:13px}
 .rd-reading .rd-unit-view .rd-gear span{background:color-mix(in srgb,var(--rd-ink) 5%,transparent)}

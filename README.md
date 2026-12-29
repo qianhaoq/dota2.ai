@@ -17,11 +17,11 @@
 
 ---
 
-**dota2.ai** is a Dota 2 replay coach (`v172`). Ask “Could I have roared PA in that last fight?” or just paste a match ID. The coach can use **23 lookup tools** to check both drafts, lanes, economy, items, spell timings and fights, then choose the decisions worth watching.
+**dota2.ai** is a Dota 2 replay coach (`v173`). Ask “Could I have roared PA in that last fight?” or just paste a match ID. The coach can use **23 lookup tools** to check both drafts, lanes, economy, items, spell timings and fights, then choose the decisions worth watching.
 
 The opening puts the game plan and your most consequential choices next to the replay. Read the key decisions in match order below the timeline. Share a moment to open the same play, even when two heroes cast on the same tenth of a second. To check a play, the coach can compare the cooldown when you went in with the one at the first death, see who was close enough to follow, and check what you took afterward.
 
-Open a tower loss or the first death in a fight to jump to the exact event when the log identifies it. Compare who was nearby when the tower fell and when the fight began. Positions are sampled once a second. Check the initiator, kills, BKB uses and item targets separately. A TP command alone cannot confirm an arrival.
+Open a tower loss or the first death in a fight to jump to the exact event when the log identifies it. Compare who was nearby when the tower fell and when the fight began. Select a hero on the map to see how far they were from you at the recorded second. Tower records show the same distances. Check the initiator, kills, BKB uses and item targets separately. A TP command alone cannot confirm an arrival.
 
 ## Watch a match with the coach
 

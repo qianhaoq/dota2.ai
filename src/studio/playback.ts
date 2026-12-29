@@ -10,6 +10,7 @@ export type Sample = [number, number, number | null, number | null, number | nul
 type Spans = [number,number,number?][] | null;
 export type Unit = {
   hero: string; side: 'ally' | 'enemy' | 'me'; icon: string | null;
+  singleBody?: true;
   samples: (Sample | null)[]; controls: [number,number,string][] | null;
   items: { key: string; held: Spans; cd: Spans }[] | null;
   abilities: { key: string; levels: [number,number][]; ultimate: boolean; cd: Spans }[] | null;
@@ -73,6 +74,17 @@ export const activeControl = (u: Unit, t: number) =>
   u.controls?.filter(([a,b])=> a<=t && b>t).map(row => row[2]) ?? null;
 export const sampleAt = (b: Playback, i: number, t: number) =>
   t >= b.from && t <= b.to ? b.heroes[i]?.samples[Math.floor(t) - b.from] ?? null : null;
+
+// The animation can interpolate between points. A measurement must use the
+// two recorded positions at the same second, even at a fractional log time.
+export function distanceFromPlayer(b:Playback, focus:number, t:number) {
+  const me=b.heroes.findIndex(u=>u.side==='me');
+  if (me===focus || !b.heroes[me]?.singleBody || !b.heroes[focus]?.singleBody) return null;
+  const a=sampleAt(b,me,t), c=sampleAt(b,focus,t);
+  if (a?.[2]!==1 || c?.[2]!==1 || recentDeath(b,me,t) || recentDeath(b,focus,t) ||
+      ![a[0],a[1],c[0],c[1]].every(Number.isFinite)) return null;
+  return Math.round(Math.hypot(a[0]-c[0],a[1]-c[1]));
+}
 
 /**
  * A modifier landing can precede the corresponding sampled flag. For a

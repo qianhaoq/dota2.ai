@@ -157,6 +157,7 @@ test('a shared fractional frame is passive, inspectable in 2D and 3D, and stays 
   const unit = desk.locator('.rd-unit-view');
   await expect(unit).toContainText('27:27.4 · 眩晕');
   await expect(unit).toContainText('血量、魔量采样 · 27:27');
+  await expect(unit).toContainText('距兽王 812');
   await expect(unit).toContainText('19 级');
   await expect(unit).toContainText('1980 / 1980 HP · 100%');
   const panel=await unit.boundingBox(), map=await desk.locator('.rd-map').boundingBox();

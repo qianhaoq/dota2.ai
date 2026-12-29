@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { activeControl, atTime, cooldownAt, sequenceOf, eventAt, eventIndex, fmt, parseClock, healthRatio, impactAt, reading, selectedEvent, recentDeath, sampleAt, type Lang, type Playback, type Shot, type Stop } from './playback';
+import { activeControl, atTime, cooldownAt, distanceFromPlayer, sequenceOf, eventAt, eventIndex, fmt, parseClock, healthRatio, impactAt, reading, selectedEvent, recentDeath, sampleAt, type Lang, type Playback, type Shot, type Stop } from './playback';
 import { label, eventText, type Label } from './replayCopy';
 import { ChevronLeft, ChevronRight, X } from '../coach/Icons';
 
@@ -196,6 +196,7 @@ export function UnitPanel({ b, shot, lang, close, portrait, children }: { b: Pla
   const impact=impactAt(b,shot.focus,shot.time);
   const status=activeControl(u,shot.time);
   const transition=recentDeath(b,shot.focus,shot.time);
+  const distance=distanceFromPlayer(b,shot.focus,shot.time);
   const health=healthRatio(b,shot.focus,shot.time);
   const timer = (cd: ReturnType<typeof cooldownAt>) => cd == null ? t('cd') + ' ?' :
     cd.cooling ? [t('cd'), cd.seconds && cd.seconds + 's'].filter(Boolean).join(' ') : '';
@@ -209,7 +210,9 @@ export function UnitPanel({ b, shot, lang, close, portrait, children }: { b: Pla
       <time>{fmt(shot.time,true)}</time>
       <button aria-label={t('close')} type="button" onClick={close}><X size={15}/></button>
     </header>
-    {p && !transition && <small>{t('sample')} · {fmt(Math.floor(shot.time))}</small>}
+    {p && !transition && <small>{t('sample')} · {fmt(Math.floor(shot.time))}
+      {distance!=null && <strong>{t('distance').replace('{hero}',b.names[b.me] ?? b.me)} {distance}</strong>}
+    </small>}
     <p>{transition ? t(transition.kind === 'revive' ? 'revive' : 'fallen') : !p || p[2]==null ? t('unknown') : p[2]===0 ? t('fallen') : <>
       {health!=null && <span>{p[3]} / {p[4]} HP · {Math.round(health*100)}%</span>}
       {p[5]!=null && <span>{p[5]} MP</span>}</>}

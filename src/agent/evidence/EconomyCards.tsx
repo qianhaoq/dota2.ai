@@ -1,4 +1,5 @@
 import React from 'react';
+import { Distances } from './Distances';
 import { DotaAbilityIcon, DotaHeroMini, DotaItemIcon } from '../DotaAssetIcons';
 import { Bar, buildingLabel, playerGotLabel, pretty, SIDE_CLASS, T, windowLabel, type EvidenceRenderCtx, type Tri } from './shared';
 
@@ -286,13 +287,18 @@ export function renderEconomyCard({ data, r, lang, t, N, clockLink }: EvidenceRe
         <div className="ag-rec">
           <p className="ag-rec-head"><b>{clockLink && r.clock ? clockLink(r.clock, r) : r.clock}</b> · {buildingLabel(r.building, lang)}</p>
           {data.subject_side !== null && <>
-            <p className="ag-rec-line"><span className="ag-chip">{t(defending ? T.fmAllyAlive : T.fmAlive)} <em>{r.enemy_heroes_alive ?? t(T.fmUnknown)}</em></span></p>
+            <p className="ag-rec-line">
+              {r.sample_clock && <span>{t(T.positionSample)} · {r.sample_clock}</span>}
+              <span className="ag-chip">{t(defending ? T.fmAllyAlive : T.fmAlive)} <em>{r.enemy_heroes_alive ?? t(T.fmUnknown)}</em></span>
+            </p>
             <p className="ag-rec-line"><span>{t(defending ? T.fmNearEnemy : T.fmNear)}</span>
               {near == null ? <span className="ag-chip">{t(T.fmUnknown)}</span> : near.length
                 ? near.map((h: string) => <span key={h} className={defending ? 'ag-chip is-ally' : 'ag-chip is-enemy'}>{N(h)}</span>)
                 : <span className="ag-chip">{t(T.fmNobody)}</span>}
             </p>
           </>}
+          <Distances t={t} N={N} clockLink={clockLink} actor={r.hero}
+            columns={[{ label:t(T.positionSample), sample:r.positions_from_me_at_fall }]} />
         </div>
       );
     }

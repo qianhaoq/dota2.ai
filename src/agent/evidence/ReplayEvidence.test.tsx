@@ -23,13 +23,37 @@ function card(ref: string, lang: 'zh' | 'en' | 'ru' | 'es' = 'zh', src = trace, 
 }
 
 describe('what the replay inspector shows the player', () => {
+  it('does not blame a defender for missing position samples', () => {
+    const t = linkHeroNames(structuredClone(trace));
+    delete t.states[0].y;
+    const data = resolveRef(t,'sieges:axe:7',{hero:'axe',lang:'zh'}) as any;
+    const html = renderToStaticMarkup(<EvidenceRecordView data={data} viewer="axe" lang="zh" />);
+    expect(html).not.toContain('你不在附近');
+    expect(html).not.toContain('守方在附近 2');
+    expect(html).toMatch(/录像确认在附近.*剧毒/);
+    expect(html).toMatch(/位置未知.*斧王/);
+    for (const [lang, seen, unknown] of [
+      ['en', 'Seen nearby in the replay', 'position not known'],
+      ['ru', 'На повторе видны рядом', 'позиция неизвестна'],
+      ['es', 'Cerca según la repetición', 'posición desconocida'],
+    ] as const) {
+      const markup = card('sieges:axe:7', lang, t);
+      expect(markup).toContain(seen);
+      expect(markup).toContain(unknown);
+    }
+  });
+
   it('labels the defending side of farm objectives from the viewer and keeps missing counts unknown',()=>{
     const mine=card('farm:beastmaster:b4');
-    expect(mine).toMatch(/对方存活.*4.*靠近我方的敌人.*is-enemy.*斧王/);
+    expect(mine).toMatch(/站位采样 · 25:05.*对方存活.*4.*靠近我方的敌人.*is-enemy.*斧王/);
+    expect(mine).toMatch(/距兽王.*站位采样.*25:05.*天怒法师<\/th><td>507<\/td>.*斯温<\/th><td>14579<\/td>/);
+    expect(card('farm:sven:b4')).toMatch(/距斯温.*兽王<\/th><td>14579<\/td>/);
+    expect(card('farm:beastmaster:b4','zh',trace,{positions_from_me_at_fall:null})).not.toContain('距兽王');
     expect(card('farm:sven:b4')).toContain('对方存活');
     const other=resolveRef(trace,'farm:axe:b4',{hero:'beastmaster',lang:'zh'}) as any;
     expect(other.subject_side).toBe('enemy');
     const enemy=card('farm:axe:b4');
+    expect(enemy).toMatch(/距斧王.*不朽尸王<\/th><td>13409<\/td>/);
     expect(enemy).toMatch(/我方存活.*1.*靠近敌人的队友.*没有人/);
     expect(enemy).not.toContain('对方存活');
     const sparse=card('farm:axe:b4','zh',trace,{enemy_heroes_alive:null,enemy_heroes_near_your_team:null});

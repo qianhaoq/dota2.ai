@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { playbackOf } from '../../lib/agent/playback.js';
+import { resolveRef } from '../../lib/agent/evidence.js';
 import { linkHeroNames } from '../../packages/review-engine/src/trace/index.js';
 import type { DeepReview } from '../agent/api';
 import { towerBearings } from './landmarks';
@@ -9,7 +10,7 @@ import { groupMarks, readClock } from './ReplayTimeline';
 import { replayMoments } from './ReplayMoments';
 import {
   activeControl, activeLink, advance, clipFor, coachStops, continuous, cooldownAt, defaultCamera, eventAt, eventIndex,
-  evidenceTime, fmt, healthRatio, impactAt, linkedStop, parseClock, positionAt, sampleAt, sequenceOf, shareReplay,
+  distanceFromPlayer, evidenceTime, fmt, healthRatio, impactAt, linkedStop, parseClock, positionAt, sampleAt, sequenceOf, shareReplay,
   type Playback, type Shot,
 } from './playback';
 
@@ -19,6 +20,35 @@ const project=(trace:ReturnType<typeof read>)=>playbackOf(trace,'beastmaster','z
 const board=project(read());
 
 describe('what a viewer can verify in the full recording',()=>{
+  it('uses the recorded player and selected hero at one second, never interpolated movement or the next sample',()=>{
+    const pa=board.heroes.findIndex(h=>h.hero==='phantom_assassin');
+    const me=board.heroes.findIndex(h=>h.side==='me');
+    const sky=board.heroes.findIndex(h=>h.hero==='skywrath_mage');
+    expect(distanceFromPlayer(board,me,1505.9)).toBeNull();
+    expect(distanceFromPlayer(board,sky,1505.9)).toBe(507);
+    expect(distanceFromPlayer(board,sky,1506)).toBe(540);
+    expect(distanceFromPlayer(board,pa,1516.99)).toBe(11611);
+    expect(distanceFromPlayer(board,pa,1517)).toBe(2012);
+    expect(distanceFromPlayer(board,pa,1647.4)).toBe(812);
+    expect(distanceFromPlayer(board,pa,board.to+1)).toBeNull();
+    for (const i of [pa,me]) {
+      const copy=structuredClone(board);
+      const u=copy.heroes[i];
+      delete u.singleBody;
+      expect(distanceFromPlayer(copy,pa,1505.9)).toBeNull();
+      u.singleBody=true;
+      const k=1505-board.from;
+      for(const alive of [null,0]) {
+        u.samples[k]![2]=alive;
+        expect(distanceFromPlayer(copy,pa,1505.9)).toBeNull();
+      }
+      u.samples[k]=null;
+      expect(distanceFromPlayer(copy,pa,1505.9)).toBeNull();
+      copy.events=[{kind:'death',t:1516.3,target:i,ref:'log:death:1'}];
+      expect(distanceFromPlayer(copy,pa,1516.2)).toBe(11611);
+      expect(distanceFromPlayer(copy,pa,1516.3)).toBeNull();
+    }
+  });
   it('indexes recorded events before a review, without deriving missing casts, kills or deaths',()=>{
     const me=board.heroes.findIndex(h=>h.side==='me');
     const get=(b:Playback)=>Object.fromEntries(replayMoments(b).map(({k,rows})=>[k,rows]));
@@ -173,8 +203,24 @@ describe('what a viewer can verify in the full recording',()=>{
     expect(eventAt(board,2203.2,'log:cast:1517')).toMatchObject({kind:'cast',row:80891,ref:'log:cast:1517'});
     expect(shareReplay('https://dota2.ai',board,'zh',2203.2,ref)).toContain('event=log%3Adeath%3A78');
   });
+  it.each(['alive','y','x'])('keeps historical siege ordinals when hitters lack %s samples', (field) => {
+    const t = read();
+    for (const i of [6, 8]) t.states[i][field].fill(null, 1497, 1509);
+    const ref = 'sieges:beastmaster:7', hero = 'beastmaster', lang = 'zh';
+    const row = resolveRef(t, ref, { hero, lang })!.record as any;
+    const film = project(t), e = film.events.find(ev => ev.cite === ref);
+    if (field === 'x') {
+      // These pushes were never indexed in the old reader.
+      expect(row).toMatchObject({ building: 'badguys_tower1_top', fell_at: '25:59' });
+      expect(e).toMatchObject({ ref:'log:building:6', t:1559.4 });
+    } else {
+      expect(row).toMatchObject({ building: 'goodguys_tower2_top', fell_at: '25:05',
+        owners_near_count:null, hitting_minus_owners_near:null, positions_from_me_at_fall:null });
+      expect(e).toMatchObject({ ref:'log:building:5', t:1505.9 });
+    }
+  });
   it('keeps the raw building log usable when a siege lookup cannot read the trace',()=>{
-    for (const field of ['mana','hp','max_hp','level','damage','buildings']) {
+    for (const field of ['x','y','alive','mana','hp','max_hp','level','damage','buildings']) {
       const sparse=read();
       if (field==='damage'||field==='buildings') sparse[field].splice(6,0,null);
       else delete sparse.states[6][field];
@@ -185,6 +231,8 @@ describe('what a viewer can verify in the full recording',()=>{
       const tower=projected.events.find(e=>e.ref==='log:building:5');
       expect(tower,field).toMatchObject({kind:'building',t:1505.9,key:'tower2'});
       expect(tower?.cite,field).toBeUndefined();
+      expect(tower?.pushFrom,field).toBeUndefined();
+      if (field !== 'buildings') expect(tower?.aliases,field).toContain('farm:beastmaster:b4');
     }
   });
   it('follows an audited cast through the same tenth and row as its raw log citation',()=>{

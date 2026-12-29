@@ -20,16 +20,30 @@ export function uniqueUnit(trace, seat) {
     && !trace.heroes.some((o,j) => j !== seat && (o.key === hero.key || o.npc === hero.npc)));
 }
 
-export function positionsAt(trace, seat, time) {
+/** The log can invalidate a live sample before the structure actually falls.
+ * Include tied rows without assuming a sub-frame order or a respawn time. */
+export function lostBeforeFall(trace, time) {
+  const at = Math.floor(time);
+  const names = new Set();
+  if (Array.isArray(trace.deaths)) for (const row of trace.deaths) {
+    if (!Array.isArray(row) || !Number.isFinite(row[0]) || row[0] < at || row[0] > time) continue;
+    const npc = trace.names?.[row[1]];
+    if (npc) names.add(npc);
+  }
+  return new Set(trace.heroes.flatMap((h,i) => names.has(h.npc) ? [i] : []));
+}
+
+/** @param {ReadonlySet<number> | null} [unavailable] Seats invalidated since the sample. */
+export function positionsAt(trace, seat, time, unavailable = null) {
   const at = Math.floor(time);
   const me = livePoint(trace, seat, at);
-  if (!me || ![2, 3].includes(trace.heroes[seat]?.team) || !uniqueUnit(trace,seat)) return null;
+  if (!me || unavailable?.has(seat) || ![2, 3].includes(trace.heroes[seat]?.team) || !uniqueUnit(trace,seat)) return null;
   return {
     clock: clock(at),
     // Keep the spell audit small even on often-used targeted stuns.
     distance: Object.fromEntries(trace.heroes.flatMap(({ key: hero }, j) => {
       if (j === seat) return [];
-      const point = uniqueUnit(trace,j) && livePoint(trace, j, at);
+      const point = !unavailable?.has(j) && uniqueUnit(trace,j) && livePoint(trace, j, at);
       return [[hero, point ? dist(me, point) : null]];
     })),
   };

@@ -150,18 +150,23 @@ export const nameId = (trace, name) => trace.names.indexOf(name);
 /** A hero's state at the nearest whole second with a sample (within 2 s), or null. */
 export function stateAt(trace, h, t) {
   const s = trace.states?.[h];
-  if (!s?.x) return null;
+  if (!s?.x || !s.y || !s.alive) return null;
   const i0 = Math.round(t) - trace.t0;
   for (const d of [0, -1, 1, -2, 2]) {
     const i = i0 + d;
-    if (i >= 0 && i < trace.n && s.x[i] != null) {
-      return { t: i + trace.t0, x: s.x[i], y: s.y[i], hp: s.hp[i], max_hp: s.max_hp[i], mana: s.mana[i], level: s.level[i], alive: s.alive[i] === 1 };
+    if (i >= 0 && i < trace.n && Number.isFinite(s.x[i]) && Number.isFinite(s.y[i]) && (s.alive[i] === 0 || s.alive[i] === 1)) {
+      return {
+        t: i + trace.t0, x: s.x[i], y: s.y[i],
+        hp: s.hp?.[i] ?? null, max_hp: s.max_hp?.[i] ?? null,
+        mana: s.mana?.[i] ?? null, level: s.level?.[i] ?? null, alive: s.alive[i] === 1,
+      };
     }
   }
   return null;
 }
 
 export const dist = (a, b) => Math.round(Math.hypot(a.x - b.x, a.y - b.y));
+export const hasHealthSample = s => Number.isFinite(s?.hp) && Number.isFinite(s.max_hp) && s.max_hp > 0;
 const within = (intervals, t) => (intervals ?? []).find(([a, b]) => a <= t && t < b) ?? null;
 
 /** Level of an ability at t (0 when not learned or unknown to the trace). */
@@ -258,7 +263,7 @@ export function nearby(trace, h, t, radius) {
       dist: d,
       hp: s.hp,
       max_hp: s.max_hp,
-      hp_pct: s.hp != null && s.max_hp > 0 ? Math.round((s.hp / s.max_hp) * 100) : null,
+      hp_pct: hasHealthSample(s) ? Math.round((s.hp / s.max_hp) * 100) : null,
       mana: s.mana != null ? Math.round(s.mana) : null,
       level: s.level ?? null,
     });

@@ -8,7 +8,7 @@ import {
   VERIFIED_VISIBILITY_SOURCE, hasVerifiedEnemyVisibility, exposedToEnemyAt,
 } from "../../state.js";
 import {
-  abilityLevel, clock, cooldownLeft, dist, heldAt, heroOfName, manaCost, mostMana, nameId, nameOf, nearby, ownerHeroOfName, stateAt, unit,
+  abilityLevel, clock, cooldownLeft, dist, hasHealthSample, heldAt, heroOfName, manaCost, mostMana, nameId, nameOf, nearby, ownerHeroOfName, stateAt, unit,
 } from "../../query.js";
 import {
   TEAM, AUTO_TRIGGERED_ACTIVE_ABILITIES, GENERIC_MAP_ABILITIES, isNonCombatAbility, KEY_COMBAT_ITEMS, NOISE_ITEMS,
@@ -44,7 +44,8 @@ import {
   wardsAt,
 } from "./movement.js";
 
-const share = (me) => (me?.max_hp ? Math.round((me.hp / me.max_hp) * 100) / 100 : null);
+const share = (me) => (hasHealthSample(me) ? Math.round((me.hp / me.max_hp) * 100) / 100 : null);
+const belowHalf = (me) => (hasHealthSample(me) ? me.hp * 2 < me.max_hp : null);
 
 /** A death is traded when an enemy hero dies this close to it in time. */
 export const TRADE_SECONDS = 15;
@@ -468,7 +469,7 @@ export function deathContext(trace, args = {}, ctx = {}) {
       moved_toward_own_fountain: firstFountainDist != null && lastFountainDist != null && !crossesPriorDeath ? firstFountainDist - lastFountainDist : null,
       movement_context: movementContext,
       // From the health itself, not the rounded share: 495 of 1000 is below half.
-      below_half_health_at_window_start: snapshots[0]?.me?.max_hp ? snapshots[0].me.hp * 2 < snapshots[0].me.max_hp : null,
+      below_half_health_at_window_start: belowHalf(snapshots[0]?.me),
       // Null where the hero's position was not sampled: whether an ally was near is then unknown.
       in_a_fight: inAFight,
       // Fight within [-30 s before engaged_at, +15 s after end] and 3000 units: distinguishes pre-fight picks from isolated farm deaths.

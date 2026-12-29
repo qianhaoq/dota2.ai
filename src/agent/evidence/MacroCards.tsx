@@ -208,9 +208,11 @@ export function renderMacroCard({ data, r, lang, t, N, doingOf, clockLink }: Evi
           </span>
         </p>}
         <p className="ag-rec-line"><span>{t(T.hitting)} {r.hitting.length}</span>{list(r.hitting, !known ? '' : mine ? 'is-ally' : 'is-enemy')}</p>
-        <p className="ag-rec-line"><span>{t(T.ownersNear)} {r.owners_near.length}</span>{list(r.owners_near, !known ? '' : mine ? 'is-enemy' : 'is-ally')}</p>
+        {r.owners_near != null && <p className="ag-rec-line"><span>{t(T.ownersNear)} {r.owners_near.length}</span>{list(r.owners_near, !known ? '' : mine ? 'is-enemy' : 'is-ally')}</p>}
+        {r.owners_observed_near?.length > 0 && <p className="ag-rec-line"><span>{t(T.observedNear)}</span>{list(r.owners_observed_near, !known ? '' : mine ? 'is-enemy' : 'is-ally')}</p>}
+        {r.owners_position_unknown?.length > 0 && <p className="ag-rec-line"><span>{t(T.placeUnknown)}</span>{list(r.owners_position_unknown, '')}</p>}
         <Distances t={t} N={N} clockLink={clockLink} actor={actor}
-          columns={[{ label:t(T.tookIt), sample:r.positions_from_me_at_fall }]} />
+          columns={[{ label:t(T.positionSample), sample:r.positions_from_me_at_fall }]} />
         {[...r.owners_not_near, ...r.pushing_side_not_hitting].some(h => h.distance != null) &&
           <p className="ag-rec-sub">{r.clock} · {t(T.hittersCenter)}</p>}
         {r.owners_not_near.length > 0 && <p className="ag-rec-line"><span>{t(T.ownersAway)}</span>{r.owners_not_near.map(row)}</p>}
