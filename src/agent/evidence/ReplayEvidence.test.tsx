@@ -23,6 +23,66 @@ function card(ref: string, lang: 'zh' | 'en' | 'ru' | 'es' = 'zh', src = trace, 
 }
 
 describe('what the replay inspector shows the player', () => {
+  it('distinguishes whole-second distances to the player from the center of each action', () => {
+    const push = card('sieges:beastmaster:7');
+    expect(push).toMatch(/距兽王.*25:05.*斯温<\/th><td>14579<\/td>/);
+    expect(push).toMatch(/25:00 · 距推进人群中心.*15009/);
+    const fight = card('fights:beastmaster:9');
+    expect(fight).toMatch(/距兽王.*接战.*25:10.*首次阵亡.*25:25.*斯温<\/th><td>13935<\/td><td>10711/);
+    expect(fight).toMatch(/25:10 距团战中心.*14151/);
+    expect(card('fights:axe:9')).toContain('距斧王');
+    expect(card('sieges:beastmaster:7','zh',trace,{positions_from_me_at_fall:null})).not.toContain('距兽王');
+    expect(card('fights:beastmaster:9','zh',trace,{player_samples:null})).not.toContain('距兽王');
+  });
+
+  it('shows credited kills and BKB presses in order, with only known tower losses', () => {
+    const ref='fights:beastmaster:11';
+    expect(card(ref)).toMatch(/30:33\.7 天怒法师 ← 幻影刺客.*30:34\.7 幻影刺客 · BKB.*30:37 斯温 ← 幻影刺客/);
+    expect(card(ref,'zh',trace,{player_samples:null})).not.toContain('30:34.7');
+    expect(card('fights:beastmaster:12')).toMatch(/33:37\.5 幻影刺客 · BKB.*33:37\.5 瘟疫法师 ← 兽王/);
+    expect(card('fights:beastmaster:12')).toContain('33:39.8 剧毒术士 ← 僵尸');
+    const old=structuredClone(trace);
+    old.item_uses.find((r:number[])=>r[0]===2017.5)[3]=null;
+    expect(card('fights:beastmaster:12','zh',old)).toContain('同一时刻的记录无法确定先后');
+    const other=resolveRef(trace, 'fights:axe:9', { hero:'beastmaster',lang:'zh' }) as any;
+    expect(readerRecord(other).logged_lane_towers_lost_before_engagement.my_team).toEqual(['tower1_mid','tower1_bot']);
+    expect(card(ref,'zh',trace,{logged_lane_towers_lost_before_engagement:null})).not.toContain('开打前已掉的塔');
+  });
+  it('keeps the team label and the named hero distinct on allied, enemy and older push records', () => {
+    const enemy = resolveRef(trace,'sieges:axe:7',{hero:'beastmaster',lang:'zh'}) as any;
+    expect(enemy.subject_side).toBe('enemy');
+    expect(readerRecord(enemy).pushed_by).toBe('my_team');
+    expect(enemy.record.pushed_by).toBe('enemy');
+    const theirs=card('sieges:axe:7'), allied=card('sieges:sven:7');
+    expect(theirs).toMatch(/我方推.*距推进人群中心.*斧王 · 25:05.*2202 码外.*距斧王/);
+    expect(theirs).not.toMatch(/你在附近|被拆时你|对方推/);
+    expect(allied).toMatch(/我方推.*距斯温/);
+    expect(allied).not.toContain('你没打塔');
+    expect(card('sieges:beastmaster:7')).toMatch(/我方推.*你在打/);
+    const old=renderToStaticMarkup(<EvidenceRecordView data={{...enemy,subject_side:undefined}} viewer="beastmaster" lang="zh" />);
+    expect(old).toContain('距斧王');
+    expect(old).not.toMatch(/我方推|对方推|你在附近|被拆时你|is-enemy|is-ally/);
+  });
+
+  it('keeps a TP command distinct from a verified landing, interruption and an item target', () => {
+    const ref='timeline:1500-1530';
+    const previous=card(ref);
+    expect(previous).toContain('回城卷轴');
+    expect(previous).not.toMatch(/TP 落地|TP 中断|原力法杖 → 兽王/);
+    const copy=structuredClone(trace);
+    copy.item_uses.find((x: number[]) => x[0] === 1528.4)[4]=copy.names.indexOf('npc_dota_hero_beastmaster');
+    const channel={t:1512.4,hero:'phantom_assassin',item:'item_tpscroll'};
+    copy.tp_events=[{...channel,outcome:'completed',completed_at:1517}];
+    const landed=card(ref,'zh',copy);
+    expect(landed).toContain('25:17 TP 落地 · 距你 2012');
+    expect(landed).toContain('原力法杖 → 兽王');
+    const illusion=structuredClone(trace);
+    illusion.item_uses.find((x: number[])=>x[0]===1528.4)[4]=illusion.names.push('illusion:npc_dota_hero_beastmaster')-1;
+    expect(card(ref,'zh',illusion)).toContain('原力法杖 → 兽王 · 幻象');
+    expect(card('timeline:1500-1516','zh',copy)).not.toContain('TP 落地');
+    const interrupted={...trace,tp_events:[{...channel,outcome:'interrupted',interrupted_at:1515.2}]};
+    expect(card(ref,'zh',interrupted)).toContain('25:15.2 TP 中断');
+  });
   it('shows the enemy caster and ability but keeps nearby heroes and deaths on the viewer’s side', () => {
     const ref = 'cast:necrolyte:reapers_scythe:1';
     const view = card(ref);

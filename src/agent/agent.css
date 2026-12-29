@@ -2107,6 +2107,25 @@
   color: var(--text);
 }
 
+.ag-contact-log {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.ag-contact-log li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.ag-contact-log button { flex: 0 0 4.5rem; text-align: left; }
+.ag-chip .ag-event-time { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ag-contact-log .is-bkb { color: var(--accent-text); background: var(--accent-soft); font-weight: 650; }
+
 .ag-follow {
   margin-block: 12px;
   font-variant-numeric: tabular-nums;

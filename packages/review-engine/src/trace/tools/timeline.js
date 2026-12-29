@@ -3,6 +3,7 @@
  * and 10-minute tempo stretches (`tempo_report`).
  */
 import { ENGAGE_LEAD, ENGAGE_RADIUS, classifyDeath, fightParticipation, realDeaths } from '../state.js';
+import { positionsAt, uniqueUnit } from './decisionSample.js';
 import {
   abilityLevel, clock, cooldownLeft, dist, heroOfName, immunityIntervals, nameId, ownerHeroOfName, region, seconds, stateAt, unit,
 } from '../query.js';
@@ -11,6 +12,25 @@ import {
   fail, gapsFor, where, viewer, sideOf, buildingTeam, gameEnd, needHero, recentHeroHits, combatantName,
   refresherTimes, cooldownActivations, fights, goldAdvantage,
 } from './shared.js';
+
+// A TP click isn't an arrival. Only join the channel from that exact command,
+// and never expose a conclusion beyond this timeline's right edge.
+function tpResult(trace, view, hero, item, start, end) {
+  if (!Array.isArray(trace.tp_events) || !uniqueUnit(trace, hero)) return null;
+  const key = trace.heroes[hero].key;
+  const hits = trace.tp_events.filter(e => e?.t === start && e.hero === key && e.item === item);
+  if (hits.length !== 1) return null;
+  const [e] = hits;
+  const landed = e.outcome === 'completed';
+  const t = landed ? e.completed_at : e.outcome === 'interrupted' ? e.interrupted_at : null;
+  if (!Number.isFinite(t) || t < start || t > end) return null;
+  const result = { outcome:e.outcome, t, clock:clock(t) };
+  if (landed && view && view.h !== hero) {
+    const sample = positionsAt(trace, view.h, t);
+    result.distance_from_me = sample ? { clock: sample.clock, distance: sample.distance[key] } : null;
+  }
+  return result;
+}
 
 export function fightTimeline(trace, args = {}, ctx = {}) {
   const view = viewer(trace, ctx);
@@ -53,7 +73,18 @@ export function fightTimeline(trace, args = {}, ctx = {}) {
     if (loggedImm.some(([h, t, mod]) => h === w.hero && mod === modifier && Math.abs(t - w.from) <= 0.05)) continue;
     rows.push({ p: 0, t: w.from, kind: 'spell_immune', hero: trace.heroes[w.hero].key, ...sideOf(view, trace, w.hero), modifier });
   }
-  for (const u of trace.item_uses ?? []) if (inWindow(u[0]) && !NOISE_ITEMS.test(trace.names[u[2]])) rows.push({ p: 1, t: u[0], kind: 'item', hero: combatantName(trace, u[1]), item: trace.names[u[2]].replace(/^item_/, ''), row: u[3] });
+  for (const [t, actor, id, row, target] of trace.item_uses ?? []) {
+    if (!Number.isFinite(t) || !inWindow(t)) continue;
+    const item = trace.names[id];
+    const tp = /^item_(tpscroll|travel_boots(?:_2)?)$/.test(item);
+    if (!item || (!tp && NOISE_ITEMS.test(item))) continue;
+    rows.push({
+      p: 1, t, kind: 'item', hero: combatantName(trace, actor), item: item.replace(/^item_/, ''), row,
+      // Newer extractors record a hero target. A blank target is unknown.
+      ...(target != null && target >= 0 ? { target: combatantName(trace, target) } : {}),
+      ...(tp ? { tp_result_in_window: tpResult(trace, view, heroOfName(trace,actor), item, t, to) } : {}),
+    });
+  }
   for (const c of trace.casts ?? []) if (inWindow(c[0])) {
     const ability = trace.names[c[2]];
     const entry = trace.abilities?.[heroOfName(trace, c[1])]?.[ability];
@@ -104,6 +135,8 @@ export function fightTimeline(trace, args = {}, ctx = {}) {
   }
   const top = (m) => [...m].sort((x, y) => y[1] - x[1]).slice(0, 10).map(([k, v]) => ({ unit: k, value: v }));
   const real = realDeaths(trace);
+  // Synthesized cooldown transitions do not have a combat-log row.
+  const order = e => Number.isSafeInteger(e.row) ? e.row : 0;
   const firstDeath = real.filter((d) => inWindow(d[0])).sort((a, b) => a[0] - b[0])[0];
   // How many heroes each side lost in the window (real deaths, not Reincarnation or Aegis revivals).
   const lost = { 2: 0, 3: 0 };
@@ -114,7 +147,7 @@ export function fightTimeline(trace, args = {}, ctx = {}) {
     positions_at_start: positions(from),
     ...(firstDeath ? { positions_at_first_death: { t: firstDeath[0], clock: clock(firstDeath[0]), heroes: positions(firstDeath[0]) } } : {}),
     // Times are rounded to 0.1 s: within one, the combat log's own order decides.
-    events: kept.sort((a, b) => a.t - b.t || (a.row ?? 0) - (b.row ?? 0)).map(({ p, ...r }) => ({ clock: clock(r.t), ...r })),
+    events: kept.sort((a, b) => a.t - b.t || order(a) - order(b)).map(({ p, ...r }) => ({ clock: clock(r.t), ...r })),
     ...(truncated ? { truncated: 'casts_without_a_hero_target_dropped_first' } : {}),
     damage_to_heroes_by_unit: damage ? top(dealt) : null,
     damage_taken_by_hero: damage ? top(taken) : null,

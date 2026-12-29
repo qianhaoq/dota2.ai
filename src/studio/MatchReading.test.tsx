@@ -21,6 +21,31 @@ const stops = coachStops(review, board);
 const html = (r:DeepReview) => renderToStaticMarkup(<MatchReading review={r} lang={r.lang} pause={stops[openingPause(r,stops)]}/>);
 
 describe('what the player learns before touching the recording', () => {
+  it('keeps the cited push in the lead when the coach pauses five seconds after the first hit',()=>{
+    const ref='sieges:beastmaster:7';
+    const push={...tower,clock:'25:05',evidence:[{refs:[ref],clock:'25:00',fact:'拆塔'}]};
+    const later={...early,evidence:[{refs:['fights:beastmaster:11'],clock:'30:26',fact:'参团'}]};
+    const story={...review,story:[push,later],game_plan:{why:'25:00 领先，30:26 又接了一波。',evidence:push.evidence}};
+    const rows=coachStops(story,{...board,events:[{kind:'building',ref:'log:building:5',cite:ref,pushFrom:1500,t:1505.9}]});
+    expect(rows[openingPause(story,rows)].t).toBe(1505.9);
+    expect(rows[openingPause({...story,verdict:'30:26 这一波先看。'},rows)].t).toBe(1826);
+  });
+  it('does not use the first lane stat as a substitute for the coach’s chosen opening', () => {
+    const lane={...early,evidence:[{refs:['lane:beastmaster'],clock:'10:00',fact:'补刀'}]};
+    const other={...early,evidence:[{refs:['state:1830'],clock:'30:30',fact:'参团'}]};
+    const story={...review,story:[tower,other],highlights:[lane],game_plan:{
+      why:'10:00 还没拉开。25:25 这波少了一个人。',evidence:lane.evidence,
+    }};
+    const rows=coachStops(story,board);
+    expect(rows.map(s=>s.t)).toContain(600);
+    const start=(r:DeepReview)=>rows[openingPause(r,rows)].t;
+    expect(start(story)).toBe(1505);
+    expect(start({...story,game_plan:{...story.game_plan,why:'10:00 持平，30:30 决定了胜负。'}})).toBe(1830);
+    expect(start({...story,verdict:'10:00 这波决定了后面怎么打。'})).toBe(600);
+    expect(start({...story,story:[]})).toBe(600);
+    expect(start({...story,story:[early]})).toBe(600);
+    expect(start({...story,game_plan:undefined,verdict:'没有精确时间。'})).toBe(1505);
+  });
   it('shows the match read, why it turned, a good play and an alternative with its own condition', () => {
     const view = html(review);
     for (const phrase of [review.verdict,review.game_plan!.why!,review.highlights[0].detail,'斯温还在下路时，带队撤回河道']) {

@@ -1,4 +1,6 @@
 import React from 'react';
+import { logOrder } from '../../../packages/review-engine/src/trace/logOrder.js';
+import { Distances } from './Distances';
 import { DotaAbilityIcon, DotaHeroMini, DotaItemIcon } from '../DotaAssetIcons';
 import { Bar, buildingLabel, MiniMap, pretty, runeLabel, SIDE_CLASS, T, type EvidenceRenderCtx } from './shared';
 
@@ -434,6 +436,15 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf, clockLink }: Ev
     // The server already caps this list. Preserve its order and all the
     // spells it kept, including untargeted area effects.
     const rows = r.events;
+    const arrival = (tp: any) => {
+      if (tp?.outcome !== 'completed' && tp?.outcome !== 'interrupted') return null;
+      const d = tp.distance_from_me;
+      const landed = tp.outcome === 'completed';
+      return <> · {clockLink ? eventClock(tp) : deathClock(tp)} {t(landed ? T.tpLanded : T.tpStopped)}
+        {landed && Number.isFinite(d?.distance) &&
+          <> · {d.clock !== deathClock(tp) && d.clock + ' '}{t(T.fromViewer)} {d.distance}</>}
+      </>;
+    };
     const cast = (e: any) => {
       const spell = <span>
         <DotaHeroMini heroKey={e.hero} size="xs" /> {N(e.hero)} · <DotaAbilityIcon abilityKey={e.ability} size="xs" /> {N(e.ability)}
@@ -461,7 +472,11 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf, clockLink }: Ev
                 {(e.kind === 'reincarnation' || e.kind === 'aegis') && <span><b aria-hidden="true">↺</b> <DotaHeroMini heroKey={e.hero} size="xs" /> {N(e.hero)} · {t(T.resurrectionBy[e.kind])}</span>}
                 {e.kind === 'auto_trigger' && <span><DotaHeroMini heroKey={e.hero} size="xs" /> {N(e.hero)} · <DotaAbilityIcon abilityKey={e.ability} size="xs" /> {N(e.ability)} · {t(T.autoTriggered)}</span>}
                 {e.kind === 'spell_immune' && <span><DotaHeroMini heroKey={e.hero} size="xs" /> {N(e.hero)} · {t(T.window)}</span>}
-                {e.kind === 'item' && <span><DotaHeroMini heroKey={e.hero} size="xs" /> {N(e.hero)} · <DotaItemIcon itemKey={e.item} size="xs" /> {N(e.item)}</span>}
+                {e.kind === 'item' && <span>
+                  <DotaHeroMini heroKey={e.hero} size="xs" /> {N(e.hero)} · <DotaItemIcon itemKey={e.item} size="xs" /> {N(e.item)}
+                  {e.target && <> → {N(e.target)}</>}
+                  {arrival(e.tp_result_in_window)}
+                </span>}
                 {e.kind === 'cast' && cast(e)}
                 {e.kind === 'building' && <span>{buildingLabel(e.building, lang)}</span>}
               </li>
@@ -479,6 +494,11 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf, clockLink }: Ev
   }
   if (data.kind === 'fights' && r.my_team) {
     const actor = data.ref?.split(':')[1];
+    const samples = r.player_samples;
+    const uses = samples?.logged_bkb_uses_from_engagement ?? [];
+    const { events:order, unknown } = logOrder([...(r.deaths_in_order ?? []), ...uses]);
+    const orderLabel = [t(T.deathOrder), uses.length && 'BKB', unknown.size && t(T.orderUnknown)].filter(Boolean).join(' · ');
+    const towers = r.logged_lane_towers_lost_before_engagement;
     const foreign = data.subject_side !== undefined;
     const sideKnown = data.subject_side !== null;
     const side = (s: any, cls: string, label: string) => (
@@ -490,7 +510,9 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf, clockLink }: Ev
         {typeof s.observers_within_1600_of_the_fight === 'number' && <p className="ag-rec-line"><span>{t(T.observers)}</span><span className="ag-chip">{s.observers_within_1600_of_the_fight}</span></p>}
         {s.black_king_bars_ready.length > 0 && <p className="ag-rec-line"><span>{t(T.bkbReady)}</span>{s.black_king_bars_ready.map((h: string) => <span key={h} className="ag-chip">{N(h)}</span>)}</p>}
         {s.not_in_it.length > 0 && (
-          <p className="ag-rec-line"><span>{t(T.notInIt)}</span>{s.not_in_it.map((h: any) => (
+          <p className="ag-rec-line"><span>{t(T.notInIt)}
+            {s.not_in_it.some((h: any) => h.distance != null) && <> · {r.engaged_at} {t(T.fightCenter)}</>}
+          </span>{s.not_in_it.map((h: any) => (
             <span key={h.hero} className="ag-chip">{N(h.hero)}{doingOf(h) && ` · ${doingOf(h)}`}{h.distance != null && <em>{h.distance} {t(T.away)}</em>}{h.respawn_in != null && <em>{t(T.respawn)} {h.respawn_in}{t(T.sec)}</em>}{h.tp_ready != null && <em>{t(T.tp[String(h.tp_ready)])}</em>}</span>
           ))}</p>
         )}
@@ -507,7 +529,7 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf, clockLink }: Ev
               {r.opener.hero && ` · ${N(r.opener.hero)}`}
               {r.opener.target && ` → ${N(r.opener.target)}`}
               {r.opener.by && ` (${r.opener.by === 'attack' ? t(T.attack) : N(r.opener.by)})`}
-              {r.opener.at && <em>{r.opener.at}</em>}
+              {r.opener.at && <em className="ag-event-time">{r.opener.at}</em>}
             </span>
           </p>
         )}
@@ -517,11 +539,23 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf, clockLink }: Ev
             {r.my_first_logged_hit_or_control.target && ' → ' + N(r.my_first_logged_hit_or_control.target)}
           </span>
         </p>}
-        {r.deaths_in_order?.length > 0 && <p className="ag-rec-line">
-          <span>{t(T.deathOrder)}</span>
-          {r.deaths_in_order.map((d: any, i: number) =>
-            <span key={i} className="ag-chip">{clockLink ? eventClock(d) : deathClock(d)} {N(d.hero)}</span>)}
-        </p>}
+        {order.length > 0 && <>
+          <p className="ag-rec-sub">{orderLabel}</p>
+          <ol className="ag-contact-log" aria-label={orderLabel}>
+            {order.map((d: any, i: number) => d.actor
+              ? <li key={i} className="is-bkb">{clockLink ? eventClock(d) : deathClock(d)} {N(d.actor)} · BKB</li>
+              : <li key={i}>{clockLink ? eventClock(d) : deathClock(d)} {N(d.hero)}{d.killer && <> ← {N(d.killer)}</>}</li>)}
+          </ol>
+        </>}
+        <Distances t={t} N={N} actor={actor} clockLink={clockLink} columns={[
+          { label:t(T.contact), sample:samples?.positions_from_me_at_engagement },
+          { label:t(T.firstLoss), sample:samples?.positions_from_me_at_first_death },
+        ]}/>
+        {sideKnown && (['my_team','enemy'] as const).map(side => towers?.[side]?.length > 0 &&
+          <p key={side} className="ag-rec-line">
+            <span>{t(side==='my_team' ? T.mine : T.theirs)} · {t(T.priorTowers)}</span>
+            <span>{towers[side].map((key: string) => buildingLabel(key, lang)).join(' · ')}</span>
+          </p>)}
         {sideKnown && r.first_structure_losses?.length > 0 && <p className="ag-rec-line">
           <span>{t(T.structureLost)}</span>
           {r.first_structure_losses.map((b: any) => <span key={b.lost_by} className="ag-chip">

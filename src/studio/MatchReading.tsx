@@ -5,23 +5,35 @@ import { splitClockSegments } from '../agent/reviewShareCard';
 import { renderInlineProse } from '../coach/CoachProse';
 import { ArrowUpRight } from '../coach/Icons';
 import { label } from './replayCopy';
-import { fmt, type Lang, type Stop } from './playback';
+import { fmt, parseClock, type Lang, type Stop } from './playback';
 
 const distinct = (line: string, other?: string) => line.trim().replace(/[。.!！]$/, '') !== other?.trim().replace(/[。.!！]$/, '');
 const width = (line: string) => line.replace(/[\u3000-\u9fff\uff00-\uffef]/g, 'xx').length;
 
-/** Prefer a decision the author explicitly ties to the game read. A prose
- * time can only select a pause the verifier has already anchored. */
+/** The coach chooses where the story starts. A headline may point directly
+ * to a different verified beat. A lane benchmark in the explanation should
+ * not take the camera away from a decision in the story. */
 export function openingPause(review: DeepReview | null, stops: Stop[]) {
   if (!review || !stops.length) return 0;
-  for (const text of [review.verdict, review.game_plan?.why]) {
+  const isStory = (s: Stop) => review.story?.some(beat =>
+    (s.anchors ?? s.evidence).some(e => beat.evidence?.includes(e)));
+  const mentioned = (text?: string | null, storyOnly=false) => {
     for (const part of splitClockSegments(text || '')) {
       if (part.kind !== 'clock') continue;
-      const match = stops.findIndex(s => Math.floor(s.t) === part.sec && s.title !== review.verdict);
+      // A push can be cited by its first hit, with the coach pausing at
+      // the fall. A later fight must not jump ahead of that same push.
+      const match = stops.findIndex(s => s.title !== review.verdict && (!storyOnly || isStory(s)) &&
+        (Math.floor(s.t) === part.sec || (storyOnly && s.anchors?.some(e =>
+          e.refs?.[0]?.startsWith('sieges:') && parseClock(e.clock) === part.sec))));
       if (match !== -1) return match;
     }
-  }
-  return 0;
+    return -1;
+  };
+  const headline = mentioned(review.verdict);
+  if (headline >= 0) return headline;
+  const opening = stops.findIndex(isStory);
+  const reason = mentioned(review.game_plan?.why, opening >= 0);
+  return reason >= 0 ? reason : Math.max(0, opening);
 }
 
 // Cached reviews can have paragraph-length verdicts or a surviving local

@@ -34,10 +34,19 @@ export function EvidenceRecordView({ data: source, lang, clockLink, viewer }: {
 }) {
   // Historic cards lack side metadata. A cast ref can still establish
   // identity, but never assume an unfamiliar caster was on our team.
-  const data: EvidenceRecord = source.kind === 'cast' && viewer && source.ref?.split(':')[1] === viewer
-    ? { ...source, subject_side:'me' } : source;
+  const actor = source.ref?.split(':')[1];
+  let data = source;
+  if (source.kind === 'cast' && viewer && actor === viewer) data = { ...source, subject_side:'me' };
+  if (viewer && actor && actor !== viewer && source.subject_side === undefined &&
+      (source.kind === 'sieges' || source.kind === 'fights')) data = { ...source, subject_side:null };
   const t = (b: Tri) => pickLang(b, lang);
-  const N = (key: string | null | undefined) => (key ? data.names[key] ?? data.names[key.replace(/^item_/, '')] ?? pretty(key) : '—');
+  const N = (key: string | null | undefined) => {
+    if (!key) return '—';
+    if (/^unit_undying_zombie(?:_torso)?$/.test(key)) return t(T.zombie);
+    const copy = /^illusion:(\w+)$/.exec(key)?.[1];
+    if (copy) return (data.names[copy] ?? pretty(copy)) + ' · ' + t(T.runeKind.illusion);
+    return data.names[key] ?? data.names[key.replace(/^item_/, '')] ?? pretty(key);
+  };
   // A hero not in a fight, or at a moment: what the replay shows them doing, and where (a dead hero has no place).
   const doingOf = (h: any) => [h.place ? N(h.place) : null, h.doing && T.doing[h.doing] ? t(T.doing[h.doing]) : null].filter(Boolean).join(' · ');
   const ctx: EvidenceRenderCtx = { data, r: readerRecord(data), lang, t, N, doingOf, clockLink };

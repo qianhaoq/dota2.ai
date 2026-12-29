@@ -1,7 +1,8 @@
 import React from 'react';
+import { Distances } from './Distances';
 import { buildingLabel, pretty, runeLabel, T, type EvidenceRenderCtx } from './shared';
 
-export function renderMacroCard({ data, r, lang, t, N, doingOf }: EvidenceRenderCtx): React.ReactElement | null {
+export function renderMacroCard({ data, r, lang, t, N, doingOf, clockLink }: EvidenceRenderCtx): React.ReactElement | null {
   if (data.kind === 'building') {
     const sideChip = r.lost_by && T.buildingLostBy[r.lost_by]
       ? (
@@ -184,20 +185,34 @@ export function renderMacroCard({ data, r, lang, t, N, doingOf }: EvidenceRender
     );
   }
   if (data.kind === 'sieges' && r.building) {
+    const actor = data.ref?.split(':')[1];
+    const foreign = data.subject_side !== undefined && data.subject_side !== 'me';
+    const known = data.subject_side !== null;
     const row = (h: any) => <span key={h.hero} className="ag-chip">{N(h.hero)}{doingOf(h) && ` · ${doingOf(h)}`}{h.distance != null && <em>{h.distance} {t(T.away)}</em>}{h.respawn_in != null && <em>{t(T.respawn)} {h.respawn_in}{t(T.sec)}</em>}{h.tp_ready != null && <em>{t(T.tp[String(h.tp_ready)])}</em>}</span>;
     const list = (heroes: string[], cls: string) => (heroes.length ? heroes.map((h) => <span key={h} className={`ag-chip ${cls}`}>{N(h)}</span>) : <span className="ag-none">{t(T.nobody)}</span>);
     const mine = r.pushed_by === 'my_team';
     return (
       <div className="ag-rec">
-        <p className="ag-rec-head"><b>{r.clock}–{r.until}</b> · {buildingLabel(r.building, lang)} · {t(T.pushedBy[r.pushed_by])}</p>
+        <p className="ag-rec-head"><b>{r.clock}–{r.until}</b> · {buildingLabel(r.building, lang)}{known && <> · {t(T.pushedBy[r.pushed_by])}</>}</p>
         <p className="ag-rec-line">
-          <span className={`ag-chip ${r.took_it ? (mine ? 'is-good' : 'is-warn') : ''}`}>{r.took_it ? `${t(T.tookIt)} ${r.fell_at}` : t(T.stood)}</span>
-          {T.meAt[r.me] && <span className="ag-chip is-me">{t(T.meAt[r.me])}</span>}
+          <span className={`ag-chip ${known && r.took_it ? (mine ? 'is-good' : 'is-warn') : ''}`}>{r.took_it ? <>{t(T.tookIt)} {clockLink && r.fell_at ? clockLink(r.fell_at) : r.fell_at}</> : t(T.stood)}</span>
+          {!foreign && T.meAt[r.me] && <span className="ag-chip is-me">{t(T.meAt[r.me])}</span>}
         </p>
         {/* The rows further down are from the push's start; this one is the player at the second the building fell. */}
-        {r.me_when_it_fell && <p className="ag-rec-line"><span className="ag-chip is-me">{t(T.meWhenFell)} · {r.me_when_it_fell.known === false ? t(T.placeUnknown) : doingOf(r.me_when_it_fell)}{r.me_when_it_fell.distance != null && <em>{r.me_when_it_fell.distance} {t(T.away)}</em>}{r.me_when_it_fell.respawn_in != null && <em>{t(T.respawn)} {r.me_when_it_fell.respawn_in}{t(T.sec)}</em>}</span></p>}
-        <p className="ag-rec-line"><span>{t(T.hitting)} {r.hitting.length}</span>{list(r.hitting, mine ? 'is-ally' : 'is-enemy')}</p>
-        <p className="ag-rec-line"><span>{t(T.ownersNear)} {r.owners_near.length}</span>{list(r.owners_near, mine ? 'is-enemy' : 'is-ally')}</p>
+        {r.me_when_it_fell && <p className="ag-rec-line">
+          {r.me_when_it_fell.distance != null && <span>{t(T.hittersCenter)}</span>}
+          <span className={foreign ? 'ag-chip' : 'ag-chip is-me'}>
+            {foreign ? N(actor) + ' · ' + r.fell_at : t(T.meWhenFell)} · {r.me_when_it_fell.known === false ? t(T.placeUnknown) : doingOf(r.me_when_it_fell)}
+            {r.me_when_it_fell.distance != null && <em>{r.me_when_it_fell.distance} {t(T.away)}</em>}
+            {r.me_when_it_fell.respawn_in != null && <em>{t(T.respawn)} {r.me_when_it_fell.respawn_in}{t(T.sec)}</em>}
+          </span>
+        </p>}
+        <p className="ag-rec-line"><span>{t(T.hitting)} {r.hitting.length}</span>{list(r.hitting, !known ? '' : mine ? 'is-ally' : 'is-enemy')}</p>
+        <p className="ag-rec-line"><span>{t(T.ownersNear)} {r.owners_near.length}</span>{list(r.owners_near, !known ? '' : mine ? 'is-enemy' : 'is-ally')}</p>
+        <Distances t={t} N={N} clockLink={clockLink} actor={actor}
+          columns={[{ label:t(T.tookIt), sample:r.positions_from_me_at_fall }]} />
+        {[...r.owners_not_near, ...r.pushing_side_not_hitting].some(h => h.distance != null) &&
+          <p className="ag-rec-sub">{r.clock} · {t(T.hittersCenter)}</p>}
         {r.owners_not_near.length > 0 && <p className="ag-rec-line"><span>{t(T.ownersAway)}</span>{r.owners_not_near.map(row)}</p>}
         {r.pushing_side_not_hitting.length > 0 && <p className="ag-rec-line"><span>{t(T.pushOthers)}</span>{r.pushing_side_not_hitting.map(row)}</p>}
       </div>

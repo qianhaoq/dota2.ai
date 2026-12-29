@@ -14,7 +14,7 @@ export type Unit = {
 export type ReplayEvent = {
   t: number; kind: 'cast' | 'item' | 'death' | 'revive' | 'effect' | 'building' | 'roshan';
   actor?: number | null; target?: number | null; key?: string | null;
-  lane?: string; side?: string; ref: string; row?: number; cite?: string;
+  lane?: string; side?: string; ref: string; row?: number; cite?: string; pushFrom?: number;
 };
 export type Playback = {
   status: 'ok'; match_id: string; me: string; from: number; to: number; half: number;
@@ -128,6 +128,7 @@ export const matchesEvent = (e: ReplayEvent, ref?: string) => Boolean(ref && (e.
 export function evidenceTime(e: EvidenceItem, b: Playback) {
   const at = parseClock(e.clock);
   if (at == null || at < b.from || at > b.to) return null;
+  if (e.refs?.[0]?.startsWith('sieges:')) return at;
   const row = b.events.find(event => matchesEvent(event,e.refs?.[0]));
   return row && Math.floor(row.t) === at ? row.t : at;
 }
@@ -205,6 +206,13 @@ export type Stop = {
 // that second. Do not guess a frame from a range, free text or a second ref.
 function pauseAt(e: EvidenceItem, b: Playback, cue?: string) {
   const anchor = evidenceTime(e, b);
+  // A push has two certified clocks. Use the log's exact fall only when
+  // the coach named that second, and this citation points to its start.
+  if (anchor != null && cue && e.refs[0].startsWith('sieges:'+b.me+':')) {
+    const falls = b.events.filter(x => x.kind==='building' && x.cite===e.refs[0]);
+    const [fall] = falls;
+    if (falls.length===1 && fall.pushFrom===anchor && Math.floor(fall.t)===parseClock(cue)) return fall.t;
+  }
   const window = /^timeline:(-?\d+)-(-?\d+)$/.exec(e.refs[0]);
   if (!window || anchor == null || anchor !== Number(window[1])) return anchor;
   const sec = parseClock(cue);

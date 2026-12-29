@@ -60,6 +60,37 @@ describe('checking one of several records for the same play',()=>{
     fireEvent.click(within(mage.closest<HTMLElement>('.ag-rec')!).getByText('21:58.7'));
     expect(cue).toHaveBeenCalledWith(1318.7,second);
   });
+  it('keeps the sampled clock, the start of the push and the exact building log independently playable',async()=>{
+    const ref='sieges:beastmaster:7';
+    const film:Playback={...board,events:[{t:1500.9,kind:'building',ref:'log:building:5',cite:ref,pushFrom:1500}]};
+    const record={clock:'25:00',until:'25:00',building:'goodguys_tower2_top',pushed_by:'my_team',
+      took_it:true,fell_at:'25:00',hitting:['beastmaster'],owners_near:[],owners_not_near:[],pushing_side_not_hitting:[],
+      positions_from_me_at_fall:{clock:'25:00',distance:{sven:14579}}};
+    render(<ReplayRecord {...view} board={film} item={{...item,clock:'25:00',refs:[ref]}}
+      context={{snapshot:'live',localSnapshot:{cited_records:{[ref]:{kind:'sieges',record}}}}}/>);
+    await screen.findByText('14579');
+    fireEvent.click(document.querySelector('header .rd-jump')!);
+    fireEvent.click(document.querySelector('table .rd-jump')!);
+    fireEvent.click(screen.getByText('25:00.9'));
+    expect(cue.mock.calls).toEqual([[1500,undefined],[1500,undefined],[1500.9,'log:building:5']]);
+  });
+  it('jumps to the BKB and the death in their original log order even at the same tenth',async()=>{
+    const ref='fights:beastmaster:12';
+    const film:Playback={...board,events:[
+      {t:2017.5,kind:'item',row:73570,ref:'log:item_use:906'},
+      {t:2017.5,kind:'death',row:73612,ref:'log:death:70'},
+    ]};
+    const side={took_part:[],ultimates_ready:[],ultimates_not_ready:[],black_king_bars_ready:[],not_in_it:[]};
+    const record={clock:'33:31',my_team:side,enemy:side,
+      player_samples:{logged_bkb_uses_from_engagement:[{clock:'33:37',t:2017.5,actor:'phantom_assassin',row:73570}]},
+      deaths_in_order:[{clock:'33:37',t:2017.5,hero:'necrolyte',killer:'beastmaster',row:73612}]};
+    render(<ReplayRecord {...view} board={film} item={{...item,clock:'33:31',refs:[ref]}}
+      context={{snapshot:'live',localSnapshot:{cited_records:{[ref]:{kind:'fights',record}}}}}/>);
+    const actions=await screen.findAllByText('33:37.5');
+    expect(actions).toHaveLength(2);
+    for (const action of actions) fireEvent.click(action);
+    expect(cue.mock.calls).toEqual([[2017.5,'log:item_use:906'],[2017.5,'log:death:70']]);
+  });
   it('resolves a timeline row by log index and exact clock, without a network request for a local record',async()=>{
     const fetch=vi.fn();
     vi.stubGlobal('fetch',fetch);

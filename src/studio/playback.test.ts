@@ -80,6 +80,50 @@ describe('what a viewer can verify in the full recording',()=>{
       expect(healthRatio(board, 6, t)).toBeNull();
     }
   });
+  it('separates the first hit from the exact fall of the same cited tower',()=>{
+    const ref='sieges:beastmaster:7';
+    const event=eventAt(board,1505.9,ref)!;
+    expect(event).toMatchObject({ref:'log:building:5',cite:ref,kind:'building',side:'enemy',key:'tower2',pushFrom:1500});
+    const pause=(cue:string,at='25:00',refs=[ref],film=board)=>{
+      const evidence=[{clock:at,refs,fact:'推塔'}];
+      const review={hero:board.me,match_id:9100904020,story:[{title:'塔倒了',detail:'先走',clock:cue,evidence}]};
+      return coachStops(review as any,film)[0]?.t;
+    };
+    expect(pause('25:05')).toBe(1505.9);
+    expect(pause('25:00')).toBe(1500);
+    expect(pause('25:06')).toBe(1500);
+    expect(pause('25:05','25:01')).toBe(1501);
+    expect(pause('25:05','25:00',['state:beastmaster:1500',ref])).toBe(1500);
+    expect(pause('25:05','25:00',[ref],{...board,events:[...board.events,event]})).toBe(1500);
+    expect(shareReplay('https://dota2.ai',board,'zh',1505.9,ref)).toContain('event=log%3Abuilding%3A5');
+    expect(board.events.filter(e=>e.key==='tower4').every(e=>!e.cite)).toBe(true);
+    const older=read();delete older.damage;
+    expect(pause('25:05','25:00',[ref],project(older))).toBe(1500);
+    const duplicate=read();duplicate.buildings.push([...duplicate.buildings[5]]);
+    expect(pause('25:05','25:00',[ref],project(duplicate))).toBe(1500);
+    duplicate.buildings.at(-1)[0]=1505.8;
+    expect(pause('25:05','25:00',[ref],project(duplicate))).toBe(1500);
+    duplicate.buildings.reverse();
+    expect(pause('25:05','25:00',[ref],project(duplicate))).toBe(1500);
+    const instant={...board,events:[{...event,t:1500.9}]};
+    expect(pause('25:05','25:00',[ref],instant)).toBe(1500);
+    expect(pause('','25:00',[ref],instant)).toBe(1500);
+    expect(pause('25:00','25:00',[ref],instant)).toBe(1500.9);
+  });
+  it('keeps the raw building log usable when a siege lookup cannot read the trace',()=>{
+    for (const field of ['mana','hp','max_hp','level','damage','buildings']) {
+      const sparse=read();
+      if (field==='damage'||field==='buildings') sparse[field].splice(6,0,null);
+      else delete sparse.states[6][field];
+      const projected=project(sparse);
+      expect(projected.status,field).toBe('ok');
+      expect(projected.to,field).toBe(board.to);
+      expect(projected.events.filter(e=>e.kind==='building'),field).toHaveLength(board.events.filter(e=>e.kind==='building').length);
+      const tower=projected.events.find(e=>e.ref==='log:building:5');
+      expect(tower,field).toMatchObject({kind:'building',t:1505.9,key:'tower2'});
+      expect(tower?.cite,field).toBeUndefined();
+    }
+  });
   it('follows an audited cast through the same tenth and row as its raw log citation',()=>{
     const ref='cast:skywrath_mage:arcane_bolt:138';
     expect(eventAt(board,2163,ref)).toMatchObject({ref:'log:cast:1488',row:79079,cite:ref});

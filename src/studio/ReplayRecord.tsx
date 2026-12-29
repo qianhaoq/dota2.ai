@@ -39,10 +39,10 @@ export function ReplayRecord({ board, lang, item, context, onClose, cue }: Props
   }, [match_id, me, lang, item.refs, model, version, snapshot, localSnapshot, attempt]);
   const close = () => dialog.current?.close();
   const when = evidenceTime(item, board);
-  const clockLink = (clock: string, ref?: string, record?: { t?: number; row?: number }) => {
+  const clockLink = (clock: string, ref?: string, record?: { t?: number; row?: number; sample?: true }) => {
     const time = parseClock(clock);
     if (time == null || time < board.from || time > board.to) return clock;
-    const candidates = board.events.filter(e => (e.t === time || Math.floor(e.t) === time)
+    const candidates = record?.sample ? [] : board.events.filter(e => (e.t === time || Math.floor(e.t) === time)
       && (matchesEvent(e,ref) || (record && Number.isSafeInteger(record.row) && e.row === record.row && e.t === record.t)));
     const source = candidates.length === 1 ? candidates[0] : null;
     return <button type="button" className="rd-jump" title={pickLang(T.jumpClockTitle, lang).replace('{clock}', clock)}
@@ -55,7 +55,8 @@ export function ReplayRecord({ board, lang, item, context, onClose, cue }: Props
     <div>
       <header>
         <strong id={id}>{t('replayLog')}</strong>
-        {when != null && clockLink(fmt(when, when % 1 !== 0), item.refs[0], records[item.refs[0]]?.record)}
+        {when != null && clockLink(fmt(when, when % 1 !== 0), item.refs[0],
+          item.refs[0]?.startsWith('sieges:') ? { sample:true } : records[item.refs[0]]?.record)}
         <button type="button" aria-label={t('close')} onClick={close}><X size={18}/></button>
       </header>
       <section>

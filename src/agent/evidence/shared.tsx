@@ -223,6 +223,17 @@ export const T = {
   fightContribution: { en: 'Contribution', zh: '参战数据', ru: 'Вклад в драку', es: 'Aporte' },
   opposingCasualties: { en: 'Opponents damaged who died', zh: '伤害过且阵亡的对手', ru: 'Урон по погибшим соперникам', es: 'Rivales muertos que recibieron daño' },
   deathOrder: { en: 'Death order', zh: '阵亡顺序', ru: 'Порядок смертей', es: 'Orden de muertes' },
+  orderUnknown: { en: 'Same-time order uncertain', zh: '同一时刻的记录无法确定先后', ru: 'Порядок одновременных событий неизвестен', es: 'Orden incierto al coincidir los tiempos' },
+  zombie: { en: 'Zombie', zh: '僵尸', ru: 'Зомби', es: 'Zombi' },
+  fromHero: { en: 'Distance from {hero}', zh: '距{hero}', ru: 'Расстояние от {hero}', es: 'Distancia de {hero}' },
+  fromViewer: { en: 'Distance from you', zh: '距你', ru: 'Расстояние от вас', es: 'Distancia de ti' },
+  contact: { en: 'Contact', zh: '接战', ru: 'Начало', es: 'Inicio' },
+  firstLoss: { en: 'First death', zh: '首次阵亡', ru: 'Первая смерть', es: 'Primera muerte' },
+  fightCenter: { en: 'from the fight center', zh: '距团战中心', ru: 'от центра боя', es: 'del centro de la pelea' },
+  hittersCenter: { en: 'Distance to the attackers’ center', zh: '距推进人群中心', ru: 'Расстояние до центра атакующей группы', es: 'Distancia al centro de los atacantes' },
+  priorTowers: { en: 'Towers lost before contact', zh: '开打前已掉的塔', ru: 'Потерянные до боя башни', es: 'Torres perdidas antes de la pelea' },
+  tpLanded: { en: 'TP completed', zh: 'TP 落地', ru: 'Телепортация завершена', es: 'TP completado' },
+  tpStopped: { en: 'TP interrupted', zh: 'TP 中断', ru: 'Телепортация прервана', es: 'TP interrumpido' },
   structureDuring: { en: 'During the fight', zh: '团战中', ru: 'В драке', es: 'Durante la pelea' },
   structureAfter: { en: 'Within two minutes after', zh: '团战后两分钟内', ru: 'За две минуты после драки', es: 'En los dos minutos siguientes' },
   structureLost: { en: 'First structures lost', zh: '双方先掉的建筑', ru: 'Первые потери строений', es: 'Primeras estructuras perdidas' },
@@ -863,7 +874,7 @@ export const Bar: React.FC<{ label: string; value: number; max: number; suffix?:
 );
 
 export interface EvidenceRenderCtx {
-  clockLink?: (clock: string, record?: { t?: number; row?: number }) => React.ReactNode;
+  clockLink?: (clock: string, record?: { t?: number; row?: number; sample?: true }) => React.ReactNode;
   data: EvidenceRecord;
   r: any;
   lang: Lang;
@@ -898,12 +909,21 @@ export function readerRecord({ kind, record: row, subject_side: side }: Evidence
   if (kind === 'cast' && side === 'enemy') return {
     ...row, allies_within_1300: row.enemies_within_1300, enemies_within_1300: row.allies_within_1300,
   };
-  if (kind !== 'fights' || side !== 'enemy' || !row?.my_team || !row?.enemy) return row;
   const opposite = (s: unknown) => s === 'my_team' ? 'enemy' : s === 'enemy' ? 'my_team' : s;
+  // Hitting and defending heroes are absolute. Only the label for the
+  // pushing team is relative to the subject of the cited siege.
+  if (kind === 'sieges' && side === 'enemy' && row?.building) return {
+    ...row, pushed_by: opposite(row.pushed_by),
+  };
+  if (kind !== 'fights' || side !== 'enemy' || !row?.my_team || !row?.enemy) return row;
   return {
     ...row, my_team: row.enemy, enemy: row.my_team,
     my_team_gold_lead: typeof row.my_team_gold_lead === 'number' ? -row.my_team_gold_lead : row.my_team_gold_lead,
     opener: row.opener ? { ...row.opener, side: opposite(row.opener.side) } : row.opener,
+    logged_lane_towers_lost_before_engagement: row.logged_lane_towers_lost_before_engagement && {
+      my_team: row.logged_lane_towers_lost_before_engagement.enemy,
+      enemy: row.logged_lane_towers_lost_before_engagement.my_team,
+    },
     first_structure_losses: row.first_structure_losses?.map((loss: any) =>
       ({ ...loss, lost_by: opposite(loss.lost_by) })),
   };

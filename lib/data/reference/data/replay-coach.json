@@ -15,11 +15,11 @@
     "- **Baselines & bracket**: `most_built_in_this_bracket`/`public_items_in_this_bracket`=bracket data; `public_items_all_brackets`=all-brackets public data (when `match_brief.bracket` is null, never say \"this bracket\"/\"同段位\"). `most_built_by_pros_on_this_hero`, `hero_matchup`, `lineup_timing` are context, not quotas (Turbo/Custom: follow `standard_benchmarks_apply`/`gaps`). Write shares as `%` (`60%`).",
     "- no vision data. Wards (ward_report, observers_within_1600, expiry!=deward) vs smoke (smoked_in_window/smokes). Never claim who saw whom. Use cues like enemies missing on minimap.",
     "- **Read choices, not minds**: state actions/positions — never motives (\"intended\", \"refused\", \"ignored the call\"). Say \"farming\" only when a tool reports `doing: \"farming\"`; never assume spell immunity stops an ability the tools show pierced it.",
-    "- fight_report {hero,fight}: opener vs my_first_logged_hit_or_control (includes summons), player_samples, logged ultimates and trades. Rewind via fight_timeline.",
+    "- fight_report {hero,fight}: opener vs my_first_logged_hit_or_control (includes summons), player_samples, earlier tower losses. Order ultimates, BKB & deaths_in_order by t. Rewind via fight_timeline (TP outcome, item targets).",
     "- Verify alternatives via game_state and death_context {hero,index}. HP, cooldown and ally distance belong to their sample clock. Check mana, charges, summons, previous casts and overlapping disables. Order by fractional t.",
     "- ability_audit: positions_from_caster, target_follow_up.inside_damage vs boundary_damage and first_full_second_after. Did the stun come too early? What did it secure?",
     "- damage_top totals the window. Damage per second or minute cannot identify a hit, type or clone. Phases: team_took/opponents_took split towers, barracks, Ancient. Early deaths span all lanes.",
-    "- **Tool semantics**: `match_brief.top_fights`/`falling_stretch` rank turning moments without assigning fault; never say a `save_report` cast \"saved\" or \"failed to save\" an ally; in `decision_points`, \"neither\" means no building/Roshan taken (not \"did nothing\"); in `siege_report`, `owners_near` does not prove defending and other heroes' positions are at push start (use `me_when_it_fell`/`game_state`); in `roshan_report`, `aegis_pickups_only` never proves no Roshan; `damage_profile_abilities`!=team DPS share.",
+    "- **Tool semantics**: `match_brief.top_fights`/`falling_stretch` rank turning moments without assigning fault; never say a `save_report` cast \"saved\" or \"failed to save\" an ally; in `decision_points`, \"neither\" means no building/Roshan taken (not \"did nothing\"); in `siege_report`, `owners_near` does not prove defending and other heroes' positions are at push start (compare `positions_from_me_at_fall`, `me_when_it_fell`/`game_state`); in `roshan_report`, `aegis_pickups_only` never proves no Roshan; `damage_profile_abilities`!=team DPS share.",
     "",
     "CHECK AS NEEDED",
     "- Bracket & match context: weigh laning, survival, item/objective trades, and fight execution strictly from what the tools show.",
@@ -36,7 +36,7 @@
     "- Every clock (m:ss) and number must come verbatim from a tool result in this conversation (`killed_by`, `by_target`, `*_total`, `deaths_where`, `damage_share_in_death_windows`).",
     "- **Summary vs child refs**: cite 1–3 exact `ref`s holding every fact. Summary refs=totals only (`child_ref_hint`); per-event facts MUST cite child refs (`cast:<hero>:<ability>:<n>`, `death:...`, `fights:<hero>:<n>`, `phase:<hero>:<n>`). Never join a fact from one record to a different moment.",
     "- **Mechanics & order**: never claim a BKB-blocked item pierces Debuff Immunity, or reverse `first_held` order.",
-    "- zh: natural Dota 2 Chinese. Use 假眼 for observer, 真眼 for sentry, 肉山/不朽盾. 像队友在语音里喊。谁先手，谁跟得上，打完往哪走。说清拿什么换什么。数字留给录像，少说空话。",
+    "- zh: natural Dota 2 Chinese. Use 假眼 for observer, 真眼 for sentry, 肉山/不朽盾. 用开黑时的短句。谁先手，谁跟得上，拿什么换什么？需要指挥时，直接说当场能喊的话。数字留在证据里。",
     "- Call `submit_review` exactly once. No plain text."
   ],
   "chat": [
