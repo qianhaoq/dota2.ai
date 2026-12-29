@@ -188,12 +188,19 @@ export function deathContext(trace, args = {}, ctx = {}) {
   // fight went on elsewhere was not in it.
   const allFights = fights(trace);
   const fought = new Set(allFights.flatMap((f) => f.deaths));
-  const fightInfos = allFights.map((f, fi) => ({ ref: `fight:${fi + 1}`, f, part: fightParticipation(trace, f) }));
+  // Only nearby fights need participation. Compute it at most once per
+  // lookup, without sharing mutable results between heroes or traces.
+  const fightInfos = allFights.map((f, fi) => {
+    let part;
+    return { ref: `fight:${fi + 1}`, f, get part() { return part ??= fightParticipation(trace, f); } };
+  });
   const allSieges = Array.isArray(trace.damage) ? sieges(trace) : [];
   // Where the hero respawns: each snapshot says how far from it the hero stood, so the window shows whether they
   // were heading home or away from it. Null when the trace never sampled a respawn.
   const fountain = ownFountain(trace, h, npc);
   const hasDamageLog = Array.isArray(trace.damage);
+  // Keep the log's order (including ties), even on older unsorted traces.
+  const incoming = hasDamageLog ? trace.damage.filter(row => row[2] === npc) : [];
   const out = pick.map(([d, n]) => {
     const t = d[0]; const from = t - window;
     // Allies near are read here only to tell a fight from a pick-off (in_a_fight); they are not told (owner, 2026-11-27:
@@ -231,8 +238,8 @@ export function deathContext(trace, args = {}, ctx = {}) {
     const dmg = new Map(); const sources = new Map(); let firstHero = null; const enemyDamageSecs = []; const attackers = new Set(); let otherUnitDamage = false; let unknownDamageSource = false; let neutralOrCreepDamage = false; let ownSideCreepDamage = false;
     const myCreepSide = trace.heroes[h].team === 2 ? /goodguys/ : /badguys/;
     const buckets = new Map();
-    for (const [sec, a, target, infl, value] of trace.damage ?? []) {
-      if (target !== npc || sec < Math.floor(from) || sec > t) continue;
+    for (const [sec, a, , infl, value] of incoming) {
+      if (sec < Math.floor(from) || sec > t) continue;
       const key = `${a}|${infl}`;
       dmg.set(key, (dmg.get(key) ?? 0) + value);
       if (!buckets.has(key)) buckets.set(key, new Map());

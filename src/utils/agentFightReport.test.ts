@@ -64,6 +64,16 @@ describe('personal contact and the fight boundary', () => {
     expect(row.my_first_logged_hit_or_control).toEqual(row.opener);
   });
 
+  it('keeps the wide opener, a tied bucket and the last partial second on unsorted damage rows', () => {
+    const hits=[[105,'bane','axe'],[85,'sven','axe'],[75,'bane','axe'],[74,'antimage','sven'],[106,'bane','lion']];
+    const row = fight(hits,false);
+    expect(row.engaged_at).toBe('1:25');
+    expect(row.opener).toMatchObject({at:'1:15',hero:'bane',target:'axe'});
+    expect(row.me_in_fight.hero_damage_dealt).toBe(100);
+    const tied = fight([...hits,[75,'antimage','sven']],false);
+    expect(tied.opener).toMatchObject({at:'1:15',side:null,hero:null});
+  });
+
   it('does not attribute damage in the next second to a finished fight', () => {
     const row = fight([[95, 'sven', 'axe'], [101, 'antimage', 'sven'], [106, 'bane', 'antimage']], false);
     expect(row).toMatchObject({ me: 'not_in_it', me_in_fight: null, my_first_logged_hit_or_control: null });
