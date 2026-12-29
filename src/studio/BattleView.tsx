@@ -157,7 +157,7 @@ function stage(host: HTMLDivElement, b: Playback, tags: HTMLDivElement, onLost: 
     camera.lookAt(target);
     camera.updateProjectionMatrix(); camera.updateMatrixWorld();
     for(const {emblem,down} of towers) emblem.visible=down==null || down>s.time;
-    const cast=activeLink(b,s.time);
+    const cast=activeLink(b,s.time,s.eventRef);
     const rects:number[][]=[[w-91,32,185,50],[54,h-35,115,48]];
     if(w>490) rects.push([w-62,h-84,124,132]);
     const anchors:{i:number;x:number;y:number;tag:HTMLButtonElement}[]=[];

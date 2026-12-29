@@ -29,12 +29,18 @@ const CARD_RENDERERS = [
   renderReferenceCard,
 ];
 
-export function EvidenceRecordView({ data, lang }: { data: EvidenceRecord; lang: Lang }) {
+export function EvidenceRecordView({ data: source, lang, clockLink, viewer }: {
+  data: EvidenceRecord; lang: Lang; viewer?: string; clockLink?: EvidenceRenderCtx['clockLink'];
+}) {
+  // Historic cards lack side metadata. A cast ref can still establish
+  // identity, but never assume an unfamiliar caster was on our team.
+  const data: EvidenceRecord = source.kind === 'cast' && viewer && source.ref?.split(':')[1] === viewer
+    ? { ...source, subject_side:'me' } : source;
   const t = (b: Tri) => pickLang(b, lang);
   const N = (key: string | null | undefined) => (key ? data.names[key] ?? data.names[key.replace(/^item_/, '')] ?? pretty(key) : '—');
   // A hero not in a fight, or at a moment: what the replay shows them doing, and where (a dead hero has no place).
   const doingOf = (h: any) => [h.place ? N(h.place) : null, h.doing && T.doing[h.doing] ? t(T.doing[h.doing]) : null].filter(Boolean).join(' · ');
-  const ctx: EvidenceRenderCtx = { data, r: readerRecord(data), lang, t, N, doingOf };
+  const ctx: EvidenceRenderCtx = { data, r: readerRecord(data), lang, t, N, doingOf, clockLink };
   for (const render of CARD_RENDERERS) {
     const out = render(ctx);
     if (out) return out;
@@ -214,7 +220,7 @@ export const EvidenceCard: React.FC<{
       {!controlled && open && (
         <div className="ag-ev-records pz-ev-records">
           {!records && <p className="ag-none">{t(T.loading)}</p>}
-          {records?.map((rec, i) => (rec ? <Record key={item.refs[i]} data={rec} lang={lang} /> : <p key={item.refs[i]} className="ag-none">{t(T.failed)}</p>))}
+          {records?.map((rec, i) => (rec ? <Record key={item.refs[i]} data={rec} lang={lang} viewer={hero} /> : <p key={item.refs[i]} className="ag-none">{t(T.failed)}</p>))}
         </div>
       )}
     </li>

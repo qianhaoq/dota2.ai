@@ -2107,6 +2107,26 @@
   color: var(--text);
 }
 
+.ag-follow {
+  margin-block: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.ag-follow table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.ag-follow caption { color: var(--text); text-align: left; font-weight: 650; padding-bottom: 5px; }
+.ag-follow :is(th, td) {
+  border-bottom: 1px solid var(--line);
+  padding-block: 5px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+.ag-follow th:first-child { width: 40%; text-align: left; }
+.ag-follow td { color: var(--text); font-weight: 600; }
+.ag-follow :is(thead, .ag-rec-note) { font-size: 12px; }
+.ag-follow .ag-hit-sources { margin-block: 0; }
+.ag-follow .ag-hit-sources summary { padding-block: 6px; }
+.ag-follow .ag-chip { white-space: normal; overflow-wrap: anywhere; }
+
 .ag-events {
   list-style: none;
   padding: 0;

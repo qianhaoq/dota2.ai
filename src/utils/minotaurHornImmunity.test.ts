@@ -167,8 +167,14 @@ describe('Minotaur Horn debuff immunity tracking and legacy trace recovery', () 
     expect(autoClosed.controls[1].debuff_immune).toEqual([[5, 20, 'unobserved_end']]);
     expect(immunityIntervals(autoClosed)).toEqual([]);
     const auditAuto: any = runTraceTool(autoClosed, 'ability_audit', { hero: 'axe', ability: 'culling_blade' });
-    expect(auditAuto.casts_on_spell_immune_target).toBe(0);
-    expect(auditAuto.casts[0].target_spell_immune).toBe(false);
+    // The only observed positive state was at 5. There is no negative
+    // sample before the cast at 12. Rejection of a recovered duration
+    // establishes neither immunity at 12 nor its absence.
+    expect(auditAuto.casts_on_spell_immune_target).toBeNull();
+    expect(auditAuto.of_those_target_was_stunned).toBeNull();
+    expect(auditAuto.casts_where.target_spell_immune_and_not_stunned).toBeNull();
+    expect(auditAuto.casts[0].target_spell_immune).toBeNull();
+    expect(auditAuto.casts[0]).not.toHaveProperty('target_immunity_remaining_s');
 
     // 2. Serialized legacy 2-tuple auto-closed at traceEnd (built before unobserved_end tag existed).
     const legacyAutoClosed = {
@@ -176,6 +182,15 @@ describe('Minotaur Horn debuff immunity tracking and legacy trace recovery', () 
       controls: [autoClosed.controls[0], { debuff_immune: [[5, 20]] }],
     };
     expect(immunityIntervals(legacyAutoClosed)).toEqual([]);
+    const legacy: any = runTraceTool(legacyAutoClosed, 'ability_audit', { hero: 'axe', ability: 'culling_blade' });
+    expect(legacy.casts[0].target_spell_immune).toBeNull();
+
+    // A measured end before the cast really does support the negative.
+    const observed = { ...autoClosed, controls:[autoClosed.controls[0], { debuff_immune:[[5,8]] }] };
+    const negative: any = runTraceTool(observed, 'ability_audit', { hero:'axe', ability:'culling_blade' });
+    expect(immunityIntervals(observed)).toContainEqual(expect.objectContaining({ from:5, to:8 }));
+    expect(negative.casts_on_spell_immune_target).toBe(0);
+    expect(negative.casts[0].target_spell_immune).toBe(false);
 
     // 3. Controls blanked mid-trace after activation, then debuff_immune:false reappears at t=15.
     const b2 = createTraceBuilder();

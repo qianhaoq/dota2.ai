@@ -376,10 +376,6 @@
  .rd-scene .rd-perspectives:has(button:nth-child(3)) button { padding-inline:6px; }
 }
 
-.rd-menu {display:inline-flex;align-items:center;gap:4px;min-height:26px;position:relative;white-space:nowrap}
-.rd-menu:hover {color:var(--rd-red)}
-.rd-menu select {font-size:16px;position:absolute;inset:0;width:100%;height:100%;opacity:0}
-.rd-menu:focus-within {outline:2px solid var(--rd-red); outline-offset:2px}
 .rd-desk .rd-transport button.rd-clock {
   min-height:32px;justify-content:flex-start;text-align:left;line-height:1;
   font-weight:750;font-family:var(--heading);font-variant-numeric:tabular-nums;
@@ -411,4 +407,97 @@
   .rd-cues i {transition:background .12s}
   .rd-scene[data-mode=map] .rd-map, .rd-depth, .rd-unit-view {animation:rd-rise .27s ease-out}
   @keyframes rd-rise {from{transform:translateY(4px)} to{transform:none}}
+}
+
+/* One citation at a time, returned to the same point on the board. */
+.rd-desk .rd-facts li .rd-proof {color:var(--rd-muted);min-height:30px;font-size:13px;font-weight:550;gap:1px;white-space:nowrap}
+.rd-desk .rd-facts li .rd-proof:hover {color:var(--rd-red)}
+.rd-record {
+  width:min(640px,calc(100vw - 24px));max-width:none;padding:0;overflow:auto;
+  max-height:84svh;overscroll-behavior:contain;color:var(--rd-ink);background:var(--rd-paper);
+  border:1px solid var(--rd-line);border-radius:10px;box-shadow:0 20px 70px #10090038;
+}
+.rd-record::backdrop {background:#17110966;backdrop-filter:blur(3px)}
+.rd-record header {
+  position:sticky;top:0;z-index:2;display:flex;gap:12px;align-items:center;
+  background:var(--rd-paper);border-bottom:1px solid var(--rd-line);padding:6px 14px 6px 20px;
+}
+.rd-record button {
+  color:inherit;background:transparent;border:0;min-height:34px;font:inherit;font-weight:650;
+}
+.rd-record header button:last-child {display:grid;place-items:center;min-width:38px;margin-left:auto}
+.rd-record button:hover,.rd-record .rd-jump {color:var(--rd-red)}
+.rd-record .rd-jump {padding:0;font-variant-numeric:tabular-nums;text-decoration:underline;text-underline-offset:3px}
+.rd-record button:focus-visible {outline:2px solid var(--rd-red);outline-offset:2px}
+.rd-record section {display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:16px clamp(12px,3vw,20px) 22px}
+.rd-record section>p {font-size:15px;margin:0;line-height:1.65;overflow-wrap:anywhere}
+.rd-record .ag-rec {border-color:var(--rd-line);background:transparent;box-shadow:none;border-radius:6px;overflow:auto;font-size:14px}
+.rd-record .ag-chip {white-space:normal;overflow-wrap:anywhere}
+
+/* The first frame is the game read. The recording is an illustration beside it. */
+.rd-pending .rd-reading {max-width:660px}
+.rd-pending + .rd-loading {min-height:6em}
+.rd-reading:focus {outline:none}
+.rd-stage[data-overview] .rd-reading {padding-block:30px 22px;gap:19px}
+.rd-desk .rd-theme,.rd-notes h2 {
+  display:flex;align-items:center;gap:12px;color:var(--rd-red);font-weight:700;font-size:14px;
+  margin:0 0 14px;letter-spacing:.04em
+}
+.rd-theme::before,.rd-notes h2::before {
+  content:"";display:inline-block;background:var(--rd-red);width:32px;height:5px;
+  clip-path:polygon(0 40%,99% 0,93% 60%,100% 54%,9% 100%)
+}
+.rd-desk .rd-reading .rd-opening h1 {margin-bottom:14px;font-size:clamp(28px,3.3cqw,46px);line-height:1.28}
+.rd-desk .rd-reading .rd-opening h1[data-length=medium] {font-size:clamp(24px,2.5cqw,35px)}
+.rd-desk .rd-reading .rd-opening h1[data-length=body] {font-size:clamp(21px,2.1cqw,28px);line-height:1.42}
+.rd-desk .rd-opening p {font-size:clamp(15px,1.39cqw,17px);line-height:1.76;margin:0 0 8px;text-wrap:pretty}
+.rd-desk .rd-opening .rd-proof-line button {color:var(--rd-red);font-weight:700;font-variant-numeric:tabular-nums;margin-right:9px}
+.rd-opening dl:not(:empty) {display:grid;gap:11px;margin:19px 0 0;padding-top:15px;border-top:1px solid var(--rd-line)}
+.rd-opening dl:empty {display:none}
+.rd-opening dl>div {display:flex;gap:14px;align-items:baseline;font-size:clamp(14px,1.28cqw,16px);line-height:1.65}
+.rd-opening dt {font-weight:700;white-space:nowrap;color:var(--rd-ally);font-size:.9em}
+.rd-opening dd {margin:0;overflow-wrap:anywhere;text-wrap:pretty}
+.rd-opening .rd-change dt {color:var(--rd-red)}
+.rd-stage[data-overview] .rd-actions {margin-top:18px}
+.rd-desk .rd-stage .rd-actions .rd-inline-log {color:var(--rd-muted);font-size:13px}
+.rd-actions time {font-variant-numeric:tabular-nums}
+.rd-desk .rd-primary time {padding-left:7px;margin-left:4px;border-left:1px solid #ffffff70}
+.rd-notes {max-width:950px;margin:clamp(32px,5cqw,64px) auto 16px;color:var(--rd-ink);overflow-wrap:anywhere}
+.rd-notes :is(.rd-return,.ag-clock-jump,.rd-notes-log button) {
+  border:none;font:inherit;background:none;color:var(--rd-red);padding:0;font-variant-numeric:tabular-nums;font-weight:650
+}
+.rd-notes :is(.rd-return,.ag-clock-jump,.rd-notes-log button):hover {text-decoration:underline;text-underline-offset:4px}
+.rd-notes button:focus-visible {outline:2px solid var(--rd-red);outline-offset:3px}
+.rd-beat {display:grid;grid-template-columns:minmax(76px,12%) minmax(0,1fr);gap:4%;border-top:1px solid var(--rd-line);padding-block:24px}
+.rd-beat>div {grid-column:2}
+.rd-notes .rd-return {
+  display:flex;align-items:center;gap:8px;align-self:start;min-height:32px;font-family:var(--heading);font-size:17px;
+}
+.rd-notes article+article{margin-top:22px}
+.rd-notes h3 {
+  font:720 clamp(18px,1.78cqw,23px)/1.45 var(--heading);color:var(--rd-ink);margin:0 0 8px;
+  letter-spacing:-.016em;text-wrap:pretty
+}
+.rd-notes h3:lang(zh) {letter-spacing:.012em}
+.rd-notes h3 span {color:var(--rd-ally);font:700 14px var(--heading);margin-right:14px}
+.rd-notes h3 span.rd-change {color:var(--rd-red)}
+.rd-notes p {font-size:16px;line-height:1.85;margin:0 0 6px;text-wrap:pretty}
+.rd-notes p.rd-why {margin-bottom:30px}
+.rd-notes-log {display:flex;gap:18px;flex-wrap:wrap}
+.rd-notes .rd-notes-log button {color:var(--rd-muted);font-weight:550;font-size:13px;min-height:29px}
+@container replay (max-width:715px) {
+  .rd-desk .rd-theme {font-size:13px;margin-bottom:8px;gap:8px}
+  .rd-desk .rd-reading .rd-opening h1 {margin-bottom:10px;font-size:clamp(23px,6.8cqw,32px)}
+  .rd-desk .rd-reading .rd-opening h1[data-length=medium] {font-size:clamp(21px,5.9cqw,27px)}
+  .rd-desk .rd-reading .rd-opening h1[data-length=body] {font-size:19px}
+  .rd-desk .rd-opening p {font-size:15px;line-height:1.62}
+  .rd-opening dl:not(:empty) {margin-top:12px;padding-top:11px;gap:7px}
+  .rd-opening dl>div {gap:9px}
+  .rd-opening dt {white-space:normal;flex:0 0 20%}
+  .rd-opening dt:lang(zh) {flex:0 0 auto}
+  .rd-desk .rd-actions .rd-primary {min-height:38px}
+  .rd-stage[data-overview] .rd-actions {margin-top:12px}
+  .rd-notes .rd-beat {display:block;padding-block:15px}
+  .rd-notes .rd-return {font-size:15px}
+  .rd-notes p {font-size:15px;line-height:1.74}
 }

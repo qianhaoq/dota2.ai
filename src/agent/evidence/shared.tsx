@@ -28,6 +28,8 @@ export const T = {
   attack: { en: 'attacks', zh: '普攻', ru: 'атаки', es: 'ataques' },
   target: { en: 'Target', zh: '目标', ru: 'Цель', es: 'Objetivo' },
   targetNwRank: { en: 'Enemy NW #{n}', zh: '敌方经济第 {n}', ru: 'Нетворс врага #{n}', es: 'Valor neto rival #{n}' },
+  ourNwRank: { en: 'Allied NW #{n}', zh: '我方经济第 {n}', ru: 'Нетворс союзника №{n}', es: 'Valor neto aliado #{n}' },
+  richerAlliesNear: { en: 'Richer allies within 1300', zh: '1300 码内经济更高的队友', ru: 'Более богатые союзники в 1300', es: 'Aliados con más oro en 1300' },
   richerEnemiesNear: { en: 'Richer enemies within 1300', zh: '1300 码内更高经济敌人', ru: 'Более богатые враги в 1300', es: 'Enemigos con más oro en 1300' },
   immune: { en: 'spell immune', zh: '技能免疫中', ru: 'невосприимчив к магии', es: 'inmune a hechizos' },
   notImmune: { en: 'not spell immune', zh: '未免疫', ru: 'уязвим к магии', es: 'sin inmunidad a hechizos' },
@@ -227,6 +229,18 @@ export const T = {
   structureDeny: { en: 'Denied', zh: '反补', ru: 'Денай', es: 'Denegada' },
   preCastCooldown: { en: 'Cooldown remaining 1s before cast', zh: '施法前 1 秒的剩余冷却', ru: 'Оставшаяся перезарядка за 1 с до применения', es: 'Enfriamiento restante 1 s antes de lanzar' },
   recentHits: { en: 'Damage taken', zh: '受到伤害', ru: 'Полученный урон', es: 'Daño recibido' },
+  stunEnd: { en: 'Stun ended', zh: '眩晕结束', ru: 'Конец оглушения', es: 'Fin del aturdimiento' },
+  hitSource: { en: 'Source', zh: '伤害来源', ru: 'Источник', es: 'Fuente' },
+  insideDamage: { en: 'During stun', zh: '晕中伤害', ru: 'Урон за стан', es: 'Daño durante' },
+  firstAfter: { en: 'First full second with damage after', zh: '醒后首个有伤害的完整秒', ru: 'Первая полная секунда с уроном после', es: 'Primer segundo completo con daño después' },
+  summonHits: { en: 'summons', zh: '召唤物', ru: 'призывы', es: 'invocaciones' },
+  castSample: { en: 'Distance to target in the cast second', zh: '施法那秒距目标', ru: 'До цели в секунду применения', es: 'Distancia al objetivo en el segundo del lanzamiento' },
+  boundaryHits: { en: 'Damage in partial seconds', zh: '跨过眩晕起止点的伤害', ru: 'Урон за неполные секунды', es: 'Daño en segundos parciales' },
+  wholeOnly: {
+    en: 'Only full seconds count. A dash means no confirmed value.',
+    zh: '只算完整的秒。横线表示无法确认。', ru: 'Только полные секунды. Прочерк — нет подтверждения.',
+    es: 'Solo segundos completos. El guion indica que faltan datos confirmados.',
+  },
   tookPart: { en: 'In the fight', zh: '参战', ru: 'В драке', es: 'En la pelea' },
   notInIt: { en: 'Not in it', zh: '没参战', ru: 'Вне драки', es: 'Ausente' },
   ultsReady: { en: 'Ultimates ready', zh: '大招就绪', ru: 'Ульты готовы', es: 'Definitivas listas' },
@@ -849,6 +863,7 @@ export const Bar: React.FC<{ label: string; value: number; max: number; suffix?:
 );
 
 export interface EvidenceRenderCtx {
+  clockLink?: (clock: string, record?: { t?: number; row?: number }) => React.ReactNode;
   data: EvidenceRecord;
   r: any;
   lang: Lang;
@@ -878,6 +893,11 @@ export function playerGotLabel(x: any, purchased: string, never: string): string
 // the lead and the structure owners must still read from the viewer's side.
 // Never swap the individual actor, or mutate the cached replay record.
 export function readerRecord({ kind, record: row, subject_side: side }: EvidenceRecord) {
+  // Cast proximity is caster-relative. Deaths on the same card have already
+  // been normalized to the viewer by the tool and must not be flipped twice.
+  if (kind === 'cast' && side === 'enemy') return {
+    ...row, allies_within_1300: row.enemies_within_1300, enemies_within_1300: row.allies_within_1300,
+  };
   if (kind !== 'fights' || side !== 'enemy' || !row?.my_team || !row?.enemy) return row;
   const opposite = (s: unknown) => s === 'my_team' ? 'enemy' : s === 'enemy' ? 'my_team' : s;
   return {

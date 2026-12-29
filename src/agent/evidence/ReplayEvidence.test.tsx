@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { resolveRef } from '../../../lib/agent/evidence.js';
+import { namesIn, resolveRef } from '../../../lib/agent/evidence.js';
 import { linkHeroNames } from '../../../packages/review-engine/src/trace/index.js';
 import { EvidenceGlance } from './EvidenceGlance';
 import { readerRecord } from './shared';
@@ -16,11 +16,45 @@ const trace = linkHeroNames(JSON.parse(gunzipSync(readFileSync(new URL(
 function card(ref: string, lang: 'zh' | 'en' | 'ru' | 'es' = 'zh', src = trace, change: object = {}) {
   const data: any = resolveRef(src, ref, { hero: 'beastmaster', lang });
   expect(data).toBeTruthy();
-  const body = { ...data, record: { ...data.record, ...change } };
+  // As with a real response, supply localized names for any additional
+  // hero keys introduced only by a synthetic case.
+  const body = { ...data, names: { ...data.names, ...namesIn(change, lang) }, record: { ...data.record, ...change } };
   return renderToStaticMarkup(<EvidenceRecordView data={body} lang={lang} />);
 }
 
 describe('what the replay inspector shows the player', () => {
+  it('shows the enemy caster and ability but keeps nearby heroes and deaths on the viewer’s side', () => {
+    const ref = 'cast:necrolyte:reapers_scythe:1';
+    const view = card(ref);
+    expect(view).toContain('瘟疫法师 · 死神镰刀');
+    expect(view).toContain('is-ally">兽王');
+    expect(view).toContain('is-me">兽王');
+    expect(view).toContain('is-enemy">斧王');
+    expect(view).not.toContain('is-enemy">兽王');
+    const rich = card(ref, 'zh', trace, { richer_enemies_within_1300:['sven'],target_net_worth_rank_at_minute:2 });
+    expect(rich).toContain('我方经济第 2');
+    expect(rich).toContain('is-ally">斯温');
+    expect(card('cast:beastmaster:primal_roar:6')).toContain('兽王 · 原始咆哮');
+  });
+
+  it('separates damage on the stunned hero from later hits in every language', () => {
+    const ref = 'cast:beastmaster:primal_roar:6';
+    const titles = { zh: '眩晕结束', en: 'Stun ended', ru: 'Конец оглушения', es: 'Fin del aturdimiento' };
+    for (const lang of Object.keys(titles) as (keyof typeof titles)[]) {
+      const view = card(ref, lang);
+      expect(view).toContain(titles[lang] + ' · 27:30.9');
+      expect(view).toContain('≥ 418');
+      expect(view).toContain('27:34');
+      expect(view).toContain('8704');
+      expect(view).not.toContain('≥ 1288');
+    }
+    expect(card(ref)).toMatch(/斯温<\/th><td>—<\/td><td>27:34/);
+    expect(card(ref)).toContain('兽王 · 召唤物');
+    const old = card(ref, 'zh', trace, { target_follow_up: null, deaths_within_12s: null });
+    expect(old).not.toContain('ag-follow');
+    expect(old).not.toContain('之后 12 秒内阵亡');
+  });
+
   it('does not drop an untargeted spell, death precision or the individual sources of the kill', () => {
     const view = card('timeline:764-801');
     expect(view).toContain('野性之斧');

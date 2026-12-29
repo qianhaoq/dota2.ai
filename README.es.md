@@ -17,14 +17,16 @@
 
 ---
 
-**dota2.ai** es un entrenador de Dota 2 que repasa tus partidas (`v169`). Pregúntale «¿Me daba tiempo a usar el rugido contra PA?» o pega solo el ID. Tiene **23 herramientas de consulta** para revisar las composiciones, las líneas, la economía, los objetos, las habilidades y las peleas antes de elegir qué decisiones enseñarte.
+**dota2.ai** es un entrenador de Dota 2 que repasa tus partidas (`v170`). Pregúntale «¿Me daba tiempo a usar el rugido contra PA?» o pega solo el ID. Tiene **23 herramientas de consulta** para revisar las composiciones, las líneas, la economía, los objetos, las habilidades y las peleas antes de elegir qué decisiones enseñarte.
+
+El plan de partida y tus decisiones clave aparecen junto a la repetición. Debajo de la línea de tiempo puedes leer las jugadas en orden. Un enlace con una marca de tiempo sigue abriendo ese instante.
 
 En una pelea puedes comprobar quién inició, cuándo aportaste daño o control y qué estructuras cayeron después. Si dos héroes mueren en el mismo segundo, puedes consultar el orden. Una habilidad sin tiempo de recarga puede seguir bloqueada. Dar el último golpe no demuestra que hayas conseguido la baja sin ayuda.
 
 ## Repasa la partida con el entrenador
 
 1. Pulsa `/` en [Inicio](https://dota2.ai/?lang=es) y escribe `9100904020 Jugué con Beastmaster, ¿por qué irnos después de la torre?` También puedes pegar un enlace de OpenDota, Dotabuff o STRATZ. Si no dices con quién jugaste, elige tu héroe. Mencionar a PA como objetivo no la selecciona.
-2. Tu pregunta tiene prioridad. Si no preguntas nada, el entrenador elige por dónde empezar. Reproduce la jugada, comprueba las pruebas, avanza a otra pelea, mira el nivel, la vida y las habilidades de un héroe y pregunta «¿Y aquí?». Pulsa el tiempo junto a la pregunta para volver a ese héroe y a ese instante.
+2. Haz una pregunta o empieza con el análisis del entrenador. Pulsa «Ver la jugada» para volver atrás y «Registro de partida» para comprobar los hechos. Si se conocen el origen y los límites del aturdimiento, compara el daño durante los segundos completos con el primer daño posterior. Los segundos parciales se muestran aparte. Pulsa la hora para volver al mapa.
 3. El mapa táctico y la reconstrucción 3D comparten el reloj. Las posiciones se registran cada segundo. Los lanzamientos y efectos siguen el registro de combate. La vista global no permite saber qué veías. La web solo genera clips del cliente si hay una grabación autorizada, anonimizada y sincronizada con la partida.
 4. Abre **Análisis y pruebas** para ver las composiciones, la gráfica de oro, las peleas y el marcador. El enlace a un instante lleva solo el ID, héroe, idioma y tiempo. Cada visita empieza una conversación nueva. Los recordatorios fijados y las partidas recientes se guardan en tu dispositivo.
 

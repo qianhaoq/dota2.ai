@@ -7,7 +7,7 @@ import type { DeepReview } from '../agent/api';
 import { towerBearings } from './landmarks';
 import { groupMarks, readClock } from './ReplayTimeline';
 import {
-  activeControl, activeLink, advance, clipFor, coachStops, continuous, cooldownAt, defaultCamera, eventIndex,
+  activeControl, activeLink, advance, clipFor, coachStops, continuous, cooldownAt, defaultCamera, eventAt, eventIndex,
   evidenceTime, fmt, healthRatio, impactAt, linkedStop, parseClock, positionAt, sampleAt, sequenceOf, shareReplay,
   type Playback, type Shot,
 } from './playback';
@@ -42,6 +42,36 @@ describe('what a viewer can verify in the full recording',()=>{
     const sparse=read();
     delete sparse.items[5].item_black_king_bar.cd;
     expect(bkb(project(sparse)).cd).toBeNull();
+  });
+  it('respects original log order and the chosen cast at the same tenth of a second', () => {
+    const at = board.events.filter(e => e.t === 1647.4);
+    expect(at.map(e => e.ref)).toEqual(['log:item_use:713', 'log:cast:1081', 'log:effect:197']);
+    expect(eventAt(board,1647.4)?.ref).toBe('log:cast:1081');
+    expect(activeLink(board,1647.4,'log:effect:197')).toBeNull();
+    for (const ref of ['log:cast:834','log:cast:835']) {
+      const event = eventAt(board,1318.7,ref);
+      expect(event?.ref).toBe(ref);
+      expect(activeLink(board,1318.7,ref)).toBe(event);
+      expect(eventAt(board,1318.6,ref)?.ref).not.toBe(ref);
+    }
+    expect(shareReplay('https://dota2.ai',board,'zh',null)).toBe('https://dota2.ai/r/9100904020?hero=beastmaster&lang=zh');
+  });
+  it('does not keep showing a live hero for the rest of an exact-second death', () => {
+    expect(positionAt(board, 6, 662.9)).not.toBeNull();
+    expect(healthRatio(board, 6, 662.9)).toBeGreaterThan(0);
+    for (const t of [663, 663.9]) {
+      expect(positionAt(board, 6, t)).toBeNull();
+      expect(healthRatio(board, 6, t)).toBeNull();
+    }
+  });
+  it('follows an audited cast through the same tenth and row as its raw log citation',()=>{
+    const ref='cast:skywrath_mage:arcane_bolt:138';
+    expect(eventAt(board,2163,ref)).toMatchObject({ref:'log:cast:1488',row:79079,cite:ref});
+    expect(activeLink(board,2163,ref)).toBe(activeLink(board,2163,'log:cast:1488'));
+    const roar='cast:beastmaster:primal_roar:6';
+    expect(evidenceTime({clock:'27:27',refs:[roar],fact:'A'},board)).toBe(1647.4);
+    expect(eventAt(board,1647.4,roar)?.ref).toBe('log:cast:1081');
+    expect(evidenceTime({clock:'27:26',refs:[roar],fact:'B'},board)).toBe(1646);
   });
   it('separates the cast, the sampled state and the next recorded hit',()=>{
     const e=board.events[eventIndex(board.events,1647.4)];
@@ -108,6 +138,9 @@ describe('what a viewer can verify in the full recording',()=>{
     ]} as unknown as DeepReview;
     const stops=coachStops(review,board);
     expect(stops.map(s=>s.t)).toEqual([1519.8,1506]);
+    const total={fact:'all casts',refs:['audit:beastmaster:primal_roar']};
+    const mixed=coachStops({...review,story:[{title:'later',detail:'target',evidence:[total,evidence]}]},board);
+    expect(mixed[0]).toMatchObject({t:1519.8,anchors:[evidence],evidence:[total,evidence]});
     expect(groupMarks(stops,320,0,board.to)).toEqual([{at:1506,marks:[1,0]}]);
     expect(coachStops({...review,match_id:9100904021},board)).toEqual([]);
     expect(coachStops({...review,source_mode:'opendota_parsed_only'},board)).toEqual([]);

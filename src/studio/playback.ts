@@ -14,7 +14,7 @@ export type Unit = {
 export type ReplayEvent = {
   t: number; kind: 'cast' | 'item' | 'death' | 'revive' | 'effect' | 'building' | 'roshan';
   actor?: number | null; target?: number | null; key?: string | null;
-  lane?: string; side?: string; ref: string;
+  lane?: string; side?: string; ref: string; row?: number; cite?: string;
 };
 export type Playback = {
   status: 'ok'; match_id: string; me: string; from: number; to: number; half: number;
@@ -120,12 +120,15 @@ export function positionAt(b: Playback,i: number,t: number): [number,number] | n
   return [p[0]+(q[0]-p[0])*(t-s), p[1]+(q[1]-p[1])*(t-s)];
 }
 
+export const matchesEvent = (e: ReplayEvent, ref?: string) => Boolean(ref && (e.ref === ref ||
+  e.cite === ref || (e.kind === 'death' && e.cite === ref.replace(/:w\d+$/, ''))));
+
 // The review verifier prints only whole seconds. Restore a fraction only from
 // that same first log reference, in that same second, in this playback.
 export function evidenceTime(e: EvidenceItem, b: Playback) {
   const at = parseClock(e.clock);
   if (at == null || at < b.from || at > b.to) return null;
-  const row = b.events.find(event => event.ref === e.refs?.[0]);
+  const row = b.events.find(event => matchesEvent(event,e.refs?.[0]));
   return row && Math.floor(row.t) === at ? row.t : at;
 }
 
@@ -145,17 +148,40 @@ export function linkedStop(stops: Stop[], b: Playback, t: number) {
   ));
 }
 
-export function activeLink(b: Playback, time: number) {
-  for (let j = eventIndex(b.events, time); j >= 0 && b.events[j].t > time - 1.05; j--) {
-    const e = b.events[j];
-    if ((e.kind === 'cast' || e.kind === 'item') && e.actor != null && e.target != null && e.actor !== e.target) return e;
+const targeted = (e: ReplayEvent) => (e.kind === 'cast' || e.kind === 'item') &&
+  e.actor != null && e.target != null && e.actor !== e.target;
+
+// One event for both the caption and the two views. Default to the first
+// targeted cast at this timestamp, but any explicitly picked record wins.
+export function eventAt(b: Playback, time: number, chosen?: string): ReplayEvent | null {
+  const last = eventIndex(b.events, time);
+  if (last < 0) return null;
+  const at = b.events[last].t;
+  let first = last;
+  while (first > 0 && b.events[first - 1].t === at) first--;
+  let main: ReplayEvent | undefined;
+  for (let i = first; i <= last; i++) {
+    const e = b.events[i];
+    if (matchesEvent(e,chosen)) return e;
+    if (!main && targeted(e)) main = e;
+  }
+  return main ?? b.events[first];
+}
+
+export function activeLink(b: Playback, time: number, chosen?: string) {
+  const current = eventAt(b, time, chosen);
+  if (!current || time - current.t >= 1.05) return null;
+  if (targeted(current)) return current;
+  if (matchesEvent(current,chosen)) return null;
+  for (let j = eventIndex(b.events, current.t); j >= 0 && b.events[j].t > time - 1.05; j--) {
+    if (targeted(b.events[j])) return b.events[j];
   }
   return null;
 }
 
 export function recentDeath(b: Playback, i: number, t: number) {
   const s = Math.floor(t);
-  for (let j = eventIndex(b.events, t); j >= 0 && b.events[j].t > s; j--) {
+  for (let j = eventIndex(b.events, t); j >= 0 && b.events[j].t >= s; j--) {
     if (b.events[j].target === i && (b.events[j].kind === 'death' || b.events[j].kind === 'revive')) return b.events[j];
   }
   return null;
@@ -167,7 +193,12 @@ export function healthRatio(b: Playback, i: number, time: number) {
     ? limit(p[3] / p[4], 0, 1) : null;
 }
 
-export type Stop = { t: number; title: string; detail: string; evidence: EvidenceItem[] };
+export type Stop = {
+  t: number; title: string; detail: string; evidence: EvidenceItem[];
+  // The first timed record is not necessarily the first citation. Preserve
+  // the actual record behind each decision sharing this exact pause.
+  anchors?: EvidenceItem[];
+};
 
 // A timeline citation opens at its left edge. When the coach called out a
 // particular second inside it, pause there only if the film has an event in
@@ -189,9 +220,17 @@ export function coachStops(review: DeepReview | null, b: Playback) {
   const stops: Stop[] = [];
   const add = (title: string, detail: string, items: EvidenceItem[] = [], cue?: string) => {
     const evidence = items.filter(e => e.refs?.length && e.fact?.trim());
-    const first = evidence.map(e => pauseAt(e,b,cue)).find(t => t != null && t >= b.from && t <= b.to);
-    if (first == null || stops.some(s=>s.t === first)) return;
-    stops.push({ t: first, title, detail, evidence });
+    for (const anchor of evidence) {
+      const t = pauseAt(anchor,b,cue);
+      if (t == null || t < b.from || t > b.to) continue;
+      const other = stops.find(s => s.t === t);
+      if (other) {
+        // Share a marker, not the analysis. Keep the original sequence of
+        // evidence for this beat separate from another decision at the same time.
+        other.anchors?.push(anchor);
+      } else stops.push({ t, title, detail, evidence, anchors:[anchor] });
+      return;
+    }
   };
   for (const s of review.story ?? []) add(s.title,s.detail,s.evidence,s.clock ?? undefined);
   for (const f of review.findings ?? []) add(f.title,f.claim,f.evidence);
@@ -216,7 +255,7 @@ export function clipFor(board: Playback, time:number, range?:Clip): Clip | null 
 export type Camera = { yaw: number; pitch: number; zoom: number };
 export const defaultCamera: Camera = { yaw: -.46, pitch: .79, zoom: 1 };
 export type Shot = {
-  time: number; playing: boolean; rate: number; mode: 'map' | 'depth' | 'video';
+  eventRef?: string; overview?: boolean; time: number; playing: boolean; rate: number; mode: 'map' | 'depth' | 'video';
   clip?: Clip | null;
   // A temporary display/transport range. Clocks remain absolute in every view.
   range?: Clip | null;
@@ -227,8 +266,9 @@ export const advance = (shot: Shot, elapsedMs: number, end: number): Shot => {
   const time = Math.min(shot.time + elapsedMs / 1000 * shot.rate, end);
   return { ...shot, time, playing: time < end };
 };
-export function shareReplay(origin: string, b: Playback, lang: Lang, time: number) {
+export function shareReplay(origin: string, b: Playback, lang: Lang, time: number | null) {
   const url = new URL('/r/' + b.match_id, origin);
-  url.search = new URLSearchParams({ hero: b.me, lang, t: String(Math.floor(time * 10 + 1e-6) / 10) }).toString();
+  url.search = new URLSearchParams({ hero: b.me, lang }).toString();
+  if (time != null) url.searchParams.set('t',String(Math.floor(time * 10 + 1e-6) / 10));
   return url.toString();
 }

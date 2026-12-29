@@ -106,7 +106,7 @@ export function InkMap({ board: b, shot, lang, onSelect }: {
       return { ...d,text,width,natural,tag:leader(d.x,d.y,width,height,occupied) };
     });
   },[b,shot.time,shot.focus,lang,font,height]);
-  const link = activeLink(b,shot.time);
+  const link = activeLink(b,shot.time,shot.eventRef);
   const from = link && units.find(d=>d.i===link.actor), to = link && units.find(d=>d.i===link.target);
   return <svg ref={svg} className="rd-map" viewBox="0 0 600 600" role="group" aria-label={t('note')}>
     <Ground id={id} board={b}/>

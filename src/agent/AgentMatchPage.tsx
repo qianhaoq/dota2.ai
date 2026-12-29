@@ -7,6 +7,7 @@ import { ByokKeyBar, OwnModelCallout } from '../coach/OwnModel';
 import { WatchSpectraMatchLink } from '../coach/WatchSpectra';
 import { useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { StudioContextBar, type MatchOriginContext } from '../studio/StudioContextBar';
+import { MatchReading } from '../studio/MatchReading';
 import { ReplayDesk, type DeskHandle } from '../studio/ReplayDesk';
 import { usePlayback } from '../studio/useReplay';
 import { label as playbackLabel } from '../studio/replayCopy';
@@ -20,6 +21,7 @@ import {
   AgentApiError,
   fetchTeamAudit,
   runTeamAuditStream,
+  type EvidenceQueryContext,
   type TeamAuditRequestedSide,
   type TeamAuditResponse,
   type TeamAuditSide,
@@ -833,7 +835,11 @@ export const AgentMatchPage: React.FC = () => {
 
   // A playable trace remains useful even during a model outage.
   if (!reportMode && playback===undefined && hasTrace && !readyDegraded) {
-    return <Shell wide><p className="rd-loading" role="status">{playbackLabel(lang)('loading')}</p></Shell>;
+    const ready = state?.status === 'ready' && state.review.hero === hero.hero && state.review.lang === lang
+      && String(state.review.match_id) === matchId ? state.review : null;
+    return <Shell wide>{ready && <div className="rd-desk rd-pending">
+      <div className="rd-reading"><div className="rd-chapter"><MatchReading review={ready} lang={lang}/></div></div>
+    </div>}<p className="rd-loading" role="status">{playbackLabel(lang)('loading')}</p></Shell>;
   }
   if (state?.status !== 'ready' && (reportMode || !playback)) {
     if (!degradedAvailable && parse?.status === 'failed') {
@@ -855,6 +861,10 @@ export const AgentMatchPage: React.FC = () => {
 
   let readySubnav: React.ReactNode = null;
   let readyHeroTheater: React.ReactNode = null;
+  const evidenceContext: EvidenceQueryContext | undefined = state?.status !== 'ready' ? undefined
+    : state.byok
+      ? { snapshot: 'live', localSnapshot: (state.baseline_snapshot as EvidenceQueryContext['localSnapshot']) ?? null }
+      : { model: writtenBy, version: Number.isInteger(state.prompt_version) ? state.prompt_version : null };
   let stageMainContent: React.ReactNode = null;
   let forceWideShell = Boolean(instantChatRail);
 
@@ -1027,15 +1037,7 @@ export const AgentMatchPage: React.FC = () => {
             usage_source: state.usage_source ?? state.usage?.source ?? null,
           } : null}
           feedback={Number.isInteger(state.prompt_version) && !state.stale_version && !state.byok ? { model: writtenBy, version: state.prompt_version as number } : null}
-          evidenceContext={state.byok
-            ? {
-                snapshot: 'live',
-                localSnapshot: (state.baseline_snapshot as any) ?? null,
-              }
-            : {
-                model: writtenBy,
-                version: Number.isInteger(state.prompt_version) ? (state.prompt_version as number) : null,
-              }}
+          evidenceContext={evidenceContext}
         />
       </>
     );
@@ -1051,15 +1053,7 @@ export const AgentMatchPage: React.FC = () => {
         won={shareWon}
         degraded={isDegradedReview}
         hideVerdictEcho
-        evidenceContext={state.byok
-          ? {
-              snapshot: 'live',
-              localSnapshot: (state.baseline_snapshot as any) ?? null,
-            }
-          : {
-              model: writtenBy,
-              version: Number.isInteger(state.prompt_version) ? (state.prompt_version as number) : null,
-            }}
+        evidenceContext={evidenceContext}
         onJumpTime={showTraceVisuals ? jumpToMapSecond : undefined}
         onAsk={ask}
         onSendQuestion={(q, ctx) => {
@@ -1196,7 +1190,7 @@ export const AgentMatchPage: React.FC = () => {
     };
     return <Shell wide>
       {studioContextBar}
-      <ReplayDesk key={selection+'-'+(incoming?.ticket??'')+'-'+startAt} ref={desk} bookmark={bookmark} board={playback} lang={lang} review={isReady ? state.review : null}
+      <ReplayDesk key={selection+'-'+(incoming?.ticket??'')+'-'+startAt} ref={desk} bookmark={bookmark} evidenceContext={evidenceContext} board={playback} lang={lang} review={isReady ? state.review : null}
         chatting={activeChatRail} chat={chat} question={initialQuestion} onQuestionSent={()=>setRequest(null)} initialTime={startAt} won={won}
         onPlayer={pickHero} start={again} startLabel={retryable ? t(failed || unavailable ? T.retry : T.go) : null}
         working={working || !state} disabled={Boolean(wait)} problem={problem()}

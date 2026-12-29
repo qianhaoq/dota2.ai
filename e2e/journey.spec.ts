@@ -243,6 +243,17 @@ test('pasting a declared hero starts a guided replay without a second form', asy
   await field.press('Enter');
   await expect(page).toHaveURL(/hero=beastmaster/);
   const desk = page.locator('.rd-desk');
+  // The opening is now about the whole game. Its notes must be readable
+  // before the user enters the guided play, with no chapter picker.
+  await expect(desk.locator('.rd-opening h1')).toBeVisible();
+  await expect(desk.locator('.rd-chapter select')).toHaveCount(0);
+  await expect(desk.getByRole('button',{name:'复制复盘链接'})).toBeVisible();
+  const notes = desk.locator('.rd-notes');
+  await expect(notes.locator('article h3').first()).toBeVisible();
+  await fits(page);
+  await accessible(page, '.rd-desk');
+  await notes.locator('.rd-return').first().click();
+  await expect(desk.getByRole('button',{name:'复制这一刻的链接'})).toBeVisible();
   await desk.getByRole('button',{name:'核对录像'}).click();
   const facts = desk.locator('.rd-facts');
   await expect(facts).toBeVisible();

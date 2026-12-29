@@ -1,0 +1,72 @@
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { fetchEvidence, type EvidenceItem, type EvidenceQueryContext, type EvidenceRecord } from '../agent/api';
+import { EvidenceRecordView, stripLeadingClock } from '../agent/EvidenceCard';
+import { pickLang, T } from '../agent/evidence/shared';
+import { X } from '../coach/Icons';
+import { evidenceTime, fmt, matchesEvent, parseClock, type Lang, type Playback } from './playback';
+import { label } from './replayCopy';
+
+type Props = {
+  board: Playback; lang: Lang; item: EvidenceItem; context?: EvidenceQueryContext;
+  onClose: () => void; cue: (t: number, ref?: string) => void;
+};
+
+/** On demand only. A cited sentence can combine records: a missing one
+ * must not hide the others. Never use the sentence itself as a record. */
+export function ReplayRecord({ board, lang, item, context, onClose, cue }: Props) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const id = useId();
+  const t = label(lang);
+  const [records, setRecords] = useState<Record<string, EvidenceRecord | null>>({});
+  const [attempt, setAttempt] = useState(0);
+  const { model, version, snapshot, localSnapshot } = context ?? {};
+  const { match_id, me } = board;
+  useEffect(() => {
+    const el = dialog.current!;
+    el.showModal();
+    return () => el.close();
+  }, []);
+  useEffect(() => {
+    let active = true;
+    setRecords({});
+    for (const ref of new Set(item.refs)) {
+      fetchEvidence(match_id, me, lang, ref, { model, version, snapshot, localSnapshot })
+        .catch(() => null).then(row => {
+          if (active) setRecords(all => ({ ...all, [ref]: row }));
+        });
+    }
+    return () => { active = false; };
+  }, [match_id, me, lang, item.refs, model, version, snapshot, localSnapshot, attempt]);
+  const close = () => dialog.current?.close();
+  const when = evidenceTime(item, board);
+  const clockLink = (clock: string, ref?: string, record?: { t?: number; row?: number }) => {
+    const time = parseClock(clock);
+    if (time == null || time < board.from || time > board.to) return clock;
+    const candidates = board.events.filter(e => (e.t === time || Math.floor(e.t) === time)
+      && (matchesEvent(e,ref) || (record && Number.isSafeInteger(record.row) && e.row === record.row && e.t === record.t)));
+    const source = candidates.length === 1 ? candidates[0] : null;
+    return <button type="button" className="rd-jump" title={pickLang(T.jumpClockTitle, lang).replace('{clock}', clock)}
+      onClick={() => { close(); cue(source?.t ?? time, source?.ref); }}>{source ? fmt(source.t, source.t % 1 !== 0) : clock}</button>;
+  };
+  return <dialog ref={dialog} className="rd-record" aria-labelledby={id}
+    onClose={e => { if (!e.currentTarget.open) onClose(); }}
+    onKeyDown={e => e.stopPropagation()}
+    onClick={e => { if (e.target === e.currentTarget) close(); }}>
+    <div>
+      <header>
+        <strong id={id}>{t('replayLog')}</strong>
+        {when != null && clockLink(fmt(when, when % 1 !== 0), item.refs[0], records[item.refs[0]]?.record)}
+        <button type="button" aria-label={t('close')} onClick={close}><X size={18}/></button>
+      </header>
+      <section>
+        <p>{when != null ? stripLeadingClock(item.fact, item.clock) : item.fact}</p>
+        {Object.keys(records).length < new Set(item.refs).size && <p role="status">{pickLang(T.loading, lang)}</p>}
+        {[...new Set(item.refs)].map(ref => records[ref] &&
+          <EvidenceRecordView key={ref} data={records[ref]!} lang={lang} viewer={me} clockLink={(clock,row) => clockLink(clock,ref,row)} />)}
+        {Object.values(records).includes(null) && <p role="status">
+          {pickLang(T.failed, lang)} <button type="button" className="rd-jump" onClick={() => setAttempt(n => n + 1)}>{t('retry')}</button>
+        </p>}
+      </section>
+    </div>
+  </dialog>;
+}

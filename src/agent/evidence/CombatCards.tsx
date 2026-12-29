@@ -9,7 +9,44 @@ function deathClock(d: any) {
   return tenth > 0 && tenth < 10 ? d.clock + '.' + tenth : d.clock;
 }
 
-export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRenderCtx): React.ReactElement | null {
+type Hit = {
+  hero: string; source: 'hero' | 'summon'; distance_at_cast_sample: number | null;
+  inside_damage?: number; boundary_damage?: number; first_full_second_after?: string;
+};
+
+function followUp({ r, N, t, clockLink = value => value }: Pick<EvidenceRenderCtx, 'r' | 'N' | 't' | 'clockLink'>) {
+  const f = r.target_follow_up;
+  if (!Array.isArray(f?.hits) || !f.hits.length) return null;
+  const hits: Hit[] = f.hits;
+  const key = (h: Hit) => h.hero + '-' + h.source;
+  const label = (h: Hit) => <>{N(h.hero)}{h.source === 'summon' && <> · {t(T.summonHits)}</>}</>;
+  const detail = (field: 'distance_at_cast_sample' | 'boundary_damage', title: string) => {
+    const rows = hits.filter(h => h[field] != null);
+    return rows.length > 0 && <details className="ag-hit-sources">
+      <summary>{title}</summary>
+      <div className="ag-rec-line">{rows.map(h =>
+        <span className="ag-chip" key={key(h)}>{label(h)} <em>{h[field]}</em></span>)}</div>
+    </details>;
+  };
+  return <div className="ag-follow">
+    <table>
+      <caption>{t(T.stunEnd)} · {clockLink(deathClock({ t: f.sampled_end, clock: f.end_clock }))}</caption>
+      <thead><tr><th scope="col">{t(T.hitSource)}</th><th scope="col">{t(T.insideDamage)}</th><th scope="col">{t(T.firstAfter)}</th></tr></thead>
+      <tbody>{hits.map(h => <tr key={key(h)}>
+        <th scope="row">{label(h)}</th>
+        <td>{h.inside_damage != null ? '≥ ' + h.inside_damage : '—'}</td>
+        <td>{h.first_full_second_after ? clockLink(h.first_full_second_after) : '—'}</td>
+      </tr>)}</tbody>
+    </table>
+    <p className="ag-rec-note">{t(T.wholeOnly)}</p>
+    {detail('boundary_damage', t(T.boundaryHits))}
+    {detail('distance_at_cast_sample', t(T.castSample))}
+  </div>;
+}
+
+export function renderCombatCard({ data, r, lang, t, N, doingOf, clockLink }: EvidenceRenderCtx): React.ReactElement | null {
+  const eventClock = (e: any) => clockLink && typeof e.clock === 'string' && !e.clock.startsWith('-')
+    ? clockLink(deathClock(e), e) : e.clock;
   const contributors = (death: any) => {
     const hits = death?.recent_damage_buckets;
     const sources = Object.entries(hits?.by_hero ?? {});
@@ -72,7 +109,7 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
       && r.continuous_item_block_to_death_seconds !== r.continuous_spell_block_to_death_seconds;
     return (
       <div className="ag-rec">
-        <p className="ag-rec-head"><b>{r.clock}</b> · {t(T.killer)} <DotaHeroMini heroKey={r.killer} size="xs" /> {N(r.killer)}</p>
+        <p className="ag-rec-head"><b>{eventClock(r)}</b> · {t(T.killer)} <DotaHeroMini heroKey={r.killer} size="xs" /> {N(r.killer)}</p>
         <div className="ag-lane-scroll" tabIndex={0}>
           <table className="ag-snap">
             <thead><tr><th /><th>{t(T.me)}</th><th>{t(T.enemies)}</th></tr></thead>
@@ -299,7 +336,7 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
     const heroes = (list: string[] | null, cls: string) => (list == null ? <span className="ag-none">–</span> : list.length ? list.map((h) => <span key={h} className={`ag-chip ${cls}`}>{N(h)}</span>) : <span className="ag-none">{t(T.nobody)}</span>);
     return (
       <div className="ag-rec">
-        <p className="ag-rec-head"><b>{r.clock}</b> · {r.hero && <>{N(r.hero)} · </>}{t(T.resurrectionBy[r.by] ?? T.resurrectionBy.reincarnation)}{r.killer && <> · {t(T.killer)} {N(r.killer)}</>}{r.at?.region && <> · {N(r.at.region)}</>}</p>
+        <p className="ag-rec-head"><b>{eventClock(r)}</b> · {r.hero && <>{N(r.hero)} · </>}{t(T.resurrectionBy[r.by] ?? T.resurrectionBy.reincarnation)}{r.killer && <> · {t(T.killer)} {N(r.killer)}</>}{r.at?.region && <> · {N(r.at.region)}</>}</p>
         <p className="ag-rec-line">
           {r.revived_at && <span className="ag-chip is-good">{t(T.revivedAt)} {r.revived_at}</span>}
           {r.died_for_real_within_20s && <span className="ag-chip is-warn">{t(T.diedAfterRevive)} {r.died_for_real_within_20s.clock}{r.died_for_real_within_20s.seconds_after_revive != null && <em>+{r.died_for_real_within_20s.seconds_after_revive}{t(T.sec)}</em>}</span>}
@@ -309,28 +346,33 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
     );
   }
   if (data.kind === 'cast') {
+    const [, caster, ability] = (data.ref ?? '').split(':');
+    const sideKnown = data.subject_side != null;
+    const opposing = data.subject_side === 'enemy';
     return (
       <div className="ag-rec">
         <p className="ag-rec-head">
-          <b>{r.clock}</b>
+          <b>{eventClock(r)}</b>
+          {caster && ability && <> · {N(caster)} · {data.names[caster+'_'+ability] ?? N(ability)}</>}
           {r.target != null
             ? <> · {t(T.target)} {N(r.target)}{r.target_hp && <em> {r.target_hp.hp}/{r.target_hp.max_hp}</em>}</>
             : r.trigger ? <> · {t(r.trigger === 'auto' ? T.autoTriggered : T.manualCast)}</> : <> · {t(T.target)} {N(r.target)}</>}
         </p>
         <p className="ag-rec-line">
-          {r.target_net_worth_rank_at_minute != null && (
-            <span className="ag-chip">{t(T.targetNwRank).replace('{n}', String(r.target_net_worth_rank_at_minute))}</span>
+          {sideKnown && r.target_net_worth_rank_at_minute != null && (
+            <span className="ag-chip">{t(opposing ? T.ourNwRank : T.targetNwRank).replace('{n}', String(r.target_net_worth_rank_at_minute))}</span>
           )}
           {r.target_spell_immune != null && <span className={`ag-chip ${r.target_spell_immune ? 'is-warn' : ''}`}>{t(r.target_spell_immune ? T.immune : T.notImmune)}</span>}
           {r.target_stunned_seconds != null && <span className={`ag-chip ${r.target_stunned_seconds > 0 ? 'is-good' : 'is-warn'}`}>{r.target_stunned_seconds > 0 ? `${t(T.stunned)} ${r.target_stunned_seconds}${t(T.sec)}` : t(T.noStun)}</span>}
         </p>
-        {'richer_enemies_within_1300' in r && (
+        {followUp({ r, N, t, clockLink })}
+        {sideKnown && 'richer_enemies_within_1300' in r && (
           <p className="ag-rec-line">
-            <span>{t(T.richerEnemiesNear)}</span>
+            <span>{t(opposing ? T.richerAlliesNear : T.richerEnemiesNear)}</span>
             {r.richer_enemies_within_1300 == null ? (
               <span className="ag-none">{t(T.states.unknown)}</span>
             ) : r.richer_enemies_within_1300.length > 0 ? (
-              r.richer_enemies_within_1300.map((h: string) => <span key={h} className="ag-chip is-enemy">{N(h)}</span>)
+              r.richer_enemies_within_1300.map((h: string) => <span key={h} className={opposing ? 'ag-chip is-ally' : 'ag-chip is-enemy'}>{N(h)}</span>)
             ) : (
               <span className="ag-none">{t(T.nobody)}</span>
             )}
@@ -338,7 +380,7 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
         )}
         <p className="ag-rec-line">
           <span>{t(T.near)}</span>
-          {r.allies_within_1300 == null && r.enemies_within_1300 == null
+          {!sideKnown || (r.allies_within_1300 == null && r.enemies_within_1300 == null)
             ? <span className="ag-none">{t(T.states.unknown)}</span>
             : (() => {
                 const nearChips = [
@@ -354,8 +396,10 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
                   : <span className="ag-none">{t(T.nobody)}</span>;
               })()}
         </p>
-        <p className="ag-rec-line"><span>{t(T.after)}</span>{r.deaths_within_12s.length ? r.deaths_within_12s.map((d: any, i: number) => <span key={i} className={`ag-chip ${SIDE_CLASS[d.side] ?? ''}`}>{N(d.hero)} <em>+{d.dt}{t(T.sec)}</em></span>) : <span className="ag-none">{t(T.nobody)}</span>}</p>
-        {r.deaths_within_12s.map((d: any, i: number) => <React.Fragment key={i}>{contributors(d)}</React.Fragment>)}
+        {Array.isArray(r.deaths_within_12s) && <>
+          <p className="ag-rec-line"><span>{t(T.after)}</span>{r.deaths_within_12s.length ? r.deaths_within_12s.map((d: any, i: number) => <span key={i} className={`ag-chip ${SIDE_CLASS[d.side] ?? ''}`}>{N(d.hero)} <em>+{d.dt}{t(T.sec)}</em></span>) : <span className="ag-none">{t(T.nobody)}</span>}</p>
+          {r.deaths_within_12s.map((d: any, i: number) => <React.Fragment key={i}>{contributors(d)}</React.Fragment>)}
+        </>}
       </div>
     );
   }
@@ -363,7 +407,7 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
     const w = r.watched;
     return (
       <div className="ag-rec">
-        <p className="ag-rec-head"><b>{r.clock}</b> · {N(r.hero)} · {t(T.window)}{r.seconds != null && ` ${r.seconds}${t(T.sec)}`}</p>
+        <p className="ag-rec-head"><b>{eventClock(r)}</b> · {N(r.hero)} · {t(T.window)}{r.seconds != null && ` ${r.seconds}${t(T.sec)}`}</p>
         {w && (
           <>
             <p className="ag-rec-line"><span>{t(T.ult)}</span><span className={`ag-chip ${w.state === 'ready' ? 'is-good' : 'is-warn'}`}>{t(T.states[w.state] ?? T.states.unknown)}{w.cooldown_left ? ` · ${w.cooldown_left}${t(T.sec)}` : ''}</span></p>
@@ -377,7 +421,7 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
   if (data.kind === 'fight') {
     return (
       <div className="ag-rec">
-        <p className="ag-rec-head"><b>{r.clock}</b> · {t(T.fight)}</p>
+        <p className="ag-rec-head"><b>{eventClock(r)}</b> · {t(T.fight)}</p>
         <p className="ag-rec-line"><span>{t(T.lost)}</span><span className="ag-chip is-ally">{t(T.mine)} {r.my_team_deaths}</span><span className="ag-chip is-enemy">{t(T.theirs)} {r.enemy_deaths}</span></p>
         {r.my_team_gold_lead_before != null && <p className="ag-rec-line"><span>{t(T.gold)}</span><span className="ag-chip">{r.my_team_gold_lead_before}</span><span className="ag-chip">{t(T.goldAfter)} {r.my_team_gold_lead_2min_after ?? '—'}</span></p>}
         <p className="ag-rec-line">{r.victims.map((v: any, i: number) => <span key={i} className={`ag-chip ${SIDE_CLASS[v.side] ?? ''}`}>{N(v.hero)}</span>)}</p>
@@ -412,7 +456,7 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
           <ol className="ag-events" tabIndex={0} aria-label={`${t(T.events)} · ${r.clock}`}>
             {rows.map((e: any, i: number) => (
               <li key={i} className={`is-${e.kind} ${SIDE_CLASS[e.side] ?? ''}`}>
-                <time>{e.kind === 'death' ? deathClock(e) : e.clock}</time>
+                <time>{!clockLink && e.kind === 'death' ? deathClock(e) : eventClock(e)}</time>
                 {e.kind === 'death' && <span><b className="ag-x" aria-hidden="true">✕</b> <DotaHeroMini heroKey={e.hero} size="xs" /> {N(e.hero)} ← <DotaHeroMini heroKey={e.killer} size="xs" /> {N(e.killer)}</span>}
                 {(e.kind === 'reincarnation' || e.kind === 'aegis') && <span><b aria-hidden="true">↺</b> <DotaHeroMini heroKey={e.hero} size="xs" /> {N(e.hero)} · {t(T.resurrectionBy[e.kind])}</span>}
                 {e.kind === 'auto_trigger' && <span><DotaHeroMini heroKey={e.hero} size="xs" /> {N(e.hero)} · <DotaAbilityIcon abilityKey={e.ability} size="xs" /> {N(e.ability)} · {t(T.autoTriggered)}</span>}
@@ -454,7 +498,7 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
     );
     return (
       <div className="ag-rec">
-        <p className="ag-rec-head"><b>{r.clock}</b> · {t(T.fight)} · {t(T.engaged)} {r.engaged_at}</p>
+        <p className="ag-rec-head"><b>{eventClock(r)}</b> · {t(T.fight)} · {t(T.engaged)} {r.engaged_at}</p>
         {sideKnown && r.opener && (
           <p className="ag-rec-line">
             <span>{t(T.fightOpener)}</span>
@@ -476,7 +520,7 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
         {r.deaths_in_order?.length > 0 && <p className="ag-rec-line">
           <span>{t(T.deathOrder)}</span>
           {r.deaths_in_order.map((d: any, i: number) =>
-            <span key={i} className="ag-chip">{deathClock(d)} {N(d.hero)}</span>)}
+            <span key={i} className="ag-chip">{clockLink ? eventClock(d) : deathClock(d)} {N(d.hero)}</span>)}
         </p>}
         {sideKnown && r.first_structure_losses?.length > 0 && <p className="ag-rec-line">
           <span>{t(T.structureLost)}</span>
@@ -510,7 +554,7 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
     const hasVerifiedExposure = allStateHeroes.some((h: any) => typeof h?.exposed_to_enemy === 'boolean');
     return (
       <div className="ag-rec">
-        <p className="ag-rec-head"><b>{r.clock}</b>{r.my_team_gold_lead != null && <> · {t(T.gold)} {r.my_team_gold_lead}</>}</p>
+        <p className="ag-rec-head"><b>{eventClock(r)}</b>{r.my_team_gold_lead != null && <> · {t(T.gold)} {r.my_team_gold_lead}</>}</p>
         <div className="ag-lane-scroll" tabIndex={0}>
           <table className="ag-lane">
             <thead>
@@ -556,7 +600,7 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf }: EvidenceRende
       const targetLabel = r.to === 'self' ? t(T.me) : N(r.to);
       return (
         <div className="ag-rec">
-          <p className="ag-rec-head"><b>{r.clock}</b> · {N(r.what)} → {targetLabel}</p>
+          <p className="ag-rec-head"><b>{eventClock(r)}</b> · {N(r.what)} → {targetLabel}</p>
           <p className="ag-rec-line">
             {(r.kind === 'ability' || r.kind === 'item') && (
               <span className="ag-chip">{t(r.kind === 'item' ? T.saveKindItem : T.saveKindAbility)}</span>

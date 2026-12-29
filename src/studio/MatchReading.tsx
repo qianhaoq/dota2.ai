@@ -1,0 +1,138 @@
+import React from 'react';
+import type { DeepReview, EvidenceItem, FindingAction } from '../agent/api';
+import { verdictLines } from '../agent/posterText';
+import { splitClockSegments } from '../agent/reviewShareCard';
+import { renderInlineProse } from '../coach/CoachProse';
+import { ArrowUpRight } from '../coach/Icons';
+import { label } from './replayCopy';
+import { fmt, type Lang, type Stop } from './playback';
+
+const distinct = (line: string, other?: string) => line.trim().replace(/[。.!！]$/, '') !== other?.trim().replace(/[。.!！]$/, '');
+const width = (line: string) => line.replace(/[\u3000-\u9fff\uff00-\uffef]/g, 'xx').length;
+
+/** Prefer a decision the author explicitly ties to the game read. A prose
+ * time can only select a pause the verifier has already anchored. */
+export function openingPause(review: DeepReview | null, stops: Stop[]) {
+  if (!review || !stops.length) return 0;
+  for (const text of [review.verdict, review.game_plan?.why]) {
+    for (const part of splitClockSegments(text || '')) {
+      if (part.kind !== 'clock') continue;
+      const match = stops.findIndex(s => Math.floor(s.t) === part.sec && s.title !== review.verdict);
+      if (match !== -1) return match;
+    }
+  }
+  return 0;
+}
+
+// Cached reviews can have paragraph-length verdicts or a surviving local
+// title in place of the verdict. Use a complete thought, never a clipped line.
+export function matchLead(review: DeepReview) {
+  const verdict = review.verdict?.trim() || '';
+  const local = [...(review.story ?? []), ...(review.findings ?? []), ...(review.highlights ?? [])]
+    .some(s => !distinct(s.title, verdict));
+  const path = review.draft_blueprint?.win_condition?.trim();
+  const why = review.game_plan?.why?.trim();
+  const first = (local ? path || why : verdict) || path || why || verdict;
+  const line = verdictLines(first, 2)[0] ?? '';
+  // Some older cards join an entire report with semicolons. A separate,
+  // concise win condition is safer than truncating a qualifying sentence.
+  const sentence = width(line) > 210 && path && width(path) < width(line) ? path : line;
+  return { sentence, local: !first || (local && !path && !why) };
+}
+
+function actionLine(action: FindingAction, lang: Lang) {
+  return [action.when, action.do].filter(Boolean).join(lang === 'zh' ? '，' : ' — ');
+}
+
+type ReadingProps = { review: DeepReview; lang: Lang; jump?: (time: number) => void; pause?: Stop };
+
+export function MatchReading({ review, lang, jump, pause }: ReadingProps) {
+  const t = label(lang);
+  const { sentence: lead, local } = matchLead(review);
+  const why = review.game_plan?.why;
+  const path = review.draft_blueprint?.win_condition;
+  const context = [why, path].find(s => s && distinct(s, lead) && width(s) < 210 && !s.startsWith(lead));
+  const good = review.highlights?.[0];
+  const finding = review.findings?.[0];
+  const move = finding?.actions?.[0];
+  const keep = good && width(good.detail) <= 160 ? good.detail : good?.title;
+  const change = move ? actionLine(move, lang) : finding?.title;
+  const named = pause && [review.verdict, why].some(s => splitClockSegments(s || '')
+    .some(p => p.kind === 'clock' && p.sec === Math.floor(pause.t)));
+  const proof = pause && named && distinct(pause.title, lead) && distinct(pause.detail, lead)
+    && pause.title !== review.verdict && pause.title !== good?.title && pause.title !== finding?.title;
+  const support = context;
+  const prose = (text: string) => renderInlineProse(text, { lang, onJumpTime: jump });
+  return <div className="rd-opening">
+    <div className="rd-theme">{t(local ? 'takeaway' : 'read')}</div>
+    <h1 data-length={width(lead) > 130 ? 'body' : width(lead) > 52 ? 'medium' : 'short'}>{prose(lead)}</h1>
+    {support && distinct(support, lead) && <p className="rd-support">{prose(support)}</p>}
+    {proof && !support && width(pause.detail) <= 190 &&
+      <p className="rd-proof-line">{jump && <button type="button" onClick={()=>jump(pause.t)}>{fmt(pause.t)}</button>}{prose(pause.detail)}</p>}
+    <dl>
+      {keep && distinct(keep, lead) && distinct(keep, support) && <div><dt>{t('keep')}</dt><dd>{prose(keep)}</dd></div>}
+      {change && distinct(change, lead) && distinct(change, support) && <div className="rd-change"><dt>{t('change')}</dt><dd>{prose(change)}</dd></div>}
+    </dl>
+  </div>;
+}
+
+type Note = { title: string; detail: string; evidence: EvidenceItem[]; action?: FindingAction; kind: 'beat' | 'keep' | 'change' };
+
+/** Reading the match must not depend on pressing play. Group the author's
+ * observations by the underlying pause, keeping untimed judgments readable. */
+export function matchNotes(review: DeepReview, stops: Stop[]) {
+  const groups = new Map<number, Note[]>();
+  const add = (note: Note) => {
+    const i = stops.findIndex(s => (s.anchors ?? s.evidence).some(e => note.evidence?.includes(e)));
+    const rows = groups.get(i) ?? [];
+    const same = rows.find(r => !distinct(r.title,note.title) && !distinct(r.detail,note.detail)
+      && (!r.action || !note.action || JSON.stringify(r.action) === JSON.stringify(note.action)));
+    if (same) {
+      const seen = new Set(same.evidence.map(e => JSON.stringify([e.refs,e.clock,e.fact])));
+      same.evidence = same.evidence.concat(note.evidence.filter(e => !seen.has(JSON.stringify([e.refs,e.clock,e.fact]))));
+      same.action ??= note.action;
+      if (same.kind === 'beat') same.kind = note.kind;
+      return;
+    }
+    rows.push(note);
+    groups.set(i, rows);
+  };
+  for (const beat of review.story ?? []) add({ ...beat, kind:'beat' });
+  for (const good of review.highlights ?? []) add({ ...good, kind:'keep' });
+  for (const f of review.findings ?? []) add({ ...f, detail:f.claim, action:f.actions?.[0], kind:'change' });
+  if (!groups.size) for (const row of review.game_plan?.tempo_check ?? []) {
+    add({ title:row.should, detail:row.actual, evidence:row.evidence, kind:'beat' });
+  }
+  return [...groups].sort(([a],[b]) => (stops[a]?.t ?? Infinity) - (stops[b]?.t ?? Infinity));
+}
+
+export function MatchNotes({ review, lang, stops, choose, inspect, selected, jump }: ReadingProps & {
+  stops: Stop[]; choose: (i: number) => void; inspect: (e: EvidenceItem) => void; selected: number | null;
+}) {
+  const t = label(lang);
+  const notes = matchNotes(review, stops);
+  const why = review.game_plan?.why;
+  const prose = (text: string) => renderInlineProse(text, { lang, onJumpTime: jump });
+  const explain = !review.story?.length && why && distinct(why,review.verdict) && width(why) >= 210;
+  if (!notes.length && !explain) return null;
+  return <section className="rd-notes" aria-label={t('moments')}>
+    <h2>{t('turns')}</h2>
+    {explain && <p className="rd-why">{prose(why)}</p>}
+    {notes.map(([i,rows])=><div className="rd-beat" key={i} data-current={i === selected || undefined}>
+      {stops[i] && <button type="button" className="rd-return" onClick={()=>choose(i)}
+        aria-label={t('enterTime')+' · '+fmt(stops[i].t)+' '+rows[0].title}>
+        <time>{fmt(stops[i].t)}</time><ArrowUpRight size={18}/>
+      </button>}
+      <div>{rows.map((note,n)=><article key={n}>
+        <h3>{note.kind !== 'beat' && <span className={'rd-'+note.kind}>{t(note.kind)}</span>}{prose(note.title)}</h3>
+        {distinct(note.detail, note.title) && <p>{prose(note.detail)}</p>}
+        {note.action && <p className="rd-choice"><strong>{prose(actionLine(note.action,lang))}</strong>
+          {note.action.why && <> {prose(note.action.why)}</>}</p>}
+        {!!note.evidence?.length && <div className="rd-notes-log">{note.evidence.map((e,k) =>
+          <button type="button" key={k} onClick={()=>inspect(e)} aria-haspopup="dialog">
+            {t('replayLog')} {e.clock || (note.evidence.length>1?k+1:'')}
+          </button>)}</div>}
+      </article>)}</div>
+    </div>)}
+  </section>;
+}

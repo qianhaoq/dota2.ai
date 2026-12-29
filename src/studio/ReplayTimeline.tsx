@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { activeControl, atTime, cooldownAt, sequenceOf, eventIndex, fmt, parseClock, healthRatio, impactAt, recentDeath, sampleAt, type Lang, type Playback, type Shot, type Stop } from './playback';
+import { activeControl, atTime, cooldownAt, sequenceOf, eventAt, eventIndex, fmt, parseClock, healthRatio, impactAt, recentDeath, sampleAt, type Lang, type Playback, type Shot, type Stop } from './playback';
 import { label, eventText, type Label } from './replayCopy';
 import { ChevronLeft, ChevronRight, X } from '../coach/Icons';
 
@@ -161,18 +161,18 @@ export function ReplayTimeline({ b, shot, lang, stops, jump, choose, whole, togg
   </div>;
 }
 
-export function EventLine({ b, shot, lang, jump, pause }: { pause:()=>void; b: Playback; shot: Shot; lang: Lang; jump:(time:number)=>void }) {
+export function EventLine({ b, shot, lang, jump, pause }: { pause:()=>void; b: Playback; shot: Shot; lang: Lang; jump:(time:number, ref?:string)=>void }) {
   const events=b.events, t=label(lang);
   let i=eventIndex(events,shot.time);
   const at=events[i]?.t;
   while(i>0 && events[i-1].t===at) i--;
-  const current=events[i];
+  const current=eventAt(b,shot.time,shot.eventRef);
   let k=i;
   while (k<events.length-1 && events[k+1].t===at) k++;
   const prev=at<shot.time-.001?current:events[i-1], next=events[k+1];
   if (!events.length) return null;
   return <div className="rd-events">
-    <button type="button" aria-label={t('before')} disabled={!prev} onClick={()=>jump(prev.t)}><ChevronLeft size={16}/></button>
+    <button type="button" aria-label={t('before')} disabled={!prev} onClick={()=>prev && jump(prev.t,prev.ref)}><ChevronLeft size={16}/></button>
     <details className="rd-event-details" onToggle={e=>{if(e.currentTarget.open && shot.playing) pause();}}
       onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();e.currentTarget.open=false;}}}>
       <summary aria-label={t('fight')}>
@@ -180,13 +180,13 @@ export function EventLine({ b, shot, lang, jump, pause }: { pause:()=>void; b: P
           <span>{eventText(b,current,lang)}{k>i ? '  +'+(k-i):''}</span></> : t('all')}
       </summary>
       <div className="rd-event-list">
-        {events.slice(Math.max(0,i-5),i+8).map(e=>
-          <button type="button" key={e.ref} className={e.t===at?'is-on':''} onClick={ev=>{ev.currentTarget.closest('details')!.open=false;jump(e.t);}}>
+        {events.slice(Math.max(0,i-5),Math.max(i+8,k+1)).map(e=>
+          <button type="button" key={e.ref} className={e.ref===current?.ref?'is-on':''} onClick={ev=>{ev.currentTarget.closest('details')!.open=false;jump(e.t,e.ref);}}>
             <time>{fmt(e.t,true)}</time>{eventText(b,e,lang)}
           </button>)}
       </div>
     </details>
-    <button type="button" aria-label={t('after')} disabled={!next} onClick={()=>jump(next.t)}><ChevronRight size={16}/></button>
+    <button type="button" aria-label={t('after')} disabled={!next} onClick={()=>next && jump(next.t,next.ref)}><ChevronRight size={16}/></button>
   </div>;
 }
 
