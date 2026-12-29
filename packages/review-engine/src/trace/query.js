@@ -149,7 +149,8 @@ export const nameId = (trace, name) => trace.names.indexOf(name);
 
 /** A hero's state at the nearest whole second with a sample (within 2 s), or null. */
 export function stateAt(trace, h, t) {
-  const s = trace.states[h];
+  const s = trace.states?.[h];
+  if (!s?.x) return null;
   const i0 = Math.round(t) - trace.t0;
   for (const d of [0, -1, 1, -2, 2]) {
     const i = i0 + d;

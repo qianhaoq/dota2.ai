@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { openAiCompatible, runAgent } from '../../lib/agent/loop.js';
+import { buildAgentEngines } from '../../lib/agent/engines.js';
 import { runDeepReview } from '../../lib/agent/deepReview.js';
 import { createAgentService } from '../../lib/agent/service.js';
 import { createDshComplete, DEFAULT_MAX_TOKENS } from '../../packages/dsh/src/llm.js';
@@ -60,6 +61,44 @@ describe('DSH and OpenAI max-tokens truncation detection', () => {
 });
 
 describe('runAgent in-place truncation retry', () => {
+  it('uses lower effort only on an interrupted default DeepSeek review, once, without changing its history or token ceiling', async () => {
+    async function simulate(final='submit_review', overrides: Record<string,unknown>={}, extraBody = {}) {
+      const requests:any[]=[];
+      const base={id:'deepseek-flash',model:'deepseek-flash',provider:'deepseek',apiKey:'test',baseURL:'https://example.invalid',
+        extraBody:{thinking:{type:'enabled'}},...overrides};
+      const {engines}=buildAgentEngines({
+        offer:{default:base.id,models:[base]}, maxTokens:32768,slowMaxMs:100,
+        clientFor:()=>({chat:{completions:{create:async (body:any)=>{
+          requests.push(body);
+          const name=requests.length===2?'lookup':final;
+          return {choices:[requests.length===1
+            ? {finish_reason:'length',message:{content:'incomplete'}}
+            : {finish_reason:'tool_calls',message:{tool_calls:[
+              {type:'function',id:'x'+requests.length,function:{name,arguments:'{}'}},
+            ]}},
+          ]};
+        }}}}),
+      });
+      const out=await runAgent({
+        complete:o=>engines[base.id].complete(o), system:'sys',messages:[{role:'user',content:'match'}],
+        tools:['lookup',final].map(name=>({name,description:name,input_schema:{type:'object'}})),
+        runTool:()=>({result:'match fact'}),isFinal:c=>c.name===final,finalTools:[final],extraBody,
+      });
+      expect(out).toMatchObject({status:'final',steps:3,truncation_retries:1});
+      expect(requests.map(r=>r.max_tokens)).toEqual([32768,32768,32768]);
+      expect(requests[1].messages.at(-1).content).toContain('output token limit');
+      expect(requests[2].messages.at(-1).content).toContain('match fact');
+      return requests.map(r=>r.reasoning_effort);
+    }
+    const unchanged=[undefined,undefined,undefined];
+    expect(await simulate()).toEqual([undefined,'low',undefined]);
+    expect(await simulate('answer')).toEqual(unchanged);
+    expect(await simulate(undefined,{model:'custom'})).toEqual(unchanged);
+    expect(await simulate(undefined,{extraBody:{thinking:{type:'disabled'}}})).toEqual(unchanged);
+    expect(await simulate(undefined,{}, {thinking:{type:'disabled'}})).toEqual(unchanged);
+    expect(await simulate(undefined,{}, {reasoning_effort:'high'})).toEqual(['high','high','high']);
+  });
+
   it('retries once in-place on max-tokens truncation and succeeds when the retry calls a tool', async () => {
     const seenMessages: any[] = [];
     const events: any[] = [];

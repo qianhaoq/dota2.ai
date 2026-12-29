@@ -2,6 +2,7 @@
  * Ability cast auditing (`ability_audit`) and spell-immunity windows (`immunity_windows`).
  */
 import { realDeaths, resurrections } from '../state.js';
+import { positionsAt, uniqueUnit } from './decisionSample.js';
 import {
   abilityLevel, clock, cooldownLeft, dist, heroIndex, heroOfName, immunityIntervals, mayCoverImmunity, manaCost, mostMana, nameId, nameOf, nearby, ownerHeroOfName, stateAt,
 } from '../query.js';
@@ -179,11 +180,7 @@ function stunnedByCast(trace, h, cast, until, abilityKey) {
 function stunFollowUp(trace, caster, target, victim, t, bounds) {
   const [from, to, sampledEnd] = bounds;
   const side = trace.heroes[caster].team;
-  const single = i => {
-    const hero = trace.heroes[i];
-    return hero?.npc && !['arc_warden', 'meepo'].includes(hero.key)
-      && !trace.heroes.some((other, j) => j !== i && other.npc === hero.npc);
-  };
+  const single = i => uniqueUnit(trace,i);
   if (!single(caster) || !single(target) || ![2, 3].includes(side)
     || trace.heroes[target].team !== 5 - side || !trace.damage?.length) return null;
   let until = t + 12;
@@ -260,7 +257,7 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
   let targetNwUnknownCount = 0;
   let richerPosUnknownCount = 0;
   const richerEnemyInRange = [];
-  const enemyNetWorthContext = (targetIdx, atT, meState) => {
+  const enemyNetWorthContext = (targetIdx, atT, positions) => {
     const min = Math.floor(atT / 60);
     if (!nwGraph || min < 0 || enemyHeroIdxs.some((ei) => !Array.isArray(nwGraph[ei]) || min >= nwGraph[ei].length || !Number.isFinite(nwGraph[ei][min]))) {
       targetNwUnknownCount += 1;
@@ -272,16 +269,12 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
       .filter((ei) => ei !== targetIdx && nwGraph[ei][min] > targetNw)
       .sort((a, b) => nwGraph[b][min] - nwGraph[a][min]);
     if (richerIdxs.length === 0) return { rank, richer: [] };
-    const meKnown = Boolean(meState && meState.x != null && meState.y != null);
-    if (!meKnown || richerIdxs.some((ri) => !heroNearKnown(trace, ri, atT))) {
+    if (!positions || richerIdxs.some(ri => !knownAt(positions, ri, atT))) {
       richerPosUnknownCount += 1;
       return { rank, richer: null };
     }
     const inRange = richerIdxs
-      .filter((ri) => {
-        const s = stateAt(trace, ri, atT);
-        return Boolean(s?.alive && s.x != null && s.y != null && dist(meState, s) <= 1300);
-      })
+      .filter(ri => (positions.distance[trace.heroes[ri].key] ?? Infinity) <= 1300)
       .map((ri) => trace.heroes[ri].key);
     if (inRange.length > 0) richerEnemyInRange.push(clock(atT));
     return { rank, richer: inRange };
@@ -305,14 +298,27 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
     return { to: end };
   };
   let unknownImmunity = false;
+  // The roster, the alternative targets and the distances must describe
+  // the same second. stateAt may otherwise borrow a unit from after the cast.
+  const knownAt = (p, i, t) => trace.states?.[i]?.alive?.[Math.floor(t) - trace.t0] === 0
+    || p?.distance[trace.heroes[i].key] != null;
   const casts = rows.map((c, ci) => {
     const t = c[0]; const target = heroOfName(trace, c[3]);
     // Damage is kept per whole second: the second a recast falls in is counted to the recast, never to both casts.
     const hitUntil = Math.min(t + HIT_WITHIN, Math.floor(rows[ci + 1]?.[0] ?? Infinity) - 1);
     const hit = new Set();
     if (damaging) for (const r of trace.damage) { if (r[1] !== npc || r[3] !== abilityId || r[0] < Math.floor(t) || r[0] > hitUntil) continue; const th = heroOfName(trace, r[2]); if (th >= 0 && trace.heroes[th].team !== trace.heroes[h].team) hit.add(trace.heroes[th].key); }
-    const { me, allies, enemies } = nearby(trace, h, t, 1300);
-    const ts = target >= 0 ? stateAt(trace, target, t) : null;
+    const positions = positionsAt(trace, h, t);
+    const sideNear = allies => {
+      if (!positions) return null;
+      const side = trace.heroes.flatMap((o,i) => i !== h && (o.team === trace.heroes[h].team) === allies ? [i] : []);
+      if (!side.length || !side.every(i => knownAt(positions, i, t))) return null;
+      return side.map(i => trace.heroes[i].key).filter(key => (positions.distance[key] ?? Infinity) <= 1300);
+    };
+    const allies = sideNear(true), enemies = sideNear(false);
+    const me = positions ? stateAt(trace, h, Math.floor(t)) : null;
+    const rawTarget = target >= 0 && uniqueUnit(trace,target) ? stateAt(trace, target, Math.floor(t)) : null;
+    const ts = rawTarget?.t === Math.floor(t) && rawTarget.alive ? rawTarget : null;
     const targetName = combatantName(trace, c[3]);
     if (targetName) byTarget[targetName] = (byTarget[targetName] ?? 0) + 1;
     const during = target >= 0 ? immunityEndAt(target, t) : null;
@@ -335,7 +341,7 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
     let nwCtx = null;
     if (isRealEnemyTarget) {
       realEnemyTargetedCasts += 1;
-      nwCtx = enemyNetWorthContext(target, t, me);
+      nwCtx = enemyNetWorthContext(target, t, positions);
     }
     // Not aimed at a hero, used where an enemy hero was, and it came to little: its damage reached one enemy hero
     // or none, and no hero it damaged died in the next 12 seconds. A cast with no enemy hero within 1300 that
@@ -346,7 +352,9 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
     // Whether an enemy hero was near is known when a sampled one is within 1300 or the cast damaged one. With
     // neither it is "no" only when the caster and every enemy hero have a position at that second; with a sample
     // missing it is not known, and the cast is counted apart instead of being read as travel or farming.
-    const near = enemies.length > 0 || hit.size > 0 ? true : me != null && trace.heroes.every((o, i) => o.team === trace.heroes[h].team || stateAt(trace, i, t) != null) ? false : null;
+    const seenNear = positions && trace.heroes.some(o => o.team !== trace.heroes[h].team
+      && (positions.distance[o.key] ?? Infinity) <= 1300);
+    const near = seenNear || hit.size ? true : enemies == null ? null : false;
     if (damaging && target < 0 && hit.size <= 1 && !diedOfIt) { if (near) cameToLittle.push(clock(t)); else if (near == null) nearNotKnown += 1; }
     return {
       ref: `cast:${trace.heroes[h].key}:${short}:${ci + 1}`, t, clock: clock(t), row: c[4], target: targetName,
@@ -357,6 +365,7 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
       target_stunned_seconds: stunned,
       ...(isRealEnemyTarget && stunned !== 0 ? {
         target_follow_up: stun?.bounds ? stunFollowUp(trace, h, target, c[3], t, stun.bounds) : null,
+        ...(stun?.bounds ? { positions_from_caster: positions } : {}),
       } : {}),
       ...(stun?.observation ? { stun_observation: stun.observation } : {}),
       ...(controlled ? { target_controlled: controlled } : {}),
@@ -364,7 +373,7 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
       ...(soonAfter ? { target_became_immune_dt: Math.round((soonAfter.from - t) * 10) / 10 } : {}),
       me: me ? { hp: me.hp, max_hp: me.max_hp, ...where(me) } : null,
       ...(nwCtx ? { target_net_worth_rank_at_minute: nwCtx.rank, richer_enemies_within_1300: nwCtx.richer } : {}),
-      allies_within_1300: allies.map((a) => a.hero), enemies_within_1300: enemies.map((e) => e.hero),
+      allies_within_1300: allies, enemies_within_1300: enemies,
       ...(damaging ? { enemy_heroes_damaged_within_15s: [...hit] } : {}),
       deaths_within_12s: real.filter((d) => d[0] >= t && d[0] - t <= 12).map((d) => deathRow(trace, d, t, view)),
     };

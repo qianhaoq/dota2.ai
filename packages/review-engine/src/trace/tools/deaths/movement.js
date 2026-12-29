@@ -521,6 +521,8 @@ export function deathMovementContext(trace, h, from, t, window, involvedEnemies,
 
   return {
     contact_dt: contactT != null ? round1(contactT - t) : null,
+    contact_sample_clock: contactSec == null ? null : clock(contactSec),
+    last_alive_sample_clock: clock(lastAliveSec),
     my_path_distance: pathDist,
     my_closing_toward_attackers: myClosing,
     attackers_closing_toward_me: attackersClosing,

@@ -2,6 +2,7 @@
  * Bilateral death context tool (`death_context`) and death pattern summaries.
  */
 import { ANTI_HEAL_MODIFIER, BREAK_MODIFIER } from "../../build.js";
+import { decisionSample, sampledTimer } from "../decisionSample.js";
 import {
   heroStateAt, boughtBackAfter, classifyDeath, realDeaths, resurrections, reincarnationAtDeath, fightParticipation, sieges,
   VERIFIED_VISIBILITY_SOURCE, hasVerifiedEnemyVisibility, exposedToEnemyAt,
@@ -166,6 +167,7 @@ export function deathContext(trace, args = {}, ctx = {}) {
   // Every death is worked out, also when one is asked for: the order below is over all of them.
   const pick = all.map((d, i) => [d, i + 1]);
   const can = castable(trace, h, npc);
+  const ultimates = typeof ctx.ultimatesOf === 'function' ? ctx.ultimatesOf(trace.heroes[h].key) : null;
   // Precompute cooldown-detected activations for auto-triggerable active abilities (e.g. Abaddon's Borrowed Time)
   // so auto-triggers inside a death window are recognized and never misreported under `ready_not_cast`.
   const autoByAbility = new Map();
@@ -214,7 +216,7 @@ export function deathContext(trace, args = {}, ctx = {}) {
       .map(([k, e]) => ({
         ability: k,
         level: abilityLevel(e, from),
-        cooldown_left: cooldownLeft(e, from),
+        cooldown_left: sampledTimer(e, from),
         mana_cost: manaCost(e, from, t),
       }));
     // Ready is not castable: with less mana all window long than it costs, it was never an option.
@@ -227,10 +229,14 @@ export function deathContext(trace, args = {}, ctx = {}) {
       : null;
     const dmg = new Map(); const sources = new Map(); let firstHero = null; const enemyDamageSecs = []; const attackers = new Set(); let otherUnitDamage = false; let unknownDamageSource = false; let neutralOrCreepDamage = false; let ownSideCreepDamage = false;
     const myCreepSide = trace.heroes[h].team === 2 ? /goodguys/ : /badguys/;
+    const buckets = new Map();
     for (const [sec, a, target, infl, value] of trace.damage ?? []) {
       if (target !== npc || sec < Math.floor(from) || sec > t) continue;
       const key = `${a}|${infl}`;
       dmg.set(key, (dmg.get(key) ?? 0) + value);
+      if (!buckets.has(key)) buckets.set(key, new Map());
+      const bucket = buckets.get(key);
+      bucket.set(sec, (bucket.get(sec) ?? 0) + value);
       const src = `${nameOf(trace, a) ?? 'unknown'}: ${infl >= 0 ? 'abilities and items' : 'attacks'}`;
       sources.set(src, (sources.get(src) ?? 0) + value);
       const aOwn = ownerHeroOfName(trace, a);
@@ -421,16 +427,28 @@ export function deathContext(trace, args = {}, ctx = {}) {
     );
     const attackersItemUses = attackerItemRows ? attackerItemRows.map(({ _t, _hi, _hasTargetCol, _targetHi, ...rest }) => rest) : null;
     const gapClosers = initiationGapClosers(trace, h, npc, from, t, involvedEnemies, hasDamageLog, attackerItemRows, lastDeadSec, lastPriorDeathT);
-    const crossesPriorDeath = myRawDeaths.some((o) => o !== d && o[0] < t && (classifyDeath(trace, o).revived_at ?? o[0]) >= from);
+    const previous = myRawDeaths.filter((o) => o !== d && o[0] < t && (classifyDeath(trace, o).revived_at ?? o[0]) >= Math.floor(from));
+    const crossesPriorDeath = previous.length > 0;
     const movementContext = deathMovementContext(trace, h, from, t, window, involvedEnemies, hasDamageLog, controlChain.spell_blocked_intervals, controlChain.first_spell_block_dt, crossesPriorDeath);
     const firstFountainDist = snapshots[0]?.me?.to_own_fountain;
     const lastFountainDist = snapshots.at(-1)?.me?.to_own_fountain;
+    // Combat-log totals are per source and per whole second, potentially
+    // including a clone with the same unit name. Never expose them as hits.
+    const top = [...dmg].sort((a, b) => b[1] - a[1]).slice(0, 10);
+    const damage = top.map(([key, value]) => {
+      const [a, i] = key.split('|').map(Number);
+      return { from: nameOf(trace, a), by: i >= 0 ? trace.names[i].replace(/^item_/, '') : 'attack', value };
+    });
     return {
       // The window is part of what the record says (its damage, its snapshots): a non-default one is in the ref.
       ref: `death:${trace.heroes[h].key}:${n}${window === 12 ? '' : `:w${window}`}`, n, t, clock: clock(t), killer: nameOf(trace, d[2]), killer_kind: kKind, row: d[3],
       at: where(atPos),
       level: atPos?.level ?? null,
       snapshots,
+      // Anchor a possible exit to the actual sampled second. The older
+      // snapshots can use nearby samples. A prior life is not this decision.
+      opening_sample: crossesPriorDeath ? null : decisionSample(trace, h, from, ultimates),
+      ...(crossesPriorDeath ? { window_includes_prior_deaths: previous.map(o => clock(o[0])) } : {}),
       at_window_start: { abilities, items },
       enemy_context_at_window_start: enemyCtx,
       attackers_arrived_after_window_start: attackersArrived,
@@ -482,9 +500,10 @@ export function deathContext(trace, args = {}, ctx = {}) {
       max_item_unblocked_gap_after_first_item_block: controlChain.max_item_unblocked_gap_after_first_item_block,
       lethal_drop: controlChain.lethal_drop,
       enemy_ultimates_absorbed: enemyUlts,
-      damage_taken: hasDamageLog
-        ? [...dmg].map(([k, v]) => { const [a, i] = k.split('|').map(Number); return { from: nameOf(trace, a), by: i >= 0 ? trace.names[i].replace(/^item_/, '') : 'attack', value: v }; }).sort((x, y) => y.value - x.value).slice(0, 10)
-        : null,
+      damage_taken: hasDamageLog ? damage : null,
+      damage_by_second: hasDamageLog ? top.map(([key], j) => ({
+        ...damage[j], buckets: [...buckets.get(key)].sort((a,b) => a[0]-b[0]).map(([sec, amount]) => ({ clock: clock(sec), amount })),
+      })) : null,
       controls_on_me: controlsOnMeRows
         .map((m) => ({ dt: dt(m[0]), modifier: trace.names[m[2]], from: nameOf(trace, m[3]), kind: { t: 'stun', r: 'root', s: 'silence' }[m[6]], ...(m[5] ? { duration: m[5] } : {}) })),
       ...(defensiveOnMeRows.length ? { defensive_modifiers_in_window: defensiveOnMeRows.map((m) => ({ dt: dt(m[0]), modifier: trace.names[m[2]], from: nameOf(trace, m[3]) })) } : {}),
