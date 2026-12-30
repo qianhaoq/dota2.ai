@@ -1,4 +1,5 @@
 import { modifierImpact } from '../../packages/review-engine/src/trace/modifierImpact.js';
+import { fightOrigin, namesDistance } from '../../lib/agent/review/fightDistance.js';
 import type { DeepReview, EvidenceItem } from '../agent/api';
 import { splitClockSegments } from '../agent/reviewShareCard';
 import { runtimeFetch } from '../runtime/dota2aiRuntime';
@@ -21,7 +22,7 @@ export type ReplayEvent = {
   t: number; kind: 'cast' | 'item' | 'death' | 'revive' | 'effect' | 'building' | 'roshan';
   actor?: number | null; target?: number | null; key?: string | null;
   lane?: string; side?: string; ref: string; row?: number; cite?: string; pushFrom?: number;
-  aliases?: string[];
+  aliases?: string[]; fightFrom?:number; fightSeats?:number[]; fightCenter?:[number,number];
 };
 export type Playback = {
   status: 'ok'; match_id: string; me: string; from: number; to: number; half: number;
@@ -276,6 +277,33 @@ export type Stop = {
 
 export const stopRef = (s: Stop) => s.pair?.cue.ref ?? s.anchors?.[0]?.refs[0];
 
+// An older report may attach a teammate's distance at engagement to the
+// player's later cast. Show both measured endpoints alongside the original.
+export function distanceReadback(b:Playback, stop:Stop) {
+  if (stop.pair?.cue.kind!=='cast') return null;
+  const {cue,primary}=stop.pair;
+  const {fightFrom:from,fightCenter:center,fightSeats:seats}=primary;
+  const at=Math.floor(cue.t);
+  if (primary.kind!=='death' || from==null || !Number.isSafeInteger(from) || from>=at ||
+      !center || !center.every(Number.isFinite) || !seats || b.heroes[cue.actor ?? -1]?.side!=='me') return null;
+  const readings=b.heroes.flatMap((unit,i)=>{
+    if (unit.side!=='ally' || !unit.singleBody || seats.includes(i)) return [];
+    const sample=sampleAt(b,i,from);
+    if (sample?.[2]!==1 || recentDeath(b,i,from)) return [];
+    const field=Math.round(Math.hypot(sample[0]-center[0],sample[1]-center[1]));
+    const hero=b.names[unit.hero], actual=distanceFromPlayer(b,i,cue.t);
+    if (actual==null || actual===field) return [];
+    const inClaim=[stop.detail,...(stop.anchors ?? stop.evidence).map(e=>e.fact)].some(text=>
+      text.split(/[。；;!?！？\n]/).some(sentence=>{
+        const times=secondsIn(sentence);
+        return !fightOrigin.test(sentence) && (!times.length || (times.length===1 && times[0]===at)) && namesDistance(sentence,hero,field);
+      }));
+    if (!inClaim) return [];
+    return [{hero,from,field,at,actual}];
+  });
+  return readings.length===1 ? readings[0] : null;
+}
+
 /** Keep a chapter's explicit 4–30 second evidence window. A shared log
  * row supplies the identity of the death but not a different duration. */
 export function deathSource(event: ReplayEvent | null, chosen?:string, chapter?:Stop|null) {
@@ -330,6 +358,48 @@ function pairedAction(e: EvidenceItem, evidence: EvidenceItem[], b: Playback, cu
 }
 
 const secondsIn = (text:string) => splitClockSegments(text).flatMap(p => p.kind === 'clock' ? [p.sec] : []);
+
+// A fight citation points to the first death. A chapter can instead name
+// the player's targeted ultimate a few seconds earlier. Use only that
+// fight's own engagement interval and a single, named opposing target.
+function fightCast(e:EvidenceItem,b:Playback,cue:string | undefined,detail:string) {
+  const start=parseClock(cue), at=parseClock(e.clock), ref=e.refs[0];
+  // Explicit action citations own the timing, even if two candidates tie.
+  // A team gold window cannot itself identify a spell.
+  if (!cue || start==null || at==null || !ref?.startsWith('fights:'+b.me+':') || start>=at ||
+      e.refs.slice(1).some(r=>!r.startsWith('window:'+b.me+':')) ||
+      !Array.isArray(b.gaps) || b.gaps.some(k=>['casts','deaths'].includes(k))) return;
+  const lead=e.fact.trim().split(/[，,。；;!?！？\n]/,1)[0];
+  if (!lead.startsWith(cue) || secondsIn(lead).length!==1 || secondsIn(lead)[0]!==start) return;
+  const deaths=b.events.filter(row=>row.kind==='death' && row.aliases?.includes(ref));
+  const [primary]=deaths;
+  if (deaths.length!==1 || primary.fightFrom==null || !Number.isFinite(primary.fightFrom) ||
+      Math.floor(primary.t)!==at || primary.t>b.to || start<primary.fightFrom || start<b.from) return;
+  const me=b.heroes.findIndex(h=>h.side==='me' && h.hero===b.me);
+  const casts=b.events.filter(row=>row.kind==='cast' && row.actor===me && Math.floor(row.t)===start);
+  const [row]=casts;
+  if (casts.length!==1 || !row.cite?.startsWith('cast:'+b.me+':') || !row.key || row.target==null ||
+      !b.heroes[me]?.singleBody || !b.heroes[me].abilities?.some(a=>a.key===row.key && a.ultimate)) return;
+  const target=b.heroes[row.target];
+  if (!target?.singleBody || target.side!=='enemy' || !primary.fightSeats?.includes(row.target) ||
+      !primary.fightSeats.includes(me)) return;
+  const name=b.names[target.hero];
+  if (!name || !detail.toLowerCase().includes(name.toLowerCase())) return;
+  // A target mentioned elsewhere in the paragraph is unrelated. Require
+  // the player's action in the timed clause, with the target as its object.
+  const subject=lead.slice(cue.length).trim();
+  const object=(text:string)=>{
+    const i=text.toLowerCase().indexOf(name.toLowerCase());
+    if (i<1) return false;
+    const before=text.slice(0,i), after=text.slice(i+name.length);
+    if (/^你(?:吼了?|晕了?|控住了?|大了?)\s*$/u.test(before)) return !/^(?:吗|还是|[?？])/u.test(after);
+    if (/^你(?:对|朝|向)\s*$/u.test(before)) return /^\s*(?:开大|(?:放|交|用)了?(?:大招|大)|吼)/u.test(after);
+    return !/^[\p{L}\p{N}_]/u.test(after) &&
+      /^(?:you (?:ulted|used (?:your )?(?:ult|ultimate) on)|(?:usaste|lanzaste) (?:tu |la )?definitiva (?:a|sobre)|ты (?:дал ульт в|применил ульт к))\s+$/iu.test(before);
+  };
+  if (!object(subject) && !(/^你(?:开团|先手)$/u.test(subject) && object(detail.trim()))) return;
+  return {cue:row,primary};
+}
 
 // A number beside a clock can also be damage, farm, etc. Only move the
 // playhead for an unambiguous team lead in the same clause as that clock.
@@ -439,7 +509,8 @@ export function coachStops(review: DeepReview | null, b: Playback) {
     const evidence = items.filter(e => e.refs?.length && e.fact?.trim());
     for (const anchor of evidence) {
       const {t:at,fall} = pauseAt(anchor,b,cue,{title,detail,evidence});
-      const pair = fall ? afterFall(fall,evidence,b,detail) : pairedAction(anchor,evidence,b,cue);
+      const pair = fall ? afterFall(fall,evidence,b,detail) :
+        pairedAction(anchor,evidence,b,cue) ?? (evidence.length===1 ? fightCast(anchor,b,cue,detail) : undefined);
       const t = pair?.cue.t ?? at;
       if (t == null || t < b.from || t > b.to) continue;
       // Identical clocks can refer to different casts and deaths. Only

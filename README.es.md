@@ -23,7 +23,7 @@ El plan de partida y tus decisiones clave aparecen junto a la repetición. Debaj
 
 ¿Retirarse o seguir peleando? Pulsa la hora de la caída de la torre o de la primera baja para ver el momento exacto si hay un único evento que lo identifica. Selecciona a un héroe en el mapa para ver a qué distancia estaba de ti en el segundo registrado. El registro de la torre incluye esas mismas distancias. Puedes revisar quién inició, quién se llevó cada baja, cuándo se activó la BKB y en quién se usó un objeto. Iniciar un TP no confirma la llegada.
 
-El registro de una pelea distingue el primer ataque, las posiciones de quienes participaron y la primera muerte. Puedes saltar a cada momento. La diferencia de oro indica el minuto de la medición y qué equipo iba por delante desde tu perspectiva.
+El registro de una pelea distingue el primer ataque, las posiciones de quienes participaron y la primera muerte. Puedes saltar a cada momento. La diferencia de oro indica el minuto de la medición y qué equipo iba por delante desde tu perspectiva. Al elegir una definitiva dirigida a un rival, puedes repasar sus últimos hechizos y usos de objetos. El lanzamiento por sí solo no confirma el impacto.
 
 ¿Moriste con cargas de Magic Stick? El entrenador puede comprobar si seguía en recarga y comparar el maná registrado después de tu último hechizo con el coste del siguiente.
 

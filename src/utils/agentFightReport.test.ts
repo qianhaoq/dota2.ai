@@ -122,6 +122,59 @@ describe('fight_report on a real game', () => {
     expect(f.my_team.not_in_it).toContainEqual(expect.objectContaining({ hero: 'skywrath_mage', doing: 'trading_damage_with_enemy_heroes' }));
   });
 
+  it('keeps the fight-center reading at engagement separate from distance to the later caster', () => {
+    const hero='beastmaster', ref='fights:beastmaster:9';
+    const kit:any=reviewToolkit({trace,hero,lang:'zh'});
+    const cast:any=resolveRef(trace,'cast:beastmaster:primal_roar:5',{hero,lang:'zh'})?.record;
+    expect(cast.positions_from_caster).toMatchObject({clock:'25:19',distance:{sven:12484}});
+    const problems=(out:any,fact:string,detail='看站位。',extra:any[]=[])=>{
+      const story=[{clock:'25:19',title:'上路',detail,evidence:[{refs:[ref],fact}]}];
+      return verifyReview({story},[kit.context,out,...extra],[],{lang:'zh'}).problems
+        .filter((p:any)=>p.kind==='play' && p.text.includes('fight center'));
+    };
+    const fact='25:19你开团，斯温距14,151。';
+    for (const arg of [{},{fight:9}]) {
+      const out=kit.runTool('fight_report',{hero,...arg});
+      const found=problems(out,fact,'你吼斧王开团时斯温在14,151外，3打4丢2人。');
+      expect(found.map((p:any)=>p.where).sort()).toEqual(['story','story_evidence']);
+      expect(found[0].text).toContain('sven 14151 is distance to the fight center at 25:10');
+      for (const other of ['25:10斯温距14,151。','25:19你开团，斯温距12,484。','25:19你开团，天怒距14,151。',
+        '25:19斯温有14,151经济。','25:19斯温距141510。','25:19斯温距14,151吗？','25:19斯温距交战区14,151。',
+        '25:19你吼斧王。开战时，斯温在14,151码外（相对战斗中心）。','25:19斯温距14,151经济还有差距。']) {
+        expect(problems(out,other)).toEqual([]);
+      }
+      expect(problems(out,fact,'看站位。',[cast])).toHaveLength(1);
+      const follow='你吼斧王，斯温离你14,151，队友没法接。';
+      expect(problems(out,'25:19 你吼了斧王。',follow,[cast])).toHaveLength(1);
+      expect(problems(out,'25:19 '+follow,'你吼斧王。',[cast])).toHaveLength(1);
+      expect(problems(out,'25:05刚拆完塔，25:00领先3565，你25:19朝斧王先手时斯温在14,151外。')).toHaveLength(1);
+      const matches={...cast,positions_from_caster:{clock:'25:19',distance:{sven:14151}}};
+      expect(problems(out,fact,'看站位。',[matches])).toEqual([]);
+      for (const missing of ['engaged_at','initiation_gap','not_in_it','distance']) {
+        const partial=structuredClone(out);
+        const f=partial.fight ?? partial.fights[8];
+        if (missing==='engaged_at') delete f.engaged_at;
+        else if (missing==='distance') delete f.my_team.not_in_it[0].distance;
+        else delete f.my_team[missing];
+        expect(problems(partial,fact)).toEqual([]);
+      }
+    }
+  });
+
+  it.each([['en','At 25:19 Sven was 14,151 units away from you.'],['ru','В 25:19 Sven был в 14 151 единицах от тебя.'],
+    ['es','En 25:19 Sven estaba a 14.151 unidades de ti.']] as const)('checks a named distance in %s', (lang,fact)=>{
+    const hero='beastmaster',kit:any=reviewToolkit({trace,hero,lang});
+    const out=kit.runTool('fight_report',{hero,fight:9});
+    const check=(text:string)=>verifyReview({story:[{clock:'25:19',title:'Sven',detail:'Sven',
+      evidence:[{refs:['fights:beastmaster:9'],fact:text}]}]},[kit.context,out],[],{lang})
+      .problems.filter((p:any)=>p.kind==='play' && p.text.includes('fight center'));
+    expect(check(fact)).toHaveLength(1);
+    expect(check(fact.replace('Sven','AxSven'))).toEqual([]);
+    const earlier={en:'At the start of the fight Sven was 14,151 units away from the fight center.',
+      ru:'В начале боя Sven был в 14151 единицах от центра.',es:'Al inicio, Sven estaba a 14151 unidades del centro.'};
+    expect(check(earlier[lang])).toEqual([]);
+  });
+
   it('a claim about one fight cannot be carried by the summary ref; it needs that fight\'s own (review of #296)', () => {
     const kit: any = reviewToolkit({ trace, hero: 'beastmaster', lang: 'en' });
     const record = kit.runTool('fight_report', { hero: 'beastmaster' });

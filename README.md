@@ -23,7 +23,7 @@ The opening puts the game plan and your most consequential choices next to the r
 
 Open a tower loss or the first death in a fight to jump to the exact event when the log identifies it. Compare who was nearby when the tower fell and when the fight began. Select a hero on the map to see how far they were from you at the recorded second. Tower records show the same distances. Check the initiator, kills, BKB uses and item targets separately. A TP command alone cannot confirm an arrival.
 
-Fight records separate the first recorded attack, the positions used to check who joined, and the first death. Those can fall in different minutes. The gold difference shows the sample minute and which side was ahead from your perspective.
+Fight records separate the first recorded attack, the positions used to check who joined, and the first death. Those can fall in different minutes. The gold difference shows the sample minute and which side was ahead from your perspective. When you select an ultimate aimed at an enemy, you can step through that hero’s recent casts and item uses. A cast alone does not confirm a hit.
 
 Had charges left when you died? The coach can check whether the item was still on cooldown and compare the mana recorded after your last spell with the cost of another cast.
 

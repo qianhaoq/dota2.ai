@@ -7,12 +7,12 @@ import { CoachProse } from '../coach/CoachProse';
 import { useTheme } from '../coach/themeStore';
 import { Check, Copy, ArrowUpRight, ChevronDown, ArrowRight, ChevronLeft, CirclePlay } from '../coach/Icons';
 import { shareOrigin, useDota2AiRuntime } from '../runtime/dota2aiRuntime';
-import { clipFor, CLOCK_ONLY, coachStops, deathSource, defaultCamera, fmt, limit, pinnedAction, replayRange, selectedEvent, evidenceTime, exactEventRef, proseTarget, sequenceOf, shareReplay, type Playback, type Lang } from './playback';
+import { clipFor, CLOCK_ONLY, coachStops, deathSource, defaultCamera, distanceReadback, fmt, limit, pinnedAction, replayRange, selectedEvent, evidenceTime, exactEventRef, proseTarget, sequenceOf, shareReplay, type Playback, type Lang } from './playback';
 import { eventText, label, mapName } from './replayCopy';
 import { useReplay, type ReplayBookmark } from './useReplay';
 import { useFigures } from './useFigures';
 import { MatchNotes, MatchReading, openingPause } from './MatchReading';
-import { questionPointer, QuestionReplay, ReplayMoments } from './ReplayMoments';
+import { CastOrder, questionPointer, QuestionReplay, ReplayMoments } from './ReplayMoments';
 import { PinnedDeath, ReplayRecord } from './ReplayRecord';
 import { ClientClip } from './ClientClip';
 import { InkMap } from './InkMap';
@@ -62,11 +62,13 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
   const initial=useRef(false);
   const sendingInitial=useRef(false);
   const current=shot.stop!=null?stops[shot.stop]:null;
+  const distances=useMemo(()=>current ? distanceReadback(b,current) : null,[b,current]);
   const guided=Boolean(current);
   const overview=Boolean(review && shot.overview && !shot.inspect && !player.chatting);
   const activeEvent=selectedEvent(b,shot);
   const selected=pinnedAction(b,shot,guided);
   const action=guided ? null : selected;
+  const headingEvent=current?.pair?.cue.kind==='cast' ? selected : action;
   const deathRef=deathSource(selected,shot.eventRef,current);
   const excerpt=action && replayRange(b,action.t);
   const inExcerpt=!!excerpt && shot.range?.from===excerpt.from && shot.range.to===excerpt.to;
@@ -277,7 +279,7 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
           {overview && review ? <MatchReading review={review} lang={lang} pause={current ?? undefined} jump={readAt}/> : <>
           <div className="rd-kicker">
             {previous&&<button type="button" className="rd-back" onClick={back}><ChevronLeft size={14}/>{t('back')}</button>}
-            <time>{fmt(action?.t ?? current?.t ?? shot.time, !!action || !!current && current.t%1!==0)}</time>
+            <time>{fmt(headingEvent?.t ?? current?.t ?? shot.time, !!headingEvent || !!current && current.t%1!==0)}</time>
             {review && <button type="button" className="rd-back" onClick={player.overview}>{t('overview')}</button>}
             {shot.stop==null && <span>{b.names[focused.hero]}</span>}
           </div>
@@ -290,6 +292,12 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
             }}/>
           </>}
           {explanation && explanation!==title && <CoachProse text={explanation} onJumpTime={at=>readAt(at,shot.stop ?? undefined)} lang={lang}/>}
+          {distances && <aside className="rd-distances" aria-label={t('basis')}>
+            <strong>{t('measured')}</strong>
+            <span>{t('measuredDistance').replace('{hero}',distances.hero)
+              .replace('{cast}',fmt(distances.at)).replace('{actual}',distances.actual.toLocaleString(lang))
+              .replace('{start}',fmt(distances.from)).replace('{field}',distances.field.toLocaleString(lang))}</span>
+          </aside>}
           {current && <button type="button" className="rd-source" aria-expanded={facts} onClick={()=>setFacts(!facts)}>
             {t('basis')} <ChevronDown size={13}/>
           </button>}
@@ -334,6 +342,7 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
             {conversation && <button type="button" onClick={()=>{player.setChatting(true); pauseHere();}}>{t('ask')}</button>}
           </div>
           {!selfReplay && status}
+          {selected && <CastOrder board={b} lang={lang} action={selected} select={e=>player.cue(e.t,e.ref)}/>}
           {selected && deathRef && <PinnedDeath key={[b.match_id,b.me,lang,selected.ref,selected.t,deathRef].join('/')}
             board={b} lang={lang} event={selected} cite={deathRef} desk={root}/>}
         </div>}

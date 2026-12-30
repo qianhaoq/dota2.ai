@@ -362,6 +362,67 @@ test('a coach clock points at the cited play even when the same sentence starts 
   await fits(page);
 });
 
+test('a targeted ultimate in a fight opens on the cast, with the enemy actions and the first death independently reachable',async({page})=>{
+  const writes:string[]=[];
+  const evidence=[{clock:'25:25',refs:['fights:beastmaster:9','window:beastmaster:2'],fact:'25:19 你对斧王放了大招。'}];
+  const review={match_id:9100904020,hero:'beastmaster',lang:'zh',verdict:'25:19 看这次反手。',
+    story:[{clock:'25:19',title:'斯温还在下路',detail:'斧王跳进来后，你对他交了吼。斯温距14,151。',evidence}],
+    findings:[],highlights:[],blind_spots:[]};
+  await page.route(/\/api\/agent\/9100904020\/(chat|review)(\?|$)/,route=>{
+    if(route.request().method()!=='GET') writes.push(route.request().method());
+    return route.fulfill({json:{status:'ready',review}});
+  });
+  await page.goto('/r/9100904020?internal=1&hero=beastmaster&lang=zh');
+  const desk=page.locator('.rd-desk:has(.rd-scene)');
+  const clock=desk.getByRole('slider',{name:'比赛时间'});
+  const seq=desk.locator('.rd-cast-order');
+  await desk.locator('.rd-opening .ag-clock-jump').filter({hasText:'25:19'}).click();
+  await expect(clock).toHaveValue('1519.8');
+  await expect(seq.locator('time')).toHaveText(['25:17.5','25:17.9','25:19.8']);
+  await expect(desk.locator('.rd-distances')).toContainText('25:19 斯温离你 12,484。14,151 是 25:10 到交战中心的距离。');
+  await expect(seq.locator('button')).toContainText(['斧王 闪烁匕首','斧王 狂战士之吼','兽王 原始咆哮 → 斧王']);
+  await expect(seq.locator('button').nth(1)).not.toContainText('眩晕');
+  await expect(seq.locator('button').last()).toContainText('眩晕');
+  await seq.locator('button').nth(1).click();
+  await expect(clock).toHaveValue('1517.9');
+  await expect(desk.locator('.rd-kicker time')).toHaveText('25:17.9');
+  await expect(seq.locator('[aria-pressed=true]')).toContainText('狂战士之吼');
+  await seq.locator('button').last().click();
+  await expect(clock).toHaveValue('1519.8');
+  await accessible(page,'.rd-cast-order');
+  await fits(page);
+  await desk.getByRole('button',{name:'核对录像'}).click();
+  await desk.locator('.rd-facts button').first().click();
+  await expect(clock).toHaveValue('1525.5');
+  await expect(desk.locator('.rd-kicker time')).toHaveText('25:25.5');
+  await expect(desk.locator('.rd-events summary')).toContainText('尸王');
+  await expect(seq).toHaveCount(0);
+  expect(writes).toEqual([]);
+});
+
+test('a targeted ultimate shared without a review keeps the recorded immunity and stun on their own rows',async({page})=>{
+  const writes:string[]=[];
+  await page.route(/\/api\/agent\/9100904020\/(chat|review)(\?|$)/,route=>{
+    if(route.request().method()!=='GET') writes.push(route.request().method());
+    return route.fulfill({json:{status:'none'}});
+  });
+  await page.goto('/r/9100904020?internal=1&hero=beastmaster&lang=zh&t=1647.4&event=log%3Acast%3A1081');
+  const desk=page.locator('.rd-desk:has(.rd-scene)');
+  const seq=desk.locator('.rd-cast-order');
+  const clock=desk.getByRole('slider',{name:'比赛时间'});
+  await expect(seq.locator('time')).toHaveText(['27:26.8','27:27.3','27:27.4']);
+  await expect(seq.locator('button').nth(1).locator('[data-record="log:effect:196"]')).toContainText('减益免疫');
+  await expect(seq.locator('button').last().locator('[data-record="log:effect:197"]')).toContainText('眩晕');
+  await seq.locator('button').nth(1).click();
+  await expect(clock).toHaveValue('1647.3');
+  await expect(desk.locator('.rd-chapter h1')).toHaveText('幻影刺客 黑皇杖');
+  await seq.locator('button').last().click();
+  await expect(clock).toHaveValue('1647.4');
+  await expect(desk.locator('.rd-chapter h1')).toHaveText('兽王 原始咆哮 → 幻影刺客');
+  await fits(page);
+  expect(writes).toEqual([]);
+});
+
 test('a verified lead peak opens at the cited minute and its source still opens at the start',async({page})=>{
   const fact='25:00，团队领先 3565，29:00 落后 574。';
   const ref='window:beastmaster:2';

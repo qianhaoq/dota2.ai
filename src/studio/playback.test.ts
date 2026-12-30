@@ -7,10 +7,10 @@ import { linkHeroNames } from '../../packages/review-engine/src/trace/index.js';
 import type { DeepReview } from '../agent/api';
 import { towerBearings } from './landmarks';
 import { groupMarks, readClock } from './ReplayTimeline';
-import { questionExcerpt, questionPointer, replayMoments, sameTimeEffect } from './ReplayMoments';
+import { castOrder, questionExcerpt, questionPointer, replayMoments, sameTimeEffect } from './ReplayMoments';
 import {
   activeControl, activeLink, advance, clipFor, coachStops, continuous, cooldownAt, deathSource, defaultCamera, eventAt, eventIndex,
-  distanceFromPlayer, evidenceTime, fmt, healthRatio, impactAt, linkedStop, parseClock, pinnedAction, positionAt, proseTarget, restoredActionRange, sampleAt, sequenceOf, shareReplay,
+  distanceFromPlayer, distanceReadback, evidenceTime, fmt, healthRatio, impactAt, linkedStop, parseClock, pinnedAction, positionAt, proseTarget, restoredActionRange, sampleAt, sequenceOf, shareReplay,
   type Playback, type Shot,
 } from './playback';
 
@@ -20,6 +20,102 @@ const project=(trace:ReturnType<typeof read>)=>playbackOf(trace,'beastmaster','z
 const board=project(read());
 
 describe('what a viewer can verify in the full recording',()=>{
+  it('matches the named ultimate inside the cited fight and retains the first death as a separate action',()=>{
+    const detail='你吼斧王时斯温还在下路。';
+    const ref='fights:beastmaster:9';
+    const chapter=(text=detail,clock='25:19',source=ref,fact='25:19 你吼了斧王。')=>({
+      match_id:9100904020,hero:board.me,lang:'zh',story:[{clock,title:'上路',detail:text,
+        evidence:[{clock:'25:25',refs:[source],fact}]}],
+    } as DeepReview);
+    const stops=coachStops(chapter(),board);
+    const [stop]=stops;
+    expect(stop.t).toBe(1519.8);
+    expect(stop.pair?.cue.ref).toBe('log:cast:1002');
+    expect(stop.pair?.primary).toMatchObject({ref:'log:death:51',t:1525.5,fightFrom:1510});
+    expect(evidenceTime(stop.evidence[0],board)).toBe(1525.5);
+    expect(proseTarget(stops,board,1519)).toEqual({index:0,time:1519.8,ref:'log:cast:1002'});
+    expect(linkedStop(stops,board,1525.5,'log:death:51')).toBe(0);
+    expect(linkedStop(stops,board,1519.8,'log:effect:179')).toBe(-1);
+    expect(coachStops(chapter('斯温还在下路。'),board)[0].t).toBe(1525.5);
+    expect(coachStops(chapter(detail,'25:18'),board)[0].t).toBe(1525.5);
+    expect(coachStops(chapter(detail,'25:19','fights:sven:9'),board)[0].t).toBe(1525.5);
+    expect(coachStops(chapter(detail,'25:19',ref,'你吼了斧王。'),board)[0].t).toBe(1525.5);
+    const missing=read();
+    delete missing.damage;
+    const partial=project(missing);
+    expect(partial.events.find(e=>e.ref==='log:death:51')?.fightFrom).toBeUndefined();
+    expect(coachStops(chapter(),partial)[0].t).toBe(1525.5);
+    for (const fightFrom of [undefined,1520,Number.NaN]) {
+      const b={...board,events:board.events.map(r=>r.ref==='log:death:51'?{...r,fightFrom}:r)};
+      expect(coachStops(chapter(),b)[0].t).toBe(1525.5);
+    }
+    const repeated=board.events.flatMap(r=>r.ref==='log:cast:1002'?[r,{...r,ref:'log:cast:2100'}]:[r]);
+    expect(coachStops(chapter(),{...board,events:repeated})[0].t).toBe(1525.5);
+    for (const field of ['deaths','casts']) {
+      expect(coachStops(chapter(),{...board,gaps:[field]})[0].t).toBe(1525.5);
+    }
+    for (const fightSeats of [undefined,[0],[6]]) {
+      const events=board.events.map(r=>r.ref==='log:death:51' ? {...r,fightSeats} : r);
+      expect(coachStops(chapter(),{...board,events})[0].t).toBe(1525.5);
+    }
+    const precise=chapter('你吼斧王时，斯温还在下路。','25:19',ref,'25:19你开团，斯温在下路。');
+    precise.story![0].evidence[0].refs.push('window:beastmaster:2');
+    expect(coachStops(precise,board)[0].t).toBe(1519.8);
+    const old={...stop,detail:'你吼斧王时斯温在14,151外。'};
+    expect(distanceReadback(board,old)).toEqual({hero:'斯温',from:1510,field:14151,at:1519,actual:12484});
+    const evidenceOnly=chapter('你吼斧王。','25:19',ref,'25:19你吼斧王，斯温离你14,151，队友没法接。');
+    expect(distanceReadback(board,coachStops(evidenceOnly,board)[0])).toEqual(distanceReadback(board,old));
+    expect(distanceReadback(board,{...old,detail:'25:10斯温距14,151。'})).toBeNull();
+    expect(distanceReadback(board,{...old,detail:'开战时，斯温在14,151码外（相对战斗中心）。'})).toBeNull();
+    expect(distanceReadback(board,stop)).toBeNull();
+    expect(distanceReadback(board,{...old,detail:'斯温此时有14,151经济。'})).toBeNull();
+    const pair=old.pair!;
+    expect(distanceReadback(board,{...old,pair:{...pair,primary:{...pair.primary,fightCenter:undefined}}})).toBeNull();
+    for (const [id,t] of [[5,1510],[5,1519],[6,1519]]) {
+      const incomplete=structuredClone(board);
+      incomplete.heroes[id].samples[t-board.from]=null;
+      expect(distanceReadback(incomplete,old)).toBeNull();
+    }
+    const english={...board,names:{...board.names,axe:'Axe'}};
+    expect(coachStops(chapter('You ulted Axe.','25:19',ref,'25:19 You ulted Axe.'),english)[0].t).toBe(1519.8);
+    expect(coachStops(chapter('You ulted Axel.','25:19',ref,'25:19 You ulted Axel.'),english)[0].t).toBe(1525.5);
+    const other=chapter('斧王进场后，25:19 邪影芳灵交了恐吓。','25:19',ref,'25:19 尸王放下墓碑，邪影芳灵放了恐吓。');
+    const refs=other.story![0].evidence[0].refs;
+    expect(coachStops(other,board)[0].t).toBe(1525.5);
+    refs.push('cast:dark_willow:terrorize:5');
+    expect(coachStops(other,board)[0].t).toBe(1519.6);
+    refs.push('cast:undying:tombstone:11');
+    expect(coachStops(other,board)[0].t).toBe(1525.5);
+    precise.story![0].evidence[0].refs.push(...refs.slice(1));
+    expect(coachStops(precise,board)[0].t).toBe(1525.5);
+  });
+  it('compares a targeted ultimate with the same opponent’s last commands, even without a review',()=>{
+    const axe=board.events.find(e=>e.ref==='log:cast:1002')!;
+    const pa=board.events.find(e=>e.ref==='log:cast:1081')!;
+    expect(castOrder(board,axe)?.map(e=>[e.t,e.key])).toEqual([
+      [1517.5,'item_blink'],[1517.9,'axe_berserkers_call'],[1519.8,'beastmaster_primal_roar'],
+    ]);
+    expect(castOrder(board,pa)?.map(e=>e.ref)).toEqual(['log:cast:1077','log:item_use:712','log:cast:1081']);
+    expect(castOrder(board,{...pa})).toBeNull();
+    const blink=board.events.find(e=>e.ref==='log:item_use:634')!;
+    expect(castOrder(board,blink)).toBeNull();
+    for (const key of ['casts','item_uses','deaths']) {
+      expect(castOrder({...board,gaps:[key]},axe)).toBeNull();
+    }
+    for (const seat of [0,6]) {
+      const heroes=board.heroes.map((h,i)=>i===seat ? {...h,singleBody:undefined} : h);
+      expect(castOrder({...board,heroes},axe)).toBeNull();
+      for (const kind of ['death','revive'] as const)
+        expect(castOrder({...board,events:[blink,{kind,target:seat,t:1518,ref:'log:death:2'},axe]},axe)).toBeNull();
+    }
+    expect(castOrder({...board,events:[{...blink,t:1514.7},axe]},axe)).toBeNull();
+    for (const row of [undefined,axe.row,axe.row!+1]) {
+      const events=[{...blink,t:axe.t,row},axe];
+      expect(castOrder({...board,events},axe)).toBeNull();
+    }
+    const events=[{...blink,t:axe.t,row:axe.row!-1},axe];
+    expect(castOrder({...board,events},axe)).toEqual(events);
+  });
   it('keeps a death citation’s custom window when the chapter and its share identify one record',()=>{
     const base='death:beastmaster:4',short=base+':w4',long=base+':w30';
     const event=board.events.find(e=>e.cite===base)!;

@@ -69,6 +69,52 @@ function RecordedState({board,action,lang,shown}:Pick<Props,'board'|'lang'> & {a
   </small>;
 }
 
+// Compare a targeted ultimate with the target's own two most recent
+// commands in the lead-in. A cast is not evidence of a hit or of vision.
+export function castOrder(b:Playback, cast:ReplayEvent) {
+  const {actor,target,t}=cast;
+  if (cast.kind!=='cast' || actor==null || target==null || !cast.cite ||
+      b.heroes[actor]?.side!=='me' || b.heroes[target]?.side!=='enemy' ||
+      !b.heroes[actor].singleBody || !b.heroes[target].singleBody ||
+      !b.heroes[actor].abilities?.some(a=>a.ultimate && a.key===cast.key) ||
+      !Array.isArray(b.gaps) || b.gaps.some(k=>['casts','item_uses','deaths'].includes(k))) return null;
+  const from=replayRange(b,t).from;
+  const rows: ReplayEvent[]=[];
+  let seen=false;
+  for (let i=eventIndex(b.events,t); i>=0 && b.events[i].t>=from; i--) {
+    const row=b.events[i];
+    if (row===cast) {seen=true; continue;}
+    if ((row.kind==='death'||row.kind==='revive') && (row.target===actor || row.target===target)) break;
+    if (row.actor!==target || (row.kind!=='item' && row.kind!=='cast')) continue;
+    // The order of different log streams within one tenth is unknown
+    // unless the original row ids survive.
+    const next=seen ? rows.at(-1) ?? cast : cast;
+    const a=row.row, z=next.row;
+    if (row.t===next.t && (a==null || z==null || !Number.isSafeInteger(a) || !Number.isSafeInteger(z) ||
+        a<0 || z<0 || (seen ? a>=z : a<=z))) return null;
+    if (seen && row.key && (row.kind==='item' || row.cite)) rows.push(row);
+    if (rows.length===2) break;
+  }
+  return seen && rows.length ? [...rows.reverse(),cast] : null;
+}
+
+export function CastOrder({board,lang,action,select}: Pick<Props,'board'|'lang'> & {
+  action:ReplayEvent; select:(row:ReplayEvent)=>void;
+}) {
+  const [peek,setPeek]=useState<{at:ReplayEvent;rows:ReplayEvent[]}|null>(null);
+  const rows=peek?.at===action ? peek.rows : castOrder(board,action);
+  useLayoutEffect(()=>{ if (peek && peek.at!==action) setPeek(null); },[peek,action]);
+  if (!rows) return null;
+  return <div className="rd-sequence rd-cast-order" role="group" aria-label={label(lang)('castOrder')}>
+    {rows.map(row=><button type="button" data-local-play="" key={row.ref} aria-pressed={row===action}
+      onClick={()=>{setPeek({at:row,rows}); select(row);}}>
+      <time>{fmt(row.t,true)}</time>
+      <span>{eventText(board,row,lang)}</span>
+      <RecordedState board={board} action={row} lang={lang}/>
+    </button>)}
+  </div>;
+}
+
 // A different minute typed by the reader is a link to that clock only.
 // Never pair it with the events at the cursor, choose between two clocks
 // or change the original playhead sent when retrying a question.
