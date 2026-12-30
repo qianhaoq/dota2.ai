@@ -62,7 +62,8 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
   const initial=useRef(false);
   const sendingInitial=useRef(false);
   const current=shot.stop!=null?stops[shot.stop]:null;
-  const distances=useMemo(()=>current ? distanceReadback(b,current) : null,[b,current]);
+  const measurements=useMemo(()=>stops.map(stop=>distanceReadback(b,stop)),[b,stops]);
+  const distances=shot.stop==null ? null : measurements[shot.stop];
   const guided=Boolean(current);
   const overview=Boolean(review && shot.overview && !shot.inspect && !player.chatting);
   const activeEvent=selectedEvent(b,shot);
@@ -276,7 +277,7 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
         </>}
         {!chatVisible && !shot.inspect && <div className="rd-chapter" data-free={selfReplay || undefined}
           key={selfReplay?'free':overview ? 'overview' : shot.stop ?? 'manual'}>
-          {overview && review ? <MatchReading review={review} lang={lang} pause={current ?? undefined} jump={readAt}/> : <>
+          {overview && review ? <MatchReading review={review} lang={lang} pause={current ?? undefined} jump={readAt} measurements={measurements}/> : <>
           <div className="rd-kicker">
             {previous&&<button type="button" className="rd-back" onClick={back}><ChevronLeft size={14}/>{t('back')}</button>}
             <time>{fmt(headingEvent?.t ?? current?.t ?? shot.time, !!headingEvent || !!current && current.t%1!==0)}</time>

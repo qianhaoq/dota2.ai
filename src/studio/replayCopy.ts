@@ -59,6 +59,7 @@ const strings = {
   replayRetry: ['Retry replay','重试回放','Загрузить повтор','Cargar repetición'],
   castOrder: ['Actions before your ultimate','开大前对方做了什么','Действия цели до вашего ульта','Acciones del objetivo antes de tu definitiva'],
   measured: ['Replay check','录像实测','По повтору','Según la repetición'],
+  distanceAtCast: ['{hero} was {n} units from you.','{hero}离你 {n}。','От вас до {hero} — {n} ед.','{hero} estaba a {n} unidades de ti.'],
   measuredDistance: [
     'At {cast}, {hero} was {actual} units from you. {field} was the distance to the fight center at {start}.',
     '{cast} {hero}离你 {actual}。{field} 是 {start} 到交战中心的距离。',

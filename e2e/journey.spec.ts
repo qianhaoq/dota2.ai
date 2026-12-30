@@ -366,6 +366,8 @@ test('a targeted ultimate in a fight opens on the cast, with the enemy actions a
   const writes:string[]=[];
   const evidence=[{clock:'25:25',refs:['fights:beastmaster:9','window:beastmaster:2'],fact:'25:19 你对斧王放了大招。'}];
   const review={match_id:9100904020,hero:'beastmaster',lang:'zh',verdict:'25:19 看这次反手。',
+    game_plan:{why:'25:00 你们领先，但25:19你在斯温14,151外先手。',evidence:[]},
+    draft_blueprint:{win_condition:'斯温不在场时不要接野外团。'},
     story:[{clock:'25:19',title:'斯温还在下路',detail:'斧王跳进来后，你对他交了吼。斯温距14,151。',evidence}],
     findings:[],highlights:[],blind_spots:[]};
   await page.route(/\/api\/agent\/9100904020\/(chat|review)(\?|$)/,route=>{
@@ -376,7 +378,11 @@ test('a targeted ultimate in a fight opens on the cast, with the enemy actions a
   const desk=page.locator('.rd-desk:has(.rd-scene)');
   const clock=desk.getByRole('slider',{name:'比赛时间'});
   const seq=desk.locator('.rd-cast-order');
-  await desk.locator('.rd-opening .ag-clock-jump').filter({hasText:'25:19'}).click();
+  await expect(desk.locator('.rd-opening')).not.toContainText('14,151');
+  await expect(desk.locator('.rd-opening .rd-support')).toContainText('斯温不在场时不要接野外团。');
+  await expect(desk.locator('.rd-opening .rd-proof-line')).toContainText('斯温离你 12,484。');
+  await expect(clock).toHaveValue('1519.8');
+  await desk.locator('.rd-opening .rd-proof-line .ag-clock-jump').filter({hasText:'25:19'}).click();
   await expect(clock).toHaveValue('1519.8');
   await expect(seq.locator('time')).toHaveText(['25:17.5','25:17.9','25:19.8']);
   await expect(desk.locator('.rd-distances')).toContainText('25:19 斯温离你 12,484。14,151 是 25:10 到交战中心的距离。');

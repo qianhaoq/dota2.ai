@@ -5,7 +5,7 @@ import { splitClockSegments } from '../agent/reviewShareCard';
 import { renderInlineProse } from '../coach/CoachProse';
 import { ArrowUpRight } from '../coach/Icons';
 import { label } from './replayCopy';
-import { fmt, parseClock, type Lang, type Stop } from './playback';
+import { fmt, mentionsReadback, parseClock, type distanceReadback, type Lang, type Stop } from './playback';
 
 const distinct = (line: string, other?: string) => line.trim().replace(/[。.!！]$/, '') !== other?.trim().replace(/[。.!！]$/, '');
 const width = (line: string) => line.replace(/[\u3000-\u9fff\uff00-\uffef]/g, 'xx').length;
@@ -56,14 +56,18 @@ function actionLine(action: FindingAction, lang: Lang) {
   return [action.when, action.do].filter(Boolean).join(lang === 'zh' ? '，' : ' — ');
 }
 
-type ReadingProps = { review: DeepReview; lang: Lang; jump?: (time: number, chapter?: number) => void; pause?: Stop };
+type ReadingProps = { review: DeepReview; lang: Lang; jump?: (time: number, chapter?: number) => void; pause?: Stop;
+  measurements?: ReturnType<typeof distanceReadback>[] };
 
-export function MatchReading({ review, lang, jump, pause }: ReadingProps) {
+export function MatchReading({ review, lang, jump, pause, measurements=[] }: ReadingProps) {
   const t = label(lang);
   const { sentence: lead, local } = matchLead(review);
   const why = review.game_plan?.why;
   const path = review.draft_blueprint?.win_condition;
-  const context = [why, path].find(s => s && distinct(s, lead) && width(s) < 210 && !s.startsWith(lead));
+  const options = [why, path].filter((s):s is string => !!s && distinct(s, lead) && width(s) < 210 && !s.startsWith(lead));
+  const disputed = (s:string)=>measurements.findIndex(r=>r && mentionsReadback(s,r));
+  const index = options[0] ? disputed(options[0]) : -1;
+  const reading = measurements[index];
   const good = review.highlights?.[0];
   const finding = review.findings?.[0];
   const move = finding?.actions?.[0];
@@ -73,13 +77,17 @@ export function MatchReading({ review, lang, jump, pause }: ReadingProps) {
     .some(p => p.kind === 'clock' && p.sec === Math.floor(pause.t)));
   const proof = pause && named && distinct(pause.title, lead) && distinct(pause.detail, lead)
     && pause.title !== review.verdict && pause.title !== good?.title && pause.title !== finding?.title;
-  const support = context;
+  const support = options.find(s=>disputed(s)<0);
   const prose = (text: string) => renderInlineProse(text, { lang, onJumpTime: jump });
   return <div className="rd-opening">
     <div className="rd-theme">{t(local ? 'takeaway' : 'read')}</div>
     <h1 data-length={width(lead) > 130 ? 'body' : width(lead) > 52 ? 'medium' : 'short'}>{prose(lead)}</h1>
     {support && distinct(support, lead) && <p className="rd-support">{prose(support)}</p>}
-    {proof && !support && width(pause.detail) <= 190 &&
+    {reading && <p className="rd-proof-line">
+      <button type="button" className="ag-clock-jump" onClick={()=>jump?.(reading.at,index)}>{fmt(reading.at)}</button>
+      {t('distanceAtCast').replace('{hero}',reading.hero).replace('{n}',reading.actual.toLocaleString(lang))}
+    </p>}
+    {proof && !reading && !support && width(pause.detail) <= 190 &&
       <p className="rd-proof-line">{jump && <button type="button" onClick={()=>jump(pause.t)}>{fmt(pause.t)}</button>}{prose(pause.detail)}</p>}
     <dl>
       {keep && distinct(keep, lead) && distinct(keep, support) && <div><dt>{t('keep')}</dt><dd>{prose(keep)}</dd></div>}

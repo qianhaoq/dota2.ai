@@ -304,6 +304,16 @@ export function distanceReadback(b:Playback, stop:Stop) {
   return readings.length===1 ? readings[0] : null;
 }
 
+// Whole-match prose has no implicit chapter clock. Only a distance in
+// the same timed clause as the disputed play can replace the summary.
+export function mentionsReadback(text:string, r:NonNullable<ReturnType<typeof distanceReadback>>) {
+  return text.split(/[。；;!?！？\n]/).some(sentence=>!fightOrigin.test(sentence) &&
+    sentence.split(/，|(?<!\d),|,(?!\d)/).some(clause=>{
+      const times=secondsIn(clause);
+      return times.length===1 && times[0]===r.at && namesDistance(clause,r.hero,r.field);
+    }));
+}
+
 /** Keep a chapter's explicit 4–30 second evidence window. A shared log
  * row supplies the identity of the death but not a different duration. */
 export function deathSource(event: ReplayEvent | null, chosen?:string, chapter?:Stop|null) {

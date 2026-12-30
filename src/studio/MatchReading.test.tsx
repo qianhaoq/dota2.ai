@@ -21,6 +21,20 @@ const stops = coachStops(review, board);
 const html = (r:DeepReview) => renderToStaticMarkup(<MatchReading review={r} lang={r.lang} pause={stops[openingPause(r,stops)]}/>);
 
 describe('what the player learns before touching the recording', () => {
+  it('surfaces the measured distance only for the same ally, clock and reading in the opening explanation',()=>{
+    const sample={hero:'斯温',from:1510,at:1519,actual:12484,field:14151};
+    const show=(why:string)=>renderToStaticMarkup(<MatchReading lang="zh" measurements={[null,sample]}
+      review={{...review,game_plan:{why,evidence:[]}}} jump={()=>{}}/>);
+    const updated=show('18:07–19:46 拆塔；但25:19你在斯温14,151外先手。');
+    expect(updated).toContain('斯温离你 12,484。');
+    expect(updated).not.toContain('14,151');
+    expect(updated).toContain(review.verdict);
+    for (const why of ['25:10斯温距14,151。','25:19天怒距14,151。','25:19斯温距14,151经济还有差距。',
+      '25:19你交大，开战时斯温距14,151。','25:19斯温距交战中心14,151。','斯温距14,151。']) {
+      expect(show(why)).toContain('14,151');
+      expect(show(why)).not.toContain('斯温离你 12,484。');
+    }
+  });
   it('keeps the cited push in the lead when the coach pauses five seconds after the first hit',()=>{
     const ref='sieges:beastmaster:7';
     const push={...tower,clock:'25:05',evidence:[{refs:[ref],clock:'25:00',fact:'拆塔'}]};
