@@ -19,7 +19,7 @@
 
 **dota2.ai** is a Dota 2 replay coach (`v177`). Ask “Could I have roared PA in that last fight?” or just paste a match ID. The coach can use **23 lookup tools** to check both drafts, lanes, economy, items, spell timings and fights, then choose the decisions worth watching.
 
-Paste just the match ID to open the replay. With a linked account, the coach starts on your hero. Otherwise the camera label shows whose game you’re reviewing. Pick any of the ten heroes in the lineup to follow that hero’s recorded ultimates, kills and deaths. The coach can put a decisive fight before the laning stage and point out two heroes to compare.
+Paste just the match ID to open the replay. With a linked account, the coach starts on your hero. Otherwise the camera label shows whose game you’re reviewing. Pick any of the ten heroes in the lineup to follow that hero’s recorded ultimates, kills and deaths. The coach can put a decisive fight before the laning stage and point out two heroes to compare. For a single play, compare logged items and spells with sampled disables. These records cannot tell you which buttons someone tried to press.
 
 [Why did PA jump Sky first?](https://dota2.ai/r/9100904020?hero=beastmaster&t=1832.9&film=phantom_assassin&lang=en) Switch between Beastmaster and PA on the same clock. This example has six individually annotated plays and eleven silent client recordings. The other matches show real footage when approved recordings are available. The map and 3D views use replay data. Switching cameras is free and does not establish who saw whom.
 

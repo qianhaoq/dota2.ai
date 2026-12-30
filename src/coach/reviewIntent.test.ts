@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { splitReviewInput, takePerspective } from './reviewIntent';
+import { sameReplaySeat, splitReviewInput, takePerspective } from './reviewIntent';
 import { detectSmartInput } from './useGameLookup';
 
 describe('pasting a match and a question', () => {
@@ -18,6 +18,16 @@ describe('pasting a match and a question', () => {
 
   it.each(['我能不能吼幻刺？','对面兽王先手，怎么站？','我玩 1 号位','I played support with Sven', 'I was Svenish', 'PA jumped me', 'я против Свена', '¿Salvo a Sven?'])('keeps the whole question and waits for the player in %s', question => {
     expect(takePerspective(question)).toEqual({ question });
+  });
+
+  it('maps canonical names to replay seats without redirecting another hero’s request',()=>{
+    expect(sameReplaySeat('queenofpain','queen_of_pain')).toBe(true);
+    expect(sameReplaySeat('queen_of_pain','queen_of_pain')).toBe(true);
+    expect(sameReplaySeat('queenofpain','templar_assassin')).toBe(false);
+    expect(sameReplaySeat('queen-of-pain','queen_of_pain')).toBe(false);
+    expect(sameReplaySeat('queenofpain',null)).toBe(false);
+    const link='dota2.ai/r/12?hero=queen_of_pain&t=9&film=queen_of_pain';
+    expect(splitReviewInput(link,'match')).toMatchObject({hero:'queenofpain',film:'queen_of_pain'});
   });
 
   it('brings a shared clock into the same review, giving precedence to explicit identity', () => {

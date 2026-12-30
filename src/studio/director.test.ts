@@ -6,7 +6,7 @@ import {playbackOf} from '../../lib/agent/playback.js';
 import type {DeepReview} from '../agent/api';
 import {actionAt, actionFor, cameraFor, opponents, programme, sceneFor} from './director';
 import {coachStops, filmAt, type Film, type Playback} from './playback';
-import {replayMoments} from './ReplayMoments';
+import {localSequence,replayMoments} from './ReplayMoments';
 
 const trace=linkHeroNames(JSON.parse(gunzipSync(readFileSync(new URL(
   '../../packages/review-engine/test/fixtures/trace-9100904020.json.gz',import.meta.url))).toString()));
@@ -26,6 +26,18 @@ const review={match_id:9100904020,hero:b.me,lang:'zh',story,watch:[picks[1],pick
 const stops=coachStops(review,board);
 
 describe('the coach’s viewing order and the two actual sides',()=>{
+  it('lets another seat line up its own combat log with positive control samples',()=>{
+    const seat=b.heroes.findIndex(h=>h.hero==='sven');
+    const rows=localSequence(b,seat,1321.1)!;
+    expect(rows.rows.map(e=>[e.t,e.key])).toEqual([
+      [1317.5,'item_phase_boots'],[1320.1,'item_mask_of_madness'],[1324,'item_armlet'],
+      [1326.4,'sven_gods_strength'],[1327.6,'sven_storm_bolt'],
+    ]);
+    expect(rows.states).toEqual([[1320.3,1326.1,'silenced']]);
+    const blank={...b,heroes:b.heroes.map(h=>({...h,controls:null}))};
+    expect(localSequence(blank,seat,1321.1)?.states).toBeUndefined();
+    expect(localSequence({...blank,events:[]},seat,1321.1)).toBeNull();
+  });
   it('uses the verified order, keeping the full index stable and independent of media',()=>{
     expect(stops.map(s=>s.t)).toEqual([1519.8,1832.9]);
     const order=[{index:1,pair:Object.values(pair)},{index:0,pair:Object.values(pair)}];

@@ -9,6 +9,11 @@
 .rd-desk .rd-leadin>.rd-pair {margin:5px 0 12px}
 .rd-desk .rd-job {font-size:14px;line-height:1.6;border-left:2px solid var(--rd-ally);padding-left:12px;margin:10px 0}
 .rd-desk .rd-unit-view[data-side=enemy] .rd-job {border-color:var(--rd-red)}
+.rd-desk .rd-states {
+  display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;line-height:1.6;margin-top:10px;
+}
+.rd-desk .rd-states :is(span:first-child,time) {color:var(--rd-muted)}
+.rd-desk .rd-states time {white-space:nowrap}
 .rd-desk .rd-id .rd-perspective small {white-space:nowrap}
 .rd-desk .rd-kicker {flex-wrap:wrap;row-gap:2px}
 .rd-desk .rd-lineup:has(small) {

@@ -14,7 +14,7 @@ import { ReplayDesk, type DeskHandle } from '../studio/ReplayDesk';
 import { usePlaybackRead, type ReplayBookmark } from '../studio/useReplay';
 import { PlaybackRetry } from '../studio/PlaybackRetry';
 import { label as playbackLabel } from '../studio/replayCopy';
-import { leaveIntent, replayEvent, replayTime, useReviewIntent, type ReviewIntent } from '../coach/reviewIntent';
+import { leaveIntent, replayEvent, replayTime, sameReplaySeat, useReviewIntent, type ReviewIntent } from '../coach/reviewIntent';
 import { CLOCK_ONLY } from '../studio/playback';
 import { heroByKey } from '../../packages/review-engine/src/staticHeroes.js';
 import { TacticalStage, type TacticalStageHandle } from '../studio/TacticalStage';
@@ -186,7 +186,7 @@ export const AgentMatchPage: React.FC = () => {
       return;
     }
     if (!incoming || !avail || !!avail.midway_match_id || !heroKey || isPveUnsupported || isTeamMode || degradedAvailable ||
-        (incoming.hero && incoming.hero!==heroKey) || ticket.current===incoming.ticket ||
+        (incoming.hero && !sameReplaySeat(incoming.hero,heroKey)) || ticket.current===incoming.ticket ||
         (hasTrace && (!state || !selectionLoaded)) || (!hasTrace && !avail.can_parse) || wait || notice) return;
     ticket.current=incoming.ticket;
     if (incoming.question) setRequest({id:incoming.ticket,hero:heroKey,model});
@@ -400,7 +400,7 @@ export const AgentMatchPage: React.FC = () => {
   // player's question editable after an expiry or an unavailable board.
   useEffect(() => {
     if (!incoming?.question || !heroKey || !state || isTeamMode || isPveUnsupported ||
-        (incoming.hero && incoming.hero !== heroKey) || !chat.current || desk.current ||
+        (incoming.hero && !sameReplaySeat(incoming.hero,heroKey)) || !chat.current || desk.current ||
         !(degradedAvailable || (hasTrace && playback === null))) return;
     if (ticket.current === incoming.ticket && !initialQuestion) return;
     ticket.current = incoming.ticket;
@@ -513,7 +513,7 @@ export const AgentMatchPage: React.FC = () => {
       if (event.detail) bookmark.retryTap={at:event.timeStamp,x:event.clientX,y:event.clientY};
       // If the lookup was still waiting on this read, keep the question as
       // a draft. A replay retry must never submit it to a model.
-      if (incoming && (!incoming.hero || incoming.hero===seat) &&
+      if (incoming && (!incoming.hero || sameReplaySeat(incoming.hero,seat)) &&
           (ticket.current!==incoming.ticket || initialQuestion)) {
         ticket.current=incoming.ticket;
         if (incoming.question) visit.draft??=incoming.question;

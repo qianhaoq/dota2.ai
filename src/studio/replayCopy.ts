@@ -116,6 +116,8 @@ const strings = {
   matchDelayed: ['Match details unavailable.','战报暂时没拿到。','Сводка матча пока недоступна.','El resumen aún no está disponible.'],
   reviewRetry: ['Retry review','再试一次复盘','Повторить разбор','Reintentar el análisis'],
   momentList: ['Replay events','录像事件','События повтора','Eventos de la partida'],
+  nearbyActions: ['This play','这一波','Эпизод','Esta jugada'],
+  sampledStates: ['Recorded states','状态采样','Состояния','Estados registrados'],
   ultimates: ['Ultimates','大招','Ульты','Definitivas'],
   deaths: ['Deaths','阵亡','Смерти','Muertes'],
   kills: ['Kills','击杀','Убийства','Bajas'],

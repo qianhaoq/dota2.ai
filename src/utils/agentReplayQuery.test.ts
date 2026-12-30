@@ -71,6 +71,23 @@ describe('combat_log: the replay\'s own rows, to check a fact (#405)', () => {
 });
 
 describe('hero_track: one hero over a window', () => {
+  it('separates the combat log from state samples and never infers an attempted button press',()=>{
+    const args={hero:'sven',from:1319.2,to:1327.8};
+    const r:any=heroTrack(trace,args);
+    expect(r.actions.logged_by_or_on_hero).toEqual([
+      expect.objectContaining({t:1320.1,by:'sven',item:'item_mask_of_madness',ref:'log:item_use:518'}),
+      expect.objectContaining({t:1324,by:'sven',item:'item_armlet'}),
+      expect.objectContaining({t:1326.4,by:'sven',ability:'sven_gods_strength',ref:'log:cast:853'}),
+    ]);
+    expect(r.actions.gaps).toContainEqual({topic:'item_use',reason:'item_targets_not_in_trace'});
+    expect(r.seconds.find((s:any)=>s.clock==='22:01').controls).toContain('silenced');
+    expect(resolveRef(trace,r.ref,{hero:'beastmaster',lang:'zh'})?.record).toMatchObject({actions:r.actions});
+    const blank:any=heroTrack({...trace,controls:undefined,casts:undefined,item_uses:undefined},args);
+    expect(blank.actions.logged_by_or_on_hero).toBeNull();
+    expect(blank.actions.gaps.map((v:any)=>v.topic)).toEqual(['cast','item_use']);
+    expect(blank.gaps.map((v:any)=>v.topic)).toContain('controls');
+    expect(blank.seconds.every((s:any)=>s.controls==null)).toBe(true);
+  });
   it('each second: alive, where, doing, health, mana, level; the ref opens it', () => {
     const r: any = heroTrack(trace, { hero: 'beastmaster', from: '30:20', to: '30:25' });
     expect(r.ref).toBe('track:beastmaster:1820:1825');

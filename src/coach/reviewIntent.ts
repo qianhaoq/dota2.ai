@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { heroByInput } from '../../packages/review-engine/src/staticHeroes.js';
+import { heroByInput, heroByKey } from '../../packages/review-engine/src/staticHeroes.js';
 import { parseMatchInput } from '../v2/parseMatchInput';
 import { parseAccountInput } from './accountInput';
 import { captureModelChoice, type ModelChoice } from '../agent/byokStore';
@@ -14,6 +14,12 @@ export interface ReviewIntent {
   time?: number | null;
   eventRef?: string;
   choice?: ModelChoice;
+}
+
+// A typed name resolves to the static slug (queenofpain). The roster,
+// playback references and cameras use the replay's key (queen_of_pain).
+export function sameReplaySeat(requested:string, seat:string|null) {
+  return !!seat && (requested===seat || heroByKey(seat)?.internalSlug===requested);
 }
 
 // One-use ticket. The question never enters history.state, the URL, storage or analytics.
@@ -75,7 +81,8 @@ function pastedFrame(value: string) {
   const time = replayTime(url.searchParams.get('t'));
   const event = time != null && replayEvent(url.searchParams.get('event'));
   const camera = url.searchParams.get('film');
-  const film = hero && time != null && camera && heroByInput(camera)?.internalSlug === camera ? camera : undefined;
+  const film = hero && time != null && camera && /^[a-z][a-z0-9_]{0,63}$/.test(camera) && heroByKey(camera)
+    ? camera : undefined;
   const clockOnly = time != null && !event && url.searchParams.get('frame') === 'clock';
   return { ...(hero && { hero }), ...(time != null && { time }), ...(event && { event }), ...(clockOnly && { clockOnly }), ...(film && { film }) };
 }

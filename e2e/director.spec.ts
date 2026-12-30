@@ -107,6 +107,19 @@ test('pasting a shared recording keeps its camera and never buys a review',async
   expect(writes).toEqual([]);
 });
 
+test('Sven’s item, sampled silence and ultimate remain distinct on the shared clock',async({page})=>{
+  const writes=posts(page);
+  await page.goto('/r/9100904020?internal=1&hero=beastmaster&t=1321.1&lang=zh');
+  await page.locator('.rd-tools button').first().click();
+  await page.locator('.rd-lineup').getByRole('button',{name:'斯温',exact:true}).click();
+  const record=page.locator('.rd-unit-view .rd-moments');
+  await expect(record.locator('[role=group] button[aria-pressed=true]')).toContainText('这一波');
+  await expect(record.locator('.rd-states')).toContainText('沉默 22:00.3–22:06.1');
+  await expect(record.locator('.rd-moments-list button').filter({hasText:'22:00.1'})).toContainText('疯狂面具');
+  await expect(record.locator('.rd-moments-list button').filter({hasText:'22:06.4'})).toContainText('神之力量');
+  expect(writes).toEqual([]);
+});
+
 test('the coach can open on a later two-sided decision, with earlier and unrelated notes still readable',async({page})=>{
   const writes=posts(page);
   const story=[

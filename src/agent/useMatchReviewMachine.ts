@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { SHOWCASE_REVIEWS } from '../../lib/agent/showcase.js';
 import { CoachApiError, fetchScoreboard } from '../coach/api';
+import { sameReplaySeat } from '../coach/reviewIntent';
 import { limitText, modelLimit, type Limit } from '../coach/ModelLimit';
 import { normalizePublicAccountId } from '../user/userStore';
 import { markMatchReviewed, myAccountIdSet, useUserState } from '../user/userStore';
@@ -475,7 +476,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang, submittedGame
   // ?hero=<key>, or an older ?p=<slot> link resolved through the scoreboard.
   const explicitHero = useMemo(() => {
     const key = search.get('hero');
-    if (key) return roster.find((h) => h.hero === key) ?? null;
+    if (key) return roster.find((h) => h.hero === key) ?? roster.find((h) => sameReplaySeat(key,h.hero)) ?? null;
     const slot = search.has('p') ? Number(search.get('p')) : null;
     const id = slot != null && board ? board.players?.[slot]?.hero.id : null;
     return id != null ? roster.find((h) => h.hero_id === id) ?? null : null;

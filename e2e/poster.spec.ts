@@ -116,11 +116,19 @@ test('the home: one big sentence, one box, 2D tactical demo, real reviews as pos
   await noSideScroll(page);
   await passesAxe(page);
 
-  // Return home: the match box routes cleanly to the hero picker without duplicate WatchSpectra banners.
+  // An explicit match submission opens a named viewpoint, with every seat
+  // switchable. Opening the same URL passively still offers the hero picker.
   await page.goto('/?lang=zh');
   await page.getByRole('textbox').first().fill(MATCH);
   await page.getByRole('button', { name: '开始复盘' }).click();
   await expect(page).toHaveURL(new RegExp(`/r/${MATCH}`));
+  await expect(page.locator('.rd-perspective small')).toHaveText('复盘视角');
+  await expect(page.locator('.rd-perspective select option')).toHaveCount(10);
+  await expect(page.locator('.rd-desk .rd-scene')).toBeVisible();
+  await expect(page.locator('.ag-spectra-bar')).toHaveCount(0);
+  await noSideScroll(page);
+  await passesAxe(page);
+  await page.goto(`/r/${MATCH}?lang=zh`);
   await expect(page.getByRole('heading', { name: '你玩的是哪个英雄？' })).toBeVisible();
   await expect(page.locator('.ag-spectra-bar')).toHaveCount(0);
   await noSideScroll(page);
