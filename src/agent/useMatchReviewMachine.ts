@@ -505,7 +505,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang, submittedGame
   // still wins. Otherwise start from an existing showcase seat or the
   // first replay seat. This is a viewing angle, never a claim of identity.
   const guidedEntry = submittedGame && !arrivedBy && !inDsh && autoHeroDismissedFor !== matchId &&
-    !['hero','p','ref','mode','t','event','frame','view','film'].some(key => search.has(key)) &&
+    !['hero','p','ref','mode','t','event','frame','view','film','read_as'].some(key => search.has(key)) &&
     !!avail && !avail.midway_match_id && avail.review_supported !== false &&
     !board?.match?.is_pve && board?.match?.match_type !== 'pve' && board?.match?.review_supported !== false &&
     (avail.trace || !avail.degraded_available);
@@ -587,7 +587,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang, submittedGame
   const pickHero = (key: string | null, at?:number) => {
     if (!key) setAutoHeroDismissedFor(matchId);
     const next = new URLSearchParams(search);
-    next.delete('p'); next.delete('pos'); next.delete('film');
+    next.delete('p'); next.delete('pos'); next.delete('film'); next.delete('read_as');
     if (key) next.set('hero', key); else next.delete('hero');
     if (typeof at==='number' && Number.isFinite(at) && at>=0) {
       const time=String(Math.floor(at*10+1e-6)/10);

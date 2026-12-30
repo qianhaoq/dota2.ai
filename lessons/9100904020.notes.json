@@ -16,10 +16,10 @@
       "open_for": ["sven"],
       "cameras": ["beastmaster", "sven"],
       "text": {
-        "zh": ["吼中了，谁能跟？", "幻刺开 BKB，兽王马上吼住她。换斯温镜头，他刚落地。吼结束后他才跳上来，天怒已经死了。想靠这记吼秒幻刺，先等斯温报能跳。", "TP 落地和能砍到人差了好几秒。看兽王的吼什么时候结束，再看斯温什么时候跳。提前报「我还够不着」，队友才能决定先拉还是接。"],
-        "en": ["Who can hit during Roar?", "Beast locks down PA through BKB. Switch to Sven. His TP has just finished. By the time he Blinks, Roar is over and Sky is dead. For the kill, wait until Sven calls he’s in range.", "Landing the TP still leaves several seconds before Sven can swing. Compare the end of Roar with his Blink. An early “I can’t reach her yet” gives the team a chance to kite."],
-        "ru": ["Кто бьёт под рёв?", "Бист даёт рёв в Фантомку под БКБ. Переключись на Свена. Он только закончил телепорт. К его прыжку рёв закончился, а Скай погиб. Чтобы убить за рёв, дождись, пока Свен сможет прыгнуть.", "После телепорта Свену нужно ещё несколько секунд до первого удара. Сравни конец рёва с прыжком. Заранее скажи «Я пока не достаю», чтобы команда успела отойти."],
-        "es": ["¿Quién pega durante el Rugido?", "Beast atrapa a PA con la BKB activa. Pasa a Sven. Acaba de llegar con TP. Cuando salta, ya acabó el Rugido y Sky ha muerto. Para matarla, espera a que Sven confirme que llega.", "Desde que termina el TP hasta que Sven pega pasan varios segundos. Compara el fin del Rugido con el salto. Avisar «Aún no llego» permite al equipo ganar tiempo."]
+        "zh": ["吼中了，谁能跟？", "天怒先放大，幻刺开 BKB，兽王立刻吼住她。斯温 27:33 才跳，27:34 第一刀砍到幻刺时，天怒已经死了。开雾前先问斯温「落地能跳到吗？」", "TP 落地和能砍到人差了好几秒。看兽王的吼什么时候结束，再看斯温什么时候跳。提前报「我还够不着」，队友才能决定先拉还是接。"],
+        "en": ["Who can hit during Roar?", "Sky uses Flare, PA hits BKB and Beast Roars her. Sven Blinks at 27:33. Sky is dead by the time Sven hits PA at 27:34. Before smoking, ask Sven if he’ll be in Blink range when he lands.", "Landing the TP still leaves several seconds before Sven can swing. Compare the end of Roar with his Blink. An early “I can’t reach her yet” gives the team a chance to kite."],
+        "ru": ["Кто бьёт под рёв?", "Скай даёт ульт, Фантомка жмёт БКБ, Бист сразу даёт рёв. Свен прыгает в 27:33, а первый удар по Фантомке в 27:34. Скай уже мёртв. До смока спроси «Свен, после ТП достанешь с прыжка?»", "После телепорта Свену нужно ещё несколько секунд до первого удара. Сравни конец рёва с прыжком. Заранее скажи «Я пока не достаю», чтобы команда успела отойти."],
+        "es": ["¿Quién pega durante el Rugido?", "Sky usa la ulti, PA activa la BKB y Beast la atrapa con Rugido. Sven salta en 27:33. Cuando golpea a PA en 27:34, Sky ya ha muerto. Antes del humo pregúntale si llegará con Daga tras el TP.", "Desde que termina el TP hasta que Sven pega pasan varios segundos. Compara el fin del Rugido con el salto. Avisar «Aún no llego» permite al equipo ganar tiempo."]
       }
     },
     {
@@ -27,10 +27,10 @@
       "open_for": ["phantom_assassin", "beastmaster"],
       "cameras": ["beastmaster", "phantom_assassin"],
       "text": {
-        "zh": ["幻刺为什么先跳天怒？", "吼死灵，斯温跟上，这个人杀得好。接着斯温把锤给了剧毒，又被斧王吼住。现在看右下角的天怒。该喊「幻刺还没跳，天怒往我这靠」。", "兽王交了吼，斯温交了锤。天怒还有大，身边却没人。幻刺先跳天怒，再回头切斯温。这波能拿五杀，关键在于等他们先交控制。"],
-        "en": ["Why did PA jump Sky first?", "Roar on Necro works because Sven follows. Then Sven uses Hammer on Veno and Axe catches him in Call. Find Sky at the lower right. Call “PA hasn’t jumped. Sky, play by me.”", "Roar and Hammer are spent. Sky still has his ult and he’s alone. PA jumps him first, then turns on Sven. Waiting out the control gave her a better target."],
-        "ru": ["Почему Фантомка прыгнула в Ская?", "Рёв в Некра сработал, Свен успел добить. Потом он бросил молот в Веноманта и попал под агр Акса. Найди Ская справа внизу. Скажи «Фантомка ещё не прыгала. Скай, ближе ко мне».", "Рёв и молот уже потрачены. Скай стоит один с готовым ультом. Фантомка прыгает в него, потом возвращается к Свену. Переждав контроль, она нашла цель получше."],
-        "es": ["¿Por qué PA saltó primero sobre Sky?", "El Rugido en Necro funciona porque llega Sven. Después gasta el martillo en Veno y Axe lo atrapa. Fíjate en Sky, abajo a la derecha. «PA aún no ha saltado. Sky, acércate».", "Ya gastaron el Rugido y el martillo. Sky está solo y tiene ulti. PA salta sobre él y luego vuelve a por Sven. Esperar a que gastaran el control le dio un objetivo mejor."]
+        "zh": ["幻刺为什么先跳天怒？", "小仙女先恐惧死灵，斯温跟上，兽王接吼，死灵没开出幽魂护罩。接着斯温把锤给了剧毒，又被斧王吼住。这时该喊「幻刺还没跳，天怒往我这靠」。", "兽王交了吼，斯温交了锤。天怒还有大，身边却没人。幻刺先跳天怒，再回头切斯温。这波能拿五杀，关键在于等他们先交控制。"],
+        "en": ["Why did PA jump Sky first?", "Willow fears Necro, Sven hits him and Beast chains Roar. Necro never gets Shroud off. Then Sven uses Hammer on Veno and Axe catches him in Call. Say “PA hasn’t jumped. Sky, play by me.”", "Roar and Hammer are spent. Sky still has his ult and he’s alone. PA jumps him first, then turns on Sven. Waiting out the control gave her a better target."],
+        "ru": ["Почему Фантомка прыгнула в Ская?", "Фея даёт страх в Некра, Свен бьёт, Бист продолжает рёвом. Некр не успевает нажать форму. Свен кидает молот в Веника и попадает под агр Акса. Скажи «Фантомка ещё не прыгала. Скай, ближе ко мне».", "Рёв и молот уже потрачены. Скай стоит один с готовым ультом. Фантомка прыгает в него, потом возвращается к Свену. Переждав контроль, она нашла цель получше."],
+        "es": ["¿Por qué PA saltó primero sobre Sky?", "Willow asusta a Necro, Sven golpea y Beast encadena Rugido. Necro no logra usar el Velo. Sven lanza el martillo a Veno y Axe lo atrapa. Avisa «PA aún no ha saltado. Sky, acércate».", "Ya gastaron el Rugido y el martillo. Sky está solo y tiene ulti. PA salta sobre él y luego vuelve a por Sven. Esperar a que gastaran el control le dio un objetivo mejor."]
       }
     },
     {

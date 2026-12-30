@@ -36,6 +36,9 @@ describe('pasting a match and a question', () => {
     expect(splitReviewInput(link + ' 我是兽王，打谁？', 'match')).toEqual({ value: link, mode: 'match', hero: 'beastmaster', time: 1647.4, question: '打谁？' });
     expect(splitReviewInput('dota2.ai/r/12?t=0', 'match')).toHaveProperty('time', 0);
     expect(splitReviewInput(link+'&event=log%3Acast%3A1081', 'match')).toHaveProperty('event','log:cast:1081');
+    expect(splitReviewInput(link+'&event=log%3Acast%3A1081&read_as=sven', 'match')).toHaveProperty('readAs','sven');
+    expect(splitReviewInput(link+'&read_as=sven', 'match')).not.toHaveProperty('readAs');
+    expect(splitReviewInput(link+'&event=log%3Acast%3A1081&read_as=unknown', 'match')).not.toHaveProperty('readAs');
     expect(splitReviewInput(link+'&frame=clock','match')).toHaveProperty('clockOnly',true);
     expect(splitReviewInput(link+'&film=phantom_assassin','match')).toHaveProperty('film','phantom_assassin');
     for (const u of [link+'&film=https://example.org',link+'&film=unknown','dota2.ai/r/12?hero=axe&film=axe']) {

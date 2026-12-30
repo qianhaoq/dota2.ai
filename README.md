@@ -25,6 +25,8 @@ Paste just the match ID to open the replay. With a linked account, the coach sta
 
 If the free coach is paused, you can still watch your replay. A featured lesson opens on its recorded decision. For other games, pick a fight to watch from first contact through the last death in that sequence. Deaths grouped by time may have happened in different lanes. You can still jump to a single spell.
 
+In the [Beastmaster game](https://dota2.ai/r/9100904020?hero=beastmaster&lang=en&t=1832.9&film=phantom_assassin), choose any hero under **How each hero plays this game**. Select a decision to pause on its exact event in that hero’s recorded clip or on the map. Looking at another role does not start a new review. The lesson credits its editor. Other games show roles and matchups when the coach provides them.
+
 The opening puts the game plan and your most consequential choices next to the replay. Read the key decisions in match order below the timeline. Share a moment to open the same play, even when two heroes cast on the same tenth of a second. To check a play, the coach can compare the cooldown when you went in with the one at the first death, see who was close enough to follow, and check what you took afterward.
 
 Open a tower loss or the first death in a fight to jump to the exact event when the log identifies it. Compare who was nearby when the tower fell and when the fight began. Select a hero on the map to see how far they were from you at the recorded second. Tower records show the same distances. Check the initiator, kills, BKB uses and item targets separately. A TP command alone cannot confirm an arrival.

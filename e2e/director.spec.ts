@@ -209,3 +209,104 @@ test('the free fight list plays through all original deaths and still allows a s
   await expect(slider).toHaveAttribute('max','1830.6');
   expect(writes).toEqual([]);
 });
+
+test('role notes keep the chosen camera and reviewed hero until an exact play is selected',async({page})=>{
+  const writes=posts(page);
+  await page.goto('/r/9100904020?hero=beastmaster&t=1832.9&film=phantom_assassin&lang=zh&internal=1');
+  const desk=page.locator('.rd-desk'), roles=desk.locator('.rd-roles'), chapter=desk.locator('.rd-chapter');
+  const clock=desk.getByRole('slider',{name:'比赛时间'}), camera=desk.locator('.rd-cameras button[aria-pressed=true]');
+  const seat=(name:string)=>roles.getByRole('button',{name:'打法 · '+name,exact:true}).click();
+  const play=(when:string)=>roles.locator('article button').filter({hasText:when}).click();
+  await expect(roles.locator('.rd-cast button')).toHaveCount(10);
+  await seat('斯温');
+  await expect(clock).toHaveValue('1832.9');
+  await expect(camera).toHaveText('幻刺');
+  await expect(roles.locator('article')).toContainText('第一刀');
+  await play('22:00.1');
+  await expect(clock).toHaveValue('1320.1');
+  await expect(desk).toHaveAttribute('data-mode','map');
+  await expect(chapter).toContainText('先开疯脸');
+  await expect(chapter).toContainText('斯温 · 编辑讲解');
+  await expect(chapter.locator('h1')).toHaveText('斯温为什么开不出大？');
+  await expect(desk.locator('.rd-perspective')).toContainText('兽王');
+  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:undefined}));
+  await desk.getByRole('button',{name:'复制这一刻的链接'}).click();
+  const url=new URL(await desk.locator('input.rd-share').inputValue());
+  expect(Object.fromEntries(url.searchParams)).toMatchObject({
+    hero:'beastmaster',t:'1320.1',read_as:'sven',event:'log:item_use:518',
+  });
+  await page.goto(url.href);
+  await expect(chapter.locator('h1')).toHaveText('斯温为什么开不出大？');
+  await expect(roles.locator('.rd-cast [aria-pressed=true]')).toHaveText('斯温');
+  await play('27:27.4');
+  await expect(clock).toHaveValue('1647.4');
+  await expect(camera).toHaveText('斯温');
+  await expect(desk.locator('video')).toHaveJSProperty('paused',true);
+  await expect(chapter).toContainText('我落地还够不着，别等我补伤害');
+  await seat('天怒法师');
+  await play('30:32.9');
+  await expect(clock).toHaveValue('1832.9');
+  await expect(desk).toHaveAttribute('data-mode','map');
+  await expect(chapter).toContainText('往小仙女靠');
+  await seat('幻影刺客');
+  await play('30:32.9');
+  await expect(clock).toHaveValue('1832.9');
+  await expect(camera).toHaveText('幻刺');
+  await expect(chapter).toContainText('五杀');
+  await expect(chapter).not.toContainText('往小仙女靠');
+  await desk.locator('.rd-cameras button').first().click();
+  await expect(chapter).toContainText('天怒往我这靠');
+  await expect(chapter).not.toContainText('五杀');
+  await expect(clock).toHaveValue('1832.9');
+  expect(writes).toEqual([]);
+});
+
+test('a published reading is read-only on paste and needs a matching seat, second and event',async({page})=>{
+  const writes=posts(page);
+  const link='https://dota2.ai/r/9100904020?hero=beastmaster&t=1832.9&event=log%3Acast%3A1253&read_as=skywrath_mage';
+  await page.goto('/?lang=zh&internal=1');
+  const field=page.locator('.hp-top input').first();
+  await field.fill(link);
+  await field.press('Enter');
+  const desk=page.locator('.rd-desk');
+  await expect(desk.locator('.rd-chapter')).toContainText('往小仙女靠');
+  await expect(desk.locator('.rd-roles article h3')).toHaveText('天怒法师');
+  await expect(desk.locator('video')).toHaveCount(0);
+  const replay=new URL(page.url());
+  replay.searchParams.set('t','1832.2');
+  replay.searchParams.set('event','log:cast:1251');
+  await page.goto(replay.href);
+  await expect(desk.getByRole('slider',{name:'比赛时间'})).toHaveValue('1832.2');
+  await expect(desk.locator('.rd-chapter')).not.toContainText('往小仙女靠');
+  await expect(desk.locator('.rd-roles article h3')).toHaveText('兽王');
+  expect(writes).toEqual([]);
+});
+
+test('a review without an edited guide follows the coach’s opponent to the exact verified play',async({page})=>{
+  const writes=posts(page);
+  await page.route('**/api/agent/9100904020/playback?*',async route=>{
+    const live=await (await route.fetch()).json();
+    const {editedRoles,films,...plain}=live;
+    expect(editedRoles.length).toBe(10);
+    expect(films.length).toBe(6);
+    await route.fulfill({json:plain});
+  });
+  const review={match_id:9100904020,hero:'beastmaster',lang:'zh',verdict:'吼了死灵，谁保天怒？',
+    story:[{title:'切天怒的时机',detail:'看第一轮控制。',clock:'30:32',evidence:[
+      {clock:'30:32',refs:['log:cast:1253'],fact:'幻刺跳天怒。'}]}],
+    watch:[{ref:'log:cast:1253',ally:'skywrath_mage',enemy:'phantom_assassin'}],
+    draft_blueprint:{my_team_roles:[{hero:'skywrath_mage',job:'留在队友身边。'}],
+      enemy_roles:[{hero:'phantom_assassin',job:'等对面交完控制。'}]},
+    findings:[],highlights:[],blind_spots:[]};
+  await page.route('**/api/agent/9100904020/review?*',route=>route.fulfill({json:{status:'ready',review}}));
+  await page.goto('/r/9100904020?internal=1&hero=beastmaster&lang=zh');
+  const roles=page.locator('.rd-roles');
+  await expect(roles.locator('.rd-cast button')).toHaveCount(2);
+  await roles.getByRole('button',{name:'打法 · 幻影刺客'}).click();
+  await expect(roles.locator('article p')).toHaveText('等对面交完控制。');
+  await expect(roles.locator('article')).toContainText('教练分析');
+  await roles.locator('article button').filter({hasText:'切天怒的时机'}).click();
+  await expect(page.locator('.rd-transport input[type=range]')).toHaveValue('1832.9');
+  await expect(page.locator('.rd-pair button[aria-pressed=true]')).toContainText('幻刺');
+  expect(writes).toEqual([]);
+});

@@ -25,6 +25,8 @@ Introduce solo el ID para abrir el análisis. Con la cuenta vinculada, el entren
 
 Si el entrenador gratuito está en pausa, puedes seguir viendo la repetición. Una lección destacada se abre en el momento de la decisión. En otras partidas puedes ver una pelea desde el primer contacto hasta la última muerte de la secuencia o saltar a un solo hechizo. Las muertes agrupadas por tiempo pueden ocurrir en líneas distintas.
 
+En la [partida de Beastmaster](https://dota2.ai/r/9100904020?hero=beastmaster&lang=es&t=1832.9&film=phantom_assassin), elige un héroe en **Cómo jugar con cada héroe**. Pulsa una decisión para detenerte en ese instante del vídeo del héroe o del mapa. Cambiar de personaje no inicia otro análisis. La lección se identifica como editorial. Las demás partidas muestran los roles y duelos que indique el entrenador.
+
 El plan de partida y tus decisiones clave aparecen junto a la repetición. Debajo de la línea de tiempo puedes leer las jugadas en orden. El enlace abre la acción que elegiste aunque dos héroes lancen hechizos a la vez. El entrenador puede comprobar cuánto faltaba para tu definitiva al entrar en la pelea, a qué distancia estaban tus aliados y qué conseguisteis después.
 
 ¿Retirarse o seguir peleando? Pulsa la hora de la caída de la torre o de la primera baja para ver el momento exacto si hay un único evento que lo identifica. Selecciona a un héroe en el mapa para ver a qué distancia estaba de ti en el segundo registrado. El registro de la torre incluye esas mismas distancias. Puedes revisar quién inició, quién se llevó cada baja, cuándo se activó la BKB y en quién se usó un objeto. Iniciar un TP no confirma la llegada.

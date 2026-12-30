@@ -3,6 +3,12 @@ import { HERO_INPUT_ALIASES, heroByKey } from '../../packages/review-engine/src/
 import { type Lang, type Playback, type ReplayEvent } from './playback';
 
 const strings = {
+  roles: ['How each hero plays this game','这局换你来打','Как играть на каждом герое','Cómo jugar con cada héroe'],
+  roleFor: ['Game plan','打法','План на игру','Plan de juego'],
+  ourRoles: ['Allies','己方','Союзники','Aliados'],
+  theirRoles: ['Opponents','对方','Соперники','Rivales'],
+  editor: ['Editor’s notes','编辑讲解','Разбор редакции','Análisis editorial'],
+  coachRoles: ['Coach','教练分析','Тренер','Entrenador'],
   field: ['Tactical map','战术地图','Карта','Mapa táctico'],
   depth: ['3D reconstruction','3D 重建','3D-реконструкция','Reconstrucción 3D'],
   video: ['Client clip','实机回放','Видео из игры','Vídeo del juego'],

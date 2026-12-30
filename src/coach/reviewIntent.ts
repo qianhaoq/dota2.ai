@@ -83,8 +83,11 @@ function pastedFrame(value: string) {
   const camera = url.searchParams.get('film');
   const film = hero && time != null && camera && /^[a-z][a-z0-9_]{0,63}$/.test(camera) && heroByKey(camera)
     ? camera : undefined;
+  const seat = url.searchParams.get('read_as');
+  const readAs = hero && event && seat && /^[a-z][a-z0-9_]{0,63}$/.test(seat) && heroByKey(seat)
+    ? seat : undefined;
   const clockOnly = time != null && !event && url.searchParams.get('frame') === 'clock';
-  return { ...(hero && { hero }), ...(time != null && { time }), ...(event && { event }), ...(clockOnly && { clockOnly }), ...(film && { film }) };
+  return { ...(hero && { hero }), ...(time != null && { time }), ...(event && { event }), ...(clockOnly && { clockOnly }), ...(film && { film }), ...(readAs && { readAs }) };
 }
 
 /** Validate the leading identifier. Never pull digits out of untrusted links. */

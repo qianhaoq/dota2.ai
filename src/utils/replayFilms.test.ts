@@ -6,9 +6,10 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {gunzipSync} from 'node:zlib';
 import {describe,expect,it} from 'vitest';
+import type {Playback} from '../studio/playback';
 import {linkHeroNames} from '../../packages/review-engine/src/trace/index.js';
 import {playbackOf} from '../../lib/agent/playback.js';
-import {createReplayFilms,filmIndex} from '../../lib/replayFilms.js';
+import {createReplayFilms,filmIndex,projectRoles} from '../../lib/replayFilms.js';
 import {planFilms} from '../../scripts/prepare-replay-films.mjs';
 
 const root=fileURLToPath(new URL('../../lessons/',import.meta.url));
@@ -19,6 +20,46 @@ const scene={from:1830,to:1840,at:1832.9,views:[view]};
 const entry={schema:'dota-film/v1',match_id:id,approved_for_public_review:true,identities_redacted:true,scenes:[scene]};
 
 describe('approved replay edits',()=>{
+  it('anchors each role to this game and its side, including when the reader changes team',async()=>{
+    const trace=linkHeroNames(JSON.parse(gunzipSync(readFileSync(new URL(
+      '../../packages/review-engine/test/fixtures/trace-9100904020.json.gz',import.meta.url))).toString()));
+    const data=JSON.parse(readFileSync(join(root,id+'.roles.json'),'utf8'));
+    const service=createReplayFilms(root)!;
+    for (const lang of ['en','zh','ru','es']) {
+      for (const me of ['beastmaster','phantom_assassin']) {
+        const b=playbackOf(trace,me,lang) as Playback;
+        const roles=await service.rolesForBoard(b,lang);
+        expect(roles?.map(r=>r.hero).sort()).toEqual(b.heroes.map(h=>h.hero).sort());
+        for (const role of roles!) {
+          const seat=data.seats.find((x:{hero:string})=>x.hero===role.hero);
+          expect(role.job).toBe(seat.plan[lang]);
+          for(const p of role.plays){
+            const src=seat.plays.find((x:{ref:string})=>x.ref===p.ref);
+            expect(p).toEqual({at:src.at,ref:src.ref,title:src.title[lang],text:src.text[lang]});
+          }
+        }
+        // These three recipients were not recorded by this older parser.
+        const refs=roles!.flatMap(r=>r.plays.map(p=>p.ref));
+        expect(refs).toHaveLength(27);
+        for(const key of [393,645,816]) expect(refs).not.toContain('log:item_use:'+key);
+        expect(roles!.find(r=>r.hero==='beastmaster')!.plays.map(p=>p.at)).toEqual([47.5,1505.9,1825.6]);
+      }
+    }
+    const b=playbackOf(trace,'beastmaster','zh') as Playback;
+    for (const change of [{match_id:'9100904021'},{schema:'other'},{teams:[]},{seats:[]}]){
+      expect(projectRoles({...data,...change},b,'zh')).toBeUndefined();
+    }
+    const flipped=b.heroes.map(h=>h.hero==='sven'?{...h,side:'enemy'}:h);
+    expect(projectRoles(data,{...b,heroes:flipped},'zh')).toBeUndefined();
+    expect(projectRoles(data,{...b,events:[]},'zh')).toBeUndefined();
+    // The indexed event must also match on the clock, target and action.
+    for(const change of [{actor:4},{target:1},{t:1825.7},{key:'sven_storm_bolt'},{kind:'item'}]){
+      const events=b.events.map(e=>e.ref==='log:cast:1242'?{...e,...change}:e);
+      const rows=projectRoles(data,{...b,events},'zh')!.flatMap(r=>r.plays);
+      expect(rows.map(p=>p.at)).not.toContain(1825.6);
+      expect(rows.map(p=>p.at)).toContain(1505.9);
+    }
+  });
   it('projects only known heroes, intervals and digests from an approved release',()=>{
     expect(filmIndex({...entry,scenes:[{...scene,privateFile:'x',views:[{...view,source:'private'}]}]},id)).toEqual([scene]);
     for(const change of [{approved_for_public_review:false},{identities_redacted:false},{match_id:1},{schema:'anything'}, {scenes:[]}])

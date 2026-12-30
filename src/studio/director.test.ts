@@ -7,6 +7,7 @@ import type {DeepReview} from '../agent/api';
 import {actionAt, actionFor, cameraFor, opponents, programme, sceneFor} from './director';
 import {coachStops, filmAt, type Film, type Playback} from './playback';
 import {exchanges,localSequence,replayMoments} from './ReplayMoments';
+import {readings} from './RoleReadings';
 
 const trace=linkHeroNames(JSON.parse(gunzipSync(readFileSync(new URL(
   '../../packages/review-engine/test/fixtures/trace-9100904020.json.gz',import.meta.url))).toString()));
@@ -15,6 +16,21 @@ const scene:Film={at:1832.9,from:1824,to:1849,views:[
   {hero:'beastmaster',sha256:'a'.repeat(64)},{hero:'phantom_assassin',sha256:'b'.repeat(64)},
 ]};
 const board={...b,films:[scene]};
+it('never supplies an invented job or assigns unrelated moments to a hero',()=>{
+  const review={draft_blueprint:{
+    my_team_roles:[{hero:'sven',job:'接吼。'},{hero:'skywrath_mage',job:'等先手。'}],
+    enemy_roles:[{hero:'phantom_assassin',job:'等吼交了再跳。'}]
+  }} as DeepReview;
+  const stops=[{t:25,title:'先开大'},{t:145,title:'等兵线'}] as Parameters<typeof readings>[3];
+  expect(readings(b,null,[],[])).toEqual([]);
+  const rows=readings(b,review,[{index:0,pair:['sven','phantom_assassin']},{index:1}],stops);
+  expect(rows).toHaveLength(3);
+  expect(rows.find(r=>r.hero==='sven')?.choices).toEqual([{stop:0,time:25,text:'先开大'}]);
+  expect(rows.find(r=>r.hero==='skywrath_mage')?.choices).toEqual([]);
+  const editedRoles=[{hero:'sven',job:'先开大再开疯脸。',plays:[{at:1320.1,ref:'log:item_use:518',title:'斯温',text:'先开了疯脸'}]}];
+  expect(readings({...b,editedRoles},review,[],stops)).toMatchObject([{hero:'sven',job:editedRoles[0].job}]);
+  expect(readings({...b,editedRoles,events:[]},review,[],stops)).toEqual([]);
+});
 it('replays the original engagement through the last real death with the first victim pinned',()=>{
   const first=b.events.find(e=>e.kind==='death' && e.t===1826.5)!;
   const row=exchanges(b).get(first)!;

@@ -29,6 +29,7 @@ export type Playback = {
   home?: 'southwest' | 'northeast';
   clip_windows?: [number,number][];
   films?: Film[];
+  editedRoles?: {hero:string;job:string;plays:{at:number;ref:string;title:string;text:string}[]}[];
   leadPeaks?: {ref:string;from:number;t:number;value:number;ahead:'my_team'|'enemy'}[] | null;
   end: 'ancient' | 'last_sample'; interval: 1; names: Record<string,string>;
   heroes: Unit[]; events: ReplayEvent[]; gaps: string[];
@@ -583,6 +584,7 @@ export type Shot = {
   clip?: Clip | null;
   film?: Film | null;
   lesson?: boolean;
+  readAs?: string;
   // A temporary display/transport range. Clocks remain absolute in every view.
   range?: (Clip & {exchangeRef?:string}) | null;
   camera: Camera; focus: number; stop: number | null; inspect: boolean;

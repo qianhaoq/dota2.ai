@@ -44,6 +44,14 @@ On an untouched board, a verified teaching caption can name a recorded opener wi
 
 The free fight index lists unranked `matchFights` groups in game order when the selected hero has recorded participation and an engagement time. Each group must resolve all the original real-death references on that board. Playback runs from the recorded engagement through three seconds past the last death, within the game clock. The deaths are grouped by time and may span multiple lanes. Missing data leaves individual log categories available. The index never assigns credit or blame.
 
+### One match from different seats
+
+Pick a portrait to read that hero's plan. The clock stays where you left it. Select a line to revisit the decision. In a generated review, the panel uses the coach's surviving role descriptions and only the specific pairings in its verified `watch` list. No role, pairing or judgment is inferred from proximity, a kill or a missing action.
+
+An approved teaching edition can provide separate `<match>.roles.json` notes. Each note is keyed to an exact event in the linked replay. The web playback projection verifies both teams, row reference, time, action, source, target and, for a tower, its lane and team. Missing targets on old traces suppress the affected entries. These labeled editorial notes replace the role panel for that teaching game only. They never enter a prompt or model answer. The panel opens the tactical map unless the selected hero actually has a recording for that instant.
+
+An [example from Sven's perspective](https://dota2.ai/r/9100904020?hero=beastmaster&lang=en&t=1320.1&event=log%3Aitem_use%3A518&read_as=sven) keeps Beastmaster as the reviewed player. An exact published decision can be copied with `read_as`, `event` and `t`. Opening a link or pasting it without a question does not request another review. An unmatched reading falls back to the ordinary replay clock.
+
 ### How the coach picks a replay
 
 The agent can return `watch` with up to four decisions in the order it wants to teach. Each entry uses the first reference of a surviving story, finding or highlight, one hero from each side, and nothing else. The reader finds that note's pause in the linked trace. It ignores missing or mismatched directions, retains the full set of notes, and uses the previous opening for older reviews. The camera choice carries no claim about vision, intent or who started the fight.

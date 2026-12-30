@@ -1,0 +1,366 @@
+{
+  "schema": "dota-roles/v1", "match_id": "9100904020",
+  "teams": [["axe", "phantom_assassin", "necrolyte", "venomancer", "mirana"], ["sven", "beastmaster", "undying", "skywrath_mage", "dark_willow"]],
+  "seats": [
+    {
+      "hero": "beastmaster",
+      "plan": {"zh": "你们能连推三座一塔，靠的是谁来守就打谁。塔拆了，下一个目标谁说了算？你得先问斯温能不能跟。", "en": "You took three tier ones by punishing defenders. Before calling for more, ask if Sven can reach the next target.", "ru": "Вы снесли три Т1, наказывая тех, кто приходил защищать. Прежде чем звать дальше, спроси Свена, дотянется ли он до цели.", "es": "Tirasteis las tres primeras torres castigando a quien venía a defender. Antes de seguir, pregúntale a Sven si llega a pegar."},
+      "plays": [
+        {
+          "ref": "log:death:0", "at": 47.5, "kind": "death", "key": null, "actor": "venomancer", "target": "beastmaster",
+          "title": {"zh": "尸王不在，这刀还补吗？", "en": "Can you take that creep alone?", "ru": "Стоит ли идти за крипом без Зомби?", "es": "¿Vas a por ese creep sin Undying?"},
+          "text": {
+            "zh": "尸王离你两千多码，飞斧还没学。让猪补刀，自己往回走，等尸王回来再换血。",
+            "en": "Undying is over 2,000 units away and you haven’t learned Wild Axes. Let the boar last-hit while you back off. Trade when Undying returns.",
+            "ru": "До Зомби больше 2000, топоры ещё не изучены. Пусть кабан добивает крипов, а ты отойди и дождись Зомби для размена.",
+            "es": "Undying está a más de 2000 y aún no tienes Hachas Salvajes. Deja que el jabalí remate y retrocede hasta que vuelva Undying."
+          }
+        },
+        {
+          "ref": "log:building:5", "at": 1505.9, "kind": "building", "key": "tower2", "actor": null, "target": null, "lane": "top", "teamHero": "axe",
+          "title": {"zh": "塔拆了，谁喊撤？", "en": "Who calls the retreat?", "ru": "Кто зовёт отходить?", "es": "¿Quién pide la retirada?"},
+          "text": {
+            "zh": "上二塔拆了，斯温还在下，天怒大还差约 21 秒。喊「往回拉，我留吼保最后一个」。",
+            "en": "Top tier two falls. Sven is bottom and Sky’s ult needs about 21s. Call “Back. I’ll Roar to cover the last one out.”",
+            "ru": "Верхняя Т2 упала, Свен на боте, до ульта Ская ещё около 21 с. Скажи «Назад, прикрою последнего рёвом».",
+            "es": "Cae la segunda de arriba. Sven está abajo y faltan unos 21 s para la ulti de Sky. Avisa «Atrás, cubro al último con Rugido»."
+          }
+        },
+        {
+          "ref": "log:cast:1242", "at": 1825.6, "kind": "cast", "key": "beastmaster_primal_roar", "actor": "beastmaster", "target": "necrolyte",
+          "title": {"zh": "吼了死灵，谁管幻刺？", "en": "Who stops PA after you Roar Necro?", "ru": "Кто остановит Фантомку после рёва в Некра?", "es": "Tras usar Rugido en Necro, ¿quién frena a PA?"},
+          "text": {
+            "zh": "斯温开着大，这个吼能杀死灵。杀完就喊「我没吼，天怒靠过来，幻刺还没跳」。",
+            "en": "Sven has his ult running. Roaring Necro gets the kill. Then call “Roar down, Sky come closer. PA hasn’t jumped.”",
+            "ru": "Свен под ультом, рёв в Некра даёт убийство. Сразу скажи «Рёва нет, Скай ко мне, Фантомка ещё не прыгала».",
+            "es": "Con la ulti de Sven activa, Rugido asegura la muerte de Necro. Luego avisa «Sin Rugido. Sky, ven aquí, PA aún no ha saltado»."
+          }
+        }
+      ]
+    },
+    {
+      "hero": "sven",
+      "plan": {"zh": "兽王先手之前，报你第一刀什么时候能到。这局两次没跟上，原因完全不同。", "en": "Tell Beast when your first hit can land. Twice you couldn’t hit PA during Roar, for different reasons.", "ru": "Скажи Бисту, когда сможешь ударить. Дважды не получилось бить под рёв, и причины разные.", "es": "Dile a Beast cuándo puedes dar el primer golpe. Dos veces no pudiste pegar a PA durante Rugido por motivos distintos."},
+      "plays": [
+        {
+          "ref": "log:item_use:518", "at": 1320.1, "kind": "item", "key": "item_mask_of_madness", "actor": "sven", "target": null,
+          "title": {"zh": "斯温为什么开不出大？", "en": "Why couldn’t Sven ult?", "ru": "Почему Свен не дал ульт?", "es": "¿Por qué Sven no pudo usar la ulti?"},
+          "text": {
+            "zh": "先开疯脸，自己被沉默。兽王吼住幻刺时大招没开出来，等到 22:06 兽王已经倒了。",
+            "en": "Mask of Madness silences you. You get no ult during Roar on PA. By the time you cast it at 22:06, Beast is dead.",
+            "ru": "Маска дала тебе безмолвие. Пока Фантомка стояла в рёве, ульта не было. Когда включил его в 22:06, Бист уже погиб.",
+            "es": "La Máscara de la Locura te silencia. No activas la ulti durante el Rugido a PA. Cuando la usas en 22:06, Beast ya ha muerto."
+          }
+        },
+        {
+          "ref": "log:cast:1081", "at": 1647.4, "kind": "cast", "key": "beastmaster_primal_roar", "actor": "beastmaster", "target": "phantom_assassin",
+          "title": {"zh": "斯温落地了，够得着吗？", "en": "Sven landed. Can he reach PA?", "ru": "Свен прилетел. Он достаёт до Фантомки?", "es": "Sven ya llegó. ¿Alcanza a PA?"},
+          "text": {
+            "zh": "你刚 TP 完，27:33 才跳。开雾前就说「我落地还够不着，别等我补伤害」。",
+            "en": "You’ve just finished your TP. You Blink at 27:33. Before the smoke, call “I’ll be out of range when I land. Don’t count on my damage yet.”",
+            "ru": "Ты только закончил ТП, а прыгаешь в 27:33. До смока скажи «Сразу после ТП не достану, на мой урон пока не рассчитывайте».",
+            "es": "Acabas de terminar el TP y saltas en 27:33. Antes del humo, avisa «Al llegar aún estaré lejos. No contéis con mi daño de entrada»."
+          }
+        },
+        {
+          "ref": "log:cast:1234", "at": 1819.7, "kind": "cast", "key": "sven_gods_strength", "actor": "sven", "target": null,
+          "title": {"zh": "这次为什么能跟上？", "en": "What let Sven follow up this time?", "ru": "Почему на этот раз Свен успел?", "es": "¿Qué cambió para que Sven llegara a tiempo?"},
+          "text": {
+            "zh": "这次顺序对了。先开大，30:21 再开疯脸，兽王吼住死灵时你就能砍。",
+            "en": "This order works. Ult first, Mask at 30:21. You’re swinging when Beast Roars Necro.",
+            "ru": "Вот так лучше. Сначала ульт, в 30:21 маска. Пока Некр стоит в рёве, ты уже бьёшь.",
+            "es": "Este orden funciona. Primero la ulti, luego la máscara en 30:21. Ya estás pegando cuando Beast controla a Necro."
+          }
+        }
+      ]
+    },
+    {
+      "hero": "skywrath_mage",
+      "plan": {"zh": "先看谁能把人留在大招里。幻刺还没跳时，再看你身边谁能救。", "en": "Who can hold a target in Flare? Until PA jumps, the other question is who can save you.", "ru": "Кто удержит цель под твоим ультом? Пока Фантомка не прыгнула, важно и то, кто спасёт тебя.", "es": "¿Quién mantiene al rival dentro de tu ulti? Hasta que salte PA, fíjate también en quién puede salvarte."},
+      "plays": [
+        {
+          "ref": "log:cast:890", "at": 1375.2, "kind": "cast", "key": "skywrath_mage_mystic_flare", "actor": "skywrath_mage", "target": null,
+          "title": {"zh": "这次天怒能单杀幻刺", "en": "Sky can kill PA solo here", "ru": "Здесь Скай может убить Фантомку один", "es": "Aquí Sky puede matar solo a PA"},
+          "text": {
+            "zh": "幻刺前一波开过 BKB。震荡光弹先减速，阿托斯接沉默和大，22:57 单杀。",
+            "en": "PA’s BKB is on cooldown. Concussive Shot slows her. Atos, silence and Flare follow for the solo kill at 22:57.",
+            "ru": "БКБ Фантомки в откате. Сначала замедляешь её вторым навыком, дальше Атос, сайленс и ульт. В 22:57 убиваешь её один.",
+            "es": "PA tiene la BKB en recarga. La ralentizas con Disparo Conmocionador, encadenas Atos, silencio y ulti, y la matas solo en 22:57."
+          }
+        },
+        {
+          "ref": "log:cast:1253", "at": 1832.9, "kind": "cast", "key": "phantom_assassin_phantom_strike", "actor": "phantom_assassin", "target": "skywrath_mage",
+          "title": {"zh": "谁来接幻刺这一跳？", "en": "Who can help when PA jumps?", "ru": "Кто спасёт Ская от прыжка Фантомки?", "es": "¿Quién te salva cuando salte PA?"},
+          "text": {
+            "zh": "幻刺跳你时，最近的队友也在千码左右。死灵一倒就往小仙女靠，别追着残血斧王补技能。",
+            "en": "Your nearest teammate is about 1,000 units away when PA jumps. Move toward Willow as soon as Necro falls instead of chasing a low Axe.",
+            "ru": "Когда Фантомка прыгает, до ближайшего союзника около 1000. Сразу после смерти Некра иди к Фее, не гонись за раненым Аксом.",
+            "es": "Cuando PA salta, tu aliado más cercano está a unos 1000. En cuanto muera Necro acércate a Willow, en vez de perseguir a Axe con poca vida."
+          }
+        },
+        {
+          "ref": "log:cast:1356", "at": 2010.2, "kind": "cast", "key": "skywrath_mage_mystic_flare", "actor": "skywrath_mage", "target": null,
+          "title": {"zh": "等到第二个控再给大", "en": "Wait for the second disable", "ru": "Дождись второго контроля", "es": "Espera al segundo control"},
+          "text": {
+            "zh": "王冠先晕，兽王再吼。你在这套控制里补大，斧王这次没走掉。",
+            "en": "Crown stuns, Beast follows with Roar. You land Flare during the lockdown and Axe goes down.",
+            "ru": "Сначала стан от короны, следом рёв Биста. Ты кладёшь ульт под контроль, Акс гибнет.",
+            "es": "Aturde la Corona y Beast encadena Rugido. Tu ulti entra durante el control y Axe cae."
+          }
+        }
+      ]
+    },
+    {
+      "hero": "undying",
+      "plan": {"zh": "塔前你能顶，塔掉了你得带头往回走。撤的时候开战，身后的人都得回头救你。", "en": "You can front the push. Once the tower falls, lead the retreat or the team must turn back for you.", "ru": "Ты можешь первым идти на вышку. Как только она упадёт, первым отходи, иначе своим придётся возвращаться за тобой.", "es": "Puedes ir al frente para tirar la torre. Cuando caiga, inicia la retirada o tus compañeros tendrán que volver a salvarte."},
+      "plays": [
+        {
+          "ref": "log:death:1", "at": 80.8, "kind": "death", "key": null, "actor": "venomancer", "target": "undying",
+          "title": {"zh": "兽王倒了，尸王还留吗？", "en": "Should Undying stay after Beast dies?", "ru": "Бист погиб. Зомби оставаться?", "es": "Cae Beast. ¿Se queda Undying?"},
+          "text": {
+            "zh": "兽王刚死不久，你又被剧毒收掉。下路等兽王回来一起上，别一个个去换血。",
+            "en": "Venomancer kills you soon after Beast. Wait for Beast to return so you can trade together in lane.",
+            "ru": "Веник убил Биста, а вскоре и тебя. На нижней линии дождись Биста и разменивайтесь вдвоём.",
+            "es": "Veno te mata poco después de Beast. En la línea de abajo espera a que vuelva para pelear juntos."
+          }
+        },
+        {
+          "ref": "log:cast:999", "at": 1519.1, "kind": "cast", "key": "undying_tombstone", "actor": "undying", "target": null,
+          "title": {"zh": "尸王什么时候该撤？", "en": "When should Undying leave?", "ru": "Когда Зомби пора уходить?", "es": "¿Cuándo debe salir Undying?"},
+          "text": {
+            "zh": "剧毒大已经挂上，你这时才放墓碑。更早的撤退信号是上二塔倒了，斯温还在下。",
+            "en": "You drop Tombstone with Plague already on you. The cue to leave came earlier. Top tier two fell while Sven was bottom.",
+            "ru": "Ты ставишь надгробие уже под ультом Веника. Пора было уходить, когда упала верхняя Т2, а Свен ещё был внизу.",
+            "es": "Plaga ya te afecta cuando plantas la Lápida. La señal para irte era la caída de la segunda de arriba con Sven todavía abajo."
+          }
+        },
+        {
+          "ref": "log:cast:1350", "at": 2008.2, "kind": "cast", "key": "undying_tombstone", "actor": "undying", "target": null,
+          "title": {"zh": "墓碑放在队友能接的地方", "en": "Fight around Tombstone together", "ru": "Ставь надгробие рядом со своими", "es": "Planta la Lápida donde puedan luchar juntos"},
+          "text": {
+            "zh": "你在王冠和吼的控制里放墓碑。天怒跟上，33:31 用大收掉斧王。",
+            "en": "You drop Tombstone while Crown and Roar keep Axe pinned. Sky follows up and kills Axe with Flare at 33:31.",
+            "ru": "Ты ставишь надгробие, пока Акса держат корона и рёв. Скай подключается и добивает его ультом в 33:31.",
+            "es": "Plantas la Lápida mientras Corona y Rugido controlan a Axe. Sky remata a Axe con su ulti en 33:31."
+          }
+        }
+      ]
+    },
+    {
+      "hero": "dark_willow",
+      "plan": {"zh": "微光和推推能救人。先决定保谁，再找一个够得着他、又不跟他一起吃控的位置。", "en": "Pick the teammate you want to save. Stay in range for Glimmer or Force without taking the same disable.", "ru": "Выбери, кого спасаешь. Встань в радиусе Глиммера или Форса, но не под тот же контроль.", "es": "Decide a quién vas a salvar. Quédate a distancia de Capa o Bastón sin comerte el mismo control."},
+      "plays": [
+        {
+          "ref": "log:item_use:645", "at": 1528.4, "kind": "item", "key": "item_force_staff", "actor": "dark_willow", "target": "beastmaster",
+          "title": {"zh": "推推救得了几个人？", "en": "Who can you save with Force?", "ru": "Кого ты успеешь спасти Форсом?", "es": "¿A quién puedes salvar con el Bastón?"},
+          "text": {
+            "zh": "推推给了被追的兽王。更早一拍就喊「塔没了，尸王先走」，别留两个人等救。",
+            "en": "You Force Beast away from pursuit. Call for Undying to leave as the tower falls so two allies don’t need saving at once.",
+            "ru": "Ты толкаешь Биста от погони. Зови Зомби отходить сразу после вышки, чтобы не пришлось спасать двоих.",
+            "es": "Usas el Bastón en Beast mientras lo persiguen. Pide a Undying que se retire al caer la torre para no tener que salvar a dos."
+          }
+        },
+        {
+          "ref": "log:item_use:816", "at": 1831.2, "kind": "item", "key": "item_glimmer_cape", "actor": "dark_willow", "target": "undying",
+          "title": {"zh": "微光给了尸王，天怒怎么办？", "en": "Glimmer’s on Undying. What about Sky?", "ru": "Глиммер на Зомби. А как же Скай?", "es": "Capa para Undying. ¿Y Sky?"},
+          "text": {
+            "zh": "死灵倒了就往天怒那边靠。你把微光给了尸王，不到两秒天怒就被跳了，临时再去救太远。",
+            "en": "Start closing the gap to Sky when Necro dies. PA jumps Sky less than two seconds after you Glimmer Undying. That’s too late to start moving.",
+            "ru": "Сразу после смерти Некра смещайся к Скаю. Ты даёшь Глиммер Зомби, и меньше чем через две секунды на Ская прыгает Фантомка. Идти к нему уже поздно.",
+            "es": "En cuanto caiga Necro, acércate a Sky. Das Capa a Undying y en menos de dos segundos PA salta sobre Sky. Si empiezas a moverte entonces, ya es tarde."
+          }
+        },
+        {
+          "ref": "log:cast:1341", "at": 2002.9, "kind": "cast", "key": "dark_willow_cursed_crown", "actor": "dark_willow", "target": null,
+          "title": {"zh": "一顶王冠留住三个人", "en": "One Crown catches three", "ru": "Одна корона на троих", "es": "Una Corona atrapa a tres"},
+          "text": {
+            "zh": "王冠放下，33:26 晕到三个。队友能在这里接吼、接大，高地这波就有得打。",
+            "en": "Crown catches three at 33:26. Your team can follow with Roar and Flare here, giving you a high-ground defence.",
+            "ru": "Корона оглушает троих в 33:26. Союзники рядом, можно продолжить рёвом и ультом Ская и отбить заход на базу.",
+            "es": "La Corona aturde a tres en 33:26. Tus aliados pueden seguir con Rugido y la ulti de Sky para defender la base."
+          }
+        }
+      ]
+    },
+    {
+      "hero": "phantom_assassin",
+      "plan": {"zh": "斧王能把斯温钉在正面。等兽王交吼，再跳他们最没人保的后排。", "en": "Let Axe pin Sven up front. When Beast spends Roar, jump the least protected backliner.", "ru": "Пусть Акс свяжет Свена. Когда Бист потратит рёв, прыгай на того, кого в тылу некому спасти.", "es": "Deja que Axe retenga a Sven. Cuando Beast gaste Rugido, salta al héroe más desprotegido de atrás."},
+      "plays": [
+        {
+          "ref": "log:item_use:526", "at": 1324.7, "kind": "item", "key": "item_black_king_bar", "actor": "phantom_assassin", "target": null,
+          "title": {"zh": "BKB 交完，下波谁先手？", "en": "Who opens while BKB is down?", "ru": "Кто начнёт, пока БКБ в откате?", "es": "¿Quién inicia sin BKB?"},
+          "text": {
+            "zh": "吼结束后马上开 BKB，拿下兽王。下一波 BKB 还在转，22:57 就被天怒单杀。先报冷却。",
+            "en": "BKB right after Roar lets you finish Beast. While it’s down, Sky kills you solo at 22:57. Call out the cooldown.",
+            "ru": "Сразу после рёва включаешь БКБ и добиваешь Биста. Пока БКБ в откате, Скай убивает тебя один в 22:57. Скажи, что БКБ нет.",
+            "es": "Activas BKB al acabar Rugido y rematas a Beast. Mientras está en recarga, Sky te mata solo en 22:57. Avisa del enfriamiento."
+          }
+        },
+        {
+          "ref": "log:cast:1253", "at": 1832.9, "kind": "cast", "key": "phantom_assassin_phantom_strike", "actor": "phantom_assassin", "target": "skywrath_mage",
+          "title": {"zh": "队友先倒两个，还能打吗？", "en": "Two teammates down. Can PA still go in?", "ru": "Двое погибли. Фантомке ещё можно прыгать?", "es": "Caen dos aliados. ¿Puede entrar PA?"},
+          "text": {
+            "zh": "死灵、剧毒都倒了，吼和锤也都交了。你先切天怒，再转斯温，这才有后面的五杀。",
+            "en": "Necro and Veno are dead, but Roar and Storm Hammer are spent. Killing Sky first and turning on Sven sets up your Rampage.",
+            "ru": "Некр и Веник погибли, но рёв и стан Свена уже потрачены. Сначала убиваешь Ская, потом Свена. Так начинается твой рампейдж.",
+            "es": "Necro y Veno han muerto, pero ya gastaron Rugido y el martillo. Matas primero a Sky y después vas a por Sven. Así empieza tu Rampage."
+          }
+        },
+        {
+          "ref": "log:death:73", "at": 2140.1, "kind": "death", "key": null, "actor": "phantom_assassin", "target": "sven",
+          "title": {"zh": "带盾先找斯温", "en": "Use Aegis to catch Sven", "ru": "Со щитом сначала найди Свена", "es": "Con la Égida, busca a Sven"},
+          "text": {
+            "zh": "斯温跳进远古野点打野，溅射到了你。兽王和天怒离得远。你带盾先抓斯温，36:22 队伍再拆上二塔。",
+            "en": "Sven Blinks into the Ancient camp and cleaves you while farming. Beast and Sky are far away. You kill Sven with Aegis in hand. Your team takes the top tier two at 36:22.",
+            "ru": "Свен прыгает на древних и задевает тебя сплэшем. Бист и Скай далеко. У тебя щит, ты убиваешь Свена. В 36:22 команда сносит верхнюю Т2.",
+            "es": "Sven salta a los ancestrales y te alcanza con el daño en área al farmear. Beast y Sky están lejos. Lo matas con la Égida y tu equipo tira la segunda torre de arriba en 36:22."
+          }
+        }
+      ]
+    },
+    {
+      "hero": "axe",
+      "plan": {"zh": "这局贴到谁最值？控住斯温，幻刺就能绕过他，先切天怒。", "en": "Who’s worth the jump? Hold Sven so PA can go past him and kill Sky first.", "ru": "В кого прыгать? Свяжи Свена, чтобы Фантомка могла обойти его и убить Ская.", "es": "¿Sobre quién saltar? Retén a Sven para que PA pueda pasar de largo y matar primero a Sky."},
+      "plays": [
+        {
+          "ref": "log:cast:996", "at": 1517.9, "kind": "cast", "key": "axe_berserkers_call", "actor": "axe", "target": null,
+          "title": {"zh": "这个吼没碰到英雄", "en": "Call missed the heroes", "ru": "Агр не зацепил героев", "es": "La llamada no atrapó a ningún héroe"},
+          "text": {
+            "zh": "剧毒已经动手。你只吼到小兵和兽王的单位。再等一下，贴到尸王或回头救人的兽王再吼。",
+            "en": "Veno has already gone in. Call catches lane creeps and Beast’s units. Wait until you’re on Undying or Beast turns to help him.",
+            "ru": "Веник уже начал. В агр попали крипы и юниты Биста. Дай агр, когда доберёшься до Зомби или Бист вернётся его спасать.",
+            "es": "Veno ya inició. Atrapas creeps y unidades de Beast. Espera a alcanzar a Undying o a que Beast vuelva a ayudarlo."
+          }
+        },
+        {
+          "ref": "log:cast:1118", "at": 1667.3, "kind": "cast", "key": "axe_berserkers_call", "actor": "axe", "target": null,
+          "title": {"zh": "幻刺倒了，斧王还有一轮", "en": "PA fell. Axe gets a second Call", "ru": "Фантомка погибла, но у Акса снова есть агр", "es": "Cae PA, pero Axe tiene otra llamada"},
+          "text": {
+            "zh": "幻刺刚死，别急着散。白虎和死灵拖住尸王，你又有一轮吼，27:48 收掉斯温。",
+            "en": "PA just died. Mirana and Necro keep Undying busy. You get another Call and kill Sven at 27:48.",
+            "ru": "Фантомка погибла, но Мирана с Некром держат Зомби. У тебя снова есть агр, и в 27:48 ты убиваешь Свена.",
+            "es": "PA acaba de caer. Mirana y Necro retienen a Undying. Tu llamada vuelve a estar lista y matas a Sven en 27:48."
+          }
+        },
+        {
+          "ref": "log:cast:1247", "at": 1828.6, "kind": "cast", "key": "axe_berserkers_call", "actor": "axe", "target": null,
+          "title": {"zh": "为什么先吼斯温？", "en": "Why Call Sven first?", "ru": "Почему первым агрить Свена?", "es": "¿Por qué usar la llamada en Sven?"},
+          "text": {
+            "zh": "你把斯温留在正面三秒。吼结束，斯温还在砍你，幻刺已经跳向天怒。",
+            "en": "Call holds Sven for three seconds. He’s still hitting you when PA jumps Sky.",
+            "ru": "Ты удерживаешь Свена три секунды. Агр уже закончился, но Свен всё ещё бьёт тебя, когда Фантомка прыгает на Ская.",
+            "es": "La llamada retiene a Sven tres segundos. El efecto termina, pero Sven sigue pegándote cuando PA salta sobre Sky."
+          }
+        }
+      ]
+    },
+    {
+      "hero": "necrolyte",
+      "plan": {"zh": "先让白虎或斧王把人留下，你接镰刀。自己先吃恐惧再吃吼，连幽魂护罩都开不出来。", "en": "Let Mirana or Axe hold someone for Scythe. Getting caught in Fear and then Roar leaves no window for Ghost Shroud.", "ru": "Пусть Мирана или Акс остановят цель под косу. Если подряд получить страх и рёв, не успеешь нажать форму.", "es": "Deja que Mirana o Axe retengan al rival para tu guadaña. Si encadenan miedo y Rugido sobre ti, no podrás activar el Velo."},
+      "plays": [
+        {
+          "ref": "log:cast:655", "at": 1051.4, "kind": "cast", "key": "necrolyte_reapers_scythe", "actor": "necrolyte", "target": "sven",
+          "title": {"zh": "这次白虎先手，你收尾", "en": "Mirana sets up your Scythe", "ru": "Мирана готовит цель под косу", "es": "Mirana prepara tu guadaña"},
+          "text": {
+            "zh": "白虎先阿托斯接箭，你再给镰刀，17:32 拿下斯温。",
+            "en": "Mirana sets up the arrow with Atos. Your Scythe finishes Sven at 17:32.",
+            "ru": "Мирана даёт Атос и стрелу. Твоя коса добивает Свена в 17:32.",
+            "es": "Mirana prepara la flecha con Atos. Rematas a Sven con la guadaña en 17:32."
+          }
+        },
+        {
+          "ref": "log:cast:1242", "at": 1825.6, "kind": "cast", "key": "beastmaster_primal_roar", "actor": "beastmaster", "target": "necrolyte",
+          "title": {"zh": "幽魂护罩来得及开吗？", "en": "Was there time for Ghost Shroud?", "ru": "Можно было успеть нажать форму?", "es": "¿Había tiempo de activar el Velo?"},
+          "text": {
+            "zh": "小仙女先恐惧，兽王接吼。你按幽魂护罩时已经被吼住了。想挡斯温第一刀，就得在恐惧前开。",
+            "en": "Willow fears you, then Beast Roars. You issue the Ghost Shroud order during Roar. To dodge Sven’s first hit you’d have to use it before the fear.",
+            "ru": "Фея даёт страх, следом Бист даёт рёв. Ты нажал форму уже под рёвом. Чтобы не получить первый удар Свена, надо было нажать её до страха.",
+            "es": "Willow te aplica miedo y Beast encadena Rugido. Pulsas Velo durante el Rugido. Para evitar el primer golpe de Sven tendrías que haberlo activado antes del miedo."
+          }
+        },
+        {
+          "ref": "log:cast:1490", "at": 2164.8, "kind": "cast", "key": "necrolyte_reapers_scythe", "actor": "necrolyte", "target": "beastmaster",
+          "title": {"zh": "等斧王先动手", "en": "Let Axe initiate", "ru": "Пусть Акс начнёт первым", "es": "Deja que Axe inicie"},
+          "text": {
+            "zh": "斧王先吼，镰刀再跟。36:05 兽王倒下，这次轮到他交不出大。",
+            "en": "Axe goes first. Follow with Scythe and Beast dies at 36:05 without a Roar.",
+            "ru": "Акс начинает, ты продолжаешь косой. В 36:05 Бист погибает, так и не дав рёв.",
+            "es": "Axe inicia, tú encadenas la guadaña. Beast muere en 36:05 sin lanzar Rugido."
+          }
+        }
+      ]
+    },
+    {
+      "hero": "venomancer",
+      "plan": {"zh": "把线上的二打二打成二打一。到了中期，追最后一个撤的人，逼他的队友回头。", "en": "Turn the lane into two against one. Later, slow the last hero out so their teammates have to turn back.", "ru": "Ищи момент для размена вдвоём против одного. Потом цепляй отстающего, чтобы его команде пришлось вернуться.", "es": "Busca un dos contra uno en línea. Luego frena al último en retirarse para que su equipo tenga que volver."},
+      "plays": [
+        {
+          "ref": "log:death:0", "at": 47.5, "kind": "death", "key": null, "actor": "venomancer", "target": "beastmaster",
+          "title": {"zh": "下路先抓谁？", "en": "Who can you run down bottom?", "ru": "Кого догонять на боте?", "es": "¿A quién perseguir abajo?"},
+          "text": {
+            "zh": "先杀落单的兽王，01:20 又收掉尸王。他们没站到一起，这条线就能一路追。",
+            "en": "You kill Beast alone, then Undying at 01:20. As long as they’re separated, you can run one down.",
+            "ru": "Сначала убиваешь Биста без поддержки, затем Зомби в 01:20. Пока они порознь, можно гнать одного по линии.",
+            "es": "Matas a Beast aislado y a Undying en 01:20. Mientras estén separados puedes perseguir a uno por toda la línea."
+          }
+        },
+        {
+          "ref": "log:death:39", "at": 1117.9, "kind": "death", "key": null, "actor": "skywrath_mage", "target": "venomancer",
+          "title": {"zh": "这座塔要用命守吗？", "en": "Is this tower worth dying for?", "ru": "Стоит ли умирать за вышку?", "es": "¿Vale la pena morir por esta torre?"},
+          "text": {
+            "zh": "蛇棒已经碰到兵，猪也追上来了。别再留着补刀，先退，天怒接上减速就很难走。",
+            "en": "Your wards have reached the wave and the boar is on you. Leave the last hit and back off before Sky adds his slow.",
+            "ru": "Варды уже бьют пачку, кабан тебя догнал. Оставь ластхит и отойди, пока Скай не добавил замедление.",
+            "es": "Tus guardianas ya golpean la oleada y el jabalí te alcanzó. Deja ese último golpe y aléjate antes de que Sky también te ralentice."
+          }
+        },
+        {
+          "ref": "log:cast:995", "at": 1516.3, "kind": "cast", "key": "venomancer_noxious_plague", "actor": "venomancer", "target": "undying",
+          "title": {"zh": "先留下撤得最慢的人", "en": "Catch the last hero out", "ru": "Зацепи отстающего", "es": "Atrapa al último en salir"},
+          "text": {
+            "zh": "上二塔掉了，尸王还没走，你把大挂给他。兽王回头吼斧王，赶来的幻刺转头切兽王。",
+            "en": "The top tier two is gone but Undying is still there. You put Plague on him. Beast turns to Roar Axe, and PA arrives and goes for Beast.",
+            "ru": "Верхняя Т2 уже упала, а Зомби ещё здесь. Ты даёшь в него ульт. Бист разворачивается с рёвом в Акса, Фантомка заходит на Биста.",
+            "es": "Cayó la segunda de arriba y Undying sigue allí. Le lanzas Plaga. Beast se gira para usar Rugido en Axe y PA llega y va a por Beast."
+          }
+        }
+      ]
+    },
+    {
+      "hero": "mirana",
+      "plan": {"zh": "你的箭能让死灵接上镰刀。打塔之前留在侧面，先看谁敢往前站。", "en": "Your Arrow sets up Necro’s Scythe. Stay off to the side of the push and watch who steps forward.", "ru": "Стрела готовит цель под косу Некра. Держись сбоку и смотри, кто выйдет вперёд.", "es": "Tu flecha prepara la guadaña de Necro. Quédate a un lado del avance y espera a que alguien se adelante."},
+      "plays": [
+        {
+          "ref": "log:cast:47", "at": 120.3, "kind": "cast", "key": "mirana_arrow", "actor": "mirana", "target": null,
+          "title": {"zh": "斧王死了，还能换一个", "en": "Trade back after Axe falls", "ru": "Как разменять Акса", "es": "Cómo responder tras perder a Axe"},
+          "text": {
+            "zh": "斧王先倒，箭中了小仙女，你跟上普攻在 02:03 换掉她。这波有机会打第二手。",
+            "en": "Axe falls first. You land Arrow on Willow and finish her at 02:03. You can still trade the kill.",
+            "ru": "Акс погиб первым. Стрела попадает в Фею, и в 02:03 ты добиваешь её с руки. Получился размен.",
+            "es": "Axe cae primero. Aciertas la flecha a Willow y la rematas con un ataque en 02:03. Salvas el intercambio."
+          }
+        },
+        {
+          "ref": "log:item_use:393", "at": 1046.3, "kind": "item", "key": "item_rod_of_atos", "actor": "mirana", "target": "sven",
+          "title": {"zh": "怎样让这支箭更稳？", "en": "How do you set up this Arrow?", "ru": "Как подготовить попадание стрелой?", "es": "¿Cómo asegurar esta flecha?"},
+          "text": {
+            "zh": "阿托斯先定斯温，接箭，死灵再给镰刀。有人能跟，先手就值得交。",
+            "en": "Atos roots Sven for your Arrow, then Necro casts Scythe. You have the follow-up to open here.",
+            "ru": "Атос держит Свена под стрелу, дальше летит коса. Некр рядом, можно начинать.",
+            "es": "Atos inmoviliza a Sven para tu flecha y luego llega la guadaña de Necro. Aquí tienes apoyo para iniciar."
+          }
+        },
+        {
+          "ref": "log:death:50", "at": 1495, "kind": "death", "key": null, "actor": "undying", "target": "mirana",
+          "title": {"zh": "白虎先倒，塔就难守了", "en": "Losing Mirana costs the defence", "ru": "Без Мираны защищать сложнее", "es": "Sin Mirana cuesta defender la torre"},
+          "text": {
+            "zh": "天怒先开大，尸王收掉你。十秒后上二塔就掉了。等剧毒拖住兵线，再从侧面找箭。",
+            "en": "Sky uses Flare and Undying kills you. Top tier two falls ten seconds later. Let Veno stall the wave and look for an Arrow from the side.",
+            "ru": "Скай даёт ульт, Зомби добивает тебя. Через десять секунд падает верхняя Т2. Пусть Веник задержит пачку, а ты дай стрелу сбоку.",
+            "es": "Sky lanza su ulti y Undying te remata. Diez segundos después cae la segunda de arriba. Deja que Veno frene la oleada y busca una flecha desde un lado."
+          }
+        }
+      ]
+    }
+  ]
+}

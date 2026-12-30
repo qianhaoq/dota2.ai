@@ -154,6 +154,7 @@ export const AgentMatchPage: React.FC = () => {
   const initialCamera=startAt==null || inDsh ? undefined : search.get('film') || undefined;
   const startEvent=startAt==null ? undefined : replayEvent(search.get('event')) ??
     (search.get('frame')===CLOCK_ONLY ? CLOCK_ONLY : undefined);
+  const initialRole=!inDsh && startEvent && startEvent!==CLOCK_ONLY ? search.get('read_as') || undefined : undefined;
   // A shared link can open an existing film while the score provider is
   // slow. Never infer a perspective, match type or permission to run AI.
   const named=search.get('hero');
@@ -164,10 +165,10 @@ export const AgentMatchPage: React.FC = () => {
   // The route already identifies the seat and model before the roster and
   // model list arrive. Keep a deferred draft only within that same visit.
   const visit=useMemo<MatchConversation>(()=>({}),[matchId,seat,lang,routeModel,incoming?.ticket]);
-  const deskKey=JSON.stringify([matchId,seat,lang,routeModel,incoming?.ticket,startAt,startEvent,initialCamera]);
+  const deskKey=JSON.stringify([matchId,seat,lang,routeModel,incoming?.ticket,startAt,startEvent,initialCamera,initialRole]);
   // Replacing the language reloads the translated trace. New games, questions,
   // seats and explicit links start separately, including browser back/forward.
-  const bookmark=useMemo<ReplayBookmark>(()=>({}),[matchId,seat,routeModel,incoming?.ticket,startAt,startEvent,initialCamera,isTeamMode,reportMode]);
+  const bookmark=useMemo<ReplayBookmark>(()=>({}),[matchId,seat,routeModel,incoming?.ticket,startAt,startEvent,initialCamera,initialRole,isTeamMode,reportMode]);
   const {board:playback,busy:readLimit,retry:retryFilm}=usePlaybackRead(matchId,
     hasTrace && !isTeamMode && !isPveUnsupported ? heroKey : early,lang,!!early);
   // A pending lookup can finish in the new UI language. Never transfer it
@@ -178,7 +179,7 @@ export const AgentMatchPage: React.FC = () => {
   // language/model, and viewing a scoreboard never start a paid run on their own.
   useEffect(()=>{
     if (gameOnly && (!submittedHere || (!guidedEntry && !autoSelectedMine) || routeModel)) return;
-    if (initialCamera && !incoming?.question) return;
+    if ((initialCamera || initialRole) && !incoming?.question) return;
     if (incoming && guidedEntry && !heroKey && !hasTrace && avail?.can_parse && !wait && !notice &&
         preparedTicket.current !== incoming.ticket && !parsing && (!avail.parse || avail.parse.status === 'none')) {
       preparedTicket.current = incoming.ticket;
@@ -194,7 +195,7 @@ export const AgentMatchPage: React.FC = () => {
       if (!hasTrace && !parsing) void prepareReplay();
     } else if (!hasTrace || state?.status==='none') void go();
   },[incoming,avail,heroKey,isPveUnsupported,isTeamMode,degradedAvailable,hasTrace,state,wait,notice,model,byokKey,parsing,
-    prepareReplay,go,guidedEntry,selectionLoaded,gameOnly,autoSelectedMine,submittedHere,routeModel,initialCamera]);
+    prepareReplay,go,guidedEntry,selectionLoaded,gameOnly,autoSelectedMine,submittedHere,routeModel,initialCamera,initialRole]);
   // Take colours from the hero the page is about; a team's page or PVE match is about none.
   usePosterHero(isTeamMode || isPveUnsupported ? null : heroKey);
   const rawSideParam = search.get('side');
@@ -525,7 +526,7 @@ export const AgentMatchPage: React.FC = () => {
   if (early && playback) {
     const copy=playbackLabel(lang);
     return <Shell wide>
-      <ReplayDesk key={deskKey} initialTime={startAt} initialEvent={startEvent} initialCamera={initialCamera} ref={desk} bookmark={bookmark}
+      <ReplayDesk key={deskKey} initialTime={startAt} initialEvent={startEvent} initialCamera={initialCamera} initialRole={initialRole} ref={desk} bookmark={bookmark}
         board={playback} lang={lang} review={null} chatting={null} chat={chat} hasChat={false}
         question="" won={null} onPlayer={pickHero} team={null} selfReplay="preview"
         status={<p role="status">{copy(availError?'matchDelayed':'matchLoading')}{availError &&
@@ -1303,7 +1304,7 @@ export const AgentMatchPage: React.FC = () => {
       <ReplayDesk key={deskKey} initialEvent={startEvent} ref={desk} bookmark={bookmark} evidenceContext={evidenceContext} board={playback} lang={lang} review={isReady ? state.review : null}
         chatting={activeChatRail} chat={chat} question={initialQuestion} questionChoice={incoming?.choice} spectator={spectator}
         questionTime={incoming?.time} questionEvent={incoming?.eventRef}
-        onQuestionSent={()=>setRequest(null)} initialTime={startAt} initialCamera={initialCamera} won={won}
+        onQuestionSent={()=>setRequest(null)} initialTime={startAt} initialCamera={initialCamera} initialRole={initialRole} won={won}
         onPlayer={pickHero} start={again} startLabel={retryable ? t(failed || unavailable ? T.retry : T.go) : null}
         working={working || !state} disabled={Boolean(wait)} problem={problem()} selfReplay={reviewLimit && !isReady ? 'limit' : undefined}
         status={<>
