@@ -27,6 +27,7 @@ export type Playback = {
   status: 'ok'; match_id: string; me: string; from: number; to: number; half: number;
   home?: 'southwest' | 'northeast';
   clip_windows?: [number,number][];
+  leadPeaks?: {ref:string;from:number;t:number;value:number;ahead:'my_team'|'enemy'}[] | null;
   end: 'ancient' | 'last_sample'; interval: 1; names: Record<string,string>;
   heroes: Unit[]; events: ReplayEvent[]; gaps: string[];
 };
@@ -302,12 +303,54 @@ function pairedAction(e: EvidenceItem, evidence: EvidenceItem[], b: Playback, cu
 
 const secondsIn = (text:string) => splitClockSegments(text).flatMap(p => p.kind === 'clock' ? [p.sec] : []);
 
+// A number beside a clock can also be damage, farm, etc. Only move the
+// playhead for an unambiguous team lead in the same clause as that clock.
+function namesLead(text:string, peak:NonNullable<Playback['leadPeaks']>[number]) {
+  const clause=text.normalize('NFKC').replace(/^[\s,:]+/,'').split(/[;。!?！？\n]|[.,](?!\d)/,1)[0].trim();
+  const m=/^([^0-9+−-]+)([+−-]?)(\d{1,3}(?:[,. ]\d{3})+|\d+)\s*(?:金(?:币)?|块|gold|oro|de oro|золота)?$/iu.exec(clause);
+  if (!m || Number(m[3].replace(/[,. ]/g,''))!==peak.value) return false;
+  const label=m[1].trim().replace(/^(?:我方|我队|我们|己方|你们)?(?:团队|全队|总)?(?:经济|金币)?/,'');
+  if (peak.ahead==='my_team') return !/[-−]/.test(m[2]) &&
+    /^(?:领先了?|(?:we (?:were |are )?)?(?:up|ahead|led)(?: by)?|(?:our |a )?(?:gold )?lead(?: of)?|(?:наше )?преимущество(?: в)?|(?:nuestra )?ventaja(?: de)?)$/iu.test(label);
+  return peak.ahead==='enemy' && m[2]!=='+' &&
+    /^(?:落后了?|(?:we (?:were |are )?)?(?:behind|trailed|down)(?: by)?|(?:наше )?отставание(?: в)?|(?:nuestra )?desventaja(?: de)?)$/iu.test(label);
+}
+
+// The first minute of a lead can be half an hour before its peak. A finding
+// without a clock may use its own opening fact, unless it names another play.
+function citedPeak(e:EvidenceItem, b:Playback, from:number, cue?:string, chapter?:Pick<Stop,'title'|'detail'>) {
+  if (!Array.isArray(b.leadPeaks) || !e.refs?.[0]?.startsWith('window:'+b.me+':')) return;
+  const peaks=b.leadPeaks.filter(p=>p?.ref===e.refs[0]);
+  if (peaks.length!==1 || peaks[0].from!==from) return;
+  const [peak]=peaks, at=peak.t;
+  if (!Number.isSafeInteger(at) || at<=from || at>b.to || !Number.isFinite(peak.value)) return;
+  const parts=splitClockSegments(e.fact.trimStart());
+  if (cue!=null) {
+    if (parseClock(cue)!==at) return;
+  } else {
+    if (parts[0]?.kind!=='clock' || parts[0].sec!==at) return;
+    for (const line of [chapter?.title,chapter?.detail]) {
+      const first=splitClockSegments(line?.trimStart() ?? '')[0];
+      if (first?.kind==='clock' && first.sec!==at) return;
+    }
+  }
+  const named=parts.some((p,i)=>{
+    const next=parts[i+1];
+    return (cue!=null || i===0) && p.kind==='clock' && p.sec===at && next?.kind==='text' && namesLead(next.text,peak);
+  });
+  return named ? at : undefined;
+}
+
 // The chapter clock can be inherited from the siege's first hit. Its title
 // can instead name the fall. Require the same second in the siege record
 // and a unique matching building in this replay.
 function pauseAt(e: EvidenceItem, b: Playback, cue?: string,
   chapter?: Pick<Stop,'title'|'detail'|'evidence'>): { t: number | null; fall?: ReplayEvent } {
   const anchor = evidenceTime(e,b);
+  if (anchor!=null) {
+    const peak=citedPeak(e,b,anchor,cue,chapter);
+    if (peak!=null) return {t:peak};
+  }
   if (anchor != null && e.refs[0].startsWith('sieges:'+b.me+':')) {
     const rows = b.events.filter(row => row.kind==='building' && row.cite===e.refs[0]);
     const [fall] = rows;
@@ -373,9 +416,13 @@ export function coachStops(review: DeepReview | null, b: Playback) {
       if (t == null || t < b.from || t > b.to) continue;
       // Identical clocks can refer to different casts and deaths. Only
       // coalesce notes that open on the same row with the same follow-up.
-      const ref = pair?.cue.ref ?? exactEventRef(b,t,anchor.refs[0]);
+      // A verified peak is a whole minute, not an event. A position sample
+      // at that minute must not swallow its separately seekable source.
+      const identity=(ref?:string,clock?:string|null)=>ref?.startsWith('window:') && parseClock(clock)!==t
+        ? ref : exactEventRef(b,t,ref);
+      const ref = identity(pair?.cue.ref ?? anchor.refs[0],anchor.clock);
       const other = stops.find(s => s.t === t && s.pair?.primary.ref === pair?.primary.ref &&
-        exactEventRef(b,t,stopRef(s)) === ref);
+        identity(stopRef(s),s.anchors?.[0]?.clock) === ref);
       if (other) {
         // Share a marker, not the analysis. Keep the original sequence of
         // evidence for this beat separate from another decision at the same time.

@@ -362,6 +362,29 @@ test('a coach clock points at the cited play even when the same sentence starts 
   await fits(page);
 });
 
+test('a verified lead peak opens at the cited minute and its source still opens at the start',async({page})=>{
+  const fact='25:00，团队领先 3565，29:00 落后 574。';
+  const ref='window:beastmaster:2';
+  const evidence=[{clock:'19:00',refs:[ref,'phase:beastmaster:3'],fact}];
+  const story=[{clock:'25:00',title:'领先最多的一分钟',detail:fact,evidence}];
+  const review={match_id:9100904020,hero:'beastmaster',lang:'zh',verdict:'这波先拆塔。',
+    game_plan:{why:fact,evidence},story,findings:[{title:'别急着单走',claim:fact,evidence}],highlights:[],blind_spots:[]};
+  await page.route('**/api/agent/9100904020/review?*',route=>route.fulfill({json:{status:'ready',review}}));
+  await page.route('**/api/agent/9100904020/playback?*',async route=>{
+    const body=await (await route.fetch()).json();
+    await route.fulfill({json:{...body,leadPeaks:[{ref,from:1140,t:1500,value:3565,ahead:'my_team'}]}});
+  });
+  await page.goto('/r/9100904020?internal=1&hero=beastmaster&lang=zh');
+  const desk=page.locator('.rd-desk:has(.rd-scene)'),clock=desk.getByRole('slider');
+  await desk.locator('.rd-notes .rd-return').first().click();
+  await expect(clock).toHaveValue('1500');
+  await expect(desk.locator('.rd-chapter h1')).toHaveText(story[0].title);
+  await desk.getByRole('button',{name:'核对录像'}).click();
+  await desk.locator('.rd-facts button').first().click();
+  await expect(clock).toHaveValue('1140');
+  await fits(page);
+});
+
 test('the coach names a tower fall even when the chapter inherits the first hit', async ({page})=>{
   const review={match_id:9100904020,hero:'beastmaster',lang:'zh',verdict:'二塔拆完就撤。',
     game_plan:{why:'25:05 拿塔没走，25:25 尸王阵亡，30:26 又接团。',evidence:[]},

@@ -20,6 +20,81 @@ const project=(trace:ReturnType<typeof read>)=>playbackOf(trace,'beastmaster','z
 const board=project(read());
 
 describe('what a viewer can verify in the full recording',()=>{
+  it('matches the first minute of each peak against the same signed series as the review',()=>{
+    const trace=read();
+    expect(project(trace).leadPeaks).toBeNull();
+    // The older fixture has no gold log. Project the actual scoreboard
+    // differences into a separate log, one increase per minute.
+    const {radiant_gold_adv:lead}=JSON.parse(readFileSync(
+      new URL('../fixtures/agent/match9100904020.scoreboard.json',import.meta.url),'utf8'));
+    const who=(team:number)=>trace.names.indexOf(trace.heroes.find((h:any)=>h.team===team).npc);
+    const gold=lead.map((v:number,i:number)=>{
+      const change=v-(lead[i-1] ?? 0);
+      return [i-1,who(change<0?3:2),1,Math.abs(change)];
+    });
+    const peaks=project({...trace,gold}).leadPeaks;
+    expect(peaks).toEqual([
+      {ref:'window:beastmaster:1',from:60,t:360,value:2585,ahead:'enemy'},
+      {ref:'window:beastmaster:2',from:1140,t:1500,value:3565,ahead:'my_team'},
+      {ref:'window:beastmaster:3',from:1740,t:2520,value:27728,ahead:'enemy'},
+    ]);
+    expect(project({...trace,gold:[...gold,[22,null,1,20]]}).leadPeaks).toBeNull();
+    expect(project({...trace,gold:null,net_worth:trace.heroes.map(()=>lead)}).leadPeaks).toBeNull();
+    expect(project({...trace,gold:[[0,who(2),1,3000],[2,who(2),1,1],[3,who(3),1,1],[4,who(2),1,1]]}).leadPeaks)
+      .toEqual([{ref:'window:beastmaster:1',from:60,t:180,value:3001,ahead:'enemy'}]);
+  });
+  it('plays the stated lead peak without moving the underlying evidence clock',()=>{
+    const ref='window:beastmaster:2',peak={ref,from:1140,t:1500,value:3565,ahead:'my_team'} as const;
+    const film={...board,leadPeaks:[peak]};
+    const evidence={clock:'19:00',refs:[ref,'phase:beastmaster:3'],fact:'25:00团队领先3565，29:00落后574。'};
+    const jump=(e=evidence,clock='25:00',b:Playback=film)=>coachStops({
+      match_id:9100904020,hero:board.me,
+      story:[{title:'拿盾的时间',detail:e.fact,clock,evidence:[e]}],
+    } as any,b)[0]?.t;
+    expect(jump()).toBe(1500);
+    expect(evidenceTime(evidence,film)).toBe(1140);
+    for (const fact of ['25:00，团队领先3565','25:00 up 3,565','25:00, we led by 3,565 gold.',
+      '25:00 преимущество 3 565', '25:00, преимущество 3 565', '25:00 ventaja de 3565','25:00, ventaja de 3.565 de oro']) {
+      expect(jump({...evidence,fact})).toBe(1500);
+    }
+    const behind:Playback={...board,leadPeaks:[{...peak,ahead:'enemy'}]};
+    expect(jump(evidence,'25:00',behind)).toBe(1140);
+    for (const fact of ['25:00落后3565', '25:00 we were down 3,565', '25:00 отставание 3565','25:00 desventaja de 3565']) {
+      expect(jump({...evidence,fact},'25:00',behind)).toBe(1500);
+    }
+    expect(jump(evidence,'24:00')).toBe(1140);
+    for(const fact of ['25:00领先35650','25:00领先3565.2','24:00领先3565','25:00打肉山。29:00领先3565',
+      '25:00 斯温造成 3565 伤害','25:00领先3565点伤害','25:00敌方领先3565','25:00团队落后3565',
+      '25:00我方领先 -3565','25:00, their lead was 3,565','25:00, desventaja de 3.565']) {
+      expect(jump({...evidence,fact})).toBe(1140);
+    }
+    expect(jump({...evidence,clock:'18:00'})).toBe(1080);
+    expect(jump({...evidence,refs:['window:sven:2']})).toBe(1140);
+    for (const leadPeaks of [undefined,null,[],[peak,peak],[{...peak,ref:'window:beastmaster:3'}]]) {
+      expect(jump(evidence,'25:00',{...film,leadPeaks})).toBe(1140);
+    }
+  });
+  it('aligns a finding and the plan with their own peak but keeps a simultaneous position separate',()=>{
+    const ref='window:beastmaster:2';
+    const film:Playback={...board,leadPeaks:[{ref,from:1140,t:1500,value:3565,ahead:'my_team'}]};
+    const fact='25:00领先3565，29:00落后574。',evidence=[{clock:'19:00',refs:[ref],fact}];
+    const peak={clock:'25:00',title:'最大优势',detail:fact,evidence};
+    const pos={clock:'25:00',title:'看站位',detail:'看这里',evidence:[{clock:'25:00',refs:['state:beastmaster:1500'],fact:'站位'}]};
+    const finding={title:'别急着开',claim:fact,evidence};
+    const review={match_id:9100904020,hero:board.me,verdict:'领先时怎么打',
+      story:[pos,peak],findings:[finding],game_plan:{why:'拆完塔能走',evidence}};
+    for (const story of [[pos,peak],[peak,pos]]) {
+      const stops=coachStops({...review,story} as any,film);
+      expect(stops.map(s=>s.t)).toEqual([1500,1500]);
+      expect(stops.map(s=>s.title)).toEqual(story.map(s=>s.title));
+      const window=stops.find(s=>s.title===peak.title);
+      expect(window?.anchors).toHaveLength(3);
+      expect(window?.evidence[0].clock).toBe('19:00');
+    }
+    for (const change of [{claim:'24:00开得太早'},{title:'24:00集结'},{evidence:[{...evidence[0],fact:'先拆。'+fact}]}]) {
+      expect(coachStops({...review,story:[],game_plan:null,findings:[{...finding,...change}]} as any,film)[0].t).toBe(1140);
+    }
+  });
   it('keeps a shared action named while replaying it, without guessing from the live ticker',()=>{
     const s:Shot={frameAt:1647.3,time:1647.3,eventRef:'log:effect:196',focus:6,mode:'map',
       playing:false,rate:1,camera:defaultCamera,inspect:false,stop:null};
