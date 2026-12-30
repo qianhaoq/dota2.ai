@@ -569,7 +569,7 @@ test('a follow-up returns to its original hero as well as its tenth of a second'
   await expect(me).toHaveAttribute('aria-pressed','true');
   const unit=desk.locator('.rd-unit-view');
   await expect(unit.locator('header b')).toHaveText('兽王');
-  await expect(unit.getByRole('button',{name:'大招',exact:true})).toBeVisible();
+  await expect(unit.getByRole('button',{name:'大招 10',exact:true})).toBeVisible();
   await unit.getByRole('button',{name:'收起',exact:true}).click();
   await expect(me).toBeFocused();
   await stamp.click();
