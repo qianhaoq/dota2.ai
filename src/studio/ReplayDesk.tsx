@@ -306,7 +306,8 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
     {lineup&&<div className="rd-lineup">
       {(['ally','enemy'] as const).map(side=><div key={side}><strong>{t(side)}</strong>
         {b.heroes.map((u,i)=>(u.side==='enemy')===(side==='enemy')&&<button key={u.hero}
-          type="button" aria-pressed={i===shot.focus} onClick={()=>{inspect(i);setLineup(false);}}>
+          type="button" aria-pressed={i===shot.focus} aria-label={b.names[u.hero]} aria-description={roleJob(review,u.hero)}
+          onClick={()=>{inspect(i);setLineup(false);}}>
           <img alt="" src={base + heroRenderPath(u.hero)}/><span>{b.names[u.hero]}
             {roleJob(review,u.hero) && <small>{roleJob(review,u.hero)}</small>}</span>
         </button>)}</div>)}

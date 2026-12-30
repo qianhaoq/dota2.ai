@@ -66,7 +66,7 @@ test('an unrecorded second or unsupported camera stays on the map, and the selec
   await page.goto('/r/9100904020?internal=1&lang=zh&hero=beastmaster&t=1832.9&film=axe');
   await expect(page.locator('.rd-desk')).toHaveAttribute('data-mode','map');
   await page.locator('.rd-tools button').first().click();
-  await page.locator('.rd-lineup button').filter({hasText:/幻影刺客/}).first().click();
+  await page.locator('.rd-lineup').getByRole('button',{name:'幻影刺客',exact:true}).click();
   const seat=page.locator('.rd-unit-view');
   await expect(seat.locator('header b')).toContainText('幻影刺客');
   await seat.locator('.rd-moments [role=group] button').filter({hasText:'击杀'}).click();
