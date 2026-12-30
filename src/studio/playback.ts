@@ -208,6 +208,17 @@ export function selectedEvent(b: Playback, s: Shot) {
   return reading(s) && (!e || e.t !== s.time || !matchesEvent(e,s.eventRef)) ? null : e;
 }
 
+/** A manually chosen log row owns the heading for its short replay. The
+ * live ticker may move to a nearby cast, but a bare clock never names one. */
+export function pinnedAction(b: Playback, s: Shot) {
+  const {eventRef,frameAt,range}=s;
+  if (s.stop!=null || s.overview || s.inspect || s.mode==='video' || frameAt==null ||
+      !eventRef || eventRef===CLOCK_ONLY) return null;
+  if (range ? frameAt<range.from || frameAt>range.to : s.playing || s.time!==frameAt) return null;
+  const e=eventAt(b,frameAt,eventRef);
+  return e?.t===frameAt && matchesEvent(e,eventRef) ? e : null;
+}
+
 export function mapLink(b: Playback, s: Shot) {
   if (!reading(s)) return activeLink(b,s.time,s.eventRef);
   const e = selectedEvent(b,s);
@@ -414,6 +425,16 @@ export const advance = (shot: Shot, elapsedMs: number, end: number): Shot => {
 export function exactEventRef(b:Playback, time:number, ref?:string) {
   const e=ref && eventAt(b,time,ref);
   return e && e.t===time && matchesEvent(e,ref) && e.ref.startsWith('log:') ? e.ref : undefined;
+}
+
+// A translated board may no longer have the row. Only keep a short, local
+// window if it still contains both the selected event and the playhead.
+export function restoredActionRange(b:Playback, s:Pick<Shot,'time'|'range'|'frameAt'|'eventRef'>) {
+  const {range,frameAt,time,eventRef}=s;
+  if (!range || frameAt==null) return;
+  const {from,to}=range;
+  if (b.from<=from && from<to && to<=b.to && from<=time && time<=to &&
+      from<=frameAt && frameAt<=to && exactEventRef(b,frameAt,eventRef)) return range;
 }
 
 export function shareReplay(origin: string, b: Playback, lang: Lang, time: number | null, chosen?:string) {

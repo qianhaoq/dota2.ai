@@ -7,7 +7,7 @@ import { CoachProse } from '../coach/CoachProse';
 import { useTheme } from '../coach/themeStore';
 import { Check, Copy, ArrowUpRight, ChevronDown, ArrowRight, ChevronLeft, CirclePlay } from '../coach/Icons';
 import { shareOrigin, useDota2AiRuntime } from '../runtime/dota2aiRuntime';
-import { clipFor, CLOCK_ONLY, coachStops, defaultCamera, fmt, limit, selectedEvent, evidenceTime, exactEventRef, proseTarget, sequenceOf, shareReplay, type Playback, type Lang } from './playback';
+import { clipFor, CLOCK_ONLY, coachStops, defaultCamera, fmt, limit, pinnedAction, replayRange, selectedEvent, evidenceTime, exactEventRef, proseTarget, sequenceOf, shareReplay, type Playback, type Lang } from './playback';
 import { eventText, label, mapName } from './replayCopy';
 import { useReplay, type ReplayBookmark } from './useReplay';
 import { useFigures } from './useFigures';
@@ -16,7 +16,7 @@ import { questionPointer, QuestionReplay, ReplayMoments } from './ReplayMoments'
 import { ReplayRecord } from './ReplayRecord';
 import { ClientClip } from './ClientClip';
 import { InkMap } from './InkMap';
-import { ReplayTimeline, EventLine, UnitPanel } from './ReplayTimeline';
+import { ReplayTimeline, EventLine, TransportIcon, UnitPanel } from './ReplayTimeline';
 import './desk.css';
 
 const BattleView = lazy(()=>import('./BattleView'));
@@ -40,6 +40,7 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
   const theme=useTheme();
   const base=useDota2AiRuntime().surface==='dsh'?shareOrigin():'';
   const root=useRef<HTMLElement>(null);
+  const previewTap=useRef<{at:number;x:number;y:number} | null>(null);
   const t=label(lang);
   const review = result && result.lang === lang && result.hero === b.me && String(result.match_id) === b.match_id
     && result.source_mode !== 'opendota_parsed_only' ? result : null;
@@ -64,6 +65,9 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
   const guided=Boolean(current);
   const overview=Boolean(review && shot.overview && !shot.inspect && !player.chatting);
   const activeEvent=selectedEvent(b,shot);
+  const action=pinnedAction(b,shot);
+  const excerpt=action && replayRange(b,action.t);
+  const inExcerpt=!!excerpt && shot.range?.from===excerpt.from && shot.range.to===excerpt.to;
   const sequence = useMemo(()=>current ? sequenceOf(current.evidence,b,current.t) : [],[current,b]);
   const focused=b.heroes[shot.focus];
   const pauseHere=()=>patch({ playing:false });
@@ -131,8 +135,9 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
   const next=shot.stop!=null ? stops[shot.stop+1] : null;
   const canStart=!review&&!working;
   const reset=()=>{ seek(b.from,true); player.setChatting(false); patch({focus:player.me,inspect:false,range:null,stop:null,clip:null,mode:shot.mode==='video'?'map':shot.mode}); };
-  const title=current?.title ?? (review && !stops.length ? review.verdict : working ? t('drag') : t('manual'));
-  const explanation=current?.detail ?? (review && !stops.length ? review.game_plan?.why : '');
+  const title=action ? eventText(b,action,lang) : selfReplay ? t('watchInstead') :
+    current?.title ?? (review && !stops.length ? review.verdict : working ? t('drag') : t('manual'));
+  const explanation=current?.detail ?? (!action && review && !stops.length ? review.game_plan?.why : '');
   const plan=review?.draft_blueprint?.win_condition || review?.game_plan?.why;
   const chatVisible=player.chatting && Boolean(chatting) && !shot.inspect;
   // On a phone the input starts below the map. Keep the reply and the
@@ -191,6 +196,21 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
     },
   });
   return <section ref={root} className="rd-desk" lang={lang} aria-label={t('field')} data-mode={shot.mode}
+    onClickCapture={e=>{
+      // A phone can scroll a second row of actions under the finger when
+      // bringing playback into view. Touch clicks can both have detail=1.
+      if (!e.detail) return;
+      const button=(e.target as Element).closest('button');
+      if (!button) return;
+      const last=previewTap.current;
+      if (button.closest('[data-local-play]')) {
+        previewTap.current={at:e.timeStamp,x:e.clientX,y:e.clientY};
+      } else if (last && (button.type==='submit' || button.closest('.rd-actions, .ag-chat-retry')) && e.timeStamp-last.at<550 &&
+          Math.hypot(e.clientX-last.x,e.clientY-last.y)<32) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }}
     onKeyDown={e=>{
       const input=(e.target as HTMLElement).closest('input,textarea,button,select,summary,a,[role="button"]');
       if(e.key==='Escape'){
@@ -252,11 +272,11 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
           {overview && review ? <MatchReading review={review} lang={lang} pause={current ?? undefined} jump={readAt}/> : <>
           <div className="rd-kicker">
             {previous&&<button type="button" className="rd-back" onClick={back}><ChevronLeft size={14}/>{t('back')}</button>}
-            <time>{fmt(current?.t??shot.time, !!current && current.t%1!==0)}</time>
+            <time>{fmt(action?.t ?? current?.t ?? shot.time, !!action || !!current && current.t%1!==0)}</time>
             {review && <button type="button" className="rd-back" onClick={player.overview}>{t('overview')}</button>}
             {shot.stop==null && <span>{b.names[focused.hero]}</span>}
           </div>
-          <h1>{selfReplay?t('watchInstead'):title}</h1>
+          <h1>{title}</h1>
           {selfReplay && <>
             {status}
             <ReplayMoments board={b} lang={lang} shot={shot} play={e=>{
@@ -285,6 +305,14 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
           </>}
           {problem && <p role="status">{problem}</p>}
           <div className="rd-actions">
+            {/* Keep the local control in place. A second tap must never land on a model request. */}
+            {action && <button type="button" data-local-play="" aria-pressed={inExcerpt && shot.playing}
+              className={canStart && start && startLabel && !selfReplay ? 'rd-replay-here' : 'rd-primary'}
+              onClick={()=>{
+                if(inExcerpt) { toggle(); return; }
+                player.watchAt({time:action.t,focus:focused.hero,eventRef:action.ref});
+                showOnPhone('.rd-transport','end');
+              }}><TransportIcon kind={inExcerpt && shot.playing?'pause':'play'}/>{t('watch')}</button>}
             {canStart && start && startLabel && <button type="button" className={selfReplay?'rd-retry':'rd-primary'} disabled={disabled}
               onClick={start}>{selfReplay?t('reviewRetry'):startLabel}<ArrowRight size={16}/></button>}
             {guided && <>
@@ -294,7 +322,7 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
                 <time>{fmt(next.t)}</time><span>{next.title || t('more')}</span><ArrowRight size={16}/>
               </button>}
             </>}
-            {!guided && stops.length>0 && <button type="button" className="rd-primary" onClick={player.resume}>{t('guide')}<ArrowRight size={16}/></button>}
+            {!guided && stops.length>0 && <button type="button" className={action?'rd-follow':'rd-primary'} onClick={player.resume}>{t('guide')}<ArrowRight size={16}/></button>}
             {overview && current && <button type="button" className="rd-inline-log" aria-haspopup="dialog"
               onClick={()=>proof(current.anchors?.[0] ?? current.evidence[0])}>{t('replayLog')}<ArrowUpRight size={14}/></button>}
             {!overview && (!next || !guided) && shot.time!==b.from && <button type="button" onClick={reset}>{t('start')}</button>}

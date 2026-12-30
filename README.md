@@ -36,6 +36,8 @@ Fight records separate the first recorded attack, the positions used to check wh
 
 **Out of free reviews?** Select an ultimate, death, kill, building or Roshan in a loaded replay to watch the five seconds on either side. Questions have a separate allowance. If it runs out, play the moment from your question or jump to a nearby event. A cast can show a separately recorded state, such as a stun or debuff immunity, at the same instant. A cast alone cannot confirm a hit. Retrying keeps the original time and hero. Retry times are local. Nothing resubmits automatically.
 
+Open a shared action and select **Watch the play** to start up to five seconds earlier, even without a review. Switch languages and the replay pauses at the same spot if the action is still available.
+
 If the replay has expired, you can opt into a review based on parsed OpenDota records. A final scoreboard alone cannot establish your route, casting window or when you should have left a lane.
 
 ### Start with a player

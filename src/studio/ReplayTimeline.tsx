@@ -3,7 +3,7 @@ import { activeControl, atTime, cooldownAt, distanceFromPlayer, sequenceOf, even
 import { label, eventText, type Label } from './replayCopy';
 import { ChevronLeft, ChevronRight, X } from '../coach/Icons';
 
-function TransportIcon({ kind }: { kind: 'play' | 'pause' | 'rewind' | 'forward' }) {
+export function TransportIcon({ kind }: { kind: 'play' | 'pause' | 'rewind' | 'forward' }) {
   return <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="currentColor">
     {kind==='play' ? <path d="M6 3v18l15-9z"/> : kind==='pause' ? <path d="M5 4h5v16H5zM14 4h5v16h-5z"/> :
       <g fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">

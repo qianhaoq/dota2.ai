@@ -71,6 +71,7 @@
 .rd-desk .rd-facts li button {font-weight:700;font-size:inherit;margin-right:8px;color:var(--rd-red)}
 .rd-actions {margin-top:24px;gap:18px;font-weight:650;font-size:15px;flex-wrap:wrap}
 .rd-desk .rd-actions button {min-height:42px}
+.rd-desk .rd-actions .rd-replay-here {color:var(--rd-red)}
 .rd-desk .rd-actions button.rd-follow {min-width:0;flex:1;justify-content:flex-start;text-align:left}
 .rd-follow time {font-size:13px;font-weight:650;color:var(--rd-red);font-variant-numeric:tabular-nums}
 .rd-follow span {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
@@ -243,6 +244,7 @@
   .rd-desk .rd-reading h1:lang(zh){letter-spacing:0}
   .rd-desk .rd-chapter p {font-size:15px;line-height:1.7;margin:0}
   .rd-kicker{font-size:12px;margin-bottom:6px}
+  .rd-kicker,.rd-desk .rd-kicker button.rd-back {min-height:32px}
   .rd-kicker time {font-size:15px;gap:7px}
   .rd-kicker time:before{width:26px}
   .rd-actions {margin-top:9px;gap:12px}

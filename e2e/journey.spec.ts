@@ -710,6 +710,21 @@ test('a capped player can browse recorded actions and retry a question at its or
   await fits(page);
 });
 
+// Simulate the browser retargeting a second tap after scrolling. On touch
+// devices both clicks can have detail=1 even when they share a location.
+async function retargetReplayTap(page: Page, from:string, to:string) {
+  const intercepted=await page.locator('.rd-desk:has(.rd-scene)').evaluate((el,{from,to})=>{
+    const watch=el.querySelector<HTMLButtonElement>(from)!;
+    const rect=watch.getBoundingClientRect();
+    const touch=(button:HTMLButtonElement)=>button.dispatchEvent(new MouseEvent('click',{
+      bubbles:true,cancelable:true,detail:1,clientX:rect.left+30,clientY:rect.top+14
+    }));
+    touch(watch);
+    return !touch(el.querySelector<HTMLButtonElement>(to)!);
+  },{from,to});
+  expect(intercepted).toBe(true);
+}
+
 test('a question at a chosen action can open its recorded neighbours without calling the model again', async ({page})=>{
   const requests:{question:string;playhead?:{time:number;focus:string}}[]=[];
   await page.route('**/api/agent/9100904020/chat',async route=>{
@@ -744,9 +759,88 @@ test('a question at a chosen action can open its recorded neighbours without cal
   await expect(desk.locator('.rd-event-details summary')).toContainText('原始咆哮');
   await excerpt.getByRole('button',{name:/27:27\.4/}).click();
   await expect(clock).toHaveValue('1647.4');
+  await retargetReplayTap(page,'.rd-excerpt button:last-child','.ag-chat-retry');
+  await expect(clock).toHaveValue('1647.4');
   await fits(page);
   expect(requests).toHaveLength(1);
   expect(requests[0].playhead).toEqual({time:1647.4,focus:'beastmaster'});
+});
+
+test('a shared replay action can play its lead-in before spending a review',async({page})=>{
+  const writes:string[]=[];
+  await page.route(/\/api\/agent\/9100904020\/(review|chat)(\?|$)/,route=>{
+    if(route.request().method()!=='GET')writes.push(route.request().method());
+    return route.fulfill({json:{status:'none'}});
+  });
+  const url='/r/9100904020?internal=1&hero=beastmaster&lang=zh&t=1647.3&event=';
+  await page.goto(url+'log%3Aeffect%3A196');
+  const desk=page.locator('.rd-desk:has(.rd-scene)');
+  const chapter=desk.locator('.rd-chapter'),title=chapter.locator('h1');
+  const clock=desk.getByRole('slider',{name:'比赛时间'});
+  await expect(title).toHaveText('幻影刺客 减益免疫');
+  await expect(chapter.locator('.rd-kicker time')).toHaveText('27:27.3');
+  await expect(chapter.getByRole('button',{name:'开始复盘',exact:true})).toBeVisible();
+  const play=chapter.getByRole('button',{name:'看这一波',exact:true});
+  if ((page.viewportSize()?.width ?? 0)>800) {
+    await play.dblclick({delay:45});
+    await expect(play).toHaveAttribute('aria-pressed','false');
+    await expect(clock).toHaveAttribute('min','1642.3');
+    await expect(desk.locator('.rd-play')).toHaveAccessibleName('播放录像');
+    await expect(chapter.getByRole('button',{name:'开始复盘',exact:true})).toBeVisible();
+    expect(writes).toEqual([]);
+  }
+  await play.click();
+  await expect(play).toHaveAttribute('aria-pressed','true');
+  await expect(clock).toHaveAttribute('min','1642.3');
+  await expect(clock).toHaveAttribute('max','1652.3');
+  await desk.getByRole('button',{name:'暂停录像',exact:true}).click();
+  await expect(title).toHaveText('幻影刺客 减益免疫');
+  await chapter.getByRole('button',{name:'回到刚才'}).click();
+  await expect(clock).toHaveValue('1647.3');
+  await expect(title).toHaveText('幻影刺客 减益免疫');
+  await accessible(page,'.rd-chapter');
+  await fits(page);
+  await page.goto(url+'log%3Aitem_use%3A712');
+  await expect(title).toHaveText('幻影刺客 黑皇杖');
+  await play.click();
+  await desk.locator('.rd-play').click();
+  const paused=await clock.inputValue();
+  for(const lang of ['en','zh']){
+    await page.locator('.cx-lang select').selectOption(lang);
+    await expect(desk).toHaveAttribute('lang',lang);
+    await expect(title).toHaveText(lang==='en'?'Phantom Assassin Black King Bar':'幻影刺客 黑皇杖');
+    await expect(desk.locator('.rd-scrub input')).toHaveValue(paused);
+    await expect(desk.locator('.rd-scrub input')).toHaveAttribute('min','1642.3');
+    await expect(desk.locator('.rd-scrub input')).toHaveAttribute('max','1652.3');
+    await expect(desk.locator('.rd-play')).toHaveAccessibleName(lang==='en'?'Play replay':'播放录像');
+  }
+  await page.goto(url+'log%3Aeffect%3A197');
+  await expect(title).toHaveText('自由回看');
+  await expect(clock).toHaveValue('1647.3');
+  await expect(play).toHaveCount(0);
+  expect(writes).toEqual([]);
+});
+
+test('a shared replay action keeps a second tap from starting a review after a phone scroll',async({page})=>{
+  await page.setViewportSize({width:320,height:660});
+  const writes:string[]=[];
+  await page.route(/\/api\/agent\/9100904020\/(review|chat)(\?|$)/,route=>{
+    if(route.request().method()==='GET')return route.fulfill({json:{status:'none'}});
+    writes.push(route.request().method());
+    return route.fulfill({status:429,json:{code:'caller_daily_cap',retryAfterSec:600}});
+  });
+  await page.goto('/r/9100904020?internal=1&hero=beastmaster&lang=ru&t=1647.3&event=log%3Aeffect%3A196');
+  const actions=page.locator('.rd-chapter .rd-actions');
+  const play=actions.getByRole('button',{name:'Смотреть момент',exact:true});
+  const start=actions.locator('button.rd-primary');
+  await expect(play).toBeVisible();
+  await expect(start).toBeEnabled();
+  await retargetReplayTap(page,'.rd-replay-here','.rd-actions button.rd-primary');
+  await expect(play).toHaveAttribute('aria-pressed','true');
+  expect(writes).toEqual([]);
+  await start.press('Enter');
+  await expect(page.locator('.rd-chapter .om-limit')).toBeVisible();
+  expect(writes).toEqual(['POST']);
 });
 
 test('an explicitly shared state in a capped question appears just once', async ({page})=>{

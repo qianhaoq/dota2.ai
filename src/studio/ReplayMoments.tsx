@@ -113,7 +113,7 @@ export function QuestionReplay({board,at,lang,onOpen}:Pick<Props,'board'|'lang'>
   const excerpt=useMemo(()=>questionExcerpt(board,at),[board,at]);
   if (!excerpt) return null;
   const {from,to}=excerpt.range, t=label(lang);
-  return <div className="rd-excerpt" role="group" aria-label={t('replayLog')}>
+  return <div className="rd-excerpt" data-local-play="" role="group" aria-label={t('replayLog')}>
     <button type="button" className="rd-excerpt-play" onClick={()=>onOpen()}>
       <CirclePlay size={17}/>{t('watch')} <time>{at.eventRef===CLOCK_ONLY
         ? fmt(at.time,at.time%1!==0) : <>{fmt(from,true)}–{fmt(to,true)}</>}</time>
@@ -158,7 +158,7 @@ export function ReplayMoments({board,lang,shot,play}:Props){
       {groups.map(({k,rows})=><button type="button" key={k} aria-pressed={current.k===k}
         onClick={()=>setGroup({k,ref:shot.eventRef})}>{t(k)}<small>{rows.length}</small></button>)}
     </div>
-    <div className="rd-moments-list" key={current.k} ref={list}>
+    <div className="rd-moments-list" data-local-play="" key={current.k} ref={list}>
       {current.rows.map(e=><button key={e.ref} type="button" onClick={()=>play(e)}
         aria-current={shot.eventRef===e.ref?'true':undefined}>
         <time>{fmt(e.t,true)}</time>

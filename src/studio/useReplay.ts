@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Playhead } from '../agent/ChatRail';
-import { advance, clipFor, CLOCK_ONLY, defaultCamera, eventAt, exactEventRef, fetchPlayback, fmt, limit, linkedStop, stopRef, evidenceTime, sequenceOf, replayRange, type Playback, type Lang, type Shot, type Stop } from './playback';
+import { advance, clipFor, CLOCK_ONLY, defaultCamera, eventAt, exactEventRef, fetchPlayback, fmt, limit, linkedStop, stopRef, evidenceTime, sequenceOf, replayRange, restoredActionRange, type Playback, type Lang, type Shot, type Stop } from './playback';
 
 function readFilm(matchId:string,hero:string,lang:Lang,preview:boolean) {
   const ac=new AbortController();
@@ -44,9 +44,9 @@ export function usePlayback(matchId: string, hero: string | null, lang: Lang, pe
 }
 
 // Owned by one mounted match page, scoped to the exact seat and entry link.
-// A language switch loads new labels. Only the camera and clock travel with it.
+// Keep the camera, clock and local selection across a change of language.
 export type ReplayBookmark = {
-  current?: Pick<Shot,'time'|'rate'|'camera'|'inspect'|'frameAt'|'eventRef'> & {
+  current?: Pick<Shot,'time'|'rate'|'camera'|'inspect'|'frameAt'|'eventRef'|'range'> & {
     overview?: boolean; focusHero: string; mode: 'map' | 'depth'; touched?: boolean;
     stopAt?: number; stopEvent?: string; stopPrimary?: string;
   };
@@ -70,6 +70,7 @@ export function useReplay(b: Playback, stops: Stop[], initial: number | null, qu
     eventRef:resume ? resume.eventRef : !hasStart || !initialEvent ? undefined
       : exactEventRef(b,start,initialEvent) ?? CLOCK_ONLY,
     time:hasStart?start:b.from, rate:resume?.rate ?? 1, playing:false,
+    range:resume ? restoredActionRange(b,resume) : undefined,
     focus:resume?.focus ?? me, inspect:resume?.inspect ?? false,
     stop:null, overview:resume?.overview ?? (!hasStart && !question), mode:resume?.mode ?? 'map', camera:resume?.camera ?? defaultCamera,
   }));
@@ -80,6 +81,7 @@ export function useReplay(b: Playback, stops: Stop[], initial: number | null, qu
     bookmark.current={
       frameAt:shot.frameAt, eventRef:shot.eventRef, time:shot.time, rate:shot.rate, overview:shot.overview, mode:shot.mode==='depth'?'depth':'map',
       focusHero:b.heroes[shot.focus].hero, inspect:shot.inspect, camera:shot.camera,
+      range:shot.mode!=='video' && !current && !shot.overview ? shot.range : undefined,
       stopAt:current?.t,stopEvent:current ? exactEventRef(b,current.t,stopRef(current)) : undefined,
       stopPrimary:current?.pair?.primary.ref,touched:touched.current,
     };

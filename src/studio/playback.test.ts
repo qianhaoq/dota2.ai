@@ -10,7 +10,7 @@ import { groupMarks, readClock } from './ReplayTimeline';
 import { questionExcerpt, questionPointer, replayMoments, sameTimeEffect } from './ReplayMoments';
 import {
   activeControl, activeLink, advance, clipFor, coachStops, continuous, cooldownAt, defaultCamera, eventAt, eventIndex,
-  distanceFromPlayer, evidenceTime, fmt, healthRatio, impactAt, linkedStop, parseClock, positionAt, proseTarget, sampleAt, sequenceOf, shareReplay,
+  distanceFromPlayer, evidenceTime, fmt, healthRatio, impactAt, linkedStop, parseClock, pinnedAction, positionAt, proseTarget, restoredActionRange, sampleAt, sequenceOf, shareReplay,
   type Playback, type Shot,
 } from './playback';
 
@@ -20,6 +20,29 @@ const project=(trace:ReturnType<typeof read>)=>playbackOf(trace,'beastmaster','z
 const board=project(read());
 
 describe('what a viewer can verify in the full recording',()=>{
+  it('keeps a shared action named while replaying it, without guessing from the live ticker',()=>{
+    const s:Shot={frameAt:1647.3,time:1647.3,eventRef:'log:effect:196',focus:6,mode:'map',
+      playing:false,rate:1,camera:defaultCamera,inspect:false,stop:null};
+    expect(pinnedAction(board,s)?.key).toBe('modifier_black_king_bar_immune');
+    expect(pinnedAction(board,{...s,eventRef:'log:item_use:712'})?.key).toBe('item_black_king_bar');
+    const window={...s,range:{from:1642.3,to:1652.3},playing:true,time:1647.4};
+    expect(pinnedAction(board,window)?.ref).toBe(s.eventRef);
+    expect(pinnedAction(board,{...window,playing:false,mode:'depth'})?.ref).toBe(s.eventRef);
+    expect(pinnedAction(board,{...window,range:{from:1650,to:1655}})).toBeNull();
+    for(const patch of [{eventRef:undefined},{eventRef:'clock'},{eventRef:'log:effect:197'},
+      {time:1647.4},{playing:true},{overview:true},{stop:0},{inspect:true},{frameAt:undefined}]) {
+      expect(pinnedAction(board,{...s,...patch})).toBeNull();
+    }
+    expect(pinnedAction(board,{...window,mode:'video'})).toBeNull();
+    const missing={...board,events:board.events.filter(e=>e.ref!==s.eventRef)};
+    expect(pinnedAction(missing,s)).toBeNull();
+    expect(restoredActionRange(board,window)).toEqual(window.range);
+    expect(restoredActionRange(missing,window)).toBeUndefined();
+    for(const patch of [{eventRef:'clock'},{eventRef:undefined},{eventRef:'log:effect:197'},
+      {time:1652.4},{time:NaN},{range:{from:1647.4,to:1652}},{range:{from:1642,to:board.to+1}}]){
+      expect(restoredActionRange(board,{...window,...patch})).toBeUndefined();
+    }
+  });
   it('keeps the playback cursor separate from any clock written in a refused question',()=>{
     const at={time:1647.4,focus:'beastmaster',eventRef:'log:cast:1081'};
     expect(questionPointer(at,'27:27 这波该吼吗？')).toBe(at);
