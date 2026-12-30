@@ -3,6 +3,7 @@
  */
 import { ANTI_HEAL_MODIFIER, BREAK_MODIFIER } from "../../build.js";
 import { decisionSample, sampledTimer } from "../decisionSample.js";
+import { afterLastCast, chargeCooldowns } from "./resources.js";
 import {
   heroStateAt, boughtBackAfter, classifyDeath, realDeaths, resurrections, reincarnationAtDeath, fightParticipation, sieges,
   VERIFIED_VISIBILITY_SOURCE, hasVerifiedEnemyVisibility, exposedToEnemyAt,
@@ -437,6 +438,8 @@ export function deathContext(trace, args = {}, ctx = {}) {
     const gapClosers = initiationGapClosers(trace, h, npc, from, t, involvedEnemies, hasDamageLog, attackerItemRows, lastDeadSec, lastPriorDeathT);
     const previous = myRawDeaths.filter((o) => o !== d && o[0] < t && (classifyDeath(trace, o).revived_at ?? o[0]) >= Math.floor(from));
     const crossesPriorDeath = previous.length > 0;
+    const budget = crossesPriorDeath ? null : afterLastCast(trace, h, t, myCasts, abilities, triggeredNames);
+    const timers = crossesPriorDeath ? null : chargeCooldowns(trace, h, t, chargeItemsAtDeath, myItemUsesList, d[3]);
     const movementContext = deathMovementContext(trace, h, from, t, window, involvedEnemies, hasDamageLog, controlChain.spell_blocked_intervals, controlChain.first_spell_block_dt, crossesPriorDeath);
     const firstFountainDist = snapshots[0]?.me?.to_own_fountain;
     const lastFountainDist = snapshots.at(-1)?.me?.to_own_fountain;
@@ -519,6 +522,8 @@ export function deathContext(trace, args = {}, ctx = {}) {
       ...(antiHealOnMeRows.length ? { anti_heal_modifiers_in_window: antiHealOnMeRows.map((m) => ({ dt: dt(m[0]), modifier: trace.names[m[2]], from: nameOf(trace, m[3]) })) } : {}),
       ...(unitStatesRes.available ? { unit_states_in_window: unitStatesRes.value } : {}),
       ...(chargeItemsAtDeath?.length ? { charge_items_at_death: chargeItemsAtDeath } : {}),
+      ...(timers ? { charge_item_cooldowns: timers } : {}),
+      ...(budget ? { after_last_cast: budget } : {}),
       ...(backpackKeyItems?.length ? { backpack_key_items_at_death: backpackKeyItems } : {}),
       ...(verifiedVisibility ? { exposed_to_enemy: exposedToEnemy } : {}),
       my_casts: myCasts.map((c) => ({ dt: dt(c[0]), ability: trace.names[c[2]], target: nameOf(trace, c[3]), row: c[4] })),
