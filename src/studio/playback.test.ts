@@ -9,7 +9,7 @@ import { towerBearings } from './landmarks';
 import { groupMarks, readClock } from './ReplayTimeline';
 import { questionExcerpt, questionPointer, replayMoments, sameTimeEffect } from './ReplayMoments';
 import {
-  activeControl, activeLink, advance, clipFor, coachStops, continuous, cooldownAt, defaultCamera, eventAt, eventIndex,
+  activeControl, activeLink, advance, clipFor, coachStops, continuous, cooldownAt, deathSource, defaultCamera, eventAt, eventIndex,
   distanceFromPlayer, evidenceTime, fmt, healthRatio, impactAt, linkedStop, parseClock, pinnedAction, positionAt, proseTarget, restoredActionRange, sampleAt, sequenceOf, shareReplay,
   type Playback, type Shot,
 } from './playback';
@@ -20,6 +20,20 @@ const project=(trace:ReturnType<typeof read>)=>playbackOf(trace,'beastmaster','z
 const board=project(read());
 
 describe('what a viewer can verify in the full recording',()=>{
+  it('keeps a death citation’s custom window when the chapter and its share identify one record',()=>{
+    const base='death:beastmaster:4',short=base+':w4',long=base+':w30';
+    const event=board.events.find(e=>e.cite===base)!;
+    const chapter=(refs:string[])=>({t:event.t,title:'阵亡',detail:'这一次',evidence:[{clock:'8:27',refs,fact:'8:27阵亡'}]});
+    expect(deathSource(event,event.ref)).toBe(base);
+    expect(deathSource(event,short)).toBe(short);
+    expect(deathSource(event,event.ref,chapter([short,'death:beastmaster:40:w4']))).toBe(short);
+    expect(deathSource(event,event.ref,chapter([long]))).toBe(long);
+    expect(deathSource(event,short,chapter([long]))).toBe(long);
+    expect(deathSource(event,base,chapter([long,short]))).toBeUndefined();
+    expect(deathSource(event,event.ref,chapter([short,long]))).toBeUndefined();
+    expect(deathSource(event,long,chapter([short,long]))).toBe(long);
+    expect(deathSource(null,event.ref)).toBeUndefined();
+  });
   it('matches the first minute of each peak against the same signed series as the review',()=>{
     const trace=read();
     expect(project(trace).leadPeaks).toBeNull();

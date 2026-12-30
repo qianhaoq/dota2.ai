@@ -262,6 +262,20 @@ export type Stop = {
 
 export const stopRef = (s: Stop) => s.pair?.cue.ref ?? s.anchors?.[0]?.refs[0];
 
+/** Keep a chapter's explicit 4–30 second evidence window. A shared log
+ * row supplies the identity of the death but not a different duration. */
+export function deathSource(event: ReplayEvent | null, chosen?:string, chapter?:Stop|null) {
+  if (event?.kind!=='death' || !event.cite?.startsWith('death:')) return;
+  const base=event.cite;
+  const owns=(ref?:string)=>ref?.replace(/:w\d{1,2}$/,'')===base;
+  const refs=new Set(chapter?.evidence.flatMap(e=>e.refs).filter(owns));
+  // A language bookmark can carry the same death with a different
+  // duration. Its old window cannot override the current chapter.
+  if (chosen && owns(chosen) && (!refs.size || refs.has(chosen))) return chosen;
+  if (refs.size>1) return;
+  return [...refs][0] ?? base;
+}
+
 /** Only prose clicks may restore fractional clocks. An explicit sample,
  * a shared clock and a scrub each keep the time the player chose. */
 export function proseTarget(stops: Stop[], b: Playback, time: number, chapter?: number) {

@@ -7,7 +7,7 @@ import { CoachProse } from '../coach/CoachProse';
 import { useTheme } from '../coach/themeStore';
 import { Check, Copy, ArrowUpRight, ChevronDown, ArrowRight, ChevronLeft, CirclePlay } from '../coach/Icons';
 import { shareOrigin, useDota2AiRuntime } from '../runtime/dota2aiRuntime';
-import { clipFor, CLOCK_ONLY, coachStops, defaultCamera, fmt, limit, pinnedAction, replayRange, selectedEvent, evidenceTime, exactEventRef, proseTarget, sequenceOf, shareReplay, type Playback, type Lang } from './playback';
+import { clipFor, CLOCK_ONLY, coachStops, deathSource, defaultCamera, fmt, limit, pinnedAction, replayRange, selectedEvent, evidenceTime, exactEventRef, proseTarget, sequenceOf, shareReplay, type Playback, type Lang } from './playback';
 import { eventText, label, mapName } from './replayCopy';
 import { useReplay, type ReplayBookmark } from './useReplay';
 import { useFigures } from './useFigures';
@@ -67,6 +67,7 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
   const activeEvent=selectedEvent(b,shot);
   const selected=pinnedAction(b,shot,guided);
   const action=guided ? null : selected;
+  const deathRef=deathSource(selected,shot.eventRef,current);
   const excerpt=action && replayRange(b,action.t);
   const inExcerpt=!!excerpt && shot.range?.from===excerpt.from && shot.range.to===excerpt.to;
   const sequence = useMemo(()=>current ? sequenceOf(current.evidence,b,current.t) : [],[current,b]);
@@ -330,8 +331,8 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
             {conversation && <button type="button" onClick={()=>{player.setChatting(true); pauseHere();}}>{t('ask')}</button>}
           </div>
           {!selfReplay && status}
-          {selected?.kind==='death' && <PinnedDeath key={[b.match_id,b.me,lang,selected.ref,selected.t].join('/')}
-            board={b} lang={lang} event={selected}/>}
+          {selected && deathRef && <PinnedDeath key={[b.match_id,b.me,lang,selected.ref,selected.t,deathRef].join('/')}
+            board={b} lang={lang} event={selected} cite={deathRef} desk={root}/>}
         </div>}
         {active}
       </div>

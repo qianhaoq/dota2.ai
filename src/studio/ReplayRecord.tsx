@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { fetchEvidence, type EvidenceItem, type EvidenceQueryContext, type EvidenceRecord } from '../agent/api';
 import { EvidenceRecordView, stripLeadingClock } from '../agent/EvidenceCard';
 import { DeathResources } from '../agent/evidence/DeathResources';
@@ -14,12 +14,26 @@ type Props = {
 
 // Only a deliberately selected death can request this record. Watching
 // the clock tick, scrubbing and switching to another hero do not prefetch.
-export function PinnedDeath({board,lang,event}:Pick<Props,'board'|'lang'> & {event:ReplayEvent}) {
+export function PinnedDeath({board,lang,event,cite,desk}:Pick<Props,'board'|'lang'> & {
+  event:ReplayEvent; cite:string; desk:React.RefObject<HTMLElement|null>;
+}) {
   const {match_id,me}=board;
-  const {cite,t,row,target}=event;
+  const {t,row,target}=event;
   const mine=event.kind==='death' && target!=null && board.heroes[target]?.hero===me &&
-    board.heroes[target].side==='me' && cite?.startsWith('death:'+me+':');
+    board.heroes[target].side==='me' && cite.startsWith('death:'+me+':') && matchesEvent(event,cite);
   const [data,setData]=useState<EvidenceRecord|null>(null);
+  const visible=useRef<{bar:HTMLElement;top:number;scroll:number}|null>(null);
+  useLayoutEffect(()=>{
+    // An excerpt can already be playing below the fold when the record
+    // arrives. Keep its controls in view without following a user scroll.
+    const prev=visible.current;
+    visible.current=null;
+    if (!prev || !prev.bar.isConnected || window.scrollY!==prev.scroll) return;
+    const box=prev.bar.getBoundingClientRect();
+    if (box.bottom>window.innerHeight && box.top>prev.top) {
+      window.scrollBy({top:box.top-prev.top,behavior:'instant'});
+    }
+  },[data]);
   useEffect(()=>{
     if (!mine || !cite) return;
     let active=true;
@@ -28,10 +42,17 @@ export function PinnedDeath({board,lang,event}:Pick<Props,'board'|'lang'> & {eve
     fetchEvidence(match_id,me,lang,cite).then(result=>{
       if (active && result.ref===cite && result.kind==='death' && result.record?.ref===cite &&
           result.record.t===t && (row==null || result.record.row===row) &&
-          (result.subject_side==null || result.subject_side==='me')) setData(result);
+          (result.subject_side==null || result.subject_side==='me')) {
+        const bar=desk.current?.querySelector<HTMLElement>('.rd-transport[data-window="true"]');
+        if (bar && desk.current && desk.current.clientWidth<=715) {
+          const box=bar.getBoundingClientRect();
+          if (box.top>=0 && box.bottom<=window.innerHeight) visible.current={bar,top:box.top,scroll:window.scrollY};
+        }
+        setData(result);
+      }
     }).catch(()=>{}); // The replay remains usable when that record is unavailable.
     return ()=>{active=false;};
-  },[mine,match_id,me,lang,cite,t,row]);
+  },[mine,match_id,me,lang,cite,t,row,desk]);
   return mine && data && data.ref===cite ? <DeathResources data={data} lang={lang}/> : null;
 }
 

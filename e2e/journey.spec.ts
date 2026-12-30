@@ -821,6 +821,37 @@ test('a shared replay action keeps a charged item timer on its own death when ca
   expect(requests).toEqual(['POST']);
 });
 
+test('a shared replay action keeps visible controls in reach when evidence arrives late',async({page})=>{
+  await page.setViewportSize({width:320,height:620});
+  const requests:string[]=[];
+  await page.route(/\/api\/agent\/9100904020\/(review|chat)(\?|$)/,route=>{
+    if(route.request().method()==='GET')return route.fulfill({json:{status:'none'}});
+    requests.push(route.request().method());
+    return route.fulfill({status:429,json:{code:'caller_daily_cap',retryAfterSec:300}});
+  });
+  let reveal!:()=>void;
+  const delayed=new Promise<void>(done=>{reveal=done;});
+  await page.route('**/api/agent/9100904020/evidence?*',async route=>{
+    const data=await (await route.fetch()).json();
+    await delayed;
+    const record={...data.record,charge_item_cooldowns:[{item:'magic_wand',charges:5,
+      cooldown_from:'8:21',last_use_in_window:'8:21',cooldown_left_at_death:9}]};
+    await route.fulfill({json:{...data,record,names:{...data.names,magic_wand:'Magic Wand'}}});
+  });
+  await page.goto('/r/9100904020?internal=1&hero=beastmaster&lang=ru&t=507.3&event=log%3Adeath%3A22');
+  const desk=page.locator('.rd-desk:has(.rd-scene)'),bar=desk.locator('.rd-transport');
+  await desk.locator('.rd-actions .rd-primary').click();
+  await expect(desk.locator('.om-limit')).toBeVisible();
+  await desk.getByRole('button',{name:'Смотреть момент',exact:true}).click();
+  await expect(bar).toHaveAttribute('data-window','true');
+  await expect(bar).toBeInViewport({ratio:1});
+  reveal();
+  await expect(desk.locator('.rd-chapter .ag-death-resources')).toContainText('8:21');
+  await expect(bar).toBeInViewport({ratio:1});
+  await fits(page);
+  expect(requests).toEqual(['POST']);
+});
+
 test('a shared replay action can play its lead-in before spending a review',async({page})=>{
   const writes:string[]=[];
   await page.route(/\/api\/agent\/9100904020\/(review|chat)(\?|$)/,route=>{
