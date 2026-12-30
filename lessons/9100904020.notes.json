@@ -13,6 +13,7 @@
     },
     {
       "at": 1647.4, "kind": "cast", "key": "beastmaster_primal_roar", "actor": "beastmaster", "target": "phantom_assassin",
+      "open_for": ["sven"],
       "cameras": ["beastmaster", "sven"],
       "text": {
         "zh": ["吼中了，谁能跟？", "幻刺开 BKB，兽王马上吼住她。换斯温镜头，他刚落地。吼结束后他才跳上来，天怒已经死了。想靠这记吼秒幻刺，先等斯温报能跳。", "TP 落地和能砍到人差了好几秒。看兽王的吼什么时候结束，再看斯温什么时候跳。提前报「我还够不着」，队友才能决定先拉还是接。"],
@@ -23,6 +24,7 @@
     },
     {
       "at": 1832.9, "kind": "cast", "key": "phantom_assassin_phantom_strike", "actor": "phantom_assassin", "target": "skywrath_mage",
+      "open_for": ["phantom_assassin", "beastmaster"],
       "cameras": ["beastmaster", "phantom_assassin"],
       "text": {
         "zh": ["幻刺为什么先跳天怒？", "吼死灵，斯温跟上，这个人杀得好。接着斯温把锤给了剧毒，又被斧王吼住。现在看右下角的天怒。该喊「幻刺还没跳，天怒往我这靠」。", "兽王交了吼，斯温交了锤。天怒还有大，身边却没人。幻刺先跳天怒，再回头切斯温。这波能拿五杀，关键在于等他们先交控制。"],
@@ -33,6 +35,7 @@
     },
     {
       "at": 2007.4, "kind": "cast", "key": "beastmaster_primal_roar", "actor": "beastmaster", "target": "axe",
+      "open_for": ["skywrath_mage"],
       "cameras": ["beastmaster", "skywrath_mage"],
       "text": {
         "zh": ["落后也能先秒斧王", "小仙女的王冠晕住三人，天怒能跟大。吼斧王能杀，但和王冠重了近两秒。下一次等王冠快结束再接，能多控一会儿。", "看天怒离斧王多近。王冠和吼把人留在原地，天怒的大能打满这一轮。再看 39:13，同样吼斧王，天怒还没到。"],

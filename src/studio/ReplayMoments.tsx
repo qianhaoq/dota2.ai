@@ -2,7 +2,7 @@ import React, {useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {modifierImpact} from '../../packages/review-engine/src/trace/modifierImpact.js';
 import {CLOCK_ONLY, eventIndex, fmt, matchesEvent, parseClock, replayRange, type Lang, type Playback, type ReplayEvent, type Shot} from './playback';
 import type {Playhead} from '../agent/ChatRail';
-import {eventText, label, type Label} from './replayCopy';
+import {eventText, label, mapName, type Label} from './replayCopy';
 import {CirclePlay} from '../coach/Icons';
 
 type Category='ultimates'|'deaths'|'kills'|'buildings'|'rosh';
@@ -40,7 +40,37 @@ export function replayMoments(board:Playback,focus?:number){
   return (Object.keys(group) as Category[]).filter(k=>group[k].length).map(k=>({k,rows:group[k]}));
 }
 
-type Props={board:Playback;lang:Lang;shot:Shot;play:(e:ReplayEvent)=>void;focus?:number};
+type Window = {from:number;to:number};
+type Props={board:Playback;lang:Lang;shot:Shot;play:(e:ReplayEvent,range?:Window)=>void;focus?:number};
+
+/** Unranked, original matchFights groups with trace-backed participation.
+ * Grouping by clock does not imply that all deaths were in one location. */
+export function exchanges(b:Playback) {
+  const groups=new Map<ReplayEvent,{fallen:number[];range:Window}>();
+  const me=b.heroes.findIndex(h=>h.side==='me');
+  if (me<0 || !Array.isArray(b.gaps) || b.gaps.includes('deaths')) return groups;
+  const index=new Map(b.events.filter(e=>e.kind==='death').map(e=>[e.ref,e]));
+  for (const e of index.values()) {
+    const {fightFrom:start,fightDeaths:ids}=e;
+    if (start==null || !Number.isFinite(start) || start<b.from || start>=e.t ||
+        !e.fightSeats?.includes(me) || !ids?.length || ids[0]!==e.ref ||
+        new Set(ids).size!==ids.length) continue;
+    const fallen:number[]=[];
+    let prev:ReplayEvent|undefined;
+    for (const id of ids) {
+      const row=index.get(id);
+      if (!row || row.target==null || !b.heroes[row.target] || !Number.isFinite(row.t) ||
+          row.t<b.from || row.t>b.to || (prev && (row.t<prev.t || (row.t===prev.t &&
+            (row.row==null || prev.row==null || row.row<=prev.row))))) break;
+      fallen.push(row.target);
+      prev=row;
+    }
+    if (prev && fallen.length===ids.length) {
+      groups.set(e,{fallen,range:{from:start,to:Math.min(b.to,prev.t+3)}});
+    }
+  }
+  return groups;
+}
 
 // A cast and an applied state are separate log entries. Pair observations
 // only at the same recorded tenth with matching names and source order.
@@ -189,15 +219,18 @@ export function QuestionReplay({board,at,lang,onOpen}:Pick<Props,'board'|'lang'>
 
 export function ReplayMoments({board,lang,shot,play,focus}:Props){
   const all=useMemo(()=>replayMoments(board,focus),[board,focus]);
+  const fights=useMemo(()=>focus==null?exchanges(board):null,[board,focus]);
+  const battles=useMemo(()=>fights?.size?{k:'exchanges' as const,rows:[...fights.keys()]}:null,[fights]);
   const at=focus==null ? null : shot.time;
   const local=useMemo(()=>at==null || focus==null ? null : localSequence(board,focus,at),[board,focus,at]);
-  const groups=local ? [local,...all] : all;
-  const [group,setGroup]=useState<{k:Category|'nearbyActions';ref?:string}>();
+  const groups=local ? [local,...all] : battles ? [battles,...all] : all;
+  const [group,setGroup]=useState<{k:Category|'nearbyActions'|'exchanges';ref?:string}>();
   const list=useRef<HTMLDivElement>(null);
   const t=label(lang);
   const active=groups.find(g=>g.rows.some(e=>e.ref===shot.eventRef));
   const selected=groups.find(g=>g.k===group?.k);
-  const current=(group?.ref===shot.eventRef ? selected : active) ?? selected ?? active ?? groups[0];
+  const current=(group?.ref===shot.eventRef ? selected : active) ?? selected ?? active ??
+    (battles && shot.frameAt!=null ? all[0] : groups[0]) ?? battles;
   // Near the current fight when opening a category. Never scroll alongside
   // the ticking clock or displace the user's choice as they browse.
   useLayoutEffect(()=>{
@@ -228,13 +261,21 @@ export function ReplayMoments({board,lang,shot,play,focus}:Props){
         {t(key as Label)} <time>{fmt(from,true)}–{fmt(to,true)}</time>
       </span>)}
     </div>}
+    {current.k==='exchanges' && <div className="rd-fall-caption">{t('fallOrder')}</div>}
     <div className="rd-moments-list" data-local-play="" key={current.k} ref={list}>
-      {current.rows.map(e=><button key={e.ref} type="button" onClick={()=>play(e)}
-        aria-current={shot.eventRef===e.ref?'true':undefined}>
-        <time>{fmt(e.t,true)}</time>
-        <span className="rd-log-entry">{describe(e)}<RecordedState board={board} action={e} lang={lang}/></span>
-        <CirclePlay size={17}/>
-      </button>)}
+      {current.rows.map(e=>{
+        const fight=current.k==='exchanges' && fights?.get(e);
+        return <button key={e.ref} type="button" onClick={()=>{
+          setGroup({k:current.k,ref:e.ref});
+          if (fight) play(e,fight.range); else play(e);
+        }} aria-current={shot.eventRef===e.ref?'true':undefined}>
+          <time>{fight?fmt(fight.range.from):fmt(e.t,true)}</time>
+          {fight ? <span className="rd-victims">{fight.fallen.map((i,n)=>
+            <span key={n} data-side={board.heroes[i].side}>{mapName(board,board.heroes[i].hero,lang)}</span>)}</span> :
+            <span className="rd-log-entry">{describe(e)}<RecordedState board={board} action={e} lang={lang}/></span>}
+          <CirclePlay size={17}/>
+        </button>;
+      })}
     </div>
   </section>;
 }

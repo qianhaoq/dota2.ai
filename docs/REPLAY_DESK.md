@@ -36,6 +36,14 @@ Open [the entry page](http://127.0.0.1:4180/?lang=zh&internal=1). The study serv
 
 ## Checking a play
 
+### When the free coach is paused
+
+The web player without a local key opts in on the ordinary status GET with `X-Dota2ai-Free-Preview: 1`. Only an empty result can be replaced with a known site credit pause from the in-memory monitor. The read makes no provider request. Existing jobs, cached answers, personal keys and other clients keep their normal paths. Expiry never authorizes a paid retry.
+
+On an untouched board, a verified teaching caption can name a recorded opener with `open_for`, a list of camera hero keys. A seat must have exactly one such lesson. The player pauses on its checked log row. An explicit clock, question, another camera or user interaction takes priority. If a review arrives later, it can direct an untouched board.
+
+The free fight index lists unranked `matchFights` groups in game order when the selected hero has recorded participation and an engagement time. Each group must resolve all the original real-death references on that board. Playback runs from the recorded engagement through three seconds past the last death, within the game clock. The deaths are grouped by time and may span multiple lanes. Missing data leaves individual log categories available. The index never assigns credit or blame.
+
 ### How the coach picks a replay
 
 The agent can return `watch` with up to four decisions in the order it wants to teach. Each entry uses the first reference of a surviving story, finding or highlight, one hero from each side, and nothing else. The reader finds that note's pause in the linked trace. It ignores missing or mismatched directions, retains the full set of notes, and uses the previous opening for older reviews. The camera choice carries no claim about vision, intent or who started the fight.

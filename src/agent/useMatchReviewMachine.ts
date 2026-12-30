@@ -660,12 +660,13 @@ export function useMatchReviewMachine(matchId: string, lang: Lang, submittedGame
     byokRunningRef.current = null;
     byokRunningBaseRef.current = null;
   }, []);
+  const freePreview = !inDsh && !byokKey;
   const loadReview = useCallback(async (signal?: AbortSignal) => {
     if (!heroKey) return;
     const asked = `${matchId}|${heroKey}|${lang}|${model ?? ''}|${reviewSource}`;
     const baseSel = `${matchId}|${heroKey}|${model ?? ''}|${reviewSource}`;
     try {
-      const next = await fetchReview(matchId, heroKey, lang, signal, model);
+      const next = await fetchReview(matchId, heroKey, lang, signal, model, freePreview);
       if(reviewSelected.current!==asked && limitFor(next)) cancelRequest(asked);
       if (reviewSelected.current === asked) {
         const local = !inDsh && (!model || model === DEFAULT_AGENT_MODEL)
@@ -691,7 +692,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang, submittedGame
     }
     if (reviewSelected.current === asked) setReviewTick((n) => n + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [matchId, heroKey, lang, model, reviewSource, inDsh]);
+  }, [matchId, heroKey, lang, model, reviewSource, inDsh, freePreview]);
 
   useEffect(() => {
     // Only abort an in-flight BYOK review if the user switched match/hero/source;

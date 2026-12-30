@@ -60,6 +60,7 @@ export function roleJob(review:DeepReview|null, hero:string) {
 /** The two seats in a cast or kill are not necessarily the two cameras.
  * Prefer a concrete targeted cast to a generic label for unannotated films. */
 export function actionAt(b:Playback,scene:Film):ReplayEvent|undefined {
+  if (scene.lesson) return b.events.find(e=>e.ref===scene.lesson!.ref && e.t===scene.at);
   const rows=b.events.filter(e=>e.t>=scene.from && e.t<scene.to && Math.abs(e.t-scene.at)<.11);
   return rows.find(e=>e.kind==='cast' && e.target!=null) ??
     rows.find(e=>e.kind==='death'||e.kind==='building'||e.kind==='roshan') ??

@@ -418,8 +418,10 @@ export function putDemWithProgress(
 /**
  * `model`: the model the reader chose, when it is not the default — a review written by it is its own review too.
  */
-export const fetchReview = (matchId: string, hero: string, lang: string, signal?: AbortSignal, model?: string | null) =>
-  runtimeFetch(`/api/agent/${enc(matchId)}/review?hero=${enc(hero)}&lang=${lang}${model ? `&model=${enc(model)}` : ''}`, { signal }).then((r) => json<ReviewState>(r));
+export const fetchReview = (matchId: string, hero: string, lang: string, signal?: AbortSignal, model?: string | null, freePreview=false) =>
+  runtimeFetch(`/api/agent/${enc(matchId)}/review?hero=${enc(hero)}&lang=${lang}${model ? `&model=${enc(model)}` : ''}`, {
+    signal, ...(freePreview && {headers:{'X-Dota2ai-Free-Preview':'1'}}),
+  }).then((r) => json<ReviewState>(r));
 
 export const startReview = (
   matchId: string,

@@ -6,7 +6,7 @@ import {playbackOf} from '../../lib/agent/playback.js';
 import type {DeepReview} from '../agent/api';
 import {actionAt, actionFor, cameraFor, opponents, programme, sceneFor} from './director';
 import {coachStops, filmAt, type Film, type Playback} from './playback';
-import {localSequence,replayMoments} from './ReplayMoments';
+import {exchanges,localSequence,replayMoments} from './ReplayMoments';
 
 const trace=linkHeroNames(JSON.parse(gunzipSync(readFileSync(new URL(
   '../../packages/review-engine/test/fixtures/trace-9100904020.json.gz',import.meta.url))).toString()));
@@ -15,6 +15,34 @@ const scene:Film={at:1832.9,from:1824,to:1849,views:[
   {hero:'beastmaster',sha256:'a'.repeat(64)},{hero:'phantom_assassin',sha256:'b'.repeat(64)},
 ]};
 const board={...b,films:[scene]};
+it('replays the original engagement through the last real death with the first victim pinned',()=>{
+  const first=b.events.find(e=>e.kind==='death' && e.t===1826.5)!;
+  const row=exchanges(b).get(first)!;
+  expect(row.range).toEqual({from:1811,to:1851.2});
+  expect(row.fallen.map(i=>b.heroes[i].hero)).toEqual([
+    'necrolyte','venomancer','axe','skywrath_mage','sven','undying','beastmaster','dark_willow',
+  ]);
+  expect(exchanges({...b,events:b.events.filter(e=>e.ref!==first.fightDeaths![2])}).has(first)).toBe(false);
+  expect(exchanges({...b,gaps:['deaths']}).size).toBe(0);
+  for (const change of [{fightSeats:undefined},{fightSeats:[0,1]},{fightFrom:undefined},{fightDeaths:undefined},
+    {fightDeaths:[first.ref,first.ref]}]) {
+    const changed={...first,...change};
+    expect(exchanges({...b,events:b.events.map(e=>e===first?changed:e)}).has(changed)).toBe(false);
+  }
+  const sparse=playbackOf({...trace,damage:undefined},'beastmaster','zh') as Playback;
+  expect(sparse.events.some(e=>e.kind==='death')).toBe(true);
+  expect(sparse.events.some(e=>e.fightDeaths)).toBe(false);
+  expect(exchanges(sparse).size).toBe(0);
+});
+
+it('never swaps the editorial anchor for another action in the same tenth',()=>{
+  const blink=b.events.find(e=>e.t===scene.at && e.kind==='cast')!;
+  const other={...blink,ref:'log:cast:777777'};
+  const lesson={...scene,lesson:{ref:blink.ref,title:'回看',byHero:{},opening:true}};
+  expect(actionAt({...b,events:[other,blink]},lesson)).toBe(blink);
+  expect(actionAt({...b,events:[other]},lesson)).toBeUndefined();
+  expect(actionAt({...b,events:[{...blink,t:blink.t+.1}]},lesson)).toBeUndefined();
+});
 const pair={ally:'beastmaster',enemy:'phantom_assassin'};
 const beat=(t:number,title:string,clock:string)=>{
   const cast=b.events.find(e=>e.kind==='cast' && e.t===t)!;

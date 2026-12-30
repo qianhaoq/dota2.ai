@@ -922,6 +922,7 @@ const byokChatGuard = byokFactory ? createByokConcurrencyGuard({ perCallerMax: 4
 const byokAuthFailLimiter = byokFactory ? createSlots({ limit: 5, windowMs: 600_000 }) : null;
 const agentRouter = createAgentRouter({
   checkReviewReserve: (model) => balanceMonitor?.checkReserve(model ?? agentOffer.default) ?? false,
+  freeReviewPause: (model) => balanceMonitor?.down(model ?? agentOffer.default) ?? null,
   clips: createReplayClips(),
   films: createReplayFilms(),
   service: agentService,

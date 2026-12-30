@@ -137,3 +137,8 @@
 @media(prefers-reduced-motion:reduce) {
  .rd-plays button:before {transition:none}
 }
+.rd-fall-caption {color:var(--rd-muted);font-size:12px;margin:8px 0 0}
+.rd-victims {display:flex;flex-wrap:wrap;align-items:baseline;color:var(--rd-ally);gap:3px 0}
+.rd-victims span[data-side=me]{font-weight:780;text-decoration:underline;text-underline-offset:3px}
+.rd-victims span[data-side=enemy]{color:var(--rd-red)}
+.rd-victims span+span:before {content:"›";color:var(--rd-muted);margin:0 5px;font-weight:450}

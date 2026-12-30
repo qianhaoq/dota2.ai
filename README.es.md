@@ -23,6 +23,8 @@ Introduce solo el ID para abrir el análisis. Con la cuenta vinculada, el entren
 
 [¿Por qué saltó PA sobre Sky?](https://dota2.ai/r/9100904020?hero=beastmaster&t=1832.9&film=phantom_assassin&lang=es) Cambia entre las cámaras de Beastmaster y PA en el mismo segundo. El ejemplo incluye seis jugadas comentadas por separado y once vídeos del cliente sin sonido. En otras partidas se muestra vídeo cuando existe una grabación autorizada. El mapa y el 3D usan datos del replay. Cambiar de cámara no gasta cuota. La grabación de espectador no demuestra quién podía ver a quién.
 
+Si el entrenador gratuito está en pausa, puedes seguir viendo la repetición. Una lección destacada se abre en el momento de la decisión. En otras partidas puedes ver una pelea desde el primer contacto hasta la última muerte de la secuencia o saltar a un solo hechizo. Las muertes agrupadas por tiempo pueden ocurrir en líneas distintas.
+
 El plan de partida y tus decisiones clave aparecen junto a la repetición. Debajo de la línea de tiempo puedes leer las jugadas en orden. El enlace abre la acción que elegiste aunque dos héroes lancen hechizos a la vez. El entrenador puede comprobar cuánto faltaba para tu definitiva al entrar en la pelea, a qué distancia estaban tus aliados y qué conseguisteis después.
 
 ¿Retirarse o seguir peleando? Pulsa la hora de la caída de la torre o de la primera baja para ver el momento exacto si hay un único evento que lo identifica. Selecciona a un héroe en el mapa para ver a qué distancia estaba de ti en el segundo registrado. El registro de la torre incluye esas mismas distancias. Puedes revisar quién inició, quién se llevó cada baja, cuándo se activó la BKB y en quién se usó un objeto. Iniciar un TP no confirma la llegada.

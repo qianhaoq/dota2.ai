@@ -32,7 +32,7 @@ type Props = {
   chat: React.RefObject<ChatHandle>; question: string; initialTime: number | null; initialEvent?: string;
   questionChoice?: ModelChoice; questionTime?: number | null; questionEvent?: string;
   won: boolean | null; onPlayer: (hero:string,time?:number)=>void; start?: ()=>void;
-  working?: boolean; disabled?: boolean; status?: React.ReactNode; selfReplay?: boolean;
+  working?: boolean; disabled?: boolean; status?: React.ReactNode; selfReplay?: 'preview'|'limit';
   team: React.ReactNode; problem?: string; startLabel?: string | null; onQuestionSent?: () => void;
   spectator?:boolean; initialCamera?:string;
 };
@@ -53,7 +53,8 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
   const startAt = initialTime != null && initialTime >= b.from && initialTime <= b.to ? initialTime : null;
   const picks=useMemo(()=>programme(b,review,stops,openingPause(review,stops)),[b,review,stops]);
   const first=picks[0]?.index ?? 0;
-  const player=useReplay(b,stops,startAt,question,bookmark,first,initialEvent,picks,initialCamera);
+  const player=useReplay(b,stops,startAt,question,bookmark,first,initialEvent,picks,initialCamera,
+    !review && !base && !working && selfReplay==='limit');
   const figures=useFigures(b);
   const {shot,choose,seek,patch,inspect,toggle}=player;
   const [copied,setCopied]=useState(false);
@@ -85,7 +86,8 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
   const headingEvent=current?.pair?.cue.kind==='cast' ? selected : action;
   const deathRef=deathSource(selected,shot.eventRef,current);
   const excerpt=action && replayRange(b,action.t);
-  const inExcerpt=!!excerpt && shot.range?.from===excerpt.from && shot.range.to===excerpt.to;
+  const inExcerpt=!!excerpt && (shot.range?.exchangeRef===action?.ref ||
+    (shot.range?.from===excerpt.from && shot.range.to===excerpt.to));
   const sequence = useMemo(()=>current ? sequenceOf(current.evidence,b,current.t) : [],[current,b]);
   const focused=b.heroes[shot.focus];
   const index=picks.findIndex(p=>p.index===shot.stop);
@@ -327,7 +329,7 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
             {shot.mode==='depth' && figures.controls(focused.hero,lang)}
           </UnitPanel>
         </>}
-        {!chatVisible && !shot.inspect && <div className="rd-chapter" data-free={selfReplay || undefined}
+        {!chatVisible && !shot.inspect && <div className="rd-chapter" data-free={!!selfReplay || undefined}
           key={selfReplay?'free':overview ? 'overview' : shot.stop ?? 'manual'}>
           {overview && review ? <MatchReading review={review} lang={lang} pause={current ?? undefined}
             jump={readAt} measurements={measurements} direction={direction}/> : <>
@@ -341,8 +343,8 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
           <h1>{title}</h1>
           {selfReplay && !lesson && <>
             {status}
-            <ReplayMoments board={b} lang={lang} shot={shot} play={e=>{
-              player.watchEvent(e);
+            <ReplayMoments board={b} lang={lang} shot={shot} play={(e,group)=>{
+              player.watchEvent(e,group);
               showOnPhone('.rd-transport','end');
             }}/>
           </>}
@@ -383,7 +385,7 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
                 if(inExcerpt) { toggle(); return; }
                 player.watchAt({time:action.t,focus:focused.hero,eventRef:action.ref});
                 showOnPhone('.rd-transport','end');
-              }}><TransportIcon kind={inExcerpt && shot.playing?'pause':'play'}/>{t('watch')}</button>}
+              }}><TransportIcon kind={inExcerpt && shot.playing?'pause':'play'}/>{t(inExcerpt && shot.playing && shot.range?.exchangeRef?'pauseFight':'watch')}</button>}
             {canStart && start && startLabel && <button type="button" className={selfReplay || lesson?'rd-retry':'rd-primary'} disabled={disabled}
               onClick={start}>{selfReplay?t('reviewRetry'):startLabel}<ArrowRight size={16}/></button>}
             {guided && <>

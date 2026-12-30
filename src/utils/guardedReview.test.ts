@@ -39,7 +39,8 @@ describe('serial release checks', () => {
   });
 });
 
-async function serve(checkReviewReserve?: (model: string | null) => Promise<boolean>, perCaller = false) {
+async function serve(checkReviewReserve?: (model: string | null) => Promise<boolean>, perCaller = false,
+  freeReviewPause?: (model:string|null)=>{reason:string;retry_in_sec?:number}|null) {
   const start = vi.fn();
   const service = {
     modelOf: (id: string) => id === 'first' ? id : false,
@@ -56,7 +57,7 @@ async function serve(checkReviewReserve?: (model: string | null) => Promise<bool
   const app = express();
   app.use(express.json());
   app.use(createAgentRouter({
-    service, checkReviewReserve, resolveClientIp: () => '127.0.0.1',
+    service, checkReviewReserve, freeReviewPause, resolveClientIp: () => '127.0.0.1',
     llm: { acquire: () => ({ ok: true }) }, ...(perCaller ? { reviewCallerDailyMax: 1 } : { reviewDailyMax: 1 }),
   }));
   const srv = app.listen(0, '127.0.0.1');
@@ -66,8 +67,26 @@ async function serve(checkReviewReserve?: (model: string | null) => Promise<bool
     const r = await fetch(url + path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Dota2ai-Internal': '1' }, body: JSON.stringify({ hero, lang: 'zh', model }) });
     return { status: r.status, body: await r.json() };
   };
-  return { start, post, close: () => new Promise((r) => srv.close(r)) };
+  return { start, post, url, close: () => new Promise((r) => srv.close(r)) };
 }
+
+it('shows a known site pause only on empty free previews, without polling or charging the provider',async()=>{
+  const reserve=vi.fn(async()=>false);
+  const paused=vi.fn((_model:string|null)=>({reason:'model_out_of_credit',retry_in_sec:70,total:0}));
+  const s=await serve(reserve,false,paused);
+  const read=async(hero:string,free=true)=>fetch(s.url+'?hero='+hero+'&lang=zh&model=first',
+    free?{headers:{'X-Dota2ai-Free-Preview':'1'}}:{}).then(r=>r.json());
+  try {
+    expect(await read('axe')).toMatchObject({status:'ready'});
+    expect(await read('beastmaster',false)).toEqual({status:'none'});
+    expect(paused).not.toHaveBeenCalled();
+    expect(await read('beastmaster')).toEqual({status:'unavailable',reason:'model_out_of_credit',retry_in_sec:70});
+    expect(paused).toHaveBeenCalledWith('first');
+    expect(reserve).not.toHaveBeenCalled();
+    expect(s.start).not.toHaveBeenCalled();
+    expect((await s.post('')).status).toBe(202);
+  } finally { await s.close(); }
+});
 
 describe('guarded review HTTP admission', () => {
   it('fails closed when not configured; the traffic marker alone changes nothing', async () => {

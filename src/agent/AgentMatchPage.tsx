@@ -527,7 +527,7 @@ export const AgentMatchPage: React.FC = () => {
     return <Shell wide>
       <ReplayDesk key={deskKey} initialTime={startAt} initialEvent={startEvent} initialCamera={initialCamera} ref={desk} bookmark={bookmark}
         board={playback} lang={lang} review={null} chatting={null} chat={chat} hasChat={false}
-        question="" won={null} onPlayer={pickHero} team={null} selfReplay
+        question="" won={null} onPlayer={pickHero} team={null} selfReplay="preview"
         status={<p role="status">{copy(availError?'matchDelayed':'matchLoading')}{availError &&
           <> <button type="button" className="rd-jump" onClick={retryOpen}>{t(T.retry)}</button></>}</p>}/>
     </Shell>;
@@ -1305,7 +1305,7 @@ export const AgentMatchPage: React.FC = () => {
         questionTime={incoming?.time} questionEvent={incoming?.eventRef}
         onQuestionSent={()=>setRequest(null)} initialTime={startAt} initialCamera={initialCamera} won={won}
         onPlayer={pickHero} start={again} startLabel={retryable ? t(failed || unavailable ? T.retry : T.go) : null}
-        working={working || !state} disabled={Boolean(wait)} problem={problem()} selfReplay={Boolean(reviewLimit && !isReady)}
+        working={working || !state} disabled={Boolean(wait)} problem={problem()} selfReplay={reviewLimit && !isReady ? 'limit' : undefined}
         status={<>
           {byokAvailable && !reviewLimit && !isReady && !byokKey && noModel && <ByokKeyBar onSaved={()=>void go()}/>}
           {!reviewLimit && (notice ?? waitNotice) && <p role="alert">{notice ?? waitNotice}</p>}

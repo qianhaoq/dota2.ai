@@ -22,7 +22,7 @@ export type ReplayEvent = {
   t: number; kind: 'cast' | 'item' | 'death' | 'revive' | 'effect' | 'building' | 'roshan';
   actor?: number | null; target?: number | null; key?: string | null;
   lane?: string; side?: string; ref: string; row?: number; cite?: string; pushFrom?: number;
-  aliases?: string[]; fightFrom?:number; fightSeats?:number[]; fightCenter?:[number,number];
+  aliases?: string[]; fightFrom?:number; fightSeats?:number[]; fightCenter?:[number,number]; fightDeaths?:string[];
 };
 export type Playback = {
   status: 'ok'; match_id: string; me: string; from: number; to: number; half: number;
@@ -553,7 +553,7 @@ export interface Clip { from: number; to: number }
 export interface Film extends Clip {
   at: number;
   views: {hero: string; sha256: string}[];
-  lesson?: { title:string; ref:string; byHero:Record<string,string> };
+  lesson?: { title:string; ref:string; byHero:Record<string,string>; opening?:boolean };
 }
 /** A release can have several player cameras on one contiguous clock.
  * Only the digest can vary in the URL, never a path supplied by a model. */
@@ -584,7 +584,7 @@ export type Shot = {
   film?: Film | null;
   lesson?: boolean;
   // A temporary display/transport range. Clocks remain absolute in every view.
-  range?: Clip | null;
+  range?: (Clip & {exchangeRef?:string}) | null;
   camera: Camera; focus: number; stop: number | null; inspect: boolean;
 };
 export const advance = (shot: Shot, elapsedMs: number, end: number): Shot => {

@@ -66,7 +66,7 @@ export type ReplayBookmark = {
 };
 
 export function useReplay(b: Playback, stops: Stop[], initial: number | null, question: string, bookmark: ReplayBookmark, first = 0, initialEvent?:string,
-  order:CoachPick[]=[], initialCamera?:string) {
+  order:CoachPick[]=[], initialCamera?:string, offerLesson=false) {
   const [resume]=useState(()=>{
     const prev=bookmark.current;
     if (!prev || question || prev.time<b.from || prev.time>b.to) return null;
@@ -160,6 +160,19 @@ export function useReplay(b: Playback, stops: Stop[], initial: number | null, qu
       return scene ? {...next,...nativeView(scene,[pair?.[0],b.me,pair?.[1]])} : next;
     });
   }
+  // A known free-account pause may arrive after the board. An editor's
+  // opening frame never overrides an explicit link, question or interaction.
+  // Leave auto enabled until the viewer acts or an actual review arrives.
+  useLayoutEffect(()=>{
+    if (!offerLesson || !auto.current || hasStart || touched.current || stops.length) return;
+    const scenes=b.films?.filter(f=>f.lesson?.opening && f.lesson.byHero[b.me] &&
+      f.views.some(v=>v.hero===b.me) && filmAt(b,f.at)===f);
+    if (scenes?.length!==1) return;
+    const scene=scenes[0], event=actionAt(b,scene);
+    if (!event) return;
+    setShot(s=>({...s,...nativeView(scene,[b.me]),overview:false,lesson:true,
+      frameAt:scene.at,eventRef:event.ref,time:scene.at,playing:false}));
+  },[offerLesson,b,hasStart,stops.length]);
   useLayoutEffect(()=>{
     if (!auto.current || !stops.length) return;
     if (!hasStart) { choose(first,false,true); return; }
@@ -261,13 +274,13 @@ export function useReplay(b: Playback, stops: Stop[], initial: number | null, qu
   }
   // A log entry can anchor a clip even if no review could be written.
   // Keep the exact row for simultaneous casts. Do not start a video request.
-  function watchAt(at:Playhead, pauseAt?:Playback['events'][number]) {
+  function watchAt(at:Playhead, pauseAt?:Playback['events'][number], group?:{from:number;to:number}) {
     const focus=b.heroes.findIndex(u=>u.hero===at.focus);
     if (focus<0 || !Number.isFinite(at.time) || at.time<b.from || at.time>b.to) return;
     const s=recent.current;
     interrupt();
     remember();
-    const range=replayRange(b,at.time);
+    const range=group ? {...group,exchangeRef:at.eventRef} : replayRange(b,at.time);
     const frameAt=pauseAt?.t ?? at.time, eventRef=pauseAt?.ref ?? at.eventRef;
     const event=pauseAt ?? (eventRef && eventRef!==CLOCK_ONLY ? eventAt(b,frameAt,eventRef) : null);
     // The log may identify a structure without its coordinates. A close-up
@@ -276,8 +289,8 @@ export function useReplay(b: Playback, stops: Stop[], initial: number | null, qu
     setShot({...s,focus,overview:false,stop:null,inspect:false,mode:global||s.mode==='video'?'map':s.mode,
       clip:null,film:null,range,time:pauseAt?.t ?? range.from,frameAt,eventRef,playing:!pauseAt});
   }
-  function watchEvent(event:Playback['events'][number]) {
-    watchAt({time:event.t,focus:b.me,eventRef:event.ref});
+  function watchEvent(event:Playback['events'][number], group?:{from:number;to:number}) {
+    watchAt({time:event.t,focus:b.me,eventRef:event.ref},undefined,group);
   }
   // Compare actions inside this beat without discarding its evidence panel.
   function cue(time:number,eventRef?:string) {

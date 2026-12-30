@@ -144,3 +144,68 @@ test('the coach can open on a later two-sided decision, with earlier and unrelat
   await expect(page.locator('.rd-pair button').last()).toHaveAttribute('aria-pressed','true');
   expect(writes).toEqual([]);
 });
+
+test('a known free pause opens the edited lesson without a failed start and respects a shared instant',async({page})=>{
+  const writes=posts(page), opted:Array<[string,string|undefined]>=[];
+  await page.route('**/api/agent/9100904020/review?*',r=>{
+    const header=r.request().headers()['x-dota2ai-free-preview'];
+    opted.push([new URL(r.request().url()).searchParams.get('hero')!,header]);
+    return r.fulfill({json:header==='1'
+      ? {status:'unavailable',reason:'model_out_of_credit',retry_in_sec:200} : {status:'none'}});
+  });
+  const sample=page.waitForResponse(r=>r.url().includes('/api/agent/9100904020/review?'));
+  await page.goto('/?internal=1&lang=zh');
+  await sample;
+  // Home only reads the showcase quote. The actual desk opts in once for
+  // each of the three entries, without turning a pause into a paid retry.
+  expect(opted.splice(0)).toEqual([['beastmaster',undefined]]);
+  const input=page.locator('.hp-top input').first();
+  await input.fill('9100904020');
+  await input.press('Enter');
+  const desk=page.locator('.rd-desk');
+  const slider=desk.getByRole('slider',{name:'比赛时间'});
+  await expect(desk.locator('.rd-chapter h1')).toHaveText('幻刺为什么先跳天怒？');
+  await expect(desk.getByRole('alert')).toContainText('网站的模型额度暂时不足');
+  await expect(slider).toHaveValue('1832.9');
+  await expect(desk.locator('.rd-cameras button[aria-pressed=true]')).toContainText('兽王');
+  await expect(desk.locator('video')).toHaveJSProperty('paused',true);
+  await page.goto('/r/9100904020?internal=1&lang=zh&hero=sven');
+  await expect(slider).toHaveValue('1647.4');
+  await expect(desk.locator('.rd-cameras button[aria-pressed=true]')).toContainText('斯温');
+  await page.goto('/r/9100904020?internal=1&lang=zh&hero=sven&t=1321.1');
+  await expect(desk.locator('.rd-moments')).toBeVisible();
+  await expect(slider).toHaveValue('1321.1');
+  await expect(desk.locator('video')).toHaveCount(0);
+  expect(opted).toEqual([['beastmaster','1'],['sven','1'],['sven','1']]);
+  expect(writes).toEqual([]);
+});
+
+test('the free fight list plays through all original deaths and still allows a single cast',async({page})=>{
+  const writes=posts(page);
+  await page.route('**/api/agent/9100904020/review?*',r=>
+    r.fulfill({json:{status:'unavailable',reason:'model_out_of_credit',retry_in_sec:200}}));
+  await page.route('**/api/agent/9100904020/playback?*',async r=>{
+    const res=await r.fetch();
+    // A parsed match can have no approved films. Keep the original log.
+    const {films,...board}=await res.json();
+    expect(films.length).toBe(6);
+    await r.fulfill({json:board});
+  });
+  await page.goto('/r/9100904020?internal=1&lang=zh&hero=beastmaster');
+  const desk=page.locator('.rd-desk');
+  const index=desk.getByRole('region',{name:'录像事件'});
+  const slider=desk.getByRole('slider',{name:'比赛时间'});
+  await expect(index.getByRole('button',{name:'交战 16',exact:true})).toHaveAttribute('aria-pressed','true');
+  const recover=index.locator('.rd-moments-list button').filter({hasText:'30:11'});
+  await expect(recover.locator('.rd-victims span')).toHaveText(['死灵法','剧毒','斧王','天怒','斯温','尸王','兽王','小仙女']);
+  await recover.click();
+  await expect(slider).toHaveAttribute('min','1811');
+  await expect(slider).toHaveAttribute('max','1851.2');
+  await desk.getByRole('button',{name:'暂停这波'}).click();
+  await expect(slider).toHaveAttribute('max','1851.2');
+  await index.getByRole('button',{name:'大招 10',exact:true}).click();
+  await index.locator('.rd-moments-list button').filter({hasText:'30:25.6'}).click();
+  await expect(slider).toHaveAttribute('min','1820.6');
+  await expect(slider).toHaveAttribute('max','1830.6');
+  expect(writes).toEqual([]);
+});

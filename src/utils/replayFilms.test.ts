@@ -74,6 +74,11 @@ describe('approved replay edits',()=>{
       const b=playbackOf(trace,'beastmaster',lang);
       const scenes=await service.forBoard(b,lang);
       expect(scenes.map(s=>s.at)).toEqual([1505.9,1647.4,1832.9,2007.4,2353.8,2515]);
+      expect(scenes.filter(s=>s.lesson?.opening).map(s=>s.at)).toEqual([1832.9]);
+      for (const [key,at] of Object.entries({sven:1647.4,skywrath_mage:2007.4,phantom_assassin:1832.9,axe:null})) {
+        const views=await service.forBoard(playbackOf(trace,key,lang),lang);
+        expect(views.filter(s=>s.lesson?.opening).map(s=>s.at)).toEqual(at==null?[]:[at]);
+      }
       for(const s of scenes) {
         expect(s.lesson?.title).toBeTruthy();
         for(const v of s.views) {
