@@ -62,7 +62,7 @@ const G = {
   diedReady: { en: 'Died holding it', zh: '就绪未交阵亡', ru: 'Смертей с готовым', es: 'Murió sin lanzarla' },
   controlSec: { en: 'Controlled', zh: '吃控', ru: 'В контроле', es: 'Incapacitado' },
   killer: { en: 'Killed by', zh: '击杀者', ru: 'Убийца', es: 'Eliminado por' },
-  readyUnused: { en: 'Unused', zh: '就绪未用', ru: 'Не нажато', es: 'Sin usar' },
+  readyUnused: { en: 'No cast logged', zh: '未记录施放', ru: 'Нет применения в логе', es: 'Sin lanzamiento registrado' },
 } as const;
 
 const pct = (v: unknown): number | null => (

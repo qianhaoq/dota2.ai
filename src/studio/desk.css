@@ -65,6 +65,10 @@
 }
 .rd-desk .rd-chapter p {font-size:clamp(15px,1.43cqw,18px);line-height:1.88;margin:0 0 10px;overflow-wrap:anywhere}
 .rd-chapter .ag-clock-jump {color:var(--rd-red);font-variant-numeric:tabular-nums}
+.rd-chapter .ag-death-resources {margin-top:16px}
+.rd-chapter .ag-death-resources p {font-size:clamp(14px,1.3cqw,16px);line-height:1.7;margin:6px 0}
+.rd-chapter .ag-death-resources time {color:var(--rd-red)}
+.ag-death-resources :is(b,time) {white-space:nowrap}
 .rd-desk .rd-stage button.rd-source {color:var(--rd-muted);font-weight:550;font-size:13px;min-height:32px}
 .rd-source[aria-expanded=true] svg {transform:rotate(180deg)}
 .rd-facts {margin:4px 0 0;padding:0 0 0 16px;list-style:none;border-left:2px solid var(--rd-line);font-size:14px;line-height:1.7}

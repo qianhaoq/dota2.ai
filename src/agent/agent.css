@@ -1853,6 +1853,14 @@
   container-type: inline-size;
 }
 
+.ag-death-resources {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+}
+.ag-death-resources p { margin: 0 0 6px }
+.ag-death-resources time { font-weight: 650; margin-inline-end: .35em }
+
 .ag-rec--split {
   display: grid;
   grid-template-columns: 224px minmax(0, 1fr);

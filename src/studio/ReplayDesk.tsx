@@ -13,7 +13,7 @@ import { useReplay, type ReplayBookmark } from './useReplay';
 import { useFigures } from './useFigures';
 import { MatchNotes, MatchReading, openingPause } from './MatchReading';
 import { questionPointer, QuestionReplay, ReplayMoments } from './ReplayMoments';
-import { ReplayRecord } from './ReplayRecord';
+import { PinnedDeath, ReplayRecord } from './ReplayRecord';
 import { ClientClip } from './ClientClip';
 import { InkMap } from './InkMap';
 import { ReplayTimeline, EventLine, TransportIcon, UnitPanel } from './ReplayTimeline';
@@ -65,7 +65,8 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
   const guided=Boolean(current);
   const overview=Boolean(review && shot.overview && !shot.inspect && !player.chatting);
   const activeEvent=selectedEvent(b,shot);
-  const action=pinnedAction(b,shot);
+  const selected=pinnedAction(b,shot,guided);
+  const action=guided ? null : selected;
   const excerpt=action && replayRange(b,action.t);
   const inExcerpt=!!excerpt && shot.range?.from===excerpt.from && shot.range.to===excerpt.to;
   const sequence = useMemo(()=>current ? sequenceOf(current.evidence,b,current.t) : [],[current,b]);
@@ -329,6 +330,8 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
             {conversation && <button type="button" onClick={()=>{player.setChatting(true); pauseHere();}}>{t('ask')}</button>}
           </div>
           {!selfReplay && status}
+          {selected?.kind==='death' && <PinnedDeath key={[b.match_id,b.me,lang,selected.ref,selected.t].join('/')}
+            board={b} lang={lang} event={selected}/>}
         </div>}
         {active}
       </div>

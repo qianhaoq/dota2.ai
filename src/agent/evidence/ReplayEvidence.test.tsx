@@ -83,6 +83,28 @@ describe('the player’s perspective on an economic snapshot', () => {
 });
 
 describe('what the replay inspector shows the player', () => {
+  it('keeps charges, a recorded use, and post-cast mana samples distinct in each language',()=>{
+    const ref='death:beastmaster:4';
+    const timers={item:'magic_wand',charges:5,cooldown_left_at_death:9,last_use_in_window:'8:21'};
+    const cast={clock:'8:16',ability:'beastmaster_summon_razorback',mana_cost:60,first_sample:'8:18',last_sample:'8:26',
+      peak_sampled_mana:64,costs_above_sampled_mana:[{ability:'beastmaster_wild_axes',min_mana_cost:65}]};
+    const line=(lang:'en'|'zh'|'ru'|'es',timer:object,after:object|null)=>{
+      const body=card(ref,lang,trace,{charge_item_cooldowns:[timer],after_last_cast:after});
+      return body.split('class="ag-death-resources">')[1]?.split('</div>')[0]?.replace(/<[^>]*>/g,'');
+    };
+    for(const lang of ['en','zh','ru','es'] as const){
+      const text=line(lang,timers,cast);
+      expect(text).toContain('8:21');
+      expect(text).toContain('8:18–8:26');
+      expect(text).toContain('64');
+      expect(text).toContain('65');
+      expect(text).toContain(({en:'cooldown',zh:'冷却',ru:'готовности',es:'recarga'})[lang]);
+    }
+    expect(line('zh',{...timers,last_use_in_window:null},null)).not.toContain('按过');
+    expect(line('zh',{...timers,charges:null},{...cast,peak_sampled_mana:null})).toBeUndefined();
+    expect(card(ref)).not.toContain('ag-death-resources');
+  });
+
   it('does not blame a defender for missing position samples', () => {
     const t = linkHeroNames(structuredClone(trace));
     delete t.states[0].y;

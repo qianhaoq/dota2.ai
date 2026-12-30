@@ -1,6 +1,7 @@
 import React from 'react';
 import { logOrder } from '../../../packages/review-engine/src/trace/logOrder.js';
 import { Distances } from './Distances';
+import { DeathResources } from './DeathResources';
 import { teamGold } from './teamGold';
 import { DotaAbilityIcon, DotaHeroMini, DotaItemIcon } from '../DotaAssetIcons';
 import { Bar, buildingLabel, MiniMap, pretty, runeLabel, SIDE_CLASS, T, type EvidenceRenderCtx } from './shared';
@@ -113,6 +114,7 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf, clockLink }: Ev
     return (
       <div className="ag-rec">
         <p className="ag-rec-head"><b>{eventClock(r)}</b> · {t(T.killer)} <DotaHeroMini heroKey={r.killer} size="xs" /> {N(r.killer)}</p>
+        <DeathResources data={data} lang={lang}/>
         <div className="ag-lane-scroll" tabIndex={0}>
           <table className="ag-snap">
             <thead><tr><th /><th>{t(T.me)}</th><th>{t(T.enemies)}</th></tr></thead>

@@ -1,15 +1,39 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { fetchEvidence, type EvidenceItem, type EvidenceQueryContext, type EvidenceRecord } from '../agent/api';
 import { EvidenceRecordView, stripLeadingClock } from '../agent/EvidenceCard';
+import { DeathResources } from '../agent/evidence/DeathResources';
 import { pickLang, T } from '../agent/evidence/shared';
 import { X } from '../coach/Icons';
-import { evidenceTime, fmt, matchesEvent, parseClock, type Lang, type Playback } from './playback';
+import { evidenceTime, fmt, matchesEvent, parseClock, type Lang, type Playback, type ReplayEvent } from './playback';
 import { label } from './replayCopy';
 
 type Props = {
   board: Playback; lang: Lang; item: EvidenceItem; context?: EvidenceQueryContext;
   onClose: () => void; cue: (t: number, ref?: string) => void;
 };
+
+// Only a deliberately selected death can request this record. Watching
+// the clock tick, scrubbing and switching to another hero do not prefetch.
+export function PinnedDeath({board,lang,event}:Pick<Props,'board'|'lang'> & {event:ReplayEvent}) {
+  const {match_id,me}=board;
+  const {cite,t,row,target}=event;
+  const mine=event.kind==='death' && target!=null && board.heroes[target]?.hero===me &&
+    board.heroes[target].side==='me' && cite?.startsWith('death:'+me+':');
+  const [data,setData]=useState<EvidenceRecord|null>(null);
+  useEffect(()=>{
+    if (!mine || !cite) return;
+    let active=true;
+    // Death records belong to the replay, independent of the model or
+    // cache version that may arrive while this frame is open.
+    fetchEvidence(match_id,me,lang,cite).then(result=>{
+      if (active && result.ref===cite && result.kind==='death' && result.record?.ref===cite &&
+          result.record.t===t && (row==null || result.record.row===row) &&
+          (result.subject_side==null || result.subject_side==='me')) setData(result);
+    }).catch(()=>{}); // The replay remains usable when that record is unavailable.
+    return ()=>{active=false;};
+  },[mine,match_id,me,lang,cite,t,row]);
+  return mine && data && data.ref===cite ? <DeathResources data={data} lang={lang}/> : null;
+}
 
 /** On demand only. A cited sentence can combine records: a missing one
  * must not hide the others. Never use the sentence itself as a record. */

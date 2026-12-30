@@ -19,7 +19,7 @@ export const T = {
   me: { en: 'You', zh: '你', ru: 'Вы', es: 'Tú' },
   enemies: { en: 'Enemies within 2200', zh: '2200 码内敌人', ru: 'Враги в 2200', es: 'Enemigos en un radio de 2200' },
   nobody: { en: 'none', zh: '无', ru: 'нет', es: 'ninguno' },
-  readyUnused: { en: 'Ready, not used', zh: '就绪未用', ru: 'Готово, не нажато', es: 'Listo, sin usar' },
+  readyUnused: { en: 'Off cooldown at the start · no cast logged', zh: '起初冷却已好，未记录施放', ru: 'В начале без перезарядки, применения не зафиксированы', es: 'Sin recarga al inicio y sin lanzamientos registrados' },
   autoTriggered: { en: 'Auto-triggered', zh: '自动触发', ru: 'Автосрабатывание', es: 'Activación automática' },
   manualCast: { en: 'Manual cast', zh: '主动施放', ru: 'Ручное применение', es: 'Lanzamiento manual' },
   disables: { en: 'Disables that landed', zh: '吃到的控制', ru: 'Полученный контроль', es: 'Incapacitaciones recibidas' },

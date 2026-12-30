@@ -789,6 +789,38 @@ test('a question at a chosen action can open its recorded neighbours without cal
   expect(requests[0].playhead).toEqual({time:1647.4,focus:'beastmaster'});
 });
 
+test('a shared replay action keeps a charged item timer on its own death when capped',async({page})=>{
+  const requests:string[]=[], reads:string[]=[];
+  await page.route(/\/api\/agent\/9100904020\/(review|chat)(\?|$)/,route=>{
+    if(route.request().method()==='GET')return route.fulfill({json:{status:'none'}});
+    requests.push(route.request().method());
+    return route.fulfill({status:429,json:{code:'caller_daily_cap',retryAfterSec:300}});
+  });
+  await page.route('**/api/agent/9100904020/evidence?*',async route=>{
+    const ref=new URL(route.request().url()).searchParams.get('ref')!;
+    reads.push(ref);
+    const data=await (await route.fetch()).json();
+    const record={...data.record,charge_item_cooldowns:[{item:'magic_wand',charges:5,
+      cooldown_from:'8:21',last_use_in_window:'8:21',cooldown_left_at_death:9}]};
+    await route.fulfill({json:{...data,record,names:{...data.names,magic_wand:'魔杖'}}});
+  });
+  await page.goto('/r/9100904020?internal=1&hero=beastmaster&lang=zh&t=507.3&event=log%3Adeath%3A22');
+  const desk=page.locator('.rd-desk:has(.rd-scene)'), note=desk.locator('.rd-chapter .ag-death-resources');
+  await expect(note).toContainText('8:21');
+  await expect(note).toContainText('冷却还剩 9 秒');
+  expect(requests).toEqual([]);
+  await desk.getByRole('button',{name:'开始复盘',exact:true}).click();
+  await expect(desk.getByRole('alert')).toContainText('今天的免费复盘次数已用完');
+  await expect(note).toContainText('阵亡时有 5 层');
+  await fits(page);
+  const index=desk.getByRole('region',{name:'录像事件'});
+  await index.getByRole('button',{name:/建筑/}).click();
+  await index.locator('.rd-moments-list button').first().click();
+  await expect(note).toHaveCount(0);
+  expect(reads).toEqual(['death:beastmaster:4']);
+  expect(requests).toEqual(['POST']);
+});
+
 test('a shared replay action can play its lead-in before spending a review',async({page})=>{
   const writes:string[]=[];
   await page.route(/\/api\/agent\/9100904020\/(review|chat)(\?|$)/,route=>{

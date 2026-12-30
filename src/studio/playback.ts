@@ -211,9 +211,9 @@ export function selectedEvent(b: Playback, s: Shot) {
 
 /** A manually chosen log row owns the heading for its short replay. The
  * live ticker may move to a nearby cast, but a bare clock never names one. */
-export function pinnedAction(b: Playback, s: Shot) {
+export function pinnedAction(b: Playback, s: Shot, includeGuided = false) {
   const {eventRef,frameAt,range}=s;
-  if (s.stop!=null || s.overview || s.inspect || s.mode==='video' || frameAt==null ||
+  if ((!includeGuided && s.stop!=null) || s.overview || s.inspect || s.mode==='video' || frameAt==null ||
       !eventRef || eventRef===CLOCK_ONLY) return null;
   if (range ? frameAt<range.from || frameAt>range.to : s.playing || s.time!==frameAt) return null;
   const e=eventAt(b,frameAt,eventRef);
