@@ -1,19 +1,25 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Playhead } from '../agent/ChatRail';
-import { advance, clipFor, CLOCK_ONLY, defaultCamera, eventAt, exactEventRef, fetchPlayback, fmt, limit, linkedStop, stopRef, evidenceTime, sequenceOf, replayRange, restoredActionRange, type Playback, type Lang, type Shot, type Stop } from './playback';
+import { advance, clipFor, CLOCK_ONLY, defaultCamera, eventAt, exactEventRef, fetchPlayback, fmt, limit, linkedStop, stopRef, evidenceTime, sequenceOf, replayRange, restoredActionRange, PlaybackBusy, type Playback, type Lang, type Shot, type Stop } from './playback';
 
 function readFilm(matchId:string,hero:string,lang:Lang,preview:boolean) {
   const ac=new AbortController();
   const timer=setTimeout(()=>ac.abort(),15000);
   const result=fetchPlayback(matchId,hero,lang,ac.signal)
-    .catch(()=>null).finally(()=>clearTimeout(timer));
+    .catch(error=>error instanceof PlaybackBusy ? error : null).finally(()=>clearTimeout(timer));
   return {preview,result,cancel(){clearTimeout(timer);ac.abort();}};
 }
 
 export function usePlayback(matchId: string, hero: string | null, lang: Lang, pending = false) {
+  return usePlaybackRead(matchId,hero,lang,pending).board;
+}
+
+export function usePlaybackRead(matchId: string, hero: string | null, lang: Lang, pending = false) {
   const key=hero ? [matchId,hero,lang].join('/') : '';
-  const [value,setValue]=useState<{key:string; board: Playback | null; pending:boolean} | null>(null);
-  const loaded=value?.key===key && !!value.board;
+  const [value,setValue]=useState<{key:string; result: Playback | PlaybackBusy | null; pending:boolean} | null>(null);
+  const current=value?.key===key ? value : null;
+  // An explicit wait also survives confirmation. Only a click can clear it.
+  const loaded=!!current?.result;
   const flight=useRef<ReturnType<typeof readFilm>|null>(null);
   // Confirmation of the same seat can arrive partway through the download.
   // Only a different game, player or language invalidates those bytes.
@@ -24,11 +30,11 @@ export function usePlayback(matchId: string, hero: string | null, lang: Lang, pe
     let active=true;
     const load=async()=>{
       const request=flight.current ??= readFilm(matchId,hero,lang,pending);
-      const board=await request.result;
+      const result=await request.result;
       if (!active) return;
       flight.current=null;
-      if (!board && request.preview && !pending) { void load(); return; }
-      setValue({key,board,pending});
+      if (!result && request.preview && !pending) { void load(); return; }
+      setValue({key,result,pending});
     };
     // Fast metadata reads take the normal path. If an upstream match
     // lookup stalls, a previously parsed replay can answer independently.
@@ -38,14 +44,20 @@ export function usePlayback(matchId: string, hero: string | null, lang: Lang, pe
   },[key,matchId,hero,lang,pending,loaded]);
   // undefined while loading, null when no spatial reconstruction can be drawn.
   // A failed preview doesn't rule out a replay once availability confirms it.
-  if (!key) return null;
-  if (value?.key!==key || (!pending && value.pending && !value.board)) return undefined;
-  return value.board;
+  const result=!key ? null : !pending && current?.pending && !loaded ? undefined : current?.result;
+  const retry=()=>{
+    if (!(result instanceof PlaybackBusy) || (result.until!=null && Date.now()<result.until)) return;
+    setValue(previous=>previous===current ? null : previous);
+  };
+  return result instanceof PlaybackBusy
+    ? {board:null, busy:result, retry}
+    : {board:result, busy:null, retry};
 }
 
 // Owned by one mounted match page, scoped to the exact seat and entry link.
 // Keep the camera, clock and local selection across a change of language.
 export type ReplayBookmark = {
+  retryTap?: {at:number; x:number; y:number};
   current?: Pick<Shot,'time'|'rate'|'camera'|'inspect'|'frameAt'|'eventRef'|'range'> & {
     overview?: boolean; focusHero: string; mode: 'map' | 'depth'; touched?: boolean;
     stopAt?: number; stopEvent?: string; stopPrimary?: string;

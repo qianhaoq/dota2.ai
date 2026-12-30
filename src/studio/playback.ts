@@ -32,9 +32,23 @@ export type Playback = {
   heroes: Unit[]; events: ReplayEvent[]; gaps: string[];
 };
 
+// The replay is a read. Its throttle is independent of model availability.
+export class PlaybackBusy extends Error {
+  constructor(readonly until: number | null) { super('playback_rate_limited'); }
+}
+
+async function replayRetryTime(response: Response): Promise<number | null> {
+  const header = response.headers?.get?.('Retry-After')?.trim();
+  const seconds = header && /^\d+$/.test(header)
+    ? Number(header) : (await response.json().catch(() => null))?.retryAfterSec;
+  const until = Date.now() + seconds * 1000;
+  return Number.isSafeInteger(seconds) && seconds > 0 && Number.isSafeInteger(until) ? until : null;
+}
+
 export async function fetchPlayback(id: string, hero: string, lang: Lang, signal: AbortSignal): Promise<Playback> {
   const response = await runtimeFetch('/api/agent/' + encodeURIComponent(id) + '/playback?' +
     new URLSearchParams({ hero, lang }), { signal });
+  if (response.status === 429) throw new PlaybackBusy(await replayRetryTime(response));
   if (!response.ok) throw new Error('playback_unavailable');
   const b: Playback = await response.json();
   if (b.status !== 'ok' || b.match_id !== id || b.me !== hero || b.interval !== 1 ||

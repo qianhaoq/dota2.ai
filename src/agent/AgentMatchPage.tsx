@@ -11,7 +11,8 @@ import { useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { StudioContextBar, type MatchOriginContext } from '../studio/StudioContextBar';
 import { MatchReading } from '../studio/MatchReading';
 import { ReplayDesk, type DeskHandle } from '../studio/ReplayDesk';
-import { usePlayback } from '../studio/useReplay';
+import { usePlaybackRead, type ReplayBookmark } from '../studio/useReplay';
+import { PlaybackRetry } from '../studio/PlaybackRetry';
 import { label as playbackLabel } from '../studio/replayCopy';
 import { leaveIntent, replayEvent, replayTime, useReviewIntent, type ReviewIntent } from '../coach/reviewIntent';
 import { CLOCK_ONLY } from '../studio/playback';
@@ -142,7 +143,6 @@ export const AgentMatchPage: React.FC = () => {
   const isTeamMode = search.get('mode') === 'team';
   const incoming = useReviewIntent('match',matchId);
   const reportMode=search.get('view')==='report' || location.hash.startsWith('#review-');
-  const visit=useMemo<MatchConversation>(()=>({}),[selection, incoming?.ticket]);
   const ticket = useRef<number | null>(null);
   const [request,setRequest] = useState<{id:number; hero:string; model:string|null} | null>(null);
   const desk=useRef<DeskHandle>(null);
@@ -156,11 +156,15 @@ export const AgentMatchPage: React.FC = () => {
     named && /^[a-z][a-z0-9_]{0,63}$/.test(named) && heroByKey(named) ? named : null;
   const seat=early ?? heroKey;
   const routeModel=search.get('model');
+  // The route already identifies the seat and model before the roster and
+  // model list arrive. Keep a deferred draft only within that same visit.
+  const visit=useMemo<MatchConversation>(()=>({}),[matchId,seat,lang,routeModel,incoming?.ticket]);
   const deskKey=JSON.stringify([matchId,seat,lang,routeModel,incoming?.ticket,startAt,startEvent]);
   // Replacing the language reloads the translated trace. New games, questions,
   // seats and explicit links start separately, including browser back/forward.
-  const bookmark=useMemo(()=>({}),[matchId,seat,routeModel,incoming?.ticket,startAt,startEvent,isTeamMode,reportMode]);
-  const playback=usePlayback(matchId, hasTrace && !isTeamMode && !isPveUnsupported ? heroKey : early,lang,!!early);
+  const bookmark=useMemo<ReplayBookmark>(()=>({}),[matchId,seat,routeModel,incoming?.ticket,startAt,startEvent,isTeamMode,reportMode]);
+  const {board:playback,busy:readLimit,retry:retryFilm}=usePlaybackRead(matchId,
+    hasTrace && !isTeamMode && !isPveUnsupported ? heroKey : early,lang,!!early);
   // A pending lookup can finish in the new UI language. Never transfer it
   // to another perspective or model, or replay a question already accepted.
   const initialQuestion=request && incoming && request.id===incoming.ticket &&
@@ -387,10 +391,11 @@ export const AgentMatchPage: React.FC = () => {
     if (ticket.current === incoming.ticket && !initialQuestion) return;
     ticket.current = incoming.ticket;
     chat.current.prefill(incoming.question);
-    setChatOpen(true);
+    // A modal drawer on a phone would cover the replay retry button.
+    if (!readLimit) setChatOpen(true);
     setRequest(null);
   }, [incoming, heroKey, state, isTeamMode, isPveUnsupported, degradedAvailable, hasTrace,
-      playback, initialQuestion, selection, parsing, avail]);
+      playback, readLimit, initialQuestion, selection, parsing, avail]);
 
   useEffect(() => {
     setDeepTab(null);
@@ -489,6 +494,20 @@ export const AgentMatchPage: React.FC = () => {
   );
 
   if (!valid) return <Shell><div className="ag-state"><h1>{t(T.invalid)}</h1><Link to={`/?lang=${lang}`} className="ag-btn">{t(T.home)}</Link></div></Shell>;
+  const retryReplay=readLimit && !reportMode && <PlaybackRetry lang={lang}
+    time={bookmark.current?.time ?? startAt} until={readLimit.until} retry={event=>{
+      if (event.detail) bookmark.retryTap={at:event.timeStamp,x:event.clientX,y:event.clientY};
+      // If the lookup was still waiting on this read, keep the question as
+      // a draft. A replay retry must never submit it to a model.
+      if (incoming && (!incoming.hero || incoming.hero===seat) &&
+          (ticket.current!==incoming.ticket || initialQuestion)) {
+        ticket.current=incoming.ticket;
+        if (incoming.question) visit.draft??=incoming.question;
+        setRequest(null);
+      }
+      retryFilm();
+    }}/>;
+  if (early && retryReplay) return <Shell wide>{retryReplay}</Shell>;
   if (early && playback) {
     const copy=playbackLabel(lang);
     return <Shell wide>
@@ -557,7 +576,7 @@ export const AgentMatchPage: React.FC = () => {
   const posterAbove = Boolean(hero) && !isTeamMode;
   // The poster carries the page's heading (the hero, or the verdict), so a state under it is titled one level down.
   const StateTitle: 'h1' | 'h2' = posterAbove ? 'h2' : 'h1';
-  const header = posterAbove && hero ? (
+  const matchHeader = posterAbove && hero ? (
     <PosterHeader
       matchId={matchId}
       lang={lang}
@@ -567,7 +586,7 @@ export const AgentMatchPage: React.FC = () => {
       onPickHero={pickHero}
       autoSelectedMine={autoSelectedMine}
       extra={<>
-        {reportMode && playback && !readyDegraded && <button type="button" className="pz-utility" onClick={()=>switchView(false)}>
+        {reportMode && (playback || readLimit) && !readyDegraded && <button type="button" className="pz-utility" onClick={()=>switchView(false)}>
           {playbackLabel(lang)('field')}
         </button>}
         {switchPerspective}
@@ -589,6 +608,7 @@ export const AgentMatchPage: React.FC = () => {
       extra={switchPerspective}
     />
   );
+  const header = <>{!readyDegraded && retryReplay}{matchHeader}</>;
   const replayLead = avail?.trace ? avail.radiant_gold_lead ?? avail.radiant_net_worth_lead ?? null : null;
   const replayLeadIs: 'gold' | 'net_worth' = avail?.trace && avail.radiant_gold_lead ? 'gold' : 'net_worth';
   const hasGoldCurve = Boolean(
@@ -1125,7 +1145,7 @@ export const AgentMatchPage: React.FC = () => {
       />
     );
   } else if (working) {
-    const waitingStage = hasTrace && heroKey && !parsing ? (
+    const waitingStage = hasTrace && heroKey && !parsing && !retryReplay ? (
       <TacticalStage
         ref={tacticalStageRef}
         matchId={matchId}
@@ -1158,8 +1178,13 @@ export const AgentMatchPage: React.FC = () => {
         embedded
       />
     );
+  } else if (retryReplay && !reviewLimit) {
+    stageMainContent = <>
+      <button type="button" className="ag-btn" onClick={()=>switchView(true)}>{playbackLabel(lang)('record')}</button>
+      {renderScoreboard(true)}
+    </>;
   } else {
-    const startStage = hasTrace && heroKey && state ? (
+    const startStage = hasTrace && heroKey && state && !retryReplay ? (
       <TacticalStage
         ref={tacticalStageRef}
         matchId={matchId}

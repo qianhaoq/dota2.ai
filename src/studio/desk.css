@@ -8,6 +8,14 @@
   container:replay / inline-size;
 }
 .rd-loading {display:grid;place-items:center;min-height:46vh; font-size:15px; color:var(--text-2)}
+.rd-read-retry {display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;padding:14px 0 18px;margin-bottom:18px;border-bottom:1px solid var(--rd-line);color:var(--rd-ink)}
+.rd-read-retry>div {flex:0 1 auto;min-width:0;max-width:28rem}
+.rd-read-retry strong {font-size:17px;line-height:1.45}
+.rd-read-retry time {display:inline-block;margin-right:12px;font-variant-numeric:tabular-nums;font-weight:700;color:var(--rd-red)}
+.rd-read-retry p {font-size:14px;line-height:1.5;margin:3px 0 0;color:var(--rd-muted)}
+.rd-read-retry .ag-btn {min-height:44px;font-variant-numeric:tabular-nums;color:white;background:#bb321c;border:1px solid transparent;border-radius:5px}
+.rd-read-retry .ag-btn:hover:not(:disabled) {background:#9f2712}
+.rd-read-retry .ag-btn:disabled {opacity:1;background:transparent;color:var(--rd-muted);border-color:var(--rd-line)}
 .rd-desk :is(button,summary,select,input[type=range]) {cursor:pointer}
 .rd-desk button:disabled {cursor:default; opacity:.5}
 .rd-desk :where(.rd-head,.rd-stage) :is(button,select):focus-visible,

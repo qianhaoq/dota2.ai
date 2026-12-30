@@ -9,7 +9,7 @@ import { linkHeroNames } from '../../packages/review-engine/src/trace/index.js';
 import type { DeepReview } from '../agent/api';
 import { battleBoard } from './battleBoard';
 import { CLOCK_ONLY, coachStops, eventAt, mapLink, selectedEvent, shareReplay, type Playback } from './playback';
-import { usePlayback, useReplay, type ReplayBookmark } from './useReplay';
+import { usePlayback, usePlaybackRead, useReplay, type ReplayBookmark } from './useReplay';
 
 const trace=linkHeroNames(JSON.parse(gunzipSync(readFileSync(
   'packages/review-engine/test/fixtures/trace-9100904020.json.gz')).toString()));
@@ -42,6 +42,54 @@ describe('reading a replay while waiting for the scoreboard',()=>{
     await act(async()=>release(ok ? Response.json(b) : new Response(null,{status:404})));
     expect(hook.result.current?.me).toBe(b.me);
     expect(fetch).toHaveBeenCalledTimes(ok?1:2);
+  });
+  it.each([true,false])('keeps a replay throttle before or during confirmation (before %s) until a manual read',async before=>{
+    vi.useFakeTimers();
+    let release!:(response:Response)=>void;
+    const flight=new Promise<Response>(resolve=>{release=resolve;});
+    const fetch=vi.fn(async(_url:string,_opts:RequestInit)=>Response.json(b)).mockReturnValueOnce(flight);
+    vi.stubGlobal('fetch',fetch);
+    const hook=renderHook(({early})=>usePlaybackRead(b.match_id,b.me,'zh',early),{initialProps:{early:true}});
+    await act(()=>vi.advanceTimersByTimeAsync(1250));
+    if (!before) hook.rerender({early:false});
+    const now=Date.now();
+    await act(async()=>release(Response.json({retryAfterSec:55},{status:429,headers:{'Retry-After':'2'}})));
+    if (before) hook.rerender({early:false});
+    expect(hook.result.current.busy?.until).toBe(now+2000);
+    expect(hook.result.current.board).toBeNull();
+    const retry=hook.result.current.retry;
+    act(retry);
+    await act(()=>vi.advanceTimersByTimeAsync(60000));
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await act(async()=>{retry();retry();});
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch.mock.calls[1][0]).toBe(fetch.mock.calls[0][0]);
+    expect(fetch.mock.calls[1][1].method ?? 'GET').toBe('GET');
+    expect(hook.result.current.board?.me).toBe(b.me);
+    expect(hook.result.current.busy).toBeNull();
+    await act(async()=>retry());
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+  it('uses the JSON delay when no header arrives, and an unknown delay never invents a timer or carries to another seat',async()=>{
+    vi.useFakeTimers();
+    const fetch=vi.fn(async()=>Response.json(b))
+      .mockResolvedValueOnce(Response.json({retryAfterSec:5},{status:429}))
+      .mockResolvedValueOnce(new Response('limit',{status:429}));
+    vi.stubGlobal('fetch',fetch);
+    const hook=renderHook(({hero})=>usePlaybackRead(b.match_id,hero,'zh'),{initialProps:{hero:b.me}});
+    await act(()=>vi.advanceTimersByTimeAsync(0));
+    expect(hook.result.current.busy?.until).toBe(Date.now()+5000);
+    await act(()=>vi.advanceTimersByTimeAsync(5001));
+    await act(async()=>hook.result.current.retry());
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(hook.result.current.busy?.until).toBeNull();
+    const staleRetry=hook.result.current.retry;
+    hook.rerender({hero:'sven'});
+    expect(hook.result.current.board).toBeUndefined();
+    expect(hook.result.current.busy).toBeNull();
+    await act(async()=>staleRetry());
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(hook.result.current.board).toBeNull();
   });
   it('keeps a preview choice across translation and a delayed answer to an untimed lookup',()=>{
     const bookmark:ReplayBookmark={};

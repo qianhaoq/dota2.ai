@@ -852,6 +852,93 @@ test('a shared replay action keeps visible controls in reach when evidence arriv
   expect(requests).toEqual(['POST']);
 });
 
+test('a replay read limit retries only the shared action without starting a review',async({page})=>{
+  const writes:string[]=[];
+  const reads:string[]=[];
+  await page.route(/\/api\/agent\/9100904020(\/|\?|$)/,route=>{
+    const req=route.request();
+    if (req.method()!=='GET') {
+      writes.push(req.method()+' '+new URL(req.url()).pathname);
+      return route.fulfill({status:429,json:{code:'caller_daily_cap'}});
+    }
+    if (req.url().includes('/playback?')) {
+      reads.push(req.url());
+      if (reads.length===1) return route.fulfill({status:429,headers:{'Retry-After':'2'},json:{code:'rate_limited'}});
+    }
+    if (req.url().includes('/review?')) return route.fulfill({json:{status:'none'}});
+    return route.fallback();
+  });
+  await page.goto('/r/9100904020?internal=1&hero=beastmaster&lang=zh&t=1647.3&event=log%3Aeffect%3A196');
+  const notice=page.locator('.rd-read-retry');
+  const button=notice.getByRole('button');
+  await expect(notice.locator('time')).toHaveText('27:27.3');
+  await expect(notice).toContainText('不消耗复盘次数');
+  await expect(button).toBeDisabled();
+  await expect(page.getByRole('button',{name:'开始复盘',exact:true})).toHaveCount(0);
+  await fits(page);
+  await expect(button).toHaveAccessibleName('重试回放');
+  await expect(button).toBeEnabled();
+  await accessible(page,'.rd-read-retry');
+  expect(reads).toHaveLength(1);
+  const tap=button.evaluate(el=>new Promise<{at:number;x:number;y:number}>(resolve=>{
+    el.addEventListener('click',event=>{
+      const e=event as MouseEvent;
+      resolve({at:e.timeStamp,x:e.clientX,y:e.clientY});
+    },{once:true});
+  }));
+  await button.click();
+  await expect(page.locator('.rd-chapter h1')).toHaveText('幻影刺客 减益免疫');
+  await expect(page.locator('.rd-chapter .rd-kicker time')).toHaveText('27:27.3');
+  await expect(page.locator('.rd-scrub input')).toHaveValue('1647.3');
+  await expect(notice).toHaveCount(0);
+  // A second touch can land on the newly mounted team action on a tablet.
+  const blocked=await page.locator('.rd-head .ag-perspective').evaluate((el,where)=>{
+    const click=new MouseEvent('click',{bubbles:true,cancelable:true,detail:1,clientX:where.x,clientY:where.y});
+    Object.defineProperty(click,'timeStamp',{value:where.at+210});
+    return !el.dispatchEvent(click);
+  },await tap);
+  expect(blocked).toBe(true);
+  expect(new URL(page.url()).searchParams.has('mode')).toBe(false);
+  expect(reads).toEqual([reads[0],reads[0]]);
+  expect(writes).toEqual([]);
+});
+
+for (const slow of [false,true]) test('a replay read limit keeps a pasted question editable with '+(slow?'late':'ready')+' match details',async({page})=>{
+  const writes:string[]=[];
+  let reads=0;
+  let release!:()=>void;
+  const gate=new Promise<void>(resolve=>{release=resolve;});
+  await page.route(/\/api\/agent\/9100904020(\/|\?|$)/,route=>{
+    const req=route.request();
+    if (req.method()!=='GET') {
+      writes.push(req.method()+' '+new URL(req.url()).pathname);
+      return route.fulfill({status:429,json:{code:'caller_daily_cap'}});
+    }
+    if (req.url().includes('/playback?') && ++reads===1)
+      return route.fulfill({status:429,json:{code:'rate_limited'}});
+    if (req.url().includes('/review?')) return route.fulfill({json:{status:'none'}});
+    return route.fallback();
+  });
+  if (slow) await page.route(/\/api\/agent\/9100904020(?:\/scoreboard)?$/,async route=>{await gate;await route.continue();});
+  await page.goto('/?internal=1&lang=zh');
+  const field=page.locator('.hm-ford input');
+  const question='幻刺开 BKB 还能吼吗？';
+  await field.fill('https://dota2.ai/r/9100904020?hero=beastmaster&t=1647.3&event=log%3Aeffect%3A196 '+question);
+  await field.press('Enter');
+  const button=page.getByRole('button',{name:'重试回放'});
+  await expect(button).toBeVisible();
+  await expect(page.locator('.ag-chat-backdrop')).toHaveCount(0);
+  await button.click({timeout:5000});
+  await expect(page.locator('.rd-scrub input')).toHaveValue('1647.3');
+  await expect(page.locator('.rd-chapter h1')).toHaveText('幻影刺客 减益免疫');
+  release();
+  await expect(page.locator('.rd-desk').getByRole('textbox')).toHaveValue(question);
+  await expect(page.locator('.rd-scrub input')).toHaveValue('1647.3');
+  await expect(page.locator('.rd-chapter h1')).toHaveText('幻影刺客 减益免疫');
+  expect(reads).toBe(2);
+  expect(writes).toEqual([]);
+});
+
 test('a shared replay action can play its lead-in before spending a review',async({page})=>{
   const writes:string[]=[];
   await page.route(/\/api\/agent\/9100904020\/(review|chat)(\?|$)/,route=>{

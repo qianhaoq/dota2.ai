@@ -204,13 +204,16 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
       if (!e.detail) return;
       const button=(e.target as Element).closest('button');
       if (!button) return;
-      const last=previewTap.current;
-      if (button.closest('[data-local-play]')) {
-        previewTap.current={at:e.timeStamp,x:e.clientX,y:e.clientY};
-      } else if (last && (button.type==='submit' || button.closest('.rd-actions, .ag-chat-retry')) && e.timeStamp-last.at<550 &&
-          Math.hypot(e.clientX-last.x,e.clientY-last.y)<32) {
+      // A fast read can also replace the retry button with another control.
+      const repeated=(last: ReplayBookmark['retryTap'] | null)=>last && e.timeStamp-last.at<550 &&
+        Math.hypot(e.clientX-last.x,e.clientY-last.y)<32;
+      const local=button.closest('[data-local-play]');
+      if (repeated(bookmark.retryTap) || (!local && (button.type==='submit' || button.closest('.rd-actions, .ag-chat-retry')) &&
+          repeated(previewTap.current))) {
         e.preventDefault();
         e.stopPropagation();
+      } else if (local) {
+        previewTap.current={at:e.timeStamp,x:e.clientX,y:e.clientY};
       }
     }}
     onKeyDown={e=>{
