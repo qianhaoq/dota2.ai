@@ -579,7 +579,7 @@ async function complete({ system, messages, tools }) {
   return { toolCalls: [MOCK_ASK_TOOL_CALL] };
 }
 
-export function createMockAgent({ root, resolveClientIp, extraMatches = null, mapError = null, completion = complete, clips = null, extraTraces = null, syntheticIds = false }) {
+export function createMockAgent({ root, resolveClientIp, extraMatches = null, mapError = null, completion = complete, clips = null, films = null, extraTraces = null, syntheticIds = false }) {
   const fixture = gunzipSync(readFileSync(path.join(root, 'packages/review-engine/test/fixtures/trace-9100904020.json.gz')));
   const scoreboard = JSON.parse(readFileSync(path.join(root, 'src/fixtures/agent/match9100904020.scoreboard.json'), 'utf8'));
   const traceFor = (id) => gzipSync(JSON.stringify({ ...JSON.parse(fixture.toString()), match_id: id }));
@@ -617,7 +617,7 @@ export function createMockAgent({ root, resolveClientIp, extraMatches = null, ma
   const feedback = createJsonStore({ get: async (key) => said.get(key) ?? null, put: async (key, body) => { said.set(key, body); } });
   const service = createAgentService({ traces, pipeline, complete: completion, model: 'mock', docs: createJsonStore(blobs), feedback, getMatchDetail });
   const router = createAgentRouter({
-    clips,
+    clips, films,
     service,
     getMatchDetail,
     ...(mapError ? { mapError } : {}),

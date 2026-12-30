@@ -43,6 +43,7 @@ RUN npm ci --omit=dev
 COPY --from=builder /app/dist ./dist
 COPY server.js ./
 COPY lib ./lib
+COPY lessons ./lessons
 COPY packages/review-engine/src ./packages/review-engine/src
 COPY packages/review-engine/data ./packages/review-engine/data
 COPY packages/cli/src ./packages/cli/src

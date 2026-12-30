@@ -23,7 +23,7 @@ Open [the entry page](http://127.0.0.1:4180/?lang=zh&internal=1). The study serv
 
 ## Routes and state
 
-`/r/:matchId?hero=beastmaster&lang=zh&t=1647.4` selects an absolute game second. Default language is English. A shared link, reload, language change or player switch does not initiate a paid review. A fresh submitted question takes precedence over a general review. When a verified pause or event matches the shared time, the desk restores its commentary at that exact frame. When actions coincide, a shared moment can carry the chosen public log row, such as [the second cast at 21:58.7](http://127.0.0.1:4180/r/9100904020?hero=beastmaster&lang=zh&t=1318.7&event=log%3Acast%3A835). That row must exist at the shared time. Without it, a matching chapter restores its own verified action. An explicit self-identification can select a hero. Otherwise the player picks a seat. When switching languages in the same visit, the desk pauses on the current frame with the selected unit, speed and 3D camera intact. It rechecks the chapter against the new language’s evidence. A reload starts at the shared frame. The submission ticket is single-use. The question stays out of links, browser history state and persistent storage.
+`/r/:matchId?hero=beastmaster&lang=zh&t=1647.4` selects an absolute game second. Default language is English. A shared link, reload, language change or player switch does not initiate a paid review. A fresh submitted question takes precedence over a general review. When a verified pause or event matches the shared time, the desk restores its commentary at that exact frame. When actions coincide, a shared moment can carry the chosen public log row, such as [the second cast at 21:58.7](http://127.0.0.1:4180/r/9100904020?hero=beastmaster&lang=zh&t=1318.7&event=log%3Acast%3A835). That row must exist at the shared time. Without it, a matching chapter restores its own verified action. An explicit self-identification can select a hero. If the user submits only the match number on the web, the selection prefers the linked player, then a showcase perspective or the first seat in the parsed roster. The latter is a spectator angle and associates no account with the visitor. A question without a known perspective can still ask for a hero. A fresh bare game submission can start one site review once the replay is available. A saved BYOK key still requires a separate click. When switching languages in the same visit, the desk pauses on the current frame with the selected unit, speed and 3D camera intact. It rechecks the chapter against the new language’s evidence. A reload starts at the shared frame. The submission ticket is single-use. The question stays out of links, browser history state and persistent storage.
 
 - In `GET /api/agent/:matchId/scoreboard`, a missing outcome, elapsed time or numeric statistic is `null`. Score and K/D/A remain ordered tuples with nullable entries. A zero that was present in the source stays zero. Do not use sums of player kills for an absent team score or publish a net worth subtotal as the total of the team.
 - `GET /api/agent/:matchId/playback?hero=...&lang=...` projects a stored, name-linked trace from the selected side. It contains the roster, sparse position and stat samples, available status intervals, landmarks and whitelisted log events. The endpoint drops identities and raw trace data. Missing positions or a scoreboard alone cannot open this viewer. A separate report remains available via `view=report`.
@@ -35,6 +35,14 @@ Open [the entry page](http://127.0.0.1:4180/?lang=zh&internal=1). The study serv
 - For PvE, run snapshots, the final scoreboard and a parsed combat trace answer different questions. An incomplete roster cannot establish a team share or rank. Bot games can show available records. Unsupported custom modes must not inherit a ranked PvP diagnosis.
 
 ## Checking a play
+
+### How the coach picks a replay
+
+The agent can return `watch` with up to four decisions in the order it wants to teach. Each entry uses the first reference of a surviving story, finding or highlight, one hero from each side, and nothing else. The reader finds that note's pause in the linked trace. It ignores missing or mismatched directions, retains the full set of notes, and uses the previous opening for older reviews. The camera choice carries no claim about vision, intent or who started the fight.
+
+Select a hero in the lineup to browse their own recorded ultimates, kills and deaths. Changing the unit, comparing the two sides of a play, and opening a published recording are local replay operations. They leave the review on the original hero. A question includes the focused unit and clock at submission. A new analysis of another hero is a separate action.
+
+The source of a team lead travels with a review when known. Both `match_data_gold_lead` and `replay_gold_log_lead` measure income. `replay_net_worth_lead` measures holdings. Compare the two cores separately before using team income to judge whether one can fight the other. First recorded contact can include an owned unit. Whole-second damage, a TP command and the player's first successful hit cannot establish the same arrival time.
 
 A story beat can cite a timeline interval. When its own clock falls in the first cited interval and a replay event occurred in that second, the player pauses there. It starts at the whole second so the viewer can see both deaths when two heroes fall a fraction of a second apart. An ungrounded cue cannot move the playhead.
 
@@ -59,6 +67,47 @@ For a model you have permission to use, bake one pose and export a static GLB 2.
 For comparison, [harjeb's viewer](https://github.com/harjeb/dota2-3d-replay) separates replay extraction from model and map calibration. [Dota 3D](https://github.com/aivv73/dota3d-replay-viewer) pairs client-side replay parsing with versioned terrain data. The desk uses the existing server-side projection. A different patch's terrain cannot establish the location of an obstacle in this game.
 
 ## Optional client footage
+
+### Released camera pairs
+
+Try the [two perspectives at 30:32.9](http://127.0.0.1:4180/r/9100904020?hero=beastmaster&t=1832.9&film=phantom_assassin&lang=zh). This free teaching example contains six plays and eleven silent camera cuts. The recordings came from the Dota client playing the original match. Only the mid fight has recordings from both teams. The other camera pairs show teammates. The edited notes are identified separately from generated analysis and attached only at a matching log event with the same caster, target, action and ordered cameras. They never enter a prompt. The overview and key plays come from the verified review. To examine a different choice, select the other camera during playback or when paused. A link with `film=<hero>` must also have a clock inside the released scene.
+
+The web image contains only published, de-identified teaching edits under `lessons/`. The game's audiovisual content belongs to its respective owners and is excluded from the code license. See [Valve's video policy](https://store.steampowered.com/video_policy). No game models, textures, voices, music, source recordings, raw demos or player identifiers belong in this directory. Keep the videos available free of charge.
+
+On a media workstation, keep the operator manifest and input files together **outside the checkout**. Check the real game clock throughout each window, split at every interruption, and remove player names (including hover popups), chat and personal details before approval. The script checks each input hash against this approval. It cannot make a privacy or permission decision. These are example values for the format.
+
+```json
+{
+  "schema": "dota-cameras/v1",
+  "match_id": "9100904020",
+  "approved_for_public_review": true,
+  "identities_redacted": true,
+  "sources": [
+    {
+      "hero": "beastmaster", "file": "observer-a.mp4",
+      "sha256": "<hash of the approved file>",
+      "windows": [{"from": 1819, "to": 1850, "offset": 0}]
+    },
+    {
+      "hero": "phantom_assassin", "file": "observer-b.mp4",
+      "sha256": "<hash of the second approved file>",
+      "windows": [{"from": 1819, "to": 1850, "offset": 15}]
+    }
+  ]
+}
+```
+
+Save the successful review response and playback response for the same match, hero and language. Run this in the checkout with FFmpeg (libx264) and the development dependencies installed.
+
+```sh
+node scripts/prepare-replay-films.mjs /private/cameras.json /staging/edits /private/review.json /private/playback.json
+```
+
+The command resolves the same decisions as the web reader. It intersects the available recordings around each decision, preserving the cited actions. If one source has a gap, only continuous sources can be used. A manually checked teaching edit can instead supply `"moments":[{"at":1832.9,"pair":["beastmaster","phantom_assassin"]}]` in the operator file and omit both response arguments. No source can be selected by a URL or model-supplied path. The output has a final `<matchId>.json` and only silent, bounded H.264 edits named by SHA-256. Check both ends, all name overlays and the focus of each edit before release. Mount the released directory read-only via `DOTA2AI_REPLAY_FILMS_DIR` to replace the packaged catalog.
+
+The playback response exposes the available game windows, camera hero keys, digests and optional localized notes. `GET /api/agent/:matchId/film/:hash.mp4` verifies the listed digest and supports byte ranges. An unmatched clock, bad camera or unavailable video leaves the tactical replay usable. It never queues a render or spends a model call. A new game without cleared camera recordings has the map and 3D reconstruction only.
+
+### On-demand cuts from a single recording
 
 The site cuts a short clip from an approved existing spectator recording. A `.dem` or a trace alone has no video stream. This version does not start Steam, run Dota, automate a spectator camera or turn arbitrary match IDs into new recordings. The DSH/local map also works without the clip service.
 

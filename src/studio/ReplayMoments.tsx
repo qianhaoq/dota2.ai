@@ -9,22 +9,25 @@ type Category='ultimates'|'deaths'|'kills'|'buildings'|'rosh';
 
 /** A replay index, never an automated verdict. Only show positive log entries.
  * Absence of a cast row does not prove a player held a skill. */
-export function replayMoments(board:Playback){
-  const seat=board.heroes.findIndex(h=>h.side==='me');
+export function replayMoments(board:Playback,focus?:number){
+  const seat=focus ?? board.heroes.findIndex(h=>h.side==='me');
+  if(!board.heroes[seat]) return [];
+  const enemy=board.heroes[seat].side==='enemy';
   const keys=new Set(board.heroes[seat]?.abilities?.filter(a=>a.ultimate).map(a=>a.key));
   const group:Record<Category,ReplayEvent[]>={ultimates:[],deaths:[],kills:[],buildings:[],rosh:[]};
   for(const e of board.events){
     if(!Number.isFinite(e.t) || e.t<board.from || e.t>board.to) continue;
     if(e.kind==='cast' && e.actor===seat && e.key && keys.has(e.key)) group.ultimates.push(e);
     if(e.kind==='death' && e.target===seat) group.deaths.push(e);
-    if(e.kind==='death' && e.actor===seat && e.target!=null && board.heroes[e.target]?.side==='enemy') group.kills.push(e);
-    if(e.kind==='building') group.buildings.push(e);
-    if(e.kind==='roshan') group.rosh.push(e);
+    if(e.kind==='death' && e.actor===seat && e.target!=null && board.heroes[e.target] &&
+        (board.heroes[e.target].side==='enemy')!==enemy) group.kills.push(e);
+    if(focus==null && e.kind==='building') group.buildings.push(e);
+    if(focus==null && e.kind==='roshan') group.rosh.push(e);
   }
   return (Object.keys(group) as Category[]).filter(k=>group[k].length).map(k=>({k,rows:group[k]}));
 }
 
-type Props={board:Playback;lang:Lang;shot:Shot;play:(e:ReplayEvent)=>void};
+type Props={board:Playback;lang:Lang;shot:Shot;play:(e:ReplayEvent)=>void;focus?:number};
 
 // A cast and an applied state are separate log entries. Pair observations
 // only at the same recorded tenth with matching names and source order.
@@ -171,8 +174,8 @@ export function QuestionReplay({board,at,lang,onOpen}:Pick<Props,'board'|'lang'>
   </div>;
 }
 
-export function ReplayMoments({board,lang,shot,play}:Props){
-  const groups=useMemo(()=>replayMoments(board),[board]);
+export function ReplayMoments({board,lang,shot,play,focus}:Props){
+  const groups=useMemo(()=>replayMoments(board,focus),[board,focus]);
   const [group,setGroup]=useState<{k:Category;ref?:string}>();
   const list=useRef<HTMLDivElement>(null);
   const t=label(lang);

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Playhead } from '../agent/ChatRail';
-import { advance, clipFor, CLOCK_ONLY, defaultCamera, eventAt, exactEventRef, fetchPlayback, fmt, limit, linkedStop, stopRef, evidenceTime, sequenceOf, replayRange, restoredActionRange, PlaybackBusy, type Playback, type Lang, type Shot, type Stop } from './playback';
+import { advance, clipFor, CLOCK_ONLY, defaultCamera, eventAt, exactEventRef, fetchPlayback, filmAt, fmt, limit, linkedStop, stopRef, replayRange, restoredActionRange, PlaybackBusy, type Playback, type Lang, type Shot, type Stop, type Film } from './playback';
+import { actionAt, anchorsOf, cameraFor, sceneFor, type Pick as CoachPick } from './director';
 
 function readFilm(matchId:string,hero:string,lang:Lang,preview:boolean) {
   const ac=new AbortController();
@@ -64,7 +65,8 @@ export type ReplayBookmark = {
   };
 };
 
-export function useReplay(b: Playback, stops: Stop[], initial: number | null, question: string, bookmark: ReplayBookmark, first = 0, initialEvent?:string) {
+export function useReplay(b: Playback, stops: Stop[], initial: number | null, question: string, bookmark: ReplayBookmark, first = 0, initialEvent?:string,
+  order:CoachPick[]=[], initialCamera?:string) {
   const [resume]=useState(()=>{
     const prev=bookmark.current;
     if (!prev || question || prev.time<b.from || prev.time>b.to) return null;
@@ -75,7 +77,10 @@ export function useReplay(b: Playback, stops: Stop[], initial: number | null, qu
   const me=b.heroes.findIndex(u=>u.side==='me');
   const clamp=(n:number)=>limit(n,b.from,b.to);
   const hasStart=start!=null && Number.isFinite(start) && start>=b.from && start<=b.to;
-  const auto=useRef(!question);
+  const linkedFilm=hasStart && !resume && !question && initialCamera ? filmAt(b,start) : null;
+  const initialFilm=linkedFilm?.views.some(v=>v.hero===initialCamera) ? linkedFilm : null;
+  const seatOf=(key:string)=>b.heroes.findIndex(h=>h.hero===key);
+  const auto=useRef(!question && !initialFilm);
   const touched=useRef(resume?.touched ?? false);
   const [shot,setShot]=useState<Shot>(()=>({
     frameAt:resume ? resume.frameAt : hasStart ? start : undefined,
@@ -85,6 +90,8 @@ export function useReplay(b: Playback, stops: Stop[], initial: number | null, qu
     range:resume ? restoredActionRange(b,resume) : undefined,
     focus:resume?.focus ?? me, inspect:resume?.inspect ?? false,
     stop:null, overview:resume?.overview ?? (!hasStart && !question), mode:resume?.mode ?? 'map', camera:resume?.camera ?? defaultCamera,
+    ...(initialFilm && {mode:'video',film:initialFilm,lesson:!initialEvent || initialEvent===actionAt(b,initialFilm)?.ref,
+      clip:initialFilm,range:initialFilm,focus:seatOf(initialCamera!)} as const),
   }));
   useLayoutEffect(()=>{
     // Seat indices and translated chapter order need not survive reloading a trace.
@@ -137,14 +144,21 @@ export function useReplay(b: Playback, stops: Stop[], initial: number | null, qu
     interrupt();
     setShot(s=>({...s,...aim,time:clamp(time),eventRef,playing:false,stop:null,overview:false,range:null}));
   }
-  function choose(i:number, store=true, overview=false) {
+  function choose(i:number, store=true, overview=false, play=false, allowVideo=true) {
     const stop=stops[i];
     if(!stop) return;
     if(store) remember();
     interrupt(store || !overview);
     setChatting(false);
     lastStop.current=i;
-    setShot(s=>({...s,stop:i,overview,frameAt:stop.t,eventRef:stopRef(stop),time:stop.t,range:null,focus:me,inspect:false,playing:false}));
+    const pair=order.find(p=>p.index===i)?.pair;
+    setShot(s=>{
+      const next:Shot={...s,stop:i,overview,frameAt:stop.t,eventRef:stopRef(stop),time:stop.t,range:null,
+        focus:pair ? seatOf(pair[0]) : me,inspect:false,playing:false,film:null,lesson:false,clip:null,mode:s.mode==='video'?'map':s.mode};
+      if (play) return playbackShot(next,stop,allowVideo && s.mode!=='depth');
+      const scene=allowVideo && overview && s.mode!=='depth' && sceneFor(b,stop);
+      return scene ? {...next,...nativeView(scene,[pair?.[0],b.me,pair?.[1]])} : next;
+    });
   }
   useLayoutEffect(()=>{
     if (!auto.current || !stops.length) return;
@@ -183,40 +197,67 @@ export function useReplay(b: Playback, stops: Stop[], initial: number | null, qu
   },[shot.playing,shot.mode,b.to]);
   // Returning to a position outside the rendered clip must never keep a stale frame on screen.
   useLayoutEffect(()=>{
-    if (shot.mode==='video' && (!shot.clip || shot.time<shot.clip.from || shot.time>shot.clip.to)) {
-      setShot(s=>({...s,mode:'map',clip:null,playing:false}));
+    const missingCamera=shot.film && !shot.film.views.some(v=>v.hero===b.heroes[shot.focus].hero);
+    if (shot.mode==='video' && (!shot.clip || missingCamera || shot.time<shot.clip.from || shot.time>shot.clip.to)) {
+      setShot(s=>({...s,mode:'map',clip:null,film:null,lesson:false,playing:false}));
     }
-  },[shot.mode,shot.clip,shot.time]);
+  },[shot.mode,shot.clip,shot.time,shot.focus,shot.film,b]);
   function toggle(){
     if (shot.range) {
       interrupt();
-      setShot(s=>({...s,playing:!s.playing,time:s.range && s.time>=s.range.to-.01 ? s.range.from : s.time}));
+      setShot(s=>({...s,overview:false,playing:!s.playing,time:s.range && s.time>=s.range.to-.01 ? s.range.from : s.time}));
       return;
     }
     if (recent.current.stop!=null) remember();
     interrupt();
     setShot(s=>({...s,playing:!s.playing,time:s.time>=b.to?b.from:s.time,stop:null,overview:false}));
   }
+  function nativeView(scene:Film,prefer:(string|undefined)[]):Partial<Shot> {
+    return {mode:'video',film:scene,clip:scene,range:{from:scene.from,to:scene.to},
+      focus:seatOf(cameraFor(scene,prefer)),inspect:false};
+  }
+  function switchCamera(key:string) {
+    const s=recent.current;
+    if (!s.film?.views.some(v=>v.hero===key) || s.mode!=='video') return;
+    interrupt();
+    setShot(prev=>({...prev,focus:seatOf(key),inspect:false}));
+  }
+  function playFilm(scene:Film,hero?:string) {
+    if (!b.films?.includes(scene)) return;
+    interrupt();
+    remember();
+    setChatting(false);
+    const event=actionAt(b,scene);
+    setShot(s=>({...s,...nativeView(scene,[hero,b.me]),overview:false,stop:null,lesson:true,
+      frameAt:event?.t ?? scene.at,eventRef:event?.ref ?? CLOCK_ONLY,time:scene.from,playing:true}));
+  }
   function video() {
     const s=recent.current, clip=clipFor(b,s.time);
+    const scene=filmAt(b,s.time);
+    if (scene && s.mode!=='video') {
+      interrupt();
+      setShot({...s,...nativeView(scene,[b.heroes[s.focus].hero,b.me]),lesson:s.stop==null && !s.overview});
+      return;
+    }
     if (!clip || s.mode==='video') return;
     interrupt();
-    setShot({...s,mode:'video',overview:false,clip,range:clip,inspect:false,playing:false});
+    setShot({...s,mode:'video',overview:false,film:null,clip,range:clip,inspect:false,playing:false});
   }
   function watch(allowVideo=true) {
     const s=recent.current, stop=s.stop==null?null:stops[s.stop];
     if(!stop) return;
     interrupt();
     if(!s.range) remember();
-    // Chapter clocks are printed to whole seconds. Include the other
-    // cited action at the edge of a 20-second sequence, down to its tenth.
-    const anchors=stop.evidence.map(e=>evidenceTime(e,b)).filter((t):t is number=>t!=null && Math.abs(t-stop.t)<=20);
-    const paired=stop.pair?.primary.t;
-    if (paired!=null && Math.abs(Math.floor(paired)-Math.floor(stop.t))<=20) anchors.push(paired);
-    anchors.push(...sequenceOf(stop.evidence,b,stop.t).map(e=>e.t));
-    const range={from:clamp(Math.min(stop.t,...anchors)-7),to:clamp(Math.max(stop.t,...anchors)+6)};
-    const clip=allowVideo ? clipFor(b,stop.t,range) : null;
-    setShot({...s,range,overview:false,frameAt:stop.t,eventRef:stopRef(stop),mode:clip?'video':s.mode==='video'?'map':s.mode,clip,time:range.from,playing:true,inspect:false});
+    setShot(playbackShot(s,stop,allowVideo));
+  }
+  function playbackShot(s:Shot,stop:Stop,allowVideo:boolean):Shot {
+    const anchors=anchorsOf(stop,b);
+    const range={from:clamp(Math.min(...anchors)-7),to:clamp(Math.max(...anchors)+6)};
+    const film=allowVideo && sceneFor(b,stop);
+    const clip=allowVideo && !film ? clipFor(b,stop.t,range) : null;
+    const view=film ? nativeView(film,[b.heroes[s.focus].hero,b.me,order.find(p=>p.index===s.stop)?.pair?.[1]]) : null;
+    return {...s,range,overview:false,frameAt:stop.t,eventRef:stopRef(stop),mode:clip?'video':s.mode==='video'?'map':s.mode,
+      clip,film:null,...view,time:view?.range?.from ?? range.from,playing:true,inspect:false};
   }
   // A log entry can anchor a clip even if no review could be written.
   // Keep the exact row for simultaneous casts. Do not start a video request.
@@ -233,7 +274,7 @@ export function useReplay(b: Playback, stops: Stop[], initial: number | null, qu
     // on the player would often miss a tower falling on a different lane.
     const global=event?.t===frameAt && (event.kind==='building' || event.kind==='roshan');
     setShot({...s,focus,overview:false,stop:null,inspect:false,mode:global||s.mode==='video'?'map':s.mode,
-      clip:null,range,time:pauseAt?.t ?? range.from,frameAt,eventRef,playing:!pauseAt});
+      clip:null,film:null,range,time:pauseAt?.t ?? range.from,frameAt,eventRef,playing:!pauseAt});
   }
   function watchEvent(event:Playback['events'][number]) {
     watchAt({time:event.t,focus:b.me,eventRef:event.ref});
@@ -247,11 +288,12 @@ export function useReplay(b: Playback, stops: Stop[], initial: number | null, qu
   }
   function whole(){
     interrupt();
-    setShot(s=>({...s,playing:false,range:null,clip:null,mode:s.mode==='video'?'map':s.mode}));
+    setShot(s=>({...s,playing:false,range:null,clip:null,film:null,mode:s.mode==='video'?'map':s.mode}));
   }
   function inspect(index:number){
     interrupt();
-    setShot(s=>({...s,focus:index,frameAt:undefined,eventRef:undefined,inspect:true,playing:false}));
+    setShot(s=>({...s,focus:index,frameAt:undefined,eventRef:undefined,inspect:true,playing:false,
+      ...(s.mode==='video' && {mode:'map',clip:null,film:null} as const)}));
   }
   function patch(change: Partial<Shot>) {
     interrupt();
@@ -278,7 +320,7 @@ export function useReplay(b: Playback, stops: Stop[], initial: number | null, qu
     const time=Math.floor(s.time*10+1e-6)/10;
     return {time,focus:b.heroes[s.focus].hero,...(s.frameAt===time && s.eventRef ? {eventRef:s.eventRef} : {})};
   };
-  return {me,shot,stack,chatting,choose,back,watch,watchAt,watchEvent,video,whole,cue,seek,toggle,patch,inspect,cursor,onStart,onAnswer,
+  return {me,shot,stack,chatting,choose,back,watch,watchAt,watchEvent,video,switchCamera,playFilm,whole,cue,seek,toggle,patch,inspect,cursor,onStart,onAnswer,
     overview:()=>{
       if (stops.length) choose(first,true,true);
       else { remember(); patch({overview:true,playing:false,inspect:false,range:null}); }

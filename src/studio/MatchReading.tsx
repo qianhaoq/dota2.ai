@@ -57,9 +57,10 @@ function actionLine(action: FindingAction, lang: Lang) {
 }
 
 type ReadingProps = { review: DeepReview; lang: Lang; jump?: (time: number, chapter?: number) => void; pause?: Stop;
+  direction?: React.ReactNode;
   measurements?: ReturnType<typeof distanceReadback>[] };
 
-export function MatchReading({ review, lang, jump, pause, measurements=[] }: ReadingProps) {
+export function MatchReading({ review, lang, jump, pause, direction, measurements=[] }: ReadingProps) {
   const t = label(lang);
   const { sentence: lead, local } = matchLead(review);
   const why = review.game_plan?.why;
@@ -83,16 +84,18 @@ export function MatchReading({ review, lang, jump, pause, measurements=[] }: Rea
     <div className="rd-theme">{t(local ? 'takeaway' : 'read')}</div>
     <h1 data-length={width(lead) > 130 ? 'body' : width(lead) > 52 ? 'medium' : 'short'}>{prose(lead)}</h1>
     {support && distinct(support, lead) && <p className="rd-support">{prose(support)}</p>}
+    {review.team_lead_basis && /领先|落后|эконом|отставан|преимущест|(?:gold|lead|behind|ahead|oro|ventaja|desventaja)\b/i.test(lead+' '+(support ?? '')) &&
+      <small className="rd-basis">{t(review.team_lead_basis==='earned'?'income':'worth')}</small>}
     {reading && <p className="rd-proof-line">
       <button type="button" className="ag-clock-jump" onClick={()=>jump?.(reading.at,index)}>{fmt(reading.at)}</button>
       {t('distanceAtCast').replace('{hero}',reading.hero).replace('{n}',reading.actual.toLocaleString(lang))}
     </p>}
-    {proof && !reading && !support && width(pause.detail) <= 190 &&
+    {proof && !direction && !reading && !support && width(pause.detail) <= 190 &&
       <p className="rd-proof-line">{jump && <button type="button" onClick={()=>jump(pause.t)}>{fmt(pause.t)}</button>}{prose(pause.detail)}</p>}
-    <dl>
+    {direction ?? <dl>
       {keep && distinct(keep, lead) && distinct(keep, support) && <div><dt>{t('keep')}</dt><dd>{prose(keep)}</dd></div>}
       {change && distinct(change, lead) && distinct(change, support) && <div className="rd-change"><dt>{t('change')}</dt><dd>{prose(change)}</dd></div>}
-    </dl>
+    </dl>}
   </div>;
 }
 

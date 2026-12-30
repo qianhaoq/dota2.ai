@@ -17,7 +17,11 @@
 
 ---
 
-**dota2.ai** es un entrenador de Dota 2 que repasa tus partidas (`v176`). Pregúntale «¿Me daba tiempo a usar el rugido contra PA?» o pega solo el ID. Tiene **23 herramientas de consulta** para revisar las composiciones, las líneas, la economía, los objetos, las habilidades y las peleas antes de elegir qué decisiones enseñarte.
+**dota2.ai** es un entrenador de Dota 2 que repasa tus partidas (`v177`). Pregúntale «¿Me daba tiempo a usar el rugido contra PA?» o pega solo el ID. Tiene **23 herramientas de consulta** para revisar las composiciones, las líneas, la economía, los objetos, las habilidades y las peleas antes de elegir qué decisiones enseñarte.
+
+Introduce solo el ID para abrir el análisis. Con la cuenta vinculada, el entrenador empieza por tu héroe. En los demás casos se indica la perspectiva elegida. El entrenador puede empezar por la pelea decisiva y volver atrás para buscar la causa. Elige a cualquiera de los diez héroes para ver sus definitivas, bajas y muertes.
+
+[¿Por qué saltó PA sobre Sky?](https://dota2.ai/r/9100904020?hero=beastmaster&t=1832.9&film=phantom_assassin&lang=es) Cambia entre las cámaras de Beastmaster y PA en el mismo segundo. El ejemplo incluye seis jugadas comentadas por separado y once vídeos del cliente sin sonido. En otras partidas se muestra vídeo cuando existe una grabación autorizada. El mapa y el 3D usan datos del replay. Cambiar de cámara no gasta cuota. La grabación de espectador no demuestra quién podía ver a quién.
 
 El plan de partida y tus decisiones clave aparecen junto a la repetición. Debajo de la línea de tiempo puedes leer las jugadas en orden. El enlace abre la acción que elegiste aunque dos héroes lancen hechizos a la vez. El entrenador puede comprobar cuánto faltaba para tu definitiva al entrar en la pelea, a qué distancia estaban tus aliados y qué conseguisteis después.
 
@@ -29,7 +33,7 @@ El registro de una pelea distingue el primer ataque, las posiciones de quienes p
 
 ## Repasa la partida con el entrenador
 
-1. Pulsa `/` en [Inicio](https://dota2.ai/?lang=es) y escribe `9100904020 Jugué con Beastmaster, ¿por qué irnos después de la torre?` También puedes pegar un enlace de OpenDota, Dotabuff o STRATZ. Si no dices con quién jugaste, elige tu héroe. Mencionar a PA como objetivo no la selecciona.
+1. Pulsa `/` en [Inicio](https://dota2.ai/?lang=es) y escribe `9100904020 Jugué con Beastmaster, ¿por qué irnos después de la torre?` También puedes pegar un enlace de OpenDota, Dotabuff o STRATZ. Si tu pregunta depende de tu héroe, indícalo o elígelo en la lista. Mencionar a PA como objetivo no la selecciona.
 2. Haz una pregunta o empieza con el análisis del entrenador. Pulsa «Ver la jugada» para volver atrás y «Registro de partida» para comprobar los hechos. Si se conocen el origen y los límites del aturdimiento, compara el daño durante los segundos completos con el primer daño posterior. Los segundos parciales se muestran aparte. Pulsa la hora para volver al mapa. Si el entrenador señala el momento en que cayó una torre, la repetición puede empezar ahí aunque el asedio empezara antes. Pulsa la hora de la primera muerte para ver quién cayó.
 3. El mapa táctico y la reconstrucción 3D comparten el reloj. Las posiciones se registran cada segundo. Los lanzamientos y efectos siguen el registro de combate. La vista global no permite saber qué veías. La web solo genera clips del cliente si hay una grabación autorizada, anonimizada y sincronizada con la partida. En 3D, selecciona un lanzamiento para encuadrar al héroe y a su objetivo. Elige un héroe para seguirlo o probar un [GLB local autorizado](docs/REPLAY_DESK.md#local-models) en esta pestaña.
 4. Abre **Análisis y pruebas** para ver las composiciones, la gráfica de oro, las peleas y el marcador. El enlace incluye el ID de la partida, el héroe, el idioma, el tiempo y el evento seleccionado. Tu pregunta queda fuera del enlace. Cada visita empieza una conversación nueva. Los recordatorios fijados y las partidas recientes se guardan en tu dispositivo. Cuando el entrenador señala la mayor ventaja de oro de un tramo y la repetición confirma el minuto y la cantidad, la jugada se abre en ese minuto. El enlace al registro lleva al inicio del tramo.

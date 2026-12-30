@@ -23,6 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { staticNotFound } from '../lib/staticNotFound.js';
 import { studyComplete } from './coach-study.mjs';
 import { createReplayClips } from '../lib/replayClips.js';
+import { createReplayFilms } from '../lib/replayFilms.js';
 import { createMockAgent } from './mock-agent.mjs';
 import { createMockPatch } from './mock-patch.mjs';
 import { equipmentRun, exampleRun, mockMidwayRouter } from './mock-midway.mjs';
@@ -55,6 +56,7 @@ const mockAgent = createMockAgent({
   extraTraces,
   root: ROOT,
   clips: createReplayClips(),
+  films: createReplayFilms(),
   ...(study ? { completion: studyComplete } : {}),
   resolveClientIp: (req) => req.ip || 'local',
   extraMatches,

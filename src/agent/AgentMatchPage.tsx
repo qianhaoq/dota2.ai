@@ -129,9 +129,13 @@ export const AgentMatchPage: React.FC = () => {
   const runtime = useDota2AiRuntime();
   const inDsh = runtime.surface === 'dsh';
 
-  const machine = useMatchReviewMachine(matchId, lang);
+  const incoming = useReviewIntent('match',matchId);
+  const gameOnly = !!incoming && !incoming.hero && !incoming.question && incoming.time == null && !incoming.eventRef;
+  const submittedHere=gameOnly && location.state?.reviewTicket===incoming.ticket && !location.hash;
+  const machine = useMatchReviewMachine(matchId, lang, gameOnly);
   const {
     valid, search, setSearch, arrivedBy, avail, availError, report, scoreboardError, board, roster, hero, heroKey, autoSelectedMine,
+    guidedEntry, spectator, selectionLoaded,
     selectedPlayerAccountId, selectedPlayerRole, isPveUnsupported,
     offered, defaultModel, model, pickModel, labelForModel, waitForModel,
     writtenBy, goTime, workTime, hasTrace, degradedAvailable, canReview, parse, parsing,
@@ -141,12 +145,13 @@ export const AgentMatchPage: React.FC = () => {
   } = machine;
 
   const isTeamMode = search.get('mode') === 'team';
-  const incoming = useReviewIntent('match',matchId);
   const reportMode=search.get('view')==='report' || location.hash.startsWith('#review-');
   const ticket = useRef<number | null>(null);
+  const preparedTicket = useRef<number | null>(null);
   const [request,setRequest] = useState<{id:number; hero:string; model:string|null} | null>(null);
   const desk=useRef<DeskHandle>(null);
   const startAt=replayTime(search.get('t'));
+  const initialCamera=startAt==null || inDsh ? undefined : search.get('film') || undefined;
   const startEvent=startAt==null ? undefined : replayEvent(search.get('event')) ??
     (search.get('frame')===CLOCK_ONLY ? CLOCK_ONLY : undefined);
   // A shared link can open an existing film while the score provider is
@@ -159,10 +164,10 @@ export const AgentMatchPage: React.FC = () => {
   // The route already identifies the seat and model before the roster and
   // model list arrive. Keep a deferred draft only within that same visit.
   const visit=useMemo<MatchConversation>(()=>({}),[matchId,seat,lang,routeModel,incoming?.ticket]);
-  const deskKey=JSON.stringify([matchId,seat,lang,routeModel,incoming?.ticket,startAt,startEvent]);
+  const deskKey=JSON.stringify([matchId,seat,lang,routeModel,incoming?.ticket,startAt,startEvent,initialCamera]);
   // Replacing the language reloads the translated trace. New games, questions,
   // seats and explicit links start separately, including browser back/forward.
-  const bookmark=useMemo<ReplayBookmark>(()=>({}),[matchId,seat,routeModel,incoming?.ticket,startAt,startEvent,isTeamMode,reportMode]);
+  const bookmark=useMemo<ReplayBookmark>(()=>({}),[matchId,seat,routeModel,incoming?.ticket,startAt,startEvent,initialCamera,isTeamMode,reportMode]);
   const {board:playback,busy:readLimit,retry:retryFilm}=usePlaybackRead(matchId,
     hasTrace && !isTeamMode && !isPveUnsupported ? heroKey : early,lang,!!early);
   // A pending lookup can finish in the new UI language. Never transfer it
@@ -172,15 +177,24 @@ export const AgentMatchPage: React.FC = () => {
   // A submitted lookup is an explicit request. Opening a shared URL, changing
   // language/model, and viewing a scoreboard never start a paid run on their own.
   useEffect(()=>{
+    if (gameOnly && (!submittedHere || (!guidedEntry && !autoSelectedMine) || routeModel)) return;
+    if (initialCamera && !incoming?.question) return;
+    if (incoming && guidedEntry && !heroKey && !hasTrace && avail?.can_parse && !wait && !notice &&
+        preparedTicket.current !== incoming.ticket && !parsing && (!avail.parse || avail.parse.status === 'none')) {
+      preparedTicket.current = incoming.ticket;
+      void prepareReplay();
+      return;
+    }
     if (!incoming || !avail || !!avail.midway_match_id || !heroKey || isPveUnsupported || isTeamMode || degradedAvailable ||
         (incoming.hero && incoming.hero!==heroKey) || ticket.current===incoming.ticket ||
-        (hasTrace && !state) || (!hasTrace && !avail.can_parse) || wait || notice) return;
+        (hasTrace && (!state || !selectionLoaded)) || (!hasTrace && !avail.can_parse) || wait || notice) return;
     ticket.current=incoming.ticket;
     if (incoming.question) setRequest({id:incoming.ticket,hero:heroKey,model});
     if (incoming.question || byokKey || !avail.model_configured || !incoming.choice?.current()) {
       if (!hasTrace && !parsing) void prepareReplay();
     } else if (!hasTrace || state?.status==='none') void go();
-  },[incoming,avail,heroKey,isPveUnsupported,isTeamMode,degradedAvailable,hasTrace,state,wait,notice,model,byokKey,parsing,prepareReplay,go]);
+  },[incoming,avail,heroKey,isPveUnsupported,isTeamMode,degradedAvailable,hasTrace,state,wait,notice,model,byokKey,parsing,
+    prepareReplay,go,guidedEntry,selectionLoaded,gameOnly,autoSelectedMine,submittedHere,routeModel,initialCamera]);
   // Take colours from the hero the page is about; a team's page or PVE match is about none.
   usePosterHero(isTeamMode || isPveUnsupported ? null : heroKey);
   const rawSideParam = search.get('side');
@@ -511,7 +525,7 @@ export const AgentMatchPage: React.FC = () => {
   if (early && playback) {
     const copy=playbackLabel(lang);
     return <Shell wide>
-      <ReplayDesk key={deskKey} initialTime={startAt} initialEvent={startEvent} ref={desk} bookmark={bookmark}
+      <ReplayDesk key={deskKey} initialTime={startAt} initialEvent={startEvent} initialCamera={initialCamera} ref={desk} bookmark={bookmark}
         board={playback} lang={lang} review={null} chatting={null} chat={chat} hasChat={false}
         question="" won={null} onPlayer={pickHero} team={null} selfReplay
         status={<p role="status">{copy(availError?'matchDelayed':'matchLoading')}{availError &&
@@ -792,6 +806,15 @@ export const AgentMatchPage: React.FC = () => {
     );
   }
 
+  if (guidedEntry && !heroKey && !hasTrace && avail.can_parse && ((submittedHere && !routeModel) || parsing)) {
+    if (parse?.status==='failed' && parse.reason==='replay_gone')
+      return dead(T.goneTitle, T.goneBody, false, false, again, uploadCard);
+    if (wait || notice || parse?.status==='failed')
+      return dead(T.parseFailedTitle, T.parseFailedBody, parse?.status!=='failed' || !parse.final, false, () => void prepareReplay(), uploadCard);
+    return <ReviewWaitingView header={header} scoreboard={scoreboard} callbackButton={callback.button}
+      matchId={matchId} heroKey={null} lang={lang} roster={roster} avail={avail} state={null}
+      hasTrace={false} parsing={true} workTime={null}/>;
+  }
   if (roster.length === 0) {
     const errCode = scoreboardError?.code?.toUpperCase();
     const errStatus = scoreboardError?.status;
@@ -1278,9 +1301,9 @@ export const AgentMatchPage: React.FC = () => {
     return <Shell wide>
       {studioContextBar}
       <ReplayDesk key={deskKey} initialEvent={startEvent} ref={desk} bookmark={bookmark} evidenceContext={evidenceContext} board={playback} lang={lang} review={isReady ? state.review : null}
-        chatting={activeChatRail} chat={chat} question={initialQuestion} questionChoice={incoming?.choice}
+        chatting={activeChatRail} chat={chat} question={initialQuestion} questionChoice={incoming?.choice} spectator={spectator}
         questionTime={incoming?.time} questionEvent={incoming?.eventRef}
-        onQuestionSent={()=>setRequest(null)} initialTime={startAt} won={won}
+        onQuestionSent={()=>setRequest(null)} initialTime={startAt} initialCamera={initialCamera} won={won}
         onPlayer={pickHero} start={again} startLabel={retryable ? t(failed || unavailable ? T.retry : T.go) : null}
         working={working || !state} disabled={Boolean(wait)} problem={problem()} selfReplay={Boolean(reviewLimit && !isReady)}
         status={<>

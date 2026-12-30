@@ -17,7 +17,11 @@
 
 ---
 
-**dota2.ai** is a Dota 2 replay coach (`v176`). Ask “Could I have roared PA in that last fight?” or just paste a match ID. The coach can use **23 lookup tools** to check both drafts, lanes, economy, items, spell timings and fights, then choose the decisions worth watching.
+**dota2.ai** is a Dota 2 replay coach (`v177`). Ask “Could I have roared PA in that last fight?” or just paste a match ID. The coach can use **23 lookup tools** to check both drafts, lanes, economy, items, spell timings and fights, then choose the decisions worth watching.
+
+Paste just the match ID to open the replay. With a linked account, the coach starts on your hero. Otherwise the camera label shows whose game you’re reviewing. Pick any of the ten heroes in the lineup to follow that hero’s recorded ultimates, kills and deaths. The coach can put a decisive fight before the laning stage and point out two heroes to compare.
+
+[Why did PA jump Sky first?](https://dota2.ai/r/9100904020?hero=beastmaster&t=1832.9&film=phantom_assassin&lang=en) Switch between Beastmaster and PA on the same clock. This example has six individually annotated plays and eleven silent client recordings. The other matches show real footage when approved recordings are available. The map and 3D views use replay data. Switching cameras is free and does not establish who saw whom.
 
 The opening puts the game plan and your most consequential choices next to the replay. Read the key decisions in match order below the timeline. Share a moment to open the same play, even when two heroes cast on the same tenth of a second. To check a play, the coach can compare the cooldown when you went in with the one at the first death, see who was close enough to follow, and check what you took afterward.
 
@@ -29,7 +33,7 @@ Had charges left when you died? The coach can check whether the item was still o
 
 ## Watch a match with the coach
 
-1. Press `/` on the [home page](https://dota2.ai/?lang=en) and enter `9100904020 I played Beastmaster, why back off after the tower?` OpenDota, Dotabuff and STRATZ links work too. If you don't name your hero, pick a seat from the draft. Mentioning PA as a target won't select her.
+1. Press `/` on the [home page](https://dota2.ai/?lang=en) and enter `9100904020 I played Beastmaster, why back off after the tower?` OpenDota, Dotabuff and STRATZ links work too. When a question needs your perspective, pick a seat if you haven’t named your hero. Mentioning PA as a target won't select her.
 2. Start with a question or use the coach’s opening. Select **Watch the play** to rewind. **Replay log** opens the records behind the call. On a measured, unambiguous stun, compare damage fully inside it with the first hits recorded afterwards. Damage in a second that crosses a boundary stays separate. Click a clock to check it on the map. When the coach calls out the fall of a tower, the replay can start there even if the push began earlier. Click the first death to see who went down.
 3. The tactical map and 3D reconstruction share one clock. Positions are sampled once a second. Casts and effects follow the combat log. This is an observer view. It cannot tell what you saw. The site can cut a client clip on demand only when an approved, de-identified recording is aligned to this match. Select a cast in 3D to frame the caster and target. Pick a hero to follow them or try an [authorized local GLB](docs/REPLAY_DESK.md#local-models) in this tab.
 4. Open **Match notes and evidence** for the draft, gold graph, fights and scoreboard. Shared links keep the match, hero, language, clock and selected log entry. Your question stays out of the link. Each visit starts a new conversation. Pinned cues and recent reviews stay on your device. When the coach points to the largest gold lead in a stretch, playback can open at that minute if the replay confirms the time and amount. The evidence link still takes you to the start of the stretch.

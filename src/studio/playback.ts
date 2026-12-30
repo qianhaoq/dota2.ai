@@ -28,6 +28,7 @@ export type Playback = {
   status: 'ok'; match_id: string; me: string; from: number; to: number; half: number;
   home?: 'southwest' | 'northeast';
   clip_windows?: [number,number][];
+  films?: Film[];
   leadPeaks?: {ref:string;from:number;t:number;value:number;ahead:'my_team'|'enemy'}[] | null;
   end: 'ancient' | 'last_sample'; interval: 1; names: Record<string,string>;
   heroes: Unit[]; events: ReplayEvent[]; gaps: string[];
@@ -549,6 +550,18 @@ export function coachStops(review: DeepReview | null, b: Playback) {
 }
 
 export interface Clip { from: number; to: number }
+export interface Film extends Clip {
+  at: number;
+  views: {hero: string; sha256: string}[];
+  lesson?: { title:string; ref:string; byHero:Record<string,string> };
+}
+/** A release can have several player cameras on one contiguous clock.
+ * Only the digest can vary in the URL, never a path supplied by a model. */
+export function filmAt(board: Playback, time: number) {
+  return board.films?.find(f => f.from >= board.from && f.to <= board.to &&
+    time >= f.from && time < f.to && f.views.length &&
+    f.views.every(v => /^[0-9a-f]{64}$/.test(v.sha256) && board.heroes.some(h=>h.hero===v.hero)));
+}
 
 /** Never request footage beyond a contiguous interval of game time. */
 export function clipFor(board: Playback, time:number, range?:Clip): Clip | null {
@@ -568,6 +581,8 @@ export type Shot = {
   frameAt?: number;
   eventRef?: string; overview?: boolean; time: number; playing: boolean; rate: number; mode: 'map' | 'depth' | 'video';
   clip?: Clip | null;
+  film?: Film | null;
+  lesson?: boolean;
   // A temporary display/transport range. Clocks remain absolute in every view.
   range?: Clip | null;
   camera: Camera; focus: number; stop: number | null; inspect: boolean;

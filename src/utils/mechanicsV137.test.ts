@@ -250,11 +250,17 @@ describe('PR A (Prompt v137): cross-patch filtered KB mechanics, dual-mode item 
   });
 
   it('Prompt v160 keeps next_game_focus and legacy chapters removed from SUBMIT_REVIEW and stays within all hard caps', () => {
-    expect(DEEP_REVIEW_PROMPT_VERSION).toBe(176);
+    expect(DEEP_REVIEW_PROMPT_VERSION).toBe(177);
     const props = SUBMIT_REVIEW.input_schema.properties as Record<string, any>;
     expect(props.next_game_focus).toBeUndefined();
     expect(props.chapters).toBeUndefined();
-    expect(Object.keys(props).sort()).toEqual(['blind_spots', 'draft_blueprint', 'findings', 'game_plan', 'highlights', 'story', 'verdict']);
+    expect(Object.keys(props).sort()).toEqual(['blind_spots', 'draft_blueprint', 'findings', 'game_plan', 'highlights', 'story', 'verdict', 'watch']);
+    expect(props.watch).toMatchObject({
+      type: 'array', maxItems: 4,
+      items: { type: 'object', required: ['ref', 'ally', 'enemy'], additionalProperties: false },
+    });
+    expect(Object.keys(props.watch.items.properties).sort()).toEqual(['ally', 'enemy', 'ref']);
+    expect(SUBMIT_REVIEW.input_schema.required).not.toContain('watch');
 
     expect(AGENT_TOOLS.length).toBeLessThanOrEqual(25);
     for (const t of AGENT_TOOLS) expect(t.description.length).toBeLessThanOrEqual(450);

@@ -70,6 +70,7 @@ export function useGameLookup(onOpen?: () => void) {
     if (time != null) params.set('t', String(time));
     if (kind === 'match' && 'event' in input && input.event) params.set('event', input.event);
     if (kind === 'match' && 'clockOnly' in input && input.clockOnly) params.set('frame','clock');
+    if (kind === 'match' && 'film' in input && input.film && !input.question) params.set('film',input.film);
     const eventRef = params.get('event') ?? params.get('frame') ?? undefined;
     navigate(`/${kind === 'match' ? 'r' : 'p'}/${id}?${params}`, {
       state: leaveIntent({ kind, id, question: input.question, hero, time, eventRef, choice }),

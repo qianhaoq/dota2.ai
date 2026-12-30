@@ -15,6 +15,27 @@ const FIXTURE = new URL('../../packages/review-engine/test/fixtures/trace-910090
 /** A real ranked game (9100904020): Beastmaster on Dire, lost in 42:31. */
 const trace = linkHeroNames(JSON.parse(gunzipSync(readFileSync(FIXTURE)).toString()));
 
+describe('the two sides of a play', () => {
+  it('gives the coach separate contacts, including PA turning to the back line after Call', () => {
+    const contacts = (hero:string) => (fightReport(trace, {hero}) as any).fights[10].first_logged_contacts_by_hero;
+    expect(contacts('beastmaster')).toEqual(expect.arrayContaining([
+      expect.objectContaining({side:'my_team',hero:'beastmaster',target:'necrolyte',at:'30:25'}),
+      expect.objectContaining({side:'enemy',hero:'axe',target:'sven',at:'30:28'}),
+      expect.objectContaining({side:'enemy',hero:'phantom_assassin',target:'skywrath_mage',at:'30:33'}),
+    ]));
+    expect(contacts('phantom_assassin')).toContainEqual(expect.objectContaining({
+      side:'enemy',hero:'beastmaster',target:'necrolyte',at:'30:25',
+    }));
+  });
+  it('does not manufacture a row of misses when a source is absent', () => {
+    for (const key of ['damage', 'modifiers']) {
+      const missing = {...trace, [key]:undefined};
+      const report = fightReport(missing, {hero:'beastmaster'}) as any;
+      expect(report.fights[10].first_logged_contacts_by_hero).toBeNull();
+    }
+  });
+});
+
 /**
  * A small hand-made trace: heroes stand where `pos` says (else at their fountain side), `damage` rows are
  * [second, attacker key, target key], `deaths` [second, victim key]. Ten seconds a row of states is plenty.
@@ -308,7 +329,7 @@ describe('the agent has the tools and is told how to read them', () => {
     const kit: any = reviewToolkit({ trace, hero: 'beastmaster', lang: 'zh' });
     expect(kit.tools.map((t: any) => t.name)).toEqual(expect.arrayContaining(['fight_report', 'game_state']));
     expect(kit.runTool('fight_report', { hero: 'beastmaster' }).fights_total).toBe(16);
-    expect(DEEP_REVIEW_PROMPT_VERSION).toBe(176);
+    expect(DEEP_REVIEW_PROMPT_VERSION).toBe(177);
     const review = deepReviewSystem('zh');
     expect(review).toContain('fight_report');
     // Still never a motive; "farming" only where the tool says so (#359: the replay's creep kills now show it).

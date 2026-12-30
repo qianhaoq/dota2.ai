@@ -1,0 +1,94 @@
+{
+  "schema": "dota-film/v1",
+  "match_id": "9100904020",
+  "approved_for_public_review": true,
+  "identities_redacted": true,
+  "scenes": [
+    {
+      "from": 1503,
+      "to": 1526.8,
+      "at": 1505.9,
+      "views": [
+        {
+          "hero": "beastmaster",
+          "sha256": "86939b1e4db89c3e4ff255d2c53d383fe14fd9df51937d72603b82abb8ef5a46"
+        },
+        {
+          "hero": "sven",
+          "sha256": "f0c24a3e4f25cde8baf599e540c42519b0c387badb66c216a69afdb73e72f82b"
+        }
+      ]
+    },
+    {
+      "from": 1641,
+      "to": 1659,
+      "at": 1647.4,
+      "views": [
+        {
+          "hero": "beastmaster",
+          "sha256": "ceb1d0e4b6857f2f62bc37fd1006f04e26f6b6dae5040e625720ed1c7dbd3b7f"
+        },
+        {
+          "hero": "sven",
+          "sha256": "69c0b67af81a77c3ae56c8a42a8cb7065217b2d62cc67970296dd8c51bccb1ef"
+        }
+      ]
+    },
+    {
+      "from": 1819,
+      "to": 1849,
+      "at": 1832.9,
+      "views": [
+        {
+          "hero": "beastmaster",
+          "sha256": "ad3eaeb715146ac0caab63df5f52403a8ca05f219a9c2cd019a8a99f8afabdb0"
+        },
+        {
+          "hero": "phantom_assassin",
+          "sha256": "5056c80851abfb727a6662eeef095acbdc6be2b94ad550b42a8282e56cee0738"
+        }
+      ]
+    },
+    {
+      "from": 2000.4,
+      "to": 2014.4,
+      "at": 2007.4,
+      "views": [
+        {
+          "hero": "beastmaster",
+          "sha256": "95b172e2cff0d5eaa3728a09a71138135ce014aefa283b8db1e75ffbe65948dd"
+        },
+        {
+          "hero": "skywrath_mage",
+          "sha256": "c14e77c09428ee465ffb17683219e424461d1a0d66c088e7615807539d180770"
+        }
+      ]
+    },
+    {
+      "from": 2348,
+      "to": 2360.8,
+      "at": 2353.8,
+      "views": [
+        {
+          "hero": "beastmaster",
+          "sha256": "3f41480b3f926b8f66a39a3500494afc386c872de4303fc3ee46e09da94e26ed"
+        },
+        {
+          "hero": "sven",
+          "sha256": "0f7e186afe7ad13a7f71fa198b059006335a20fbcae1320b207770533b91a744"
+        }
+      ]
+    },
+    {
+      "from": 2510,
+      "to": 2520,
+      "at": 2515,
+      "views": [
+        {
+          "hero": "beastmaster",
+          "sha256": "78cd32d4dd7b366d619dad7f4d9eb0acb418667ef03dfab12bdeeedb7af22db0"
+        }
+      ]
+    }
+  ]
+}

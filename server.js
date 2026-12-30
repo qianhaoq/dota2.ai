@@ -48,6 +48,7 @@ import { heroInfo } from './lib/agent/scoreboard.js';
 import { replayReview } from './lib/agent/replayTool.js';
 import { createAgentRouter } from './lib/agent/router.js';
 import { createReplayClips } from './lib/replayClips.js';
+import { createReplayFilms } from './lib/replayFilms.js';
 import {
   createGrokChannelAuth,
   GROK_DEFAULT_CHAT_DAILY_MAX,
@@ -922,6 +923,7 @@ const byokAuthFailLimiter = byokFactory ? createSlots({ limit: 5, windowMs: 600_
 const agentRouter = createAgentRouter({
   checkReviewReserve: (model) => balanceMonitor?.checkReserve(model ?? agentOffer.default) ?? false,
   clips: createReplayClips(),
+  films: createReplayFilms(),
   service: agentService,
   getMatchDetail,
   mapError: mapOpenDotaFetchError,

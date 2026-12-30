@@ -1,7 +1,7 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { GameLookup } from './GameLookup';
-import { ArrowUpRight, Copy, Check } from './Icons';
+import { ArrowUpRight, CirclePlay, Copy, Check } from './Icons';
 import { AGENT_CLIENTS, CURSOR_INSTALL, DSH_INSTALL, MCP_TOOLS } from './accessSnippets';
 import { ReturnToReview } from './ReturnToReview';
 import { PosterHomeLead, SamplePosters } from './PosterHome';
@@ -19,6 +19,8 @@ const EXAMPLE_MATCH = '9091400302';
 const SAMPLE_REPLAY_MATCH = '9100904020';
 
 const UI = {
+  study: { en: 'Why did PA jump Sky first?', zh: '幻刺为什么先跳天怒？', ru: 'Почему Фантомка прыгнула в Ская?', es: '¿Por qué saltó PA sobre Sky?' },
+  studyFilm: { en: 'Both cameras', zh: '双方实机', ru: 'Обе камеры', es: 'Ambas cámaras' },
   liveSample: { en: 'Sample review', zh: '查看真实复盘样本', ru: 'Пример разбора', es: 'Análisis de ejemplo' },
   loadingCockpit: { en: 'Loading games…', zh: '正在读取比赛…', ru: 'Загружаем ваш кабинет…', es: 'Cargando tu panel…' },
   tools: { en: 'Connect', zh: '工具接入', ru: 'Подключение', es: 'Conectar' },
@@ -126,6 +128,9 @@ export const CoachHome: React.FC = () => {
               <section className="hp-top">
                 <PosterHomeLead />
                 <GameLookup />
+                {!inDsh && <Link className="hp-study" to={`/r/${SAMPLE_REPLAY_MATCH}?hero=beastmaster&t=1832.9&film=phantom_assassin&lang=${lang}`}>
+                  <CirclePlay size={19}/><time>30:32</time><strong>{L(UI.study)}</strong><span>{L(UI.studyFilm)}</span>
+                </Link>}
               </section>
               <ReturnToReview>
                 {!inDsh && (

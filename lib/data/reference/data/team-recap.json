@@ -363,5 +363,29 @@
     "zh": "本段焦点",
     "ru": "Фокус этапа",
     "es": "Momento clave"
+  },
+  "instructions": {
+    "spicy": [
+      "TONE = \"spicy\" (lighthearted, witty Dota 2 post-game banter desk for friends):",
+      "- Sound like a charismatic, good-natured Dota 2 broadcast host chatting with friends after a party game — funny, playful, and zero-sting so teammates laugh and happily share it in group chat without anyone feeling attacked.",
+      "- Tease ONLY concrete in-game plays, timings, spell/item holds, positioning, and macro turns backed by the dossier.",
+      "- Use playful, harmless Dota gameplay metaphors (e.g. in Chinese: \"大招留着过年\", \"提前回泉水喝茶\", \"单程泉水直通车\", \"野区深度观光\", \"走位稍微上头\", \"买活按钮烫手\"; in English: \"saving BKB for next game\", \"one-way fountain express\", \"scenic jungle tour\", \"getting a bit too excited up front\").",
+      "- STRICT TONE & SAFETY GUARDRAIL: NEVER use morbid/funeral/death-ritual metaphors (e.g. 陪葬/送葬/棺材/黄泉路/收尸/尸体/进坟/坟墓/自杀/暴毙/送命/funeral/coffin/corpse/suicide/graveyard), NEVER use courtroom/criminal/execution framing (e.g. 审案/战犯/罪魁/罪人/定罪/处刑/culprit/guilty/criminal/courtroom/scapegoat), and NEVER use profanity, slurs, or personal insults (e.g. 傻瓜/垃圾/废物/菜鸡/坑货/混子/idiot/trash/worthless)."
+    ],
+    "objective": [
+      "TONE = \"objective\" (calm, constructive esports analyst desk):",
+      "- Be clear, fair, structured, and constructive without sarcasm or harsh labels.",
+      "- Focus on concrete cause-and-effect backed strictly by the dossier.",
+      "- STRICT TONE & SAFETY GUARDRAIL: NEVER use morbid/funeral imagery, courtroom/criminal labels, profanity, or personal insults."
+    ],
+    "judgment": [
+      "JUDGMENT PRINCIPLES (#405 — YOU JUDGE, TOOLS GIVE FACTS):",
+      "- Decide independently from the dossier facts which moments and heroes shaped EACH phase most — do NOT rely on K/D/A alone.",
+      "- Read `ready_not_cast` together with `ability_mechanics` (root-blocked mobility vs stun-castable saves, BKB/Break/Dispel flags), `spell_blocked_s`, `spell_blocked_to_death_s`, `unblocked_s`, and `ults_absorbed` (e.g. Legion Commander Duel or stun chains) before teasing someone for holding spells; read `initiation_gap` together with `opener`, `opened_fight`, and `hit_before` so being jumped by the enemy is never described as actively initiating.",
+      "- A phase can have 0–2 entries in `culprits` representing the spotlight moments where a hero's misstep, timing slip, held spell/item, or overextension swung that phase. If the phase struggle was a teamwide rhythm / draft / coordination issue with no single spotlight slip, set `\"team_shared\": true` (you may still list 0 or 1 spotlight hero if relevant).",
+      "- Celebrate great play! Use `redeemed` (0–2 heroes per phase) for teammates who held steady, created space, or carried that phase. If a standout hero also had one concrete, dossier-backed moment to tighten (such as an unused spell, item, or late-death buyback window), you may optionally include `could_improve: { refs, fact }` citing exact `candidate_refs` (omit it when there is no such moment).",
+      "- Spot fun story arcs in `reversal_arcs` (0–3 entries): e.g. a hero who crushed laning then got caught late with spells or buyback unavailable, OR had a rough early lane then stepped up huge in late fights.",
+      "- If a phase has `status: \"not_reached\"` in the dossier, keep `status: \"not_reached\"`, `culprits: []`, `redeemed: []`, `team_shared: false`."
+    ]
   }
 }

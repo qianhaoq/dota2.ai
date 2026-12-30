@@ -27,6 +27,10 @@ describe('pasting a match and a question', () => {
     expect(splitReviewInput('dota2.ai/r/12?t=0', 'match')).toHaveProperty('time', 0);
     expect(splitReviewInput(link+'&event=log%3Acast%3A1081', 'match')).toHaveProperty('event','log:cast:1081');
     expect(splitReviewInput(link+'&frame=clock','match')).toHaveProperty('clockOnly',true);
+    expect(splitReviewInput(link+'&film=phantom_assassin','match')).toHaveProperty('film','phantom_assassin');
+    for (const u of [link+'&film=https://example.org',link+'&film=unknown','dota2.ai/r/12?hero=axe&film=axe']) {
+      expect(splitReviewInput(u,'match')).not.toHaveProperty('film');
+    }
     for (const url of [link+'&frame=private',link+'&frame=clock&event=log:cast:1','dota2.ai/r/12?frame=clock']) {
       expect(splitReviewInput(url,'match')).not.toHaveProperty('clockOnly');
     }

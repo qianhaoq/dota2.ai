@@ -74,8 +74,10 @@ function pastedFrame(value: string) {
   const hero = heroByInput(url.searchParams.get('hero') ?? '')?.internalSlug;
   const time = replayTime(url.searchParams.get('t'));
   const event = time != null && replayEvent(url.searchParams.get('event'));
+  const camera = url.searchParams.get('film');
+  const film = hero && time != null && camera && heroByInput(camera)?.internalSlug === camera ? camera : undefined;
   const clockOnly = time != null && !event && url.searchParams.get('frame') === 'clock';
-  return { ...(hero && { hero }), ...(time != null && { time }), ...(event && { event }), ...(clockOnly && { clockOnly }) };
+  return { ...(hero && { hero }), ...(time != null && { time }), ...(event && { event }), ...(clockOnly && { clockOnly }), ...(film && { film }) };
 }
 
 /** Validate the leading identifier. Never pull digits out of untrusted links. */

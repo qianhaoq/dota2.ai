@@ -5,13 +5,14 @@ import { label } from './replayCopy';
 
 type Props = {
   match: string; clip: Clip; shot: Shot; lang: Lang;
+  digest?: string; cameraName?:string; toggle?:()=>void;
   update: (next: Partial<Shot>)=>void;
   failed: ()=>void;
 };
 
 /** The element's media clock is authoritative while playing. The rest of the
  * desk, including follow-up questions, always uses game seconds. */
-export function ClientClip({match,clip,shot,lang,update,failed}:Props) {
+export function ClientClip({match,clip,shot,lang,update,failed,digest,cameraName,toggle}:Props) {
   const ref=useRef<HTMLVideoElement>(null);
   const [ready,setReady]=useState(false);
   const callbacks=useRef({update,failed});
@@ -19,6 +20,19 @@ export function ClientClip({match,clip,shot,lang,update,failed}:Props) {
   const {from,to}=clip;
   useEffect(()=>{
     const video=ref.current!;
+    if (digest) {
+      const timeout=window.setTimeout(()=>callbacks.current.failed(),16000);
+      const loaded=()=>clearTimeout(timeout);
+      video.addEventListener('loadeddata',loaded);
+      video.src='/api/agent/'+encodeURIComponent(match)+'/film/'+digest+'.mp4';
+      return ()=>{
+        clearTimeout(timeout);
+        video.removeEventListener('loadeddata',loaded);
+        video.pause();
+        video.removeAttribute('src');
+        video.load();
+      };
+    }
     const controller=new AbortController();
     let url:string|undefined;
     const controllerTimeout=setTimeout(()=>controller.abort(),50000);
@@ -49,14 +63,14 @@ export function ClientClip({match,clip,shot,lang,update,failed}:Props) {
       video.load();
       if(url) URL.revokeObjectURL(url);
     };
-  },[match,from,to]);
+  },[match,from,to,digest]);
 
   useLayoutEffect(()=>{
     const video=ref.current;
     if(!ready || !video) return;
     const position=shot.time-from;
     if (position<0 || shot.time>to) return;
-    if (Math.abs(video.currentTime-position)>(shot.playing ? .4 : .016)) video.currentTime=position;
+    if (Math.abs(video.currentTime-position)>(shot.playing && !video.paused ? .4 : .016)) video.currentTime=position;
   },[shot.time,shot.playing,ready,from,to]);
   useEffect(()=>{
     const video=ref.current!;
@@ -89,8 +103,9 @@ export function ClientClip({match,clip,shot,lang,update,failed}:Props) {
   },[ready,shot.playing,from,to]);
 
   return <div className="rd-client-clip">
-    {!ready && <span role="status">{label(lang)('cutting')}</span>}
-    <video ref={ref} muted playsInline disablePictureInPicture aria-label={label(lang)('footage')}
+    {!ready && <span role="status">{label(lang)(digest?'loadingFilm':'cutting')}</span>}
+    <video ref={ref} muted playsInline preload="auto" disablePictureInPicture onClick={toggle}
+      aria-label={[label(lang)('footage'),cameraName].filter(Boolean).join(' · ')}
       onLoadedMetadata={e=>{
         const duration=e.currentTarget.duration;
         if (!Number.isFinite(duration) || Math.abs(duration-(to-from))>.15) return failed();

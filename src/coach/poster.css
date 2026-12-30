@@ -98,6 +98,22 @@
   gap: 32px;
 }
 .hp-first { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; }
+.hp-study {
+  display:inline-flex;
+  align-items:center;
+  justify-self:start;
+  flex-wrap:wrap;
+  gap:6px 10px;
+  font:600 14px/1.45 var(--heading);
+  text-decoration:none;
+  color:var(--brand-text);
+  min-height:40px;
+}
+.hp-study strong {color:var(--text)}
+.hp-study time {font-variant-numeric:tabular-nums}
+.hp-study span {color:var(--text-2);font-size:13px;font-weight:500}
+.hp-study:hover strong {color:var(--brand-text);text-decoration:underline;text-underline-offset:.24em}
+@container home (max-width:540px) { .hp-study {font-size:13px;gap:6px} .hp-study span {font-size:12px} }
 .hp-top {
   position: relative;
   isolation: isolate;
