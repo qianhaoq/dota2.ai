@@ -21,7 +21,7 @@
 
 Paste just the match ID to open the replay. With a linked account, the coach starts on your hero. Otherwise the camera label shows whose game you’re reviewing. Pick any of the ten heroes in the lineup to follow that hero’s recorded ultimates, kills and deaths. The coach can put a decisive fight before the laning stage and point out two heroes to compare. For a single play, compare logged items and spells with sampled disables. These records cannot tell you which buttons someone tried to press.
 
-**Have a Steam recording?** Enter the match ID in the [local DSH panel](packages/dsh/README.md#steam-game-recording). The coach picks plays from the replay. Start the guided playback to pause at each decision on your screen recording. Gaps play on the tactical map. Your video stays on this device, outside the model and shared links.
+**Have a Steam recording?** Enter the match ID in the [local DSH panel](packages/dsh/README.md#steam-game-recording). The coach picks plays from the replay. Start the guided playback to pause at each decision on your screen recording. Gaps play on the tactical map. Your video stays on this device, outside the model and shared links. Press Escape or scrub the timeline to take over.
 
 [Why did PA jump Sky first?](https://dota2.ai/r/9100904020?hero=beastmaster&t=1832.9&film=phantom_assassin&lang=en) Switch between Beastmaster and PA on the same clock. This example has six individually annotated plays and eleven silent client recordings. The other matches show real footage when approved recordings are available. The map and 3D views use replay data. Switching cameras is free and does not establish who saw whom.
 

@@ -244,6 +244,9 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
       ?.focus({preventScroll:true});
   };
   const active=chatting && React.cloneElement(chatting, {
+    // Chat tickets and chapter indices both start small. If they share a
+    // sibling key React leaves a stale chapter behind on every clock tick.
+    key:'chat:'+String(chatting.key ?? 'link'),
     drawer:false, open:chatVisible, suggestions:[], onCollapse:undefined, onJumpTime:goTo,
     replay:{
       cursor:()=>{
@@ -366,7 +369,7 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
           </UnitPanel>
         </>}
         {!chatVisible && !shot.inspect && <div className="rd-chapter" data-free={!!selfReplay || undefined}
-          key={selfReplay?'free':overview ? 'overview' : shot.stop ?? 'manual'}>
+          key={'chapter:'+(selfReplay?'free':overview ? 'overview' : shot.stop ?? 'manual')}>
           {overview && review ? <MatchReading review={review} lang={lang} pause={current ?? undefined}
             jump={readAt} measurements={measurements} direction={direction}/> : <>
           <div className="rd-kicker">

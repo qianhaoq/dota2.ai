@@ -59,7 +59,7 @@ One archive serves Linux, macOS and Windows: there is no native code. Parsed rep
 
 1. For future matches, enable **Record in Background** in [Steam → Settings → Game Recording](https://store.steampowered.com/gamerecording). Retain the recording until you review the match.
 2. Submit the match ID in the local DSH panel, or use **Start review and find local recording** on the match card in chat. Your linked player takes priority. Without one, the panel can use a hero supported by several personal events, or open a spectator review. You can change heroes.
-3. Start **Watch … plays** to follow the coach. It pauses at the decision and continues to the next play. Seek or pause to take over. The model selects plays using parsed replay evidence. The local video shows only the screen Steam captured. A different hero on the map doesn't create another camera.
+3. Start **Watch … plays** to follow the coach. It pauses at the decision and continues to the next play. Press Esc, seek or pause to take over. The model selects plays using parsed replay evidence. The local video shows only the screen Steam captured. A different hero on the map doesn't create another camera.
 
 Automatic matching is experimental. It checks Dota events against the replay clock in recent Steam timelines and indexed clips. It needs a parsed PvP replay, sufficient matching markers and readable video fragments on the same machine. If a play is missing or the clocks disagree, use the map. For an exported video, open the recording control under the player, choose the file and enter the game clock visible on a paused frame. Use a continuous segment without cuts or pauses.
 
@@ -147,7 +147,7 @@ DEEPSEEK_API_KEY=… node packages/dsh/scripts/live-review.mjs packages/dsh/dist
 
 **跟教练看实机画面**　先在 [Steam → 设置 → 游戏录制](https://store.steampowered.com/gamerecording) 开启后台录制。赛后在本机 DSH 面板输入比赛号，或点对话卡上的「开始复盘并匹配本机录屏」。优先复盘绑定账号的英雄。没有绑定时，面板会尝试用击杀、阵亡等记录对上英雄，无法确认就从观战视角开始。新复盘使用 DSH 所选模型的额度。
 
-点「跟教练看」，每到关键选择会短暂停住。拖时间轴就能接管。教练依据比赛录像数据挑选片段。自动匹配还在试验中，需要本机保留了 Steam 录屏、时间标记和可读的视频分片。时间对不上或没录到就看战术地图。有导出的连续视频，也可以点播放器下方的录屏状态，暂停画面，填入游戏内时间。
+点「跟教练看」，每到关键选择会短暂停住。按 Esc 或拖动时间轴就能接管。教练依据比赛录像数据挑选片段。自动匹配还在试验中，需要本机保留了 Steam 录屏、时间标记和可读的视频分片。时间对不上或没录到就看战术地图。有导出的连续视频，也可以点播放器下方的录屏状态，暂停画面，填入游戏内时间。
 
 录屏只在本机播放，自动读取的是无声画面。模型和分享链接都拿不到视频。切换英雄不会凭空多出一个机位。设置 `steamRecordings: false` 可停用匹配，`recordingsDir` 可指定录屏根目录。
 
@@ -208,7 +208,7 @@ DEEPSEEK_API_KEY=sk-... dsh web      # 或者直接 dsh web，在 DSH 弹出的 
 
 ## Русский
 
-Включите фоновую запись в Steam и введите ID матча в локальной панели DSH. Тренер выберет моменты по повтору, а панель попробует сопоставить их с записью экрана. Просмотр останавливается на ключевых решениях. Если времени или видео не хватает, эпизод откроется на карте. Можно выбрать файл и указать время на игровых часах. Запись остаётся на устройстве. Новый разбор использует квоту вашей модели в DSH.
+Включите фоновую запись в Steam и введите ID матча в локальной панели DSH. Тренер выберет моменты по повтору, а панель попробует сопоставить их с записью экрана. Просмотр останавливается на ключевых решениях. Чтобы остановить просмотр, нажмите Esc. Если времени или видео не хватает, эпизод откроется на карте. Можно выбрать файл и указать время на игровых часах. Запись остаётся на устройстве. Новый разбор использует квоту вашей модели в DSH.
 
 В разделе **PVE** есть гайды на пятую сложность «Балагана безумия» по всем героям, местный список побед, ответы модели DSH и разборы по номеру матча или описанию. Новости и данные поступают из Steam, YouTube и Midway Stats. Номер матча передаётся в Midway Stats только по запросу сувениров. Для дополнительного поиска включите веб-поиск.
 

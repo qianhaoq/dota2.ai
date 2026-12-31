@@ -30,6 +30,33 @@ test('a submitted match number alone prepares a missing replay once, opens the d
   expect(writes).toHaveLength(2);
 });
 
+test('submitting a bare ID and playing story[1] keeps a single explanation and the actual video on screen',async({page})=>{
+  const writes=posts(page);
+  const story=[
+    {title:'先抓剧毒',detail:'兽王先手。',clock:'13:22',evidence:[{clock:'13:22',refs:['log:cast:480'],fact:'兽王吼剧毒。'}]},
+    {title:'谁能保天怒？',detail:'幻刺跳了天怒。',clock:'30:32',evidence:[{clock:'30:32',refs:['log:cast:1253'],fact:'幻刺跳天怒。'}]},
+  ];
+  const review={match_id:9100904020,hero:'beastmaster',lang:'zh',verdict:'留人保天怒。',story,
+    watch:[{ref:'log:cast:1253',ally:'skywrath_mage',enemy:'phantom_assassin'}],findings:[],highlights:[],blind_spots:[]};
+  await page.route('**/api/agent/9100904020/review?*',route=>route.fulfill({json:{status:'ready',review}}));
+  await page.goto('/?internal=1&lang=zh');
+  const field=page.locator('.hp-top input').first();
+  await field.fill('9100904020');
+  await field.press('Enter');
+  const desk=page.locator('.rd-desk'),movie=desk.locator('.rd-client-clip video');
+  await expect(desk.locator('.rd-opening')).toContainText(story[1].title);
+  await desk.locator('.rd-reading .rd-primary').click();
+  await expect.poll(()=>movie.evaluate(v=>{
+    const video=v as HTMLVideoElement;
+    return video.paused || video.seeking ? 0 : video.currentTime;
+  })).toBeGreaterThan(1);
+  await expect(desk.locator('.rd-chapter')).toHaveCount(1);
+  await expect(desk.locator('.rd-chapter h1')).toHaveText(story[1].title);
+  await expect(desk.locator('.rd-reading .ag-chat')).toHaveCount(1);
+  await expect(movie).toBeInViewport({ratio:.6});
+  expect(writes).toEqual([]);
+});
+
 test('an annotated client recording keeps both player cameras on one second without a review request',async({page})=>{
   const writes=posts(page);
   await page.goto('/?lang=zh&internal=1');
