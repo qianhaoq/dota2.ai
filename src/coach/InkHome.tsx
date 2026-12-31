@@ -91,7 +91,7 @@ export function HomeAccess() {
             <h2 id="hp-key-title">{L(copy.key)}</h2>
             <button type="button" className="om-modal-close" onClick={close} aria-label={L(copy.close)}><X size={18}/></button>
           </div>
-          <ByokKeyPanel onSaved={close} />
+          <ByokKeyPanel onSaved={close} setupOnly />
         </div>
       </dialog>}
     </nav>

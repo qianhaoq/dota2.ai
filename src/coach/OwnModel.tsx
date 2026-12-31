@@ -126,8 +126,9 @@ export const DEEPSEEK_KEYS_URL = 'https://platform.deepseek.com/api_keys';
  */
 export const ByokKeyPanel: React.FC<{
   compact?: boolean;
+  setupOnly?: boolean;
   onSaved?: () => void;
-}> = ({ compact = false, onSaved }) => {
+}> = ({ compact = false, setupOnly = false, onSaved }) => {
   const { L } = useLang();
   const runtime = useDota2AiRuntime();
   const { key, provider: savedProvider, providerSpec, model: savedModel, masked, persist, saveConfig, clear } = useByokKey();
@@ -141,6 +142,8 @@ export const ByokKeyPanel: React.FC<{
   useEffect(() => {
     setEditing(!key);
     setRemember(persist);
+    // Settings can also change from another panel or browser tab.
+    setDraft('');
     setProvider(savedProvider);
     setModelInput(savedModel);
   }, [key, persist, savedProvider, savedModel]);
@@ -151,6 +154,8 @@ export const ByokKeyPanel: React.FC<{
 
   const selectProvider = (nextId: ByokProviderId) => {
     const spec = getByokProvider(nextId) ?? BYOK_PROVIDERS[0];
+    // Multiple providers accept the same key format. Never carry a key between them.
+    if (spec.id !== provider) setDraft('');
     setProvider(nextId);
     setModelInput(spec.defaultModel);
     setError(null);
@@ -190,7 +195,7 @@ export const ByokKeyPanel: React.FC<{
             <code className="om-byok-mask">{masked}</code>
           </span>
           <div className="om-byok-actions">
-            {onSaved && (
+            {onSaved && !setupOnly && (
               <button type="button" className="om-byok-btn is-primary" onClick={() => onSaved()}>
                 {L(T.byokRetry)}
               </button>
@@ -280,7 +285,7 @@ export const ByokKeyPanel: React.FC<{
           className="om-byok-input"
         />
         <button type="submit" className="om-byok-btn is-primary">
-          {L(onSaved ? T.byokSaveAndRun : T.byokSave)}
+          {L(onSaved && !setupOnly ? T.byokSaveAndRun : T.byokSave)}
         </button>
         {key && (
           <button type="button" className="om-byok-btn" onClick={() => { setEditing(false); setError(null); setDraft(''); }}>

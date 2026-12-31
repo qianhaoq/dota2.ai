@@ -10,7 +10,7 @@
 
 <a href="https://dota2.ai/ink-replay.html"><img src="public/ink/sven.webp" width="21%" alt="斯温"> <img src="public/ink/beastmaster.webp" width="21%" alt="兽王"> <img src="public/ink/phantom_assassin.webp" width="21%" alt="幻影刺客"></a>
 
-贴一个比赛号，看看双方各靠什么赢。回到你还来得及改主意的那一秒，对照另一波，挑一个下局能试的动作。
+贴一个比赛号，先看这局为什么赢、为什么输。点开转折点，对照当时的兵线、队友位置和技能，看看你做对了什么，哪一步还有别的打法。
 
 </div>
 

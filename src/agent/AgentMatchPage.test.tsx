@@ -1762,6 +1762,44 @@ describe('AgentMatchPage', () => {
     expect(screen.queryByText(/这局你本来想怎么打/)).toBeNull();
   });
 
+  it('a legacy map link opens the correct evidence tab even if the scoreboard tab comes first', async () => {
+    const calls = mockFetch({
+      '/review?': { status: 'ready', review, verification: { repaired: false, dropped: 0 }, model: 'm', tool_calls: 9 },
+      '/api/agent/9100904020/scoreboard': board,
+      '/api/agent/9100904020': { trace: true, model_configured: true, heroes },
+    });
+    page('/r/9100904020?hero=beastmaster&lang=en#review-map');
+    await waitFor(() => expect(document.querySelector('.rd-notebook #review-map')).toBeTruthy());
+    expect(document.querySelector('#review-team')).toBeNull();
+    expect(calls.some(c => c.init?.method === 'POST')).toBe(false);
+  });
+
+  it('opens progress next to the title and returns to the same replay clock and speed without a write', async () => {
+    vi.stubGlobal('scrollTo', vi.fn());
+    const calls = mockFetch({
+      '/review?': { status: 'none' },
+      '/api/agent/9100904020/scoreboard': board,
+      '/api/agent/9100904020': { trace: true, model_configured: true, heroes },
+      '/playback?': {
+        status: 'ok', match_id: '9100904020', me: 'beastmaster', from: 0, to: 20, half: 8192, interval: 1,
+        end: 'last_sample', events: [], gaps: [], names: { beastmaster: 'Beastmaster', axe: 'Axe' },
+        heroes: heroes.map(h => ({ hero: h.hero, side: h.hero === 'beastmaster' ? 'me' : 'enemy',
+          samples: Array(21).fill(null), abilities: null, items: null, controls: null })),
+      },
+    });
+    page('/r/9100904020?hero=beastmaster&lang=en&t=8&frame=clock');
+    const progress = await screen.findByRole('button', { name: 'Match stats and progress' });
+    expect(progress.closest('.rd-chapter')).toBeTruthy();
+    const speed = () => screen.getByLabelText('Playback speed') as HTMLSelectElement;
+    fireEvent.change(speed(), { target: { value: '0.5' } });
+    fireEvent.change(screen.getByRole('slider'), { target: { value: '10.4' } });
+    fireEvent.click(progress);
+    fireEvent.click(await screen.findByRole('button', { name: /Back to the review.*00:10.4/ }));
+    expect((await screen.findByRole('slider') as HTMLInputElement).value).toBe('10.4');
+    expect(speed().value).toBe('0.5');
+    expect(calls.some(c => c.init?.method === 'POST')).toBe(false);
+  });
+
   it('ready: the scoreboard (both line-ups, the reader marked) sits in #review-team after the findings, with tiles up front and the full table folded', async () => {
     mockFetch({
       'ref=overview': overview,

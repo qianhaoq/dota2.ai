@@ -15,7 +15,8 @@ import { usePlaybackRead, type ReplayBookmark } from '../studio/useReplay';
 import { PlaybackRetry } from '../studio/PlaybackRetry';
 import { label as playbackLabel } from '../studio/replayCopy';
 import { leaveIntent, replayEvent, replayTime, sameReplaySeat, useReviewIntent, type ReviewIntent } from '../coach/reviewIntent';
-import { CLOCK_ONLY } from '../studio/playback';
+import { InkTrends } from '../studio/InkTrends';
+import { CLOCK_ONLY, coachStops, shareReplay, stopRef } from '../studio/playback';
 import { heroByKey } from '../../packages/review-engine/src/staticHeroes.js';
 import { TacticalStage, type TacticalStageHandle } from '../studio/TacticalStage';
 import { ChatRail, type ChatHandle, type MatchConversation } from './ChatRail';
@@ -54,7 +55,6 @@ import {
 } from './useMatchReviewMachine';
 import { HeroPickerView } from './HeroPickerView';
 import { useReviewSections } from './useReviewSections';
-import { HeroBriefingTheater } from './HeroBriefingTheater';
 import { ReviewWaitingView } from './ReviewWaitingView';
 import { DemUploadCard } from './DemUploadCard';
 import './agent.css';
@@ -172,14 +172,15 @@ export const AgentMatchPage: React.FC = () => {
   const deskKey=JSON.stringify([matchId,seat,lang,routeModel,incoming?.ticket,startAt,startEvent,initialCamera,initialRole]);
   // Replacing the language reloads the translated trace. New games, questions,
   // seats and explicit links start separately, including browser back/forward.
-  const handoff=useMemo<{frame?:string; source?:string; bookmark?:ReplayBookmark}>(()=>({}),
+  const handoff=useMemo<{returnTo?:{source:string; frame:string; bookmark:ReplayBookmark}}>(()=>({}),
     [matchId,seat,routeModel,incoming?.ticket,isTeamMode]);
   const frame=frameKey(search);
-  const bookmark=useMemo<ReplayBookmark>(()=>
-    (handoff.frame===frame || handoff.source===frame) && handoff.bookmark ? handoff.bookmark : {},
-    [handoff,frame,reportMode]);
+  const bookmark=useMemo<ReplayBookmark>(()=>{
+    const previous=handoff.returnTo;
+    return previous && (previous.frame===frame || previous.source===frame) ? previous.bookmark : {};
+  },[handoff,frame,reportMode]);
   useEffect(()=>{
-    if (!reportMode) { delete handoff.frame; delete handoff.source; delete handoff.bookmark; }
+    if (!reportMode) handoff.returnTo=undefined;
   },[handoff,frame,reportMode]);
   const {board:playback,busy:readLimit,retry:retryFilm}=usePlaybackRead(matchId,
     hasTrace && !isTeamMode && !isPveUnsupported ? heroKey : early,lang,!!early);
@@ -436,11 +437,17 @@ export const AgentMatchPage: React.FC = () => {
     if (location.hash === '#review-blueprint') setDeepTab('blueprint');
   }, [matchId, heroKey, location.hash]);
 
+  // Resolve an incoming link once. A later click on a clock can select the
+  // map without the previous #review-fixes anchor pulling the reader back.
+  const reachedAnchor = useRef<string>();
   useEffect(() => {
-    if (!reportMode || state?.status !== 'ready' || !location.hash.startsWith('#review-')) return;
+    if (!location.hash.startsWith('#review-')) { reachedAnchor.current = undefined; return; }
+    if (state?.status !== 'ready' || reachedAnchor.current === location.key) return;
     const target = document.getElementById(location.hash.slice(1));
-    if (target?.closest('.rd-notebook')) target.scrollIntoView?.({block:'start'});
-  }, [reportMode, state?.status, location.hash, deepTab, heroKey, matchId]);
+    if (!target?.closest('.rd-notebook')) return;
+    reachedAnchor.current = location.key;
+    target.scrollIntoView?.({block:'start'});
+  }, [location.hash, location.key, state?.status, deepTab, heroKey, board]);
 
   useEffect(() => {
     const pending = pendingTeamAskRef.current;
@@ -611,10 +618,8 @@ export const AgentMatchPage: React.FC = () => {
         if (value==null) next.delete(key);
         else next.set(key,value);
       }
-      handoff.source=frame;
-      handoff.frame=frameKey(next);
       // A video link must reopen its film. A local bookmark restores maps only.
-      handoff.bookmark=position.has('film') ? undefined : bookmark;
+      handoff.returnTo=!report || position.has('film') ? undefined : {source:frame,frame:frameKey(next),bookmark};
     }
     setSearch(next);
     if (typeof window.scrollTo==='function') window.scrollTo({top:0,behavior:'instant'});
@@ -630,7 +635,7 @@ export const AgentMatchPage: React.FC = () => {
       lang={lang}
       hero={hero}
       board={board}
-      ink={readyDegraded || !hasTrace}
+      ink
       verdict={state?.status === 'ready' ? state.review.verdict ?? null : null}
       onPickHero={pickHero}
       autoSelectedMine={autoSelectedMine}
@@ -1003,7 +1008,6 @@ export const AgentMatchPage: React.FC = () => {
   }
 
   let readySubnav: React.ReactNode = null;
-  let readyHeroTheater: React.ReactNode = null;
   const evidenceContext: EvidenceQueryContext | undefined = state?.status !== 'ready' ? undefined
     : state.byok
       ? { snapshot: 'live', localSnapshot: (state.baseline_snapshot as EvidenceQueryContext['localSnapshot']) ?? null }
@@ -1058,7 +1062,7 @@ export const AgentMatchPage: React.FC = () => {
       ...(hasDeepSection ? [{ id: 'review-deep', label: t(T.navDeep) }] : []),
     ];
     const reviewScoreboard = renderScoreboard(!hasGoldCurve);
-    const turnGoldCurve = hasGoldCurve ? (
+    const scoreboardCurve = hasGoldCurve ? (
       <MatchGoldCurve
         report={board}
         hero={heroKey}
@@ -1068,6 +1072,20 @@ export const AgentMatchPage: React.FC = () => {
         onJumpTime={showTraceVisuals ? jumpToMapSecond : undefined}
       />
     ) : null;
+    // The expanded evidence uses the same three series and exact replay links as
+    // the overview. Only a scoreboard without a usable timeline needs its own curve.
+    let turnGoldCurve = scoreboardCurve;
+    if (playback && showTraceVisuals && reportMode && playback.me === state.review.hero &&
+        String(state.review.match_id) === playback.match_id && state.review.lang === lang) {
+      const stops = coachStops(state.review, playback);
+      const watch = (time: number, ref?: string) => {
+        const target = shareReplay('https://dota2.ai', playback, lang, time, ref);
+        switchView(false, new URL(target).searchParams);
+      };
+      turnGoldCurve = <InkTrends board={playback} scoreboard={board} lang={lang} stops={stops}
+        onStop={index => watch(stops[index].t, stopRef(stops[index]))}
+        onTime={watch} fallback={scoreboardCurve} />;
+    }
     const droppedNote = (state.verification?.dropped ?? 0) > 0 ? `${state.verification!.dropped} ${t(T.dropped)}.` : '';
     const degradedLead = isDegradedReview ? t(T.degradedChecked) : '';
     const checkedText = [degradedLead, droppedNote].filter(Boolean).join(' ');
@@ -1183,27 +1201,6 @@ export const AgentMatchPage: React.FC = () => {
           evidenceContext={evidenceContext}
         />
       </>
-    );
-    readyHeroTheater = (
-      <HeroBriefingTheater
-        key={selection}
-        collapsible
-        matchId={matchId}
-        review={state.review}
-        lang={lang}
-        heroKey={hero.hero}
-        heroName={heroLabel(hero, lang)}
-        won={shareWon}
-        degraded={isDegradedReview}
-        hideVerdictEcho
-        evidenceContext={evidenceContext}
-        onJumpTime={showTraceVisuals ? jumpToMapSecond : undefined}
-        onAsk={ask}
-        onSendQuestion={(q, ctx) => {
-          setChatOpen(true);
-          chat.current?.send(q, ctx);
-        }}
-      />
     );
   } else if (working) {
     const waitingStage = hasTrace && heroKey && !parsing && !retryReplay ? (
@@ -1370,7 +1367,6 @@ export const AgentMatchPage: React.FC = () => {
   const notes = (
     <>
       {header}
-      {readyHeroTheater}
       {activeChatRail ? (
         <div className="ag-layout" data-chat-open={chatOpen ? 'true' : 'false'}>
           {readySubnav}

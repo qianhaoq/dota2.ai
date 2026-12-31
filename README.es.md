@@ -10,7 +10,7 @@
 
 <a href="https://dota2.ai/ink-replay.html"><img src="public/ink/sven.webp" width="21%" alt="Sven"> <img src="public/ink/beastmaster.webp" width="21%" alt="Beastmaster"> <img src="public/ink/phantom_assassin.webp" width="21%" alt="Phantom Assassin"></a>
 
-Pega el ID de una partida para entender cómo podía ganar cada equipo. Vuelve al momento en que aún podías cambiar de decisión, compáralo con una jugada parecida y elige algo que probar en tu próxima partida.
+Pega el ID de la partida para entender por qué ganaste o perdiste. Vuelve al momento decisivo y comprueba las líneas, las posiciones de tus aliados y las habilidades disponibles. ¿Qué salió bien y qué otra jugada tenías?
 
 </div>
 

@@ -44,3 +44,18 @@
   text-decoration: underline;
   text-underline-offset: 4px;
 }
+
+.rd-notebook .pz-verdict {
+  font-family:"Songti SC","Noto Serif CJK SC",Georgia,serif;
+  font-weight:700;
+  line-height:1.28;
+  text-wrap:pretty;
+}
+.rd-notebook .pz-landscape {opacity:.35}
+.rd-notebook .pz-render.ink-portrait {
+  mix-blend-mode:multiply;
+  mask-image:radial-gradient(ellipse farthest-side,#000 56%,transparent);
+}
+[data-theme=dark] .rd-notebook .pz-render.ink-portrait {mix-blend-mode:normal}
+.rd-notebook .pz-turn-curve {min-width:0}
+.rd-notebook .ink-trends {margin:0 0 12px; padding-inline:0}

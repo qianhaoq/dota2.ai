@@ -10,7 +10,7 @@
 
 <a href="https://dota2.ai/ink-replay.html"><img src="public/ink/sven.webp" width="21%" alt="Sven"> <img src="public/ink/beastmaster.webp" width="21%" alt="Beastmaster"> <img src="public/ink/phantom_assassin.webp" width="21%" alt="Phantom Assassin"></a>
 
-Paste a match ID to see how both teams could win. Jump to the moment you still had a choice, compare it with a similar play and pick one thing to try next game.
+Paste a match ID to see why the game went your way or slipped away. Revisit a turning point, check lanes, teammates and cooldowns, and compare what worked with the other plays available to you.
 
 </div>
 

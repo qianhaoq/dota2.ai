@@ -155,16 +155,24 @@ function lineups(id, live = false) {
 }
 function home() {
   return `<section class="front" id="top">
- <div class="frontArt" aria-hidden="true"><div></div><img src="/ink/beastmaster.webp" alt=""></div>
+ <div class="frontArt" aria-hidden="true"><div></div><i></i><img src="/ink/beastmaster.webp" alt=""></div>
  <div class="ministat"><b>败局</b><span>你是兽王</span><em>43 <i>:</i> 51</em><span>42:31</span></div>
  <h1>幻刺五杀前，<span>你们已被反超</span></h1>
- <p>18 到 20 分钟连拆三塔，你们反超了。25 分钟${b('play:25:1513', '拆完上二塔没撤', 'inlineWave')}，你和尸王换了一个斧王。<br class="wide">${b('play:27:1659', '河道再折三人', 'inlineWave')}，28 分钟经验先落后，29 分钟收入也被反超。随后${b('play:30:1831', '幻刺切天怒拿五杀', 'inlineWave')}。</p>
- <div class="tide" role="group" aria-label="兽王方累计收入差"><span>累计收入差</span>${[25,28,29,31].map(m=>{
-   const value=ledger.samples[m].gold;
-   return b('sample:'+m,'<time>'+m+'′</time><strong>'+sign(value)+'</strong>',tone(value),'看 '+m+' 分钟走势，累计收入差 '+sign(value));
- }).join('')}</div>
+ <p>18 到 20 分钟，你们连拆三塔，打回了优势。25 分钟拆完上二塔还想接团，你和尸王只换了斧王。${b('play:27:1659', '河道再折三人', 'inlineWave')}，经验、收入先后落后，最后才是${b('play:30:1831', '幻刺五杀', 'inlineWave')}。</p>
+ <div class="first-call">${b('play:25:1513', ico('play',17) + '<time>25:13</time> 先看拆塔后这波', 'start-wave')}
+ ${b('win', '这局怎么赢 ' + icoGo, 'winBtn')}</div>
  </section>
- <section class="winStrip">${b('win', '这局怎么赢 ' + icoGo, 'winBtn')}<p>像 18 分钟那样，拆中转下。<b>人没齐，拿塔就收。</b>守坡时天怒能接就吼，跟不上就保斯温。</p></section>
+ <section class="tide" aria-label="六分钟内的局势变化">
+ ${[[25, '收入领先', 'gold'],[28,'经验先落后','xp'],[29,'收入被反超','gold'],[31,'人头打平','kills']].map(([m,what,metric])=>{
+   const s=ledger.samples[m];
+   const kills=metric==='kills';
+   const amount=kills ? s.us+' : '+s.them : sign(s[metric]);
+   const label=kills ? '击杀' : metric==='xp' ? '经验差' : '累计收入差';
+   return b('sample:'+m,'<time>'+m+'′</time><span>'+what+'</span><strong>'+amount+'</strong>',
+     kills?'even':tone(s[metric]),'看 '+m+' 分钟走势，'+label+' '+amount);
+ }).join('')}
+ </section>
+ <section class="winStrip"><h2>赢法</h2><p><b>推塔前集合，推掉就一起走。</b>像 18 分钟那样拆中转下。守坡时天怒能接伤害就吼，跟不上就留吼保斯温。</p></section>
  ${comparisonPanel()}
  <section id="trend"><div class="line trendTitle"><h2>局势怎么变的</h2>${b('tour', ico('play', 15) + '从头看', 'tour', '从头看八个回合')}</div>
  <div class="plotDeck"><div class="plotSide"><div class="line plotHead"><div class="legend"><b>兽王方领先</b><b>幻刺方领先</b></div>${b('zoom', ico('trend', 16) + '放大这段', 'quiet zoom')}</div>

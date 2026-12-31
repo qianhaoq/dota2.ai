@@ -27,7 +27,7 @@ const words = {
 } as const;
 type Props = {
   board: Playback; lang: Lang; stops: Stop[]; active?: number | null;
-  scoreboard?: CoachReport | null;
+  scoreboard?: CoachReport | null; fallback?: React.ReactElement | null;
   onStop: (index: number) => void; onTime: (seconds: number, ref?: string) => void;
 };
 type Series = NonNullable<ReturnType<typeof inkTrendData>>;
@@ -35,7 +35,7 @@ type Series = NonNullable<ReturnType<typeof inkTrendData>>;
 export function InkTrends(props: Props) {
   const { board, scoreboard, active, stops } = props;
   const data = useMemo(() => inkTrendData(board,scoreboard), [board,scoreboard]);
-  if (!data) return null;
+  if (!data) return props.fallback ?? null;
   // Do not keep a scrubbed clock when a different hero, game or chapter opens.
   const key = [board.match_id,board.me,active,stops.map(s => s.t).join('/')].join(':');
   return <Chart key={key} {...props} data={data}/>;
@@ -106,7 +106,7 @@ function Chart({ board, data, lang, stops, active, onStop, onTime }: Props & { d
         </div>
         <div className="it-tracks">
           <div className="it-hint">{t('hint')}</div>
-          <div className="it-curves" aria-hidden="true"
+          <div className="it-curves ag-gold" aria-hidden="true"
             onPointerDown={e => { if (e.button === 0) { e.currentTarget.setPointerCapture(e.pointerId); drag(e); } }}
             onPointerMove={e => { if (e.currentTarget.hasPointerCapture(e.pointerId)) drag(e); }}>
             {pins.map(s => <i key={s.i} className="it-pin" data-on={s.i === focus}
