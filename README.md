@@ -228,6 +228,8 @@ For serial release checks, `POST /api/agent/:matchId/review/guarded` uses the us
 
 Requires **Node 20.10+**.
 
+After `npm run build && npm start`, Express serves [robots.txt](https://dota2.ai/robots.txt) and a [sitemap](https://dota2.ai/sitemap.xml) for the home, community, patch, developers and stats pages. Each language has its own canonical URL and links to the other versions. Player profiles, matches and individual threads are omitted from the sitemap.
+
 ```bash
 npm ci
 cp .env.example .env                     # Export variables into your shell; server.js does not load .env
