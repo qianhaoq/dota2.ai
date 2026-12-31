@@ -28,7 +28,7 @@ import './desk.css';
 import './director.css';
 import type { CoachReport } from '../coach/types';
 import { InkPortrait, InkGallery } from './InkPortrait';
-import { InkDecisions } from './InkDecisions';
+import { InkDecisions, useDecisionPages } from './InkDecisions';
 import { InkTrends } from './InkTrends';
 import './inkOverview.css';
 
@@ -96,6 +96,7 @@ const ReplayField=forwardRef<DeskHandle,Props>(function ReplayField({
   const t=label(lang);
   const review = result && result.lang === lang && result.hero === b.me && String(result.match_id) === b.match_id
     && result.source_mode !== 'opendota_parsed_only' ? result : null;
+  const decisionPages = useDecisionPages(review, lang);
   // A late or unreadable recording may change the picture, never the
   // programme. Keep the same stops during a video-to-map handoff.
   const stops=useMemo(()=>coachStops(review,board),[board,review]);
@@ -412,7 +413,7 @@ const ReplayField=forwardRef<DeskHandle,Props>(function ReplayField({
           <MatchReading review={review} lang={lang} pause={current ?? undefined} ink
             jump={readAt} measurements={measurements} direction={direction ?? <></>}/>
         </div>
-        <InkDecisions review={review} board={b} lang={lang} stops={stops} jump={readAt} visit={visit} onTime={goTo}
+        <InkDecisions review={review} pagination={decisionPages} board={b} lang={lang} stops={stops} jump={readAt} visit={visit} onTime={goTo}
           cue={(i,row)=>{choose(i);player.cue(row.t,row.ref);intoView();}}/>
       </section>
     </>}

@@ -8,6 +8,16 @@ import { CLOCK_ONLY, evidenceTime, exactEventRef, fmt, parseClock, type Playback
 import { eventText, label } from './replayCopy';
 
 type Note = ReviewHighlight | ReviewFinding;
+type Pages = { keep: number; change: number };
+const firstPages: Pages = { keep: 0, change: 0 };
+
+// The overview unmounts while inspecting a play. Keep both page numbers in
+// its owner, scoped to a single review even when the same seat is refreshed.
+export function useDecisionPages(review: DeepReview | null, lang: Lang) {
+  const [pages, setPages] = useState(firstPages);
+  React.useEffect(() => setPages(firstPages), [review, review?.match_id, review?.hero, lang]);
+  return { pages, setPages };
+}
 
 /** An exact pause can be shared by different comments. Use this comment's
  * own citations, not all the references that landed in the chapter. */
@@ -69,8 +79,9 @@ function Exchange({board:b,row}:{board:Playback;row:ReplayEvent}) {
   </span>;
 }
 
-function Decision({ notes, board, stops, lang, visit, jump, cue, onTime }: Omit<Props,'review'> & { notes: Note[] }) {
-  const [page,setPage] = useState(0);
+function Decision({ notes, board, stops, lang, visit, jump, cue, onTime, page, setPage }: Omit<Props,'review'> & {
+  notes: Note[]; page: number; setPage: (n: number) => void;
+}) {
   const [prev,next,analysis,other,fromYou,center] = copy[lang];
   const t = label(lang);
   const n = page < notes.length ? page : 0, note = notes[n];
@@ -130,12 +141,16 @@ function Decision({ notes, board, stops, lang, visit, jump, cue, onTime }: Omit<
   </article>;
 }
 
-export function InkDecisions({ review, ...props }: Props) {
+export function InkDecisions({ review, pagination, ...props }: Props & { pagination?: ReturnType<typeof useDecisionPages> }) {
+  const local = useDecisionPages(review, props.lang);
+  const { pages, setPages } = pagination ?? local;
   const { highlights, findings } = review;
   const pageKey = [review.match_id,review.hero,props.lang].join('/');
   if (!highlights?.length && !findings?.length) return null;
   return <div className="ink-decisions">
-    {!!highlights?.length && <Decision key={pageKey+'/keep'} {...props} notes={highlights}/>}
-    {!!findings?.length && <Decision key={pageKey+'/change'} {...props} notes={findings}/>}
+    {!!highlights?.length && <Decision key={pageKey+'/keep'} {...props} notes={highlights}
+      page={pages.keep} setPage={keep => setPages(p => ({...p, keep}))}/>}
+    {!!findings?.length && <Decision key={pageKey+'/change'} {...props} notes={findings}
+      page={pages.change} setPage={change => setPages(p => ({...p, change}))}/>}
   </div>;
 }

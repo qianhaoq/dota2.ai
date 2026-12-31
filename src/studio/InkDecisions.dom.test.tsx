@@ -1,12 +1,61 @@
 // @vitest-environment jsdom
 import React from 'react';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import { expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { linkHeroNames } from '../../packages/review-engine/src/trace/index.js';
+import { playbackOf } from '../../lib/agent/playback.js';
 import type { DeepReview } from '../agent/api';
 import type { Playback } from './playback';
 import { coachStops } from './playback';
 import { InkDecisions } from './InkDecisions';
 import { MatchReading } from './MatchReading';
+import { ReplayDesk } from './ReplayDesk';
+
+it('returns from an actual replay pause to the same two examples and resets them for a new review', () => {
+  const trace=linkHeroNames(JSON.parse(gunzipSync(readFileSync('packages/review-engine/test/fixtures/trace-9100904020.json.gz')).toString()));
+  const board=playbackOf(trace,'beastmaster','zh') as Playback;
+  const roar=(clock:string,n:number)=>[{clock,refs:['cast:beastmaster:primal_roar:'+n],fact:'原始咆哮'}];
+  const review:DeepReview={
+    match_id:9100904020,schema:'test',hero:board.me,lang:'zh',verdict:'谁能接上伤害？',blind_spots:[],
+    highlights:[
+      {title:'留下控制',detail:'先看站位',evidence:[]},
+      {title:'守家时吼斧王',detail:'天怒能接大',evidence:roar('33:27',8)},
+    ],
+    findings:[
+      {title:'沟通时机',claim:'先问队友',actions:[],evidence:[]},
+      {title:'拆塔后吼斧王',claim:'天怒还没大',actions:[],evidence:roar('25:19',5)},
+    ],
+  };
+  const bookmark={};
+  const desk=(r:DeepReview)=><ReplayDesk review={r} board={board} lang="zh" bookmark={bookmark}
+    initialTime={null} question="" chatting={null} chat={{current:null}} hasChat={false}
+    onPlayer={()=>{}} team={null} won={false}/>;
+  const view=render(desk(review));
+  const summary=()=>within(view.container.querySelector<HTMLElement>('.ink-decisions')!);
+  const root=view.container.querySelector<HTMLElement>('.rd-desk')!;
+  root.scrollIntoView=vi.fn();
+  try {
+    for(const next of summary().getAllByRole('button',{name:/下一个例子/})) fireEvent.click(next);
+    fireEvent.click(summary().getByRole('button',{name:/看这一波.*25:19\.8.*拆塔后吼斧王/}));
+    expect(view.container.querySelector('.ink-decisions')).toBeNull();
+    expect(view.container.querySelector('.rd-kicker time')?.textContent).toBe('25:19.8');
+    fireEvent.click(view.getByRole('button',{name:'整局判断'}));
+    expect(summary().getByRole('heading',{name:'守家时吼斧王'})).toBeTruthy();
+    expect(summary().getByRole('heading',{name:'拆塔后吼斧王'})).toBeTruthy();
+    fireEvent.click(summary().getByRole('button',{name:/可以改.*上一个例子/}));
+    fireEvent.click(summary().getByRole('button',{name:/看这一波.*33:27\.4.*守家时吼斧王/}));
+    expect(view.container.querySelector('.rd-kicker time')?.textContent).toBe('33:27.4');
+    fireEvent.keyDown(root,{key:'Escape'});
+    expect(summary().getByRole('heading',{name:'守家时吼斧王'})).toBeTruthy();
+    expect(summary().getByRole('heading',{name:'沟通时机'})).toBeTruthy();
+    fireEvent.click(summary().getByRole('button',{name:/可以改.*下一个例子/}));
+    view.rerender(desk({...review,verdict:'再看先手时机。'}));
+    expect(summary().getByRole('heading',{name:'留下控制'})).toBeTruthy();
+    expect(summary().getByRole('heading',{name:'沟通时机'})).toBeTruthy();
+  } finally {view.unmount();}
+});
 
 it('pages through one side without changing the other or playing a stale example',()=>{
   const board: Playback = {
