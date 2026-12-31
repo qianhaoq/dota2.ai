@@ -7,15 +7,15 @@ function setContent(selector: string, content: string) {
   document.head.querySelectorAll<HTMLMetaElement>(selector).forEach(tag => { tag.content = content; });
 }
 
-/** Web only. Leave the server's initial head intact. A language change or
- * client-side navigation can otherwise leave the previous page's canonical. */
+/** Web only. Keep the server head when it matches. Without an explicit URL
+ * language, I18nProvider can resolve a returning visitor's saved preference. */
 export function PublicPageHead() {
-  const { pathname, search } = useLocation();
+  const { pathname } = useLocation();
   const { lang } = useI18n();
   const previous = useRef<ReturnType<typeof publicPageMeta>>(null);
 
   useEffect(() => {
-    const page = publicPageMeta(pathname, search);
+    const page = publicPageMeta(pathname, lang);
     const last = previous.current;
     previous.current = page;
     if (!page && !last) return; // Match and PvE pages own their previews and titles.
@@ -41,6 +41,6 @@ export function PublicPageHead() {
     for (const [hreflang, href] of page.alternates) {
       document.head.append(Object.assign(document.createElement('link'), { rel: 'alternate', hreflang, href }));
     }
-  }, [pathname, search, lang]);
+  }, [pathname, lang]);
   return null;
 }
