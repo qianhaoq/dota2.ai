@@ -1,0 +1,97 @@
+/* Four discrete replay stages. No percentage or simulated completion time. */
+.ag-state.ink-wait, .ag-state.ink-wait.ag-wait-stage[data-hero] {
+  --wait-title: Georgia, 'Songti SC', STSong, 'Noto Serif CJK SC', serif;
+  position: relative;
+  isolation: isolate;
+  container: waiting / inline-size;
+  overflow: hidden;
+  max-width: none;
+  margin: 16px 0;
+  padding: clamp(16px, 3vw, 30px);
+  border: 1px solid var(--line-2);
+  border-radius: 2px;
+  background: linear-gradient(120deg, var(--paper) 58%, color-mix(in srgb, var(--hero) 6%, var(--paper)));
+  box-shadow: none;
+}
+.ag-state.ink-wait::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: linear-gradient(97deg, var(--brand-text), transparent 80%);
+  clip-path: polygon(0 0, 66% 0, 100% 44%, 51% 79%, 62% 54%, 0 100%);
+}
+.ink-wait .ink-wait-art {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: 0 0 0 61%;
+}
+.ink-wait .ag-wait-stage-render {
+  display: block;
+  inset: 0;
+  margin: auto;
+  width: 105%;
+  height: 100%;
+  object-position: center;
+  filter: none;
+  mask-image: radial-gradient(ellipse, black 47%, transparent 74%);
+}
+[data-theme='dark'] .ink-wait .ink-portrait { mix-blend-mode: normal; }
+.ag-state.ink-wait > :is(h1, h2) {
+  font: 800 clamp(24px, 4.3cqw, 36px)/1.2 var(--wait-title);
+  color: var(--text);
+}
+.ag-state.ink-wait > p { margin: 0 0 12px; font-size: 15px; }
+.ag-state.ink-wait.ag-wait-stage > :is(h1, h2, p, .ag-wait-meta, .ag-journey) { max-width: 63%; }
+.ink-wait .ag-wait-meta { gap: 3px 14px; margin: 2px 0 12px; }
+.ink-wait .ag-wait-elapsed { background: none; border: 0; padding: 0; }
+.ink-wait .ag-wait-elapsed time { color: var(--brand-text); font-size: 16px; }
+.ink-wait .ag-journey { padding-top: 14px; margin-top: 14px; }
+.ink-wait .ag-journey > li { gap: 12px; padding: 0 0 12px; overflow-wrap: anywhere; }
+.ink-wait .ag-journey > li:last-child { padding: 0; }
+.ink-wait .ag-journey > li:not(:last-child)::before {
+  left: 11px;
+  top: 24px;
+  background: var(--line-strong);
+}
+.ink-wait .ag-journey strong { font: 600 15px/24px var(--heading); }
+.ink-wait .ag-journey .is-live strong { color: var(--brand-text); }
+.ink-wait-seal {
+  display: grid;
+  place-content: center;
+  height: 24px;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px 5px 1px 3px;
+  font: 700 16px/1 Georgia, serif;
+}
+.ink-wait .is-done .ink-wait-seal { color: var(--text-2); border-color: var(--text-2); }
+.ink-wait .is-live .ink-wait-seal {
+  background: #a12a1b;
+  color: #fff9ef;
+  transform: rotate(-5deg);
+  box-shadow: inset 0 0 0 1px #fef6db54;
+}
+.ink-wait .ag-journey-sub { margin: 2px 0 0; }
+.ink-wait-tools summary { color: var(--text-2); cursor: pointer; width: fit-content; padding: 3px 0; font-size: 14px; }
+.ink-wait-tools summary:is(:hover, :focus-visible) { color: var(--brand-text); }
+.ink-wait .ag-steps { max-height: 12rem; overflow: auto; }
+.ink-wait .ag-journey .ink-wait-current { margin: 3px 0; padding: 0; background: none; border: 0; font-size: 14px; }
+.ink-wait .ag-journey .ink-wait-current li::before { content: none; }
+.hc-stage.is-compact.ink-wait-coach, .hc-stage.ink-wait-coach .hc-avatar-frame {
+  border-radius: 2px;
+  border-color: var(--line-2);
+  background: var(--paper);
+  box-shadow: none;
+}
+.ink-wait-coach .hc-avatar-halo { display: none; }
+.ink-wait-coach .hc-avatar-img { animation: none; filter: none; }
+@container waiting (max-width: 512px) {
+  .ink-wait .ink-wait-art { inset: 0 0 auto auto; width: 36%; height: 116px; }
+  .ag-state.ink-wait.ag-wait-stage > :is(.ag-wait-meta, .ag-journey, .ag-wait-slow) { max-width: none; }
+  .ag-state.ink-wait.ag-wait-stage > p { font-size: 14px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ink-wait .is-live .ink-wait-seal { animation: wait-seal .32s ease-out both; }
+  @keyframes wait-seal { from { opacity: .38; transform: rotate(-12deg) scale(1.45); } }
+}

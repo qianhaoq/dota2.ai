@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { inkPortraitUrl } from '../studio/InkPortrait';
 import { Shell } from '../coach/Shell';
 import { HeroCoachStage } from '../coach/HeroCoachStage';
 import { useCoachPreferences } from '../coach/coachStore';
@@ -14,6 +15,18 @@ import { renderUrl } from './PosterHeader';
 import { WaitDeaths } from './WaitDeaths';
 import { WaitFacts } from './WaitFacts';
 import { journeyStep, MATCH_PAGE_COPY as T, type Bi, type Lang } from './useMatchReviewMachine';
+import './inkReviewWaiting.css';
+
+const TOOL_HISTORY: Bi = {
+  en: 'Show replay checks', zh: '查看录像核对记录', ru: 'Проверки реплея', es: 'Ver comprobaciones de la repetición',
+};
+
+const WAIT_QUESTION: Bi = {
+  en: 'Think back to this game. Which moment would you want to play over?',
+  zh: '回想一下，这局哪一波你最想重打？',
+  ru: 'Вспомните эту игру. Какой момент хотелось бы переиграть?',
+  es: 'Piensa en esta partida. ¿Qué momento te gustaría volver a jugar?',
+};
 
 const SLOW_WAIT_THRESHOLD_SEC = 180;
 
@@ -51,13 +64,17 @@ export const ReviewWaitingView: React.FC<ReviewWaitingViewProps> = ({
   const { coachId } = useCoachPreferences('pvp');
   const live = journeyStep(avail, state);
   const steps = [T.s1, T.s2, T.s3, T.s4];
-  const lastStep = state?.status === 'running' && state.steps.length > 0 ? state.steps[state.steps.length - 1] : null;
+  const checks = state?.status === 'running' ? state.steps : [];
+  const lastStep = checks.at(-1);
+  const history = live === 2 ? checks.slice(0, -1) : checks;
   const activeHeroEntry = heroKey ? roster.find((h) => h.hero === heroKey) : null;
   const activeHeroName = activeHeroEntry ? (activeHeroEntry[lang] ?? activeHeroEntry.en ?? heroKey) : null;
-  const waitCoachLine = (lastStep ? narrateToolStep(coachId, lastStep.tool, lang) : null) ?? undefined;
+  const waitCoachLine = (lastStep ? narrateToolStep(coachId, lastStep.tool, lang) : null) ?? t(WAIT_QUESTION);
 
-  const [renderGone, setRenderGone] = useState(false);
-  useEffect(() => { setRenderGone(false); }, [heroKey]);
+  const ink = heroKey ? inkPortraitUrl(heroKey) : '';
+  const [imageFailure, setImageFailure] = useState<'ink' | 'render' | null>(null);
+  useEffect(() => { setImageFailure(null); }, [heroKey]);
+  const useInk = Boolean(ink && !imageFailure);
 
   // Keyed by match|hero so switching match or hero resets the visible stopwatch cleanly.
   const waitKey = `${matchId}|${heroKey ?? ''}`;
@@ -94,7 +111,7 @@ export const ReviewWaitingView: React.FC<ReviewWaitingViewProps> = ({
   const mainBody = (
     <>
       <div
-        className={heroKey ? 'ag-state ag-wait-stage pz-own-hero' : 'ag-state'}
+        className={heroKey ? 'ag-state ag-wait-stage pz-own-hero ink-wait' : 'ag-state ink-wait'}
         style={heroStyle}
         data-hero={heroKey ?? undefined}
         role="status"
@@ -110,29 +127,39 @@ export const ReviewWaitingView: React.FC<ReviewWaitingViewProps> = ({
         </div>
         {elapsedSec >= SLOW_WAIT_THRESHOLD_SEC && <p className="ag-wait-slow">{t(T.waitSlow)}</p>}
         {callbackButton}
-        <div className="ag-wait-forge-track" aria-hidden="true">
-          <span className="ag-wait-forge-fill" style={{ width: `${Math.min(100, Math.round(((live + 1) / steps.length) * 100))}%` }} />
-        </div>
-        {heroKey && <div className="ag-wait-stage-glow" aria-hidden="true" />}
-        {heroKey && !renderGone && (
-          <img
-            className="ag-wait-stage-render"
-            src={renderUrl(heroKey, surface)}
-            alt=""
-            decoding="async"
-            onError={() => setRenderGone(true)}
-          />
+        {heroKey && imageFailure !== 'render' && (
+          <picture key={heroKey} className="ink-wait-art">
+            {useInk && <source srcSet={ink} />}
+            <img
+              key={useInk ? 'ink' : 'render'}
+              className={useInk ? 'ag-wait-stage-render ink-portrait' : 'ag-wait-stage-render'}
+              src={renderUrl(heroKey, surface)}
+              alt=""
+              decoding="async"
+              onError={() => setImageFailure(useInk ? 'ink' : 'render')}
+            />
+          </picture>
         )}
         <ol className="ag-journey">
           {steps.map((s, i) => {
             const sub = stepSubcopy(i);
             return (
-              <li key={i} className={i < live ? 'is-done' : i === live ? 'is-live' : ''}>
-                <span className="ag-journey-dot" aria-hidden="true" />
+              <li key={i} aria-current={i === live ? 'step' : undefined} className={i < live ? 'is-done' : i === live ? 'is-live' : ''}>
+                <span className="ink-wait-seal" aria-hidden="true">{i < live ? '✓' : i + 1}</span>
                 <div>
                   <strong>{t(s)}</strong>
                   {sub && <p className="ag-journey-sub">{sub}</p>}
-                  {i === 2 && state?.status === 'running' && state.steps.length > 0 && <ol className="ag-steps">{state.steps.map((x, j) => <li key={j}>{stepLabel(x, lang)}</li>)}</ol>}
+                  {i === 2 && history.length > 0 && (
+                    <details className="ink-wait-tools">
+                      <summary>{t(TOOL_HISTORY)} ({history.length})</summary>
+                      <ol className="ag-steps">{history.map((x, j) => <li key={j}>{stepLabel(x, lang)}</li>)}</ol>
+                    </details>
+                  )}
+                  {i === 2 && live === i && lastStep && (
+                    <ol className="ag-steps ink-wait-current" start={checks.length}>
+                      <li>{stepLabel(lastStep, lang)}</li>
+                    </ol>
+                  )}
                 </div>
               </li>
             );
@@ -140,6 +167,7 @@ export const ReviewWaitingView: React.FC<ReviewWaitingViewProps> = ({
         </ol>
       </div>
       <HeroCoachStage
+        className="ink-wait-coach"
         lang={lang}
         surface="pvp"
         matchHeroKey={heroKey}

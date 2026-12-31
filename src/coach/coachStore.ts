@@ -2,9 +2,10 @@
  * Browser-local preference store for the active Dota 2 Hero Digital-Human Coach (ADR-003 zero server PII).
  *
  * Stores ONLY the chosen mentor ID (one of the 6 signature heroes or `played_hero`), voice toggle,
- * and optional pinned next-game drill orders strictly in browser `localStorage`.
+ * and optional saved moments and legacy drills strictly in browser `localStorage`.
  */
 import { useCallback, useEffect, useState } from 'react';
+import { replayEvent } from './reviewIntent';
 import {
   DEFAULT_PVE_COACH_ID,
   DEFAULT_PVP_COACH_ID,
@@ -18,6 +19,8 @@ export type CoachPersonaId = (typeof SIGNATURE_COACHES)[number]['id'] | typeof P
 export interface CoachDrillPin {
   id: string;
   matchId?: string;
+  second?: number;
+  eventRef?: string;
   hero?: string;
   coachId: CoachPersonaId;
   title: string;
@@ -53,6 +56,14 @@ function emit(): void {
   }
 }
 
+// Accept only the public replay link format. Legacy pins have no event
+// and must never select a different action merely because its clock matches.
+function readFrame({ second, eventRef }: { second?: unknown; eventRef?: unknown }) {
+  if (typeof second !== 'number' || second < 0 || second > 86400 || !Number.isSafeInteger(second * 10)) return {};
+  const ref = typeof eventRef === 'string' && replayEvent(eventRef);
+  return ref ? { second, eventRef: ref } : { second: Math.floor(second) };
+}
+
 function readRaw(): CoachPreferences {
   if (typeof window === 'undefined') return DEFAULT_PREFS;
   try {
@@ -69,6 +80,7 @@ function readRaw(): CoachPreferences {
           .slice(0, MAX_DRILLS)
           .map((d: any) => ({
             id: String(d.id).slice(0, 64),
+            ...readFrame(d),
             ...(typeof d.matchId === 'string' ? { matchId: d.matchId.slice(0, 20) } : {}),
             ...(typeof d.hero === 'string' ? { hero: d.hero.slice(0, 40) } : {}),
             coachId: (parseCoachId(d.coachId) ?? DEFAULT_PVP_COACH_ID) as CoachPersonaId,

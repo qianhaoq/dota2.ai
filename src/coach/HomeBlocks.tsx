@@ -67,7 +67,7 @@ async function copyText(text: string): Promise<boolean> {
   try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
 }
 
-const CopyButton: React.FC<{ text: string; label: string }> = ({ text, label }) => {
+export const CopyButton: React.FC<{ text: string; label: string }> = ({ text, label }) => {
   const { L } = useLang();
   const [status, setStatus] = useState<'done' | 'failed' | null>(null);
   const request = useRef(0);

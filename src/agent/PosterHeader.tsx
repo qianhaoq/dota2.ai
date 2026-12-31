@@ -7,6 +7,7 @@
 import { Check, Copy, Swap } from '../coach/Icons';
 import React, { useEffect, useState } from 'react';
 import type { CoachReport, Player } from '../coach/types';
+import { InkPortrait } from '../studio/InkPortrait';
 import { InkScene } from '../coach/InkScene';
 import { useTheme } from '../coach/themeStore';
 import type { AgentHero } from './api';
@@ -79,6 +80,7 @@ export interface PosterHeaderProps {
   board: CoachReport | null;
   /** The review's verdict once it is written; until then the poster names the hero. */
   verdict?: string | null;
+  ink?: boolean;
   /** Choose another hero of this match. Without it the poster has no such button (a card on another page). */
   onPickHero?: (key: string | null) => void;
   /** The seat was found from the visitor's own account. */
@@ -104,7 +106,7 @@ export function renderUrl(hero: string, surface: string): string {
   return base + heroRenderPath(hero);
 }
 
-export const PosterHeader: React.FC<PosterHeaderProps> = ({ matchId, lang, hero, board, verdict = null, onPickHero, autoSelectedMine = false, extra = null, onJumpTime, card }) => {
+export const PosterHeader: React.FC<PosterHeaderProps> = ({ matchId, lang, hero, board, ink = false, verdict = null, onPickHero, autoSelectedMine = false, extra = null, onJumpTime, card }) => {
   const t = (b: Record<Lang, string>) => b[lang] ?? b.en;
   const surface = useDota2AiRuntime().surface;
   const theme = useTheme();
@@ -197,7 +199,8 @@ export const PosterHeader: React.FC<PosterHeaderProps> = ({ matchId, lang, hero,
       data-lang={lang}
     >
       <InkScene subject="rift" className="pz-landscape" />
-      {!renderGone && (
+      {!renderGone && (ink ?
+        <InkPortrait hero={hero.hero} className="pz-render" loading="eager" onError={() => setRenderGone(true)}/> :
         <img className="pz-render" src={renderUrl(hero.hero, surface)} alt="" decoding="async" onError={() => setRenderGone(true)} />
       )}
       <div className="pz-text">

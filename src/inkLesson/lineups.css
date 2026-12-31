@@ -1,0 +1,144 @@
+/* The paper cards keep the same five seats in the overview and every replay. */
+#squad .line {justify-content:flex-start;flex-wrap:wrap;gap:4px 16px}
+#squad .line a {margin-left:auto}
+#squad .teams {
+  gap:clamp(24px,3vw,48px);
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  margin-top:16px;
+}
+#squad .teams>div {padding:0;border:0;--faction:var(--teal);--wash:#1e807534}
+#squad .teams>.squad-foes {--faction:var(--red);--wash:#c7432c2e}
+#squad h3 {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  margin-bottom:13px;
+  letter-spacing:0;
+  color:var(--ink);
+}
+#squad h3::after {
+  content:'';
+  flex:1;
+  height:1px;
+  background:linear-gradient(90deg,var(--faction),var(--wash));
+  opacity:.52;
+}
+#squad h3 b {
+  background:var(--faction);
+  padding:5px 18px 6px 13px;
+  margin:0;
+  line-height:1.2;
+  letter-spacing:.04em;
+  color:var(--paper);
+  white-space:nowrap;
+  clip-path:polygon(1% 8%,63% 4%,58% 2%,98% 3%,92% 11%,100% 11%,94% 36%,96% 34%,92% 55%,97% 47%,90% 79%,94% 77%,92% 87%,97% 90%,76% 95%,5% 98%,0 93%,3% 82%,0 80%,2% 42%,0 39%);
+}
+#squad .team {gap:clamp(6px,.68vw,11px);container-type:inline-size}
+#squad .pick {
+  background:linear-gradient(180deg,var(--wash),transparent 62%),#fffcf675;
+  border:1px solid var(--line);
+  border-radius:3px;
+  padding-bottom:12px;
+  box-shadow:0 2px 0 #6e4c2312;
+  min-width:0;
+  position:relative;
+  gap:4px;
+  color:var(--ink);
+}
+#squad .pick-art {
+  position:relative;
+  overflow:hidden;
+  width:100%;
+  aspect-ratio:1/.98;
+  isolation:isolate;
+  background:radial-gradient(ellipse at 60% 35%,#fffdf4cc,transparent 65%);
+}
+#squad .pick-art::before {
+  content:'';
+  position:absolute;
+  inset:18% -18% 5%;
+  background:var(--wash);
+  transform:skewY(-23deg);
+  clip-path:polygon(0 12%,85% 5%,44% 10%,100% 9%,95% 45%,55% 51%,91% 51%,82% 71%,33% 80%,52% 75%,3% 83%);
+}
+#squad .pick .face {
+  position:absolute;
+  left:var(--crop,-17%);
+  top:-5%;
+  width:134%;
+  transform:none;
+  transition:none;
+  mask-image:linear-gradient(174deg,transparent 3%,#000 14% 56%,#000b 65%,transparent 76%);
+}
+#squad [data-a="hero:beastmaster"] {--crop:-4%;border-color:var(--faction)}
+#squad [data-a="hero:phantom_assassin"] {--crop:-25%}
+#squad [data-a="hero:mirana"] {--crop:-26%}
+#squad [data-a="hero:venomancer"] .face {top:-14%}
+#squad .pick i {
+  position:absolute;
+  top:5px;
+  right:5px;
+  margin:0;
+  background:var(--teal);
+  color:var(--paper);
+  border:1px solid var(--paper);
+  padding:1px 3px;
+  border-radius:2px;
+  box-shadow:0 0 0 1px var(--teal);
+  font:700 13px/1.28 var(--ser);
+  transform:rotate(4deg);
+}
+#squad .pick strong {display:flex;gap:4px;align-items:center;line-height:1.35}
+#squad .pick svg {color:var(--faction)}
+#squad .pick small {padding:0 3px;line-height:1.45;text-wrap:balance}
+#squad .pick .pick-role {word-break:keep-all;overflow-wrap:anywhere}
+@container (max-width: 555px) {
+  #squad .pick .pick-role {max-width:4.6em}
+}
+#squad .pick:is(:hover,:focus-visible) {
+  border-color:var(--faction);
+  background-color:#fffef9;
+  box-shadow:0 4px 12px var(--wash);
+  color:var(--faction);
+}
+#squad .pick:focus-visible {outline-color:var(--faction)}
+@media (max-width: 990px) {
+  #squad .teams {grid-template-columns:minmax(0,1fr);gap:20px}
+  #squad .pick-art {aspect-ratio:1/.88}
+}
+@media (max-width: 600px) {
+  #squad .line {gap:0 8px}
+  #squad .line span {order:1;width:100%}
+  #squad .teams {margin-top:11px}
+  #squad h3 {margin-bottom:9px;gap:8px}
+  #squad h3 b {padding:4px 13px 5px 10px}
+  #squad .team {gap:4px}
+  #squad .pick {gap:3px;padding-bottom:8px}
+  #squad .pick-art {aspect-ratio:1/.99}
+  #squad .pick small {font-size:12px;padding:0 2px}
+  #squad .pick strong {font-size:15px;gap:1px}
+  #squad .pick svg {width:11px}
+  #squad .pick i {font-size:11px;top:3px;right:3px;padding:0 1px}
+}
+@media (max-width: 390px) {
+  #squad .pick svg {display:none}
+  #squad .pick small {padding:0 1px}
+}
+@media (prefers-reduced-motion:no-preference) {
+  body:not(.still) #squad .pick,
+  body:not(.still) #squad .pick svg {transition:transform .22s ease-out,box-shadow .22s}
+  body:not(.still) #squad .pick .face {transition:transform .35s cubic-bezier(.2,.7,.2,1)}
+  body:not(.still) #squad .pick:active {transform:scale(.97)}
+  @media (hover:hover) {
+    body:not(.still) #squad .pick:is(:hover,:focus-visible) {transform:translateY(-5px)}
+    body:not(.still) #squad .pick:is(:hover,:focus-visible) .face {transform:scale(1.1) translateY(-2%)}
+    body:not(.still) #squad .pick:is(:hover,:focus-visible) svg {transform:translateX(3px)}
+    body:not(.still) #squad .pick:is(:hover,:focus-visible) .pick-art::before {
+      animation:squad-slash .32s cubic-bezier(.22,.8,.22,1);
+    }
+  }
+  @keyframes squad-slash {
+    from {transform:translateX(-86%) skewY(-23deg);background:var(--faction)}
+    to {transform:translateX(0) skewY(-23deg);background:var(--wash)}
+  }
+}

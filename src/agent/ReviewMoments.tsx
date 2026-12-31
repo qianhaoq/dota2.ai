@@ -1,10 +1,14 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCoachPreferences } from '../coach/coachStore';
+import { exactEventRef, matchesEvent, type Playback } from '../studio/playback';
 import { CirclePlay, X } from '../coach/Icons';
 import type { DeepReview, EvidenceItem, EvidenceQueryContext } from './api';
 import { EvidenceCard, momentOf, stripLeadingClock } from './EvidenceCard';
 import { MomentReplay } from './MomentReplay';
 
 const T = {
+  save: { en:'Save {clock} to home', zh:'收藏 {clock} 到首页', ru:'Сохранить {clock} на главной', es:'Guardar {clock} en inicio' },
+  saved: { en:'Remove saved {clock}', zh:'取消收藏 {clock}', ru:'Удалить {clock} с главной', es:'Quitar {clock} de inicio' },
   moments: { en: 'Watch', zh: '回看', ru: 'Смотреть', es: 'Repetir' },
   replay: { en: 'Watch {clock}', zh: '回看 {clock}', ru: 'Смотреть {clock}', es: 'Ver {clock}' },
   close: { en: 'Close replay', zh: '收起回放', ru: 'Закрыть повтор', es: 'Cerrar repetición' },
@@ -34,25 +38,50 @@ export function indexReviewMoments(review: DeepReview) {
   return [...groups.entries()].sort(([a], [b]) => a - b);
 }
 
+// The verifier prints whole seconds. A bookmark can name a more precise
+// action only when this second has one cited row and it backs the saved text.
+function bookmarkFrame(second: number, items: EvidenceItem[], board?: Playback | null) {
+  if (!board || second < board.from || second > board.to) return { second };
+  const rows = board.events.filter(row => Math.floor(row.t) === second &&
+    items.some(item => matchesEvent(row, item.refs[0])));
+  const [row] = rows;
+  if (rows.length !== 1 || row.t > board.to || !matchesEvent(row, items[0].refs[0])) return { second };
+  const eventRef = exactEventRef(board, row.t, row.ref);
+  return eventRef ? { second: row.t, eventRef } : { second };
+}
+
 /** The selected time, the playable clip and the question context share one source. */
-export function ReviewMoments({ review, matchId, hero, lang, evidenceContext, onJumpTime, onAsk,
+export function ReviewMoments({ review, matchId, hero, lang, playback, evidenceContext, onJumpTime, onAsk,
   onWatch, walkthroughOpen, children }: React.PropsWithChildren<{
     review: DeepReview;
     matchId: string;
     hero: string;
     lang: DeepReview['lang'];
+    playback?: Playback | null;
     evidenceContext?: EvidenceQueryContext;
     onJumpTime: (second: number) => void;
     onAsk: (label: string, refs: string[]) => void;
-    onWatch: () => void;
-    walkthroughOpen: boolean;
+    onWatch?: () => void;
+    walkthroughOpen?: boolean;
   }>) {
   const moments = useMemo(() => indexReviewMoments(review), [review]);
   const [selected, setSelected] = useState<number | null>(null);
   const panelId = useId();
   const bar = useRef<HTMLDivElement>(null);
   const rail = useRef<HTMLElement>(null);
+  const prefs = useCoachPreferences('pvp');
   const active = moments.find(([second]) => second === selected);
+  const pinId = [matchId, hero, 't', selected].join(':');
+  const pinned = prefs.drills.some(pin => pin.id === pinId);
+  const toggle = () => {
+    if (!active || active[0] < 0) return;
+    if (pinned) { prefs.unpinDrill(pinId); return; }
+    const [second, items] = active, [item] = items;
+    const board = playback?.match_id === matchId && playback.me === hero &&
+      String(review.match_id) === matchId && review.hero === hero && review.lang === lang ? playback : null;
+    prefs.pinDrill({ id: pinId, matchId, hero, ...bookmarkFrame(second, items, board), coachId: prefs.coachId,
+      title: item.clock!, when: '', do: stripLeadingClock(item.fact, item.clock) || item.fact });
+  };
   useEffect(() => { if (walkthroughOpen) setSelected(null); }, [walkthroughOpen]);
   useEffect(() => {
     if (selected == null) return;
@@ -78,7 +107,7 @@ export function ReviewMoments({ review, matchId, hero, lang, evidenceContext, on
                 title={stripLeadingClock(item.fact, item.clock)}
                 onClick={() => {
                   if (selected === second) { close(); return; }
-                  onWatch();
+                  onWatch?.();
                   setSelected(second);
                 }}>
                 <time>{item.clock}</time>
@@ -86,6 +115,8 @@ export function ReviewMoments({ review, matchId, hero, lang, evidenceContext, on
             ))}
           </div>
         </nav>
+        {active && active[0] >= 0 && <button type="button" className="ri-save" onClick={toggle}
+          aria-pressed={pinned}>{(pinned ? T.saved : T.save)[lang].replace('{clock}',active[1][0].clock!)}</button>}
         {children}
       </div>
       <div id={panelId} hidden={!active} className="ri-stage">

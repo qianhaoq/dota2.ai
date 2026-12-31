@@ -28,7 +28,7 @@ import './desk.css';
 import './director.css';
 import type { CoachReport } from '../coach/types';
 import { InkPortrait, InkGallery } from './InkPortrait';
-import { InkDecisions } from './InkDecisions';
+import { InkDecisions, useDecisionPages } from './InkDecisions';
 import { InkTrends } from './InkTrends';
 import './inkOverview.css';
 
@@ -36,7 +36,7 @@ const BattleView = lazy(()=>import('./BattleView'));
 type Props = {
   scoreboard?: CoachReport | null; side?: 'radiant' | 'dire';
   bookmark: ReplayBookmark; evidenceContext?: EvidenceQueryContext;
-  report?: (time:number)=>void; hasChat:boolean;
+  report?: (frame:URLSearchParams)=>void; hasChat:boolean;
   board: Playback; lang: Lang; review: DeepReview | null;
   chatting: React.ReactElement<React.ComponentProps<typeof ChatRail>> | null;
   chat: React.RefObject<ChatHandle>; question: string; initialTime: number | null; initialEvent?: string;
@@ -49,7 +49,33 @@ type Props = {
 };
 export type DeskHandle = { jump: (time:number)=>void; ask: ()=>void };
 
-export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
+type NotesProps = {
+  notes: React.ReactNode; lang: Lang; perspective: string; hero: string;
+  time: number | null; onReturn?: () => void;
+};
+
+// Notes use the same reading desk, including for links shared before the
+// replay player existed. Unmount the player here so no hidden clock, clip,
+// keyboard listener or second chat competes with the evidence being read.
+export const ReplayDesk=forwardRef<DeskHandle,Props | NotesProps>(function ReplayDesk(props,ref){
+  if (!('notes' in props)) return <ReplayField ref={ref} {...props}/>;
+  const {lang,hero,perspective,time,onReturn,notes}=props;
+  const t=label(lang);
+  return <section className="rd-desk rd-notebook" lang={lang} aria-label={t('takeaway')}>
+    <header className="rd-head">
+      <div className="rd-perspective">
+        <InkPortrait hero={hero} loading="eager"/>
+        <b>{perspective}</b>
+      </div>
+      {onReturn ? <button type="button" onClick={onReturn}>
+        <ChevronLeft size={16}/>{t('first')}{time!=null && <time>{fmt(time,true)}</time>}
+      </button> : <span>{t('takeaway')}</span>}
+    </header>
+    {notes}
+  </section>;
+});
+
+const ReplayField=forwardRef<DeskHandle,Props>(function ReplayField({
   board,scoreboard,side,steam,lang,review:result,bookmark,evidenceContext,chatting,chat,question,initialTime,initialEvent,won,onPlayer,working,
   disabled,start,startLabel,team,report,hasChat,status,problem,onQuestionSent,selfReplay,questionChoice,questionTime,questionEvent,spectator,initialCamera,initialRole,
 },ref){
@@ -70,6 +96,7 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
   const t=label(lang);
   const review = result && result.lang === lang && result.hero === b.me && String(result.match_id) === b.match_id
     && result.source_mode !== 'opendota_parsed_only' ? result : null;
+  const decisionPages = useDecisionPages(review, lang);
   // A late or unreadable recording may change the picture, never the
   // programme. Keep the same stops during a video-to-map handoff.
   const stops=useMemo(()=>coachStops(review,board),[board,review]);
@@ -190,17 +217,26 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
   },[copied]);
   useEffect(()=>{ setFacts(false); setRecord(null); },[shot.stop,review]);
   const shareTitle=t(copied?'copied':overview?'shareMatch':'share');
-  const share=async()=>{
+  const replayLink=()=>{
     const ref=shot.frameAt===shot.time ? shot.eventRef : activeEvent?.ref;
     const link=new URL(shareReplay(base || window.location.origin,b,lang,overview ? null : shot.time,ref));
     if (movie && !overview && film && shot.time<film.to) link.searchParams.set('film',movie.hero);
     if (edited && edited.at===shot.time && link.searchParams.get('event')===edited.ref) {
       link.searchParams.set('read_as',focused.hero);
     }
-    const url=link.toString();
+    return link;
+  };
+  const share=async()=>{
+    const url=replayLink().toString();
     try { await navigator.clipboard.writeText(url); setCopied(true); setPlainLink(''); }
     catch {setPlainLink(url);}
   };
+  const nearTitle=!review && !selfReplay && !shot.inspect && !player.chatting;
+  const notesLink=report && <div className="rd-details">
+    <button type="button" onClick={()=>report(replayLink().searchParams)}>
+      {t(review?'review':'record')}<ArrowRight size={16}/>
+    </button>
+  </div>;
   const jumpMarker=(i:number)=>{choose(i); setFacts(false);};
   const trends=<InkTrends board={b} lang={lang} stops={stops} active={shot.stop} scoreboard={scoreboard}
     onStop={i=>visit(i)} onTime={goTo}/>;
@@ -217,8 +253,13 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
   // On a phone the input starts below the map. Keep the reply and the
   // submitted question in view even if the previous chapter was much taller.
   function showOnPhone(selector:string, block:ScrollLogicalPosition) {
+    if(root.current && root.current.clientWidth<=715) revealControl(selector,block);
+  }
+  // A short desktop viewport can also put the clock beneath the event index.
+  // Measure after the selected action and its details have actually changed.
+  function revealControl(selector:string, block:ScrollLogicalPosition) {
     const desk=root.current;
-    if(!desk || desk.clientWidth>715) return;
+    if(!desk) return;
     requestAnimationFrame(()=>{
       if(!desk.isConnected) return;
       const el=desk.querySelector<HTMLElement>(selector);
@@ -377,7 +418,7 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
           <MatchReading review={review} lang={lang} pause={current ?? undefined} ink
             jump={readAt} measurements={measurements} direction={direction ?? <></>}/>
         </div>
-        <InkDecisions review={review} board={b} lang={lang} stops={stops} jump={readAt} visit={visit} onTime={goTo}
+        <InkDecisions review={review} pagination={decisionPages} board={b} lang={lang} stops={stops} jump={readAt} visit={visit} onTime={goTo}
           cue={(i,row)=>{choose(i);player.cue(row.t,row.ref);intoView();}}/>
       </section>
     </>}
@@ -414,11 +455,12 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
             {shot.stop==null && !lesson && <span>{b.names[focused.hero]}{edited && ' · '+t('editor')}</span>}
           </div>
           <h1>{title}</h1>
+          {nearTitle && notesLink}
           {selfReplay && !narrated && <>
             {status}
             <ReplayMoments board={b} lang={lang} shot={shot} play={(e,group)=>{
               player.watchEvent(e,group);
-              showOnPhone('.rd-transport','end');
+              revealControl('.rd-transport','end');
             }}/>
           </>}
           {explanation && explanation!==title && <CoachProse text={explanation} onJumpTime={at=>readAt(at,shot.stop ?? undefined)} lang={lang}/>}
@@ -556,8 +598,6 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
         patch({focus});
       }}/>
     {review && <MatchNotes review={review} lang={lang} jump={readAt} stops={stops} selected={shot.stop} choose={visit} inspect={proof}/>}
-    {report && <div className="rd-details">
-      <button type="button" onClick={()=>report(shot.time)}>{t(review?'review':'record')}<ArrowRight size={16}/></button>
-    </div>}
+    {!nearTitle && notesLink}
   </section>;
 });
