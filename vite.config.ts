@@ -13,6 +13,7 @@ export default defineConfig({
     outDir: 'dist',
     sourcemap: false,
     rollupOptions: {
+      input: { app: path.resolve(__dirname, 'index.html'), lesson: path.resolve(__dirname, 'ink-replay.html') },
       output: {
         manualChunks(id) {
           const normalized = id.replace(/\\/g, '/');

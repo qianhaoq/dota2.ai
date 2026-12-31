@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { activeControl, atTime, cooldownAt, distanceFromPlayer, sequenceOf, eventAt, eventIndex, fmt, parseClock, healthRatio, impactAt, reading, selectedEvent, recentDeath, sampleAt, type Lang, type Playback, type Shot, type Stop } from './playback';
 import { label, eventText, type Label } from './replayCopy';
 import { ChevronLeft, ChevronRight, X } from '../coach/Icons';
+import { FrameComparison } from './FrameComparison';
 
 export function TransportIcon({ kind }: { kind: 'play' | 'pause' | 'rewind' | 'forward' }) {
   return <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="currentColor">
@@ -161,7 +162,9 @@ export function ReplayTimeline({ b, shot, lang, stops, jump, choose, whole, togg
   </div>;
 }
 
-export function EventLine({ b, shot, lang, jump, pause }: { pause:()=>void; b: Playback; shot: Shot; lang: Lang; jump:(time:number, ref?:string)=>void }) {
+export function EventLine({ b, shot, lang, jump, pause, step=jump }: {
+  pause:()=>void; b: Playback; shot: Shot; lang: Lang; jump:(time:number, ref?:string)=>void; step?:(time:number)=>void;
+}) {
   const events=b.events, t=label(lang);
   let i=eventIndex(events,shot.time);
   const at=events[i]?.t;
@@ -171,23 +174,28 @@ export function EventLine({ b, shot, lang, jump, pause }: { pause:()=>void; b: P
   let k=i;
   while (k<events.length-1 && events[k+1].t===at) k++;
   const prev=at<shot.time-.001?current:events[i-1], next=events[k+1];
-  if (!events.length) return null;
-  return <div className="rd-events">
-    <button type="button" aria-label={t('before')} disabled={!prev} onClick={()=>prev && jump(prev.t,prev.ref)}><ChevronLeft size={16}/></button>
-    <details className="rd-event-details" onToggle={e=>{if(e.currentTarget.open && shot.playing) pause();}}
-      onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();e.currentTarget.open=false;}}}>
-      <summary aria-label={t('fight')}>
-        {caption && shot.time-caption.t<8 ? <><time>{fmt(caption.t,true)}</time>
-          <span>{eventText(b,caption,lang)}{k>i ? '  +'+(k-i):''}</span></> : reading(shot) ? t('fight') : t('all')}
-      </summary>
-      <div className="rd-event-list">
-        {events.slice(Math.max(0,i-5),Math.max(i+8,k+1)).map(e=>
-          <button type="button" key={e.ref} className={e.ref===caption?.ref?'is-on':''} onClick={ev=>{ev.currentTarget.closest('details')!.open=false;jump(e.t,e.ref);}}>
-            <time>{fmt(e.t,true)}</time>{eventText(b,e,lang)}
-          </button>)}
-      </div>
-    </details>
-    <button type="button" aria-label={t('after')} disabled={!next} onClick={()=>next && jump(next.t,next.ref)}><ChevronRight size={16}/></button>
+  const compare = shot.mode !== 'video' && b.heroes?.length > 1 && b.heroes.some(u => u.singleBody);
+  if (!events.length && !compare) return null;
+  return <div className="rd-frame-line">
+    {compare && <FrameComparison key={[b.match_id,b.me,shot.focus].join('/')}
+      b={b} shot={shot} lang={lang} step={step} pause={pause}/>}
+    {events.length > 0 && <div className="rd-events">
+      <button type="button" aria-label={t('before')} disabled={!prev} onClick={()=>prev && jump(prev.t,prev.ref)}><ChevronLeft size={16}/></button>
+      <details className="rd-event-details" onToggle={e=>{if(e.currentTarget.open && shot.playing) pause();}}
+        onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();e.currentTarget.open=false;}}}>
+        <summary aria-label={t('fight')}>
+          {caption && shot.time-caption.t<8 ? <><time>{fmt(caption.t,true)}</time>
+            <span>{eventText(b,caption,lang)}{k>i ? '  +'+(k-i):''}</span></> : reading(shot) ? t('fight') : t('all')}
+        </summary>
+        <div className="rd-event-list">
+          {events.slice(Math.max(0,i-5),Math.max(i+8,k+1)).map(e=>
+            <button type="button" key={e.ref} className={e.ref===caption?.ref?'is-on':''} onClick={ev=>{ev.currentTarget.closest('details')!.open=false;jump(e.t,e.ref);}}>
+              <time>{fmt(e.t,true)}</time>{eventText(b,e,lang)}
+            </button>)}
+        </div>
+      </details>
+      <button type="button" aria-label={t('after')} disabled={!next} onClick={()=>next && jump(next.t,next.ref)}><ChevronRight size={16}/></button>
+    </div>}
   </div>;
 }
 

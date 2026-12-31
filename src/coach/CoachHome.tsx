@@ -9,6 +9,8 @@ import { Shell, useRememberedAccount } from './Shell';
 import type { Bi } from './types';
 import { useLang } from './ui';
 import { useDota2AiRuntime } from '../runtime/dota2aiRuntime';
+import { InkGallery } from '../studio/InkPortrait';
+import './inkEntry.css';
 import { MiniTacticalDemo } from '../studio/TacticalMapEngine';
 import { MIDWAY } from '../../lib/agent/midway/event.js';
 import { MidwayArt } from './MidwayArt';
@@ -19,6 +21,7 @@ const EXAMPLE_MATCH = '9091400302';
 const SAMPLE_REPLAY_MATCH = '9100904020';
 
 const UI = {
+  ink: { en: 'Beastmaster · Chinese annotated replay', zh: '兽王精讲 · 领先三千，怎么输的？', ru: 'Beastmaster · Разбор на китайском', es: 'Beastmaster · Análisis en chino' },
   study: { en: 'Why did PA jump Sky first?', zh: '幻刺为什么先跳天怒？', ru: 'Почему Фантомка прыгнула в Ская?', es: '¿Por qué saltó PA sobre Sky?' },
   studyFilm: { en: 'Both cameras', zh: '双方实机', ru: 'Обе камеры', es: 'Ambas cámaras' },
   liveSample: { en: 'Sample review', zh: '查看真实复盘样本', ru: 'Пример разбора', es: 'Análisis de ejemplo' },
@@ -132,6 +135,11 @@ export const CoachHome: React.FC = () => {
                   <CirclePlay size={19}/><time>30:32</time><strong>{L(UI.study)}</strong><span>{L(UI.studyFilm)}</span>
                 </Link>}
               </section>
+              {!inDsh && <div className="hp-ink">
+                <a href="/ink-replay.html"><img src="/ink/beastmaster.webp" width="55" height="55" alt=""/>
+                  <strong>{L(UI.ink)}</strong><ArrowUpRight size={16}/></a>
+                <InkGallery lang={lang}/>
+              </div>}
               <ReturnToReview>
                 {!inDsh && (
                   <>

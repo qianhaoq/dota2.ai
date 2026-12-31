@@ -379,6 +379,7 @@ test('a targeted ultimate in a fight opens on the cast, with the enemy actions a
   const clock=desk.getByRole('slider',{name:'比赛时间'});
   const seq=desk.locator('.rd-cast-order');
   await expect(desk.locator('.rd-opening')).not.toContainText('14,151');
+  await expect(desk.locator('.ink-now')).not.toContainText('14,151');
   await expect(desk.locator('.rd-opening .rd-support')).toContainText('斯温不在场时不要接野外团。');
   await expect(desk.locator('.rd-opening .rd-proof-line')).toContainText('斯温离你 12,484。');
   await expect(clock).toHaveValue('1519.8');
@@ -1238,4 +1239,19 @@ test('switching language keeps a moved frame, focused opponent, playback speed a
   await expect(desk).toHaveAttribute('data-mode','map');
   await expect(desk.locator('.rd-unit-view')).toHaveCount(0);
   expect(starts).toEqual([]);
+});
+test('a second touch after jumping from the trends cannot start a paid review',async({page})=>{
+  await page.setViewportSize({width:320,height:660});
+  const writes:string[]=[];
+  await page.route(/\/api\/agent\/9100904020\/(review|chat)(\?|$)/,route=>{
+    if(route.request().method()==='GET') return route.fulfill({json:{status:'none'}});
+    writes.push(route.request().method());
+    return route.fulfill({status:429,json:{code:'caller_daily_cap',retryAfterSec:600}});
+  });
+  await page.goto('/r/9100904020?internal=1&hero=beastmaster&lang=zh&t=1647.3&event=log%3Aeffect%3A196');
+  const target='.rd-actions button.rd-primary';
+  await expect(page.locator(target)).toBeEnabled();
+  await expect(page.locator('.it-period button')).toBeVisible();
+  await retargetReplayTap(page,'.it-period button',target);
+  expect(writes).toEqual([]);
 });

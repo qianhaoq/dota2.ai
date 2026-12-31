@@ -1,0 +1,70 @@
+/* The two samples share a clock, regardless of the map's camera or interpolation. */
+.rd-frame-line { grid-area:events; min-width:0; align-self:end }
+.rd-compare-box { container:frame / inline-size }
+.rd-compare {
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr) auto;
+  align-items:center;
+  gap:clamp(3px,2cqw,16px);
+  padding-block:7px;
+  border-block:1px solid var(--rd-line);
+  font-variant-numeric:tabular-nums;
+  line-height:1.3;
+  font-size:14px;
+}
+.rd-desk .rd-compare > button { min-height:40px; min-width:38px; font-weight:650; color:var(--rd-ally); white-space:nowrap }
+.rd-desk .rd-compare .rd-compare-stamp {
+  display:grid;
+  gap:2px;
+  text-align:center;
+  color:var(--rd-ink);
+  white-space:nowrap;
+  line-height:1.3;
+}
+.rd-compare-stamp small { font-size:12px; color:var(--rd-muted); font-weight:500 }
+.rd-compare-stamp i { font-style:normal; margin-left:4px; color:var(--rd-ally); font-weight:750 }
+.rd-compare-hero {
+  position:relative;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  align-items:center;
+  min-width:0;
+  color:var(--rd-ally);
+}
+.rd-compare-hero[data-side=enemy] { color:var(--rd-red) }
+.rd-compare-hero:focus-within { outline:2px solid var(--rd-ally); outline-offset:3px }
+.rd-compare-hero > span, .rd-compare-hero small {
+  white-space:nowrap;
+  text-overflow:ellipsis;
+  overflow:hidden;
+  line-height:1.35;
+}
+.rd-compare-hero > span { position:relative; padding-right:13px; font-weight:700 }
+.rd-compare-hero > span::after {
+  content:""; position:absolute; right:3px; top:30%; width:5px; height:5px;
+  border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg)
+}
+.rd-compare-hero small { color:var(--rd-ink); font-size:12px; min-height:1.35em }
+.rd-compare-hero > i { background:var(--rd-line); height:3px; display:block; margin-top:2px }
+.rd-compare-hero > i > i { display:block; height:100%; background:currentColor }
+.rd-compare-hero select {
+  position:absolute; inset:0; width:100%; height:100%; opacity:0; font-size:16px;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .rd-compare-hero > i > i { transition:width .22s ease-out }
+}
+@container frame (max-width:400px) {
+  .rd-compare { gap:4px; font-size:12px; padding-block:5px }
+  .rd-desk .rd-compare > button { min-width:32px }
+  .rd-compare-stamp small,.rd-compare-hero small { font-size:11px }
+}
+@container frame (max-width:319px) {
+  .rd-compare-hero .rd-old-hp { display:none }
+  .rd-compare-stamp strong { font-size:11px }
+  .rd-compare-hero > span { padding-right:9px }
+}
+.rd-compare-hero > img { display:none }
+@container frame (min-width:540px) {
+  .rd-compare-hero:has(> img) {padding-left:47px}
+  .rd-compare-hero > img { display:block; position:absolute; left:0; width:42px; height:42px }
+}

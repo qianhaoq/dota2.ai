@@ -1,0 +1,1080 @@
+{
+  "samples": [
+    {
+      "sec": 0,
+      "gold": 0,
+      "xp": 0,
+      "us": 0,
+      "them": 0
+    },
+    {
+      "sec": 60,
+      "gold": -353,
+      "xp": -175,
+      "us": 0,
+      "them": 1
+    },
+    {
+      "sec": 120,
+      "gold": -660,
+      "xp": -364,
+      "us": 1,
+      "them": 2
+    },
+    {
+      "sec": 180,
+      "gold": -1045,
+      "xp": -504,
+      "us": 2,
+      "them": 5
+    },
+    {
+      "sec": 240,
+      "gold": -1606,
+      "xp": -932,
+      "us": 2,
+      "them": 6
+    },
+    {
+      "sec": 300,
+      "gold": -1654,
+      "xp": -973,
+      "us": 4,
+      "them": 8
+    },
+    {
+      "sec": 360,
+      "gold": -2585,
+      "xp": -1962,
+      "us": 4,
+      "them": 9
+    },
+    {
+      "sec": 420,
+      "gold": -1342,
+      "xp": -688,
+      "us": 7,
+      "them": 10
+    },
+    {
+      "sec": 480,
+      "gold": -702,
+      "xp": 167,
+      "us": 9,
+      "them": 10
+    },
+    {
+      "sec": 540,
+      "gold": 54,
+      "xp": 544,
+      "us": 12,
+      "them": 12
+    },
+    {
+      "sec": 600,
+      "gold": -482,
+      "xp": 578,
+      "us": 12,
+      "them": 12
+    },
+    {
+      "sec": 660,
+      "gold": -410,
+      "xp": 304,
+      "us": 14,
+      "them": 14
+    },
+    {
+      "sec": 720,
+      "gold": -869,
+      "xp": -373,
+      "us": 14,
+      "them": 15
+    },
+    {
+      "sec": 780,
+      "gold": -351,
+      "xp": 662,
+      "us": 15,
+      "them": 15
+    },
+    {
+      "sec": 840,
+      "gold": -89,
+      "xp": 1571,
+      "us": 18,
+      "them": 17
+    },
+    {
+      "sec": 900,
+      "gold": 613,
+      "xp": 1086,
+      "us": 18,
+      "them": 17
+    },
+    {
+      "sec": 960,
+      "gold": -321,
+      "xp": 1180,
+      "us": 18,
+      "them": 18
+    },
+    {
+      "sec": 1020,
+      "gold": 3,
+      "xp": 1543,
+      "us": 18,
+      "them": 18
+    },
+    {
+      "sec": 1080,
+      "gold": -337,
+      "xp": 619,
+      "us": 19,
+      "them": 19
+    },
+    {
+      "sec": 1140,
+      "gold": 1713,
+      "xp": 2843,
+      "us": 21,
+      "them": 19
+    },
+    {
+      "sec": 1200,
+      "gold": 2245,
+      "xp": 3309,
+      "us": 22,
+      "them": 19
+    },
+    {
+      "sec": 1260,
+      "gold": 2125,
+      "xp": 3593,
+      "us": 22,
+      "them": 19
+    },
+    {
+      "sec": 1320,
+      "gold": 1640,
+      "xp": 1469,
+      "us": 23,
+      "them": 20
+    },
+    {
+      "sec": 1380,
+      "gold": 609,
+      "xp": 808,
+      "us": 25,
+      "them": 22
+    },
+    {
+      "sec": 1440,
+      "gold": 2313,
+      "xp": 4695,
+      "us": 27,
+      "them": 22
+    },
+    {
+      "sec": 1500,
+      "gold": 3565,
+      "xp": 6958,
+      "us": 29,
+      "them": 22
+    },
+    {
+      "sec": 1560,
+      "gold": 2801,
+      "xp": 5308,
+      "us": 30,
+      "them": 24
+    },
+    {
+      "sec": 1620,
+      "gold": 1825,
+      "xp": 3088,
+      "us": 30,
+      "them": 25
+    },
+    {
+      "sec": 1680,
+      "gold": 82,
+      "xp": -1752,
+      "us": 31,
+      "them": 28
+    },
+    {
+      "sec": 1740,
+      "gold": -574,
+      "xp": -4670,
+      "us": 31,
+      "them": 29
+    },
+    {
+      "sec": 1800,
+      "gold": -745,
+      "xp": -6637,
+      "us": 31,
+      "them": 29
+    },
+    {
+      "sec": 1860,
+      "gold": -2995,
+      "xp": -13406,
+      "us": 34,
+      "them": 34
+    },
+    {
+      "sec": 1920,
+      "gold": -4298,
+      "xp": -14312,
+      "us": 34,
+      "them": 34
+    },
+    {
+      "sec": 1980,
+      "gold": -4664,
+      "xp": -12997,
+      "us": 35,
+      "them": 34
+    },
+    {
+      "sec": 2040,
+      "gold": -2828,
+      "xp": -8586,
+      "us": 38,
+      "them": 35
+    },
+    {
+      "sec": 2100,
+      "gold": -3698,
+      "xp": -9567,
+      "us": 38,
+      "them": 35
+    },
+    {
+      "sec": 2160,
+      "gold": -5924,
+      "xp": -15249,
+      "us": 39,
+      "them": 37
+    },
+    {
+      "sec": 2220,
+      "gold": -7363,
+      "xp": -16237,
+      "us": 40,
+      "them": 38
+    },
+    {
+      "sec": 2280,
+      "gold": -8039,
+      "xp": -19382,
+      "us": 42,
+      "them": 40
+    },
+    {
+      "sec": 2340,
+      "gold": -8877,
+      "xp": -20091,
+      "us": 42,
+      "them": 40
+    },
+    {
+      "sec": 2400,
+      "gold": -12847,
+      "xp": -30621,
+      "us": 43,
+      "them": 44
+    },
+    {
+      "sec": 2460,
+      "gold": -20144,
+      "xp": -37995,
+      "us": 43,
+      "them": 46
+    },
+    {
+      "sec": 2520,
+      "gold": -27728,
+      "xp": -45107,
+      "us": 43,
+      "them": 48
+    },
+    {
+      "sec": 2551,
+      "gold": null,
+      "xp": null,
+      "us": 43,
+      "them": 51
+    }
+  ],
+  "kills": [
+    {
+      "t": 47.5,
+      "side": "them",
+      "victim": "beastmaster",
+      "killer": "venomancer",
+      "ref": "deaths:0"
+    },
+    {
+      "t": 80.8,
+      "side": "them",
+      "victim": "undying",
+      "killer": "venomancer",
+      "ref": "deaths:1"
+    },
+    {
+      "t": 113.6,
+      "side": "us",
+      "victim": "axe",
+      "killer": "dark_willow",
+      "ref": "deaths:2"
+    },
+    {
+      "t": 123.3,
+      "side": "them",
+      "victim": "dark_willow",
+      "killer": "mirana",
+      "ref": "deaths:3"
+    },
+    {
+      "t": 155.9,
+      "side": "them",
+      "victim": "undying",
+      "killer": "venomancer",
+      "ref": "deaths:4"
+    },
+    {
+      "t": 168.9,
+      "side": "us",
+      "victim": "venomancer",
+      "killer": "beastmaster",
+      "ref": "deaths:5",
+      "unit": "npc_dota_beastmaster_boar"
+    },
+    {
+      "t": 171.6,
+      "side": "them",
+      "victim": "beastmaster",
+      "killer": "phantom_assassin",
+      "ref": "deaths:6"
+    },
+    {
+      "t": 204.4,
+      "side": "them",
+      "victim": "undying",
+      "killer": "venomancer",
+      "ref": "deaths:7"
+    },
+    {
+      "t": 246.6,
+      "side": "them",
+      "victim": "dark_willow",
+      "killer": "mirana",
+      "ref": "deaths:8"
+    },
+    {
+      "t": 283.4,
+      "side": "us",
+      "victim": "venomancer",
+      "killer": "beastmaster",
+      "ref": "deaths:9",
+      "unit": "npc_dota_beastmaster_boar"
+    },
+    {
+      "t": 286,
+      "side": "them",
+      "victim": "undying",
+      "killer": "phantom_assassin",
+      "ref": "deaths:10"
+    },
+    {
+      "t": 299.4,
+      "side": "us",
+      "victim": "phantom_assassin",
+      "killer": "beastmaster",
+      "ref": "deaths:11"
+    },
+    {
+      "t": 349.1,
+      "side": "them",
+      "victim": "sven",
+      "killer": "mirana",
+      "ref": "deaths:12"
+    },
+    {
+      "t": 368.3,
+      "side": "us",
+      "victim": "venomancer",
+      "killer": "undying",
+      "ref": "deaths:13",
+      "unit": "npc_dota_unit_undying_zombie"
+    },
+    {
+      "t": 373.8,
+      "side": "them",
+      "victim": "beastmaster",
+      "killer": "phantom_assassin",
+      "ref": "deaths:14"
+    },
+    {
+      "t": 376.5,
+      "side": "us",
+      "victim": "phantom_assassin",
+      "killer": null,
+      "ref": "deaths:15",
+      "unit": "npc_dota_creep_badguys_melee"
+    },
+    {
+      "t": 399.4,
+      "side": "us",
+      "victim": "axe",
+      "killer": "sven",
+      "ref": "deaths:16"
+    },
+    {
+      "t": 435.1,
+      "side": "us",
+      "victim": "venomancer",
+      "killer": "beastmaster",
+      "ref": "deaths:17",
+      "unit": "npc_dota_beastmaster_boar"
+    },
+    {
+      "t": 435.8,
+      "side": "us",
+      "victim": "necrolyte",
+      "killer": "dark_willow",
+      "ref": "deaths:18"
+    },
+    {
+      "t": 486.5,
+      "side": "us",
+      "victim": "necrolyte",
+      "killer": "beastmaster",
+      "ref": "deaths:19"
+    },
+    {
+      "t": 494.7,
+      "side": "them",
+      "victim": "undying",
+      "killer": "phantom_assassin",
+      "ref": "deaths:20"
+    },
+    {
+      "t": 502,
+      "side": "us",
+      "victim": "venomancer",
+      "killer": "dark_willow",
+      "ref": "deaths:21"
+    },
+    {
+      "t": 507.3,
+      "side": "them",
+      "victim": "beastmaster",
+      "killer": "mirana",
+      "ref": "deaths:22"
+    },
+    {
+      "t": 512.4,
+      "side": "us",
+      "victim": "axe",
+      "killer": "sven",
+      "ref": "deaths:23"
+    },
+    {
+      "t": 639.1,
+      "side": "us",
+      "victim": "venomancer",
+      "killer": "skywrath_mage",
+      "ref": "deaths:24"
+    },
+    {
+      "t": 641.2,
+      "side": "them",
+      "victim": "undying",
+      "killer": "venomancer",
+      "ref": "deaths:25"
+    },
+    {
+      "t": 647.9,
+      "side": "us",
+      "victim": "mirana",
+      "killer": "undying",
+      "ref": "deaths:26",
+      "unit": "npc_dota_unit_undying_zombie"
+    },
+    {
+      "t": 653.4,
+      "side": "them",
+      "victim": "skywrath_mage",
+      "killer": "axe",
+      "ref": "deaths:27"
+    },
+    {
+      "t": 663,
+      "side": "them",
+      "victim": "beastmaster",
+      "killer": "necrolyte",
+      "ref": "deaths:28"
+    },
+    {
+      "t": 778.3,
+      "side": "us",
+      "victim": "axe",
+      "killer": "sven",
+      "ref": "deaths:29"
+    },
+    {
+      "t": 782.1,
+      "side": "them",
+      "victim": "sven",
+      "killer": "venomancer",
+      "ref": "deaths:30"
+    },
+    {
+      "t": 794.4,
+      "side": "them",
+      "victim": "dark_willow",
+      "killer": "necrolyte",
+      "ref": "deaths:31"
+    },
+    {
+      "t": 801,
+      "side": "us",
+      "victim": "mirana",
+      "killer": "skywrath_mage",
+      "ref": "deaths:32"
+    },
+    {
+      "t": 808.8,
+      "side": "us",
+      "victim": "venomancer",
+      "killer": "skywrath_mage",
+      "ref": "deaths:33"
+    },
+    {
+      "t": 824.9,
+      "side": "us",
+      "victim": "axe",
+      "killer": "undying",
+      "ref": "deaths:34"
+    },
+    {
+      "t": 944,
+      "side": "them",
+      "victim": "skywrath_mage",
+      "killer": "necrolyte",
+      "ref": "deaths:35"
+    },
+    {
+      "t": 1052,
+      "side": "them",
+      "victim": "sven",
+      "killer": "necrolyte",
+      "ref": "deaths:36"
+    },
+    {
+      "t": 1062,
+      "side": "us",
+      "victim": "venomancer",
+      "killer": "dark_willow",
+      "ref": "deaths:37"
+    },
+    {
+      "t": 1095.3,
+      "side": "us",
+      "victim": "necrolyte",
+      "killer": "skywrath_mage",
+      "ref": "deaths:38"
+    },
+    {
+      "t": 1117.9,
+      "side": "us",
+      "victim": "venomancer",
+      "killer": "skywrath_mage",
+      "ref": "deaths:39"
+    },
+    {
+      "t": 1146.5,
+      "side": "us",
+      "victim": "axe",
+      "killer": "beastmaster",
+      "ref": "deaths:40"
+    },
+    {
+      "t": 1280.1,
+      "side": "us",
+      "victim": "venomancer",
+      "killer": "undying",
+      "ref": "deaths:41"
+    },
+    {
+      "t": 1319.6,
+      "side": "them",
+      "victim": "skywrath_mage",
+      "killer": "phantom_assassin",
+      "ref": "deaths:42"
+    },
+    {
+      "t": 1320.1,
+      "side": "us",
+      "victim": "axe",
+      "killer": "skywrath_mage",
+      "ref": "deaths:43"
+    },
+    {
+      "t": 1326.3,
+      "side": "them",
+      "victim": "beastmaster",
+      "killer": "phantom_assassin",
+      "ref": "deaths:44"
+    },
+    {
+      "t": 1335.1,
+      "side": "them",
+      "victim": "undying",
+      "killer": "necrolyte",
+      "ref": "deaths:45"
+    },
+    {
+      "t": 1377.1,
+      "side": "us",
+      "victim": "phantom_assassin",
+      "killer": "skywrath_mage",
+      "ref": "deaths:46"
+    },
+    {
+      "t": 1390.7,
+      "side": "us",
+      "victim": "venomancer",
+      "killer": "sven",
+      "ref": "deaths:47"
+    },
+    {
+      "t": 1395.8,
+      "side": "us",
+      "victim": "necrolyte",
+      "killer": "beastmaster",
+      "ref": "deaths:48",
+      "unit": "npc_dota_beastmaster_thunderhide"
+    },
+    {
+      "t": 1444.4,
+      "side": "us",
+      "victim": "venomancer",
+      "killer": "dark_willow",
+      "ref": "deaths:49"
+    },
+    {
+      "t": 1495,
+      "side": "us",
+      "victim": "mirana",
+      "killer": "undying",
+      "ref": "deaths:50"
+    },
+    {
+      "t": 1525.5,
+      "side": "them",
+      "victim": "undying",
+      "killer": "axe",
+      "ref": "deaths:51"
+    },
+    {
+      "t": 1527.2,
+      "side": "us",
+      "victim": "axe",
+      "killer": "dark_willow",
+      "ref": "deaths:52"
+    },
+    {
+      "t": 1530.6,
+      "side": "them",
+      "victim": "beastmaster",
+      "killer": "phantom_assassin",
+      "ref": "deaths:53"
+    },
+    {
+      "t": 1568.4,
+      "side": "them",
+      "victim": "skywrath_mage",
+      "killer": "phantom_assassin",
+      "ref": "deaths:54"
+    },
+    {
+      "t": 1653.3,
+      "side": "them",
+      "victim": "skywrath_mage",
+      "killer": "phantom_assassin",
+      "ref": "deaths:55"
+    },
+    {
+      "t": 1658.2,
+      "side": "us",
+      "victim": "phantom_assassin",
+      "killer": "beastmaster",
+      "ref": "deaths:56",
+      "unit": "npc_dota_beastmaster_hawk"
+    },
+    {
+      "t": 1664.3,
+      "side": "them",
+      "victim": "undying",
+      "killer": "necrolyte",
+      "ref": "deaths:57"
+    },
+    {
+      "t": 1668.4,
+      "side": "them",
+      "victim": "sven",
+      "killer": "axe",
+      "ref": "deaths:58"
+    },
+    {
+      "t": 1695.2,
+      "side": "them",
+      "victim": "dark_willow",
+      "killer": "venomancer",
+      "ref": "deaths:59",
+      "unit": "npc_dota_venomancer_plague_ward"
+    },
+    {
+      "t": 1826.5,
+      "side": "us",
+      "victim": "necrolyte",
+      "killer": "sven",
+      "ref": "deaths:60"
+    },
+    {
+      "t": 1828.8,
+      "side": "us",
+      "victim": "venomancer",
+      "killer": "dark_willow",
+      "ref": "deaths:61"
+    },
+    {
+      "t": 1833,
+      "side": "us",
+      "victim": "axe",
+      "killer": "sven",
+      "ref": "deaths:62"
+    },
+    {
+      "t": 1833.7,
+      "side": "them",
+      "victim": "skywrath_mage",
+      "killer": "phantom_assassin",
+      "ref": "deaths:63"
+    },
+    {
+      "t": 1837,
+      "side": "them",
+      "victim": "sven",
+      "killer": "phantom_assassin",
+      "ref": "deaths:64"
+    },
+    {
+      "t": 1840.7,
+      "side": "them",
+      "victim": "undying",
+      "killer": "phantom_assassin",
+      "ref": "deaths:65"
+    },
+    {
+      "t": 1842.3,
+      "side": "them",
+      "victim": "beastmaster",
+      "killer": "phantom_assassin",
+      "ref": "deaths:66"
+    },
+    {
+      "t": 1848.2,
+      "side": "them",
+      "victim": "dark_willow",
+      "killer": "phantom_assassin",
+      "ref": "deaths:67"
+    },
+    {
+      "t": 1930.4,
+      "side": "us",
+      "victim": "venomancer",
+      "killer": "skywrath_mage",
+      "ref": "deaths:68"
+    },
+    {
+      "t": 2011.2,
+      "side": "us",
+      "victim": "axe",
+      "killer": "skywrath_mage",
+      "ref": "deaths:69"
+    },
+    {
+      "t": 2017.5,
+      "side": "us",
+      "victim": "necrolyte",
+      "killer": "beastmaster",
+      "ref": "deaths:70"
+    },
+    {
+      "t": 2019.8,
+      "side": "us",
+      "victim": "venomancer",
+      "killer": "undying",
+      "ref": "deaths:71",
+      "unit": "npc_dota_unit_undying_zombie_torso"
+    },
+    {
+      "t": 2020.5,
+      "side": "them",
+      "victim": "sven",
+      "killer": "phantom_assassin",
+      "ref": "deaths:72"
+    },
+    {
+      "t": 2140.1,
+      "side": "them",
+      "victim": "sven",
+      "killer": "phantom_assassin",
+      "ref": "deaths:73"
+    },
+    {
+      "t": 2143.5,
+      "side": "us",
+      "victim": "mirana",
+      "killer": "skywrath_mage",
+      "ref": "deaths:74"
+    },
+    {
+      "t": 2155.1,
+      "side": "them",
+      "victim": "undying",
+      "killer": "phantom_assassin",
+      "ref": "deaths:75"
+    },
+    {
+      "t": 2165.5,
+      "side": "them",
+      "victim": "beastmaster",
+      "killer": "necrolyte",
+      "ref": "deaths:76"
+    },
+    {
+      "t": 2200.3,
+      "side": "us",
+      "victim": "axe",
+      "killer": "skywrath_mage",
+      "ref": "deaths:77"
+    },
+    {
+      "t": 2266.1,
+      "side": "us",
+      "victim": "mirana",
+      "killer": "sven",
+      "ref": "deaths:79"
+    },
+    {
+      "t": 2266.6,
+      "side": "them",
+      "victim": "skywrath_mage",
+      "killer": "phantom_assassin",
+      "ref": "deaths:80"
+    },
+    {
+      "t": 2273.1,
+      "side": "them",
+      "victim": "undying",
+      "killer": "venomancer",
+      "ref": "deaths:81"
+    },
+    {
+      "t": 2276.2,
+      "side": "us",
+      "victim": "venomancer",
+      "killer": "sven",
+      "ref": "deaths:82"
+    },
+    {
+      "t": 2356.5,
+      "side": "them",
+      "victim": "sven",
+      "killer": "phantom_assassin",
+      "ref": "deaths:83"
+    },
+    {
+      "t": 2361.8,
+      "side": "them",
+      "victim": "beastmaster",
+      "killer": "phantom_assassin",
+      "ref": "deaths:84"
+    },
+    {
+      "t": 2363.1,
+      "side": "us",
+      "victim": "axe",
+      "killer": "undying",
+      "ref": "deaths:85",
+      "unit": "npc_dota_unit_undying_zombie_torso"
+    },
+    {
+      "t": 2381.9,
+      "side": "them",
+      "victim": "sven",
+      "killer": "phantom_assassin",
+      "ref": "deaths:86"
+    },
+    {
+      "t": 2385.8,
+      "side": "them",
+      "victim": "undying",
+      "killer": "necrolyte",
+      "ref": "deaths:87"
+    },
+    {
+      "t": 2404.9,
+      "side": "them",
+      "victim": "undying",
+      "killer": "necrolyte",
+      "ref": "deaths:88"
+    },
+    {
+      "t": 2431.9,
+      "side": "them",
+      "victim": "skywrath_mage",
+      "killer": "phantom_assassin",
+      "ref": "deaths:89"
+    },
+    {
+      "t": 2517.8,
+      "side": "them",
+      "victim": "beastmaster",
+      "killer": "phantom_assassin",
+      "ref": "deaths:90"
+    },
+    {
+      "t": 2518.8,
+      "side": "them",
+      "victim": "undying",
+      "killer": "phantom_assassin",
+      "ref": "deaths:91"
+    },
+    {
+      "t": 2528.9,
+      "side": "them",
+      "victim": "sven",
+      "killer": "axe",
+      "ref": "deaths:92"
+    },
+    {
+      "t": 2535.2,
+      "side": "them",
+      "victim": "skywrath_mage",
+      "killer": "phantom_assassin",
+      "ref": "deaths:93"
+    },
+    {
+      "t": 2540.6,
+      "side": "them",
+      "victim": "dark_willow",
+      "killer": "venomancer",
+      "ref": "deaths:94"
+    }
+  ],
+  "matchId": 9100904020,
+  "duration": 2551,
+  "side": {
+    "us": "beastmaster",
+    "them": "phantom_assassin"
+  },
+  "final": {
+    "us": 43,
+    "them": 51
+  },
+  "heroes": {
+    "axe": {
+      "side": "them",
+      "kills": 4,
+      "deaths": 12,
+      "assists": 14
+    },
+    "phantom_assassin": {
+      "side": "them",
+      "kills": 25,
+      "deaths": 4,
+      "assists": 12
+    },
+    "necrolyte": {
+      "side": "them",
+      "kills": 9,
+      "deaths": 6,
+      "assists": 16
+    },
+    "venomancer": {
+      "side": "them",
+      "kills": 9,
+      "deaths": 16,
+      "assists": 31
+    },
+    "mirana": {
+      "side": "them",
+      "kills": 4,
+      "deaths": 5,
+      "assists": 23
+    },
+    "sven": {
+      "side": "us",
+      "kills": 8,
+      "deaths": 10,
+      "assists": 7
+    },
+    "beastmaster": {
+      "side": "us",
+      "kills": 9,
+      "deaths": 11,
+      "assists": 18
+    },
+    "undying": {
+      "side": "us",
+      "kills": 7,
+      "deaths": 15,
+      "assists": 24
+    },
+    "skywrath_mage": {
+      "side": "us",
+      "kills": 11,
+      "deaths": 9,
+      "assists": 12
+    },
+    "dark_willow": {
+      "side": "us",
+      "kills": 7,
+      "deaths": 6,
+      "assists": 18
+    }
+  },
+  "excluded": [
+    {
+      "t": 2203.2,
+      "victim": "phantom_assassin",
+      "ref": "deaths:78",
+      "reason": "aegis",
+      "revivedAt": 2209
+    }
+  ],
+  "source": {
+    "trace": "packages/review-engine/test/fixtures/trace-9100904020.json.gz",
+    "score": "src/fixtures/agent/match9100904020.scoreboard.json",
+    "minutes": "https://api.opendota.com/api/matches/9100904020",
+    "fields": {
+      "gold": "兽王方减幻刺方全队累计收入（金）",
+      "xp": "兽王方减幻刺方全队经验值",
+      "us": "兽王方累计击杀",
+      "them": "幻刺方累计击杀"
+    },
+    "notes": [
+      "整分钟数据由双方十人累计收入和经验加总，与同场团队曲线逐点相符。42:31 无收入和经验采样。",
+      "计分以该秒及之前的录像击杀为准。36:43.2 幻刺消耗不朽盾未计分。06:16.5 幻刺死于兽王方近战兵，计入团队，未计给英雄。",
+      "实测双方最终比分与战报一致。十名英雄的击杀与阵亡逐人核对，召唤物按可核验主人归属。"
+    ]
+  }
+}

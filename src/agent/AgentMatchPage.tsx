@@ -1304,7 +1304,7 @@ export const AgentMatchPage: React.FC = () => {
     };
     return <Shell wide>
       {studioContextBar}
-      <ReplayDesk key={deskKey} initialEvent={startEvent} ref={desk} bookmark={bookmark} evidenceContext={evidenceContext} board={playback} lang={lang} review={isReady ? state.review : null}
+      <ReplayDesk key={deskKey} initialEvent={startEvent} ref={desk} bookmark={bookmark} evidenceContext={evidenceContext} board={playback} scoreboard={board} side={hero.team} lang={lang} review={isReady ? state.review : null}
         chatting={activeChatRail} chat={chat} question={initialQuestion} questionChoice={incoming?.choice} spectator={spectator} steam={steam}
         questionTime={incoming?.time} questionEvent={incoming?.eventRef}
         onQuestionSent={()=>setRequest(null)} initialTime={startAt} initialCamera={initialCamera} initialRole={initialRole} won={won}

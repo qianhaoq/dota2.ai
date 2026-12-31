@@ -1,0 +1,65 @@
+.ink-portrait {
+  display: block;
+  object-fit: contain;
+  aspect-ratio: 1;
+  mix-blend-mode: multiply;
+  filter: brightness(1.057) contrast(1.03);
+  mask-image: linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent),
+    linear-gradient(180deg,transparent,#000 5%,#000 87%,transparent);
+  mask-composite: intersect;
+}
+
+[data-theme=dark] .rd-desk .ink-portrait {
+  mix-blend-mode: normal;
+  mask-image: radial-gradient(ellipse,#000 49%,transparent 73%);
+}
+
+html:has(dialog.ink-gallery[open]) { overflow: hidden }
+dialog.ink-gallery {
+  --ig-red: #9f3023;
+  --ig-gray: #655e56;
+  --ig-line: #59483638;
+  --ig-serif: Georgia, 'Songti SC', STSong, 'Noto Serif CJK SC', SimSun, serif;
+  box-sizing: border-box;
+  color-scheme: light;
+  background: #faf7ee;
+  color: #282522;
+  font: 16px/1.55 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  padding: 0;
+  margin: auto;
+  width: min(94vw,1150px);
+  max-width: none;
+  max-height: 94dvh;
+  border: 0;
+  overscroll-behavior: contain;
+  box-shadow: 0 12px 80px #11111135;
+}
+.ink-gallery::backdrop { background: #161815bb; backdrop-filter: blur(7px) }
+.ink-gallery *, .ink-gallery *::before { box-sizing: border-box }
+.ink-gallery [hidden] { display: none !important }
+.ink-gallery .ig-shell { position: relative; padding: clamp(16px,3vw,36px) }
+.ink-gallery button, .ink-gallery input, .ink-gallery select {
+  color: inherit;
+  font: inherit;
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+.ink-gallery button, .ink-gallery select { min-height: 40px; cursor: pointer; touch-action: manipulation }
+.ink-gallery button:disabled { opacity: .4; cursor: default }
+.ink-gallery button:not(:disabled):hover, .ink-gallery button[aria-pressed=true] { color: var(--ig-red) }
+.ink-gallery :is(button,input,select):focus-visible { outline: 2px solid var(--ig-red); outline-offset: 2px }
+.ink-gallery .ig-close {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  z-index: 1;
+  top: 9px;
+  right: 9px;
+  width: 40px;
+}
+@media(prefers-reduced-motion:no-preference){
+  dialog.ink-gallery[open], .ink-gallery .ig-art { animation: ig-appear .3s ease-out }
+  @keyframes ig-appear { from { opacity: 0; transform: translateY(7px) } to { opacity: 1; transform: none } }
+}

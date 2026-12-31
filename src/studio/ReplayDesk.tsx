@@ -26,9 +26,15 @@ import { InkMap } from './InkMap';
 import { ReplayTimeline, EventLine, TransportIcon, UnitPanel } from './ReplayTimeline';
 import './desk.css';
 import './director.css';
+import type { CoachReport } from '../coach/types';
+import { InkPortrait, InkGallery } from './InkPortrait';
+import { InkDecisions } from './InkDecisions';
+import { InkTrends } from './InkTrends';
+import './inkOverview.css';
 
 const BattleView = lazy(()=>import('./BattleView'));
 type Props = {
+  scoreboard?: CoachReport | null; side?: 'radiant' | 'dire';
   bookmark: ReplayBookmark; evidenceContext?: EvidenceQueryContext;
   report?: (time:number)=>void; hasChat:boolean;
   board: Playback; lang: Lang; review: DeepReview | null;
@@ -44,7 +50,7 @@ type Props = {
 export type DeskHandle = { jump: (time:number)=>void; ask: ()=>void };
 
 export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
-  board,steam,lang,review:result,bookmark,evidenceContext,chatting,chat,question,initialTime,initialEvent,won,onPlayer,working,
+  board,scoreboard,side,steam,lang,review:result,bookmark,evidenceContext,chatting,chat,question,initialTime,initialEvent,won,onPlayer,working,
   disabled,start,startLabel,team,report,hasChat,status,problem,onQuestionSent,selfReplay,questionChoice,questionTime,questionEvent,spectator,initialCamera,initialRole,
 },ref){
   const theme=useTheme();
@@ -67,6 +73,9 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
   // A late or unreadable recording may change the picture, never the
   // programme. Keep the same stops during a video-to-map handoff.
   const stops=useMemo(()=>coachStops(review,board),[board,review]);
+  const match = String(scoreboard?.match?.id) === b.match_id ? scoreboard?.match : null;
+  const score = side && match?.score?.length===2 && match.score.every(n=>Number.isFinite(n))
+    ? (side==='radiant' ? match.score : [...match.score].reverse()) : null;
   const startAt = initialTime != null && initialTime >= b.from && initialTime <= b.to ? initialTime : null;
   const picks=useMemo(()=>programme(board,review,stops,openingPause(review,stops)),[board,review,stops]);
   const first=picks[0]?.index ?? 0;
@@ -123,14 +132,15 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
   // The named choice and the first picture must agree. Don't paste a
   // compliment from a different fight under the selected replay frame.
   const direction=overview && current && picks[index]?.pair ? <div className="rd-leadin">
-    <strong>{current.title}</strong>
-    {pairedActions || (film && <span>{film.views.map(v=>mapName(b,v.hero,lang)).join(' · ')}</span>)}
+    <button type="button" data-local-play="" onClick={()=>visit(shot.stop!)}>
+      <time>{fmt(current.t)}</time> {current.title} <ArrowUpRight size={15}/>
+    </button>
   </div> : undefined;
   const pauseHere=()=>patch({ playing:false });
   const intoView=()=>root.current?.scrollIntoView({block:'start',behavior:'instant'});
-  const goTo=(time:number)=>{
+  const goTo=(time:number,eventRef?:string)=>{
     if (time<b.from || time>b.to) return;
-    seek(time,true);
+    seek(time,true,eventRef);
     intoView();
   };
   // Follow a cited pause without throwing away its explanation. A manual
@@ -192,6 +202,8 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
     catch {setPlainLink(url);}
   };
   const jumpMarker=(i:number)=>{choose(i); setFacts(false);};
+  const trends=<InkTrends board={b} lang={lang} stops={stops} active={shot.stop} scoreboard={scoreboard}
+    onStop={i=>visit(i)} onTime={goTo}/>;
   const previous=player.stack.length>0;
   const nextIndex=shot.stop==null ? -1 : index>=0 ? picks[index+1]?.index ?? -1 : shot.stop+1;
   const next=stops[nextIndex];
@@ -322,7 +334,7 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
     <header className="rd-head">
       <div className="rd-id">
         <div className="rd-perspective">
-          <img src={base + heroRenderPath(b.me)} alt=""/>
+          <InkPortrait hero={b.me} loading="eager"/>
           {spectator && <small>{t('angleLabel')}</small>}
           <b>{b.names[b.me]}</b><ChevronDown size={14}/>
           <select aria-label={t('angle')} value={b.me} onChange={e=>onPlayer(e.target.value,overview ? undefined : shot.time)}>
@@ -333,6 +345,8 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
           </select>
         </div>
         <span>#{b.match_id}</span>
+        {score && <strong className="ink-result">{score.join(' : ')}</strong>}
+        {Number.isFinite(match?.duration) && match?.duration!=null && match.duration>0 && <time className="ink-duration">{fmt(match.duration)}</time>}
         {won!=null && <span className={won?'is-win':''}>{t(won?'win':'loss')}</span>}
       </div>
       <div className="rd-tools">
@@ -349,11 +363,25 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
         {b.heroes.map((u,i)=>(u.side==='enemy')===(side==='enemy')&&<button key={u.hero}
           type="button" aria-pressed={i===shot.focus} aria-label={b.names[u.hero]} aria-description={roleJob(review,u.hero)}
           onClick={()=>{inspect(i);setLineup(false);}}>
-          <img alt="" src={base + heroRenderPath(u.hero)}/><span>{b.names[u.hero]}
+          <InkPortrait hero={u.hero}/><span>{b.names[u.hero]}
             {roleJob(review,u.hero) && <small>{roleJob(review,u.hero)}</small>}</span>
         </button>)}</div>)}
       {plan && <CoachProse text={plan} lang={lang} onJumpTime={t=>{setLineup(false); goTo(t);}}/>}
     </div>}
+    {overview && review && <>
+      <section className="ink-summary">
+        <div className="ink-title">
+          <div className="ink-landscape" aria-hidden="true" style={{backgroundImage:'url('+base+'/ink/hill.webp)'}}>
+            <InkPortrait hero={b.me} loading="eager"/>
+          </div>
+          <MatchReading review={review} lang={lang} pause={current ?? undefined} ink
+            jump={readAt} measurements={measurements} direction={direction ?? <></>}/>
+        </div>
+        <InkDecisions review={review} board={b} lang={lang} stops={stops} jump={readAt} visit={visit} onTime={goTo}
+          cue={(i,row)=>{choose(i);player.cue(row.t,row.ref);intoView();}}/>
+      </section>
+    </>}
+    {overview && trends}
     <div className="rd-stage" data-overview={overview || undefined}>
       <div className="rd-reading" tabIndex={-1}>
         {chatVisible && <h1 className="rd-heading-hidden">{b.names[b.me]} · {t('ask')}</h1>}
@@ -370,8 +398,13 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
         </>}
         {!chatVisible && !shot.inspect && <div className="rd-chapter" data-free={!!selfReplay || undefined}
           key={'chapter:'+(selfReplay?'free':overview ? 'overview' : shot.stop ?? 'manual')}>
-          {overview && review ? <MatchReading review={review} lang={lang} pause={current ?? undefined}
-            jump={readAt} measurements={measurements} direction={direction}/> : <>
+          {overview && review ? <>
+            {current && <div className="ink-now"><time>{fmt(current.t)}</time>
+              <h2>{current.title}</h2>{!distances && current.detail && current.detail!==current.title &&
+                <CoachProse text={current.detail} onJumpTime={at=>readAt(at,shot.stop ?? undefined)} lang={lang}/>}
+            </div>}
+            {pairedActions}
+          </> : <>
           <div className="rd-kicker">
             {previous&&<button type="button" className="rd-back" onClick={back}><ChevronLeft size={14}/>{t('back')}</button>}
             <time>{fmt(lesson && film ? film.at : edited?.at ?? headingEvent?.t ?? current?.t ?? shot.time, narrated || !!headingEvent || !!current && current.t%1!==0)}</time>
@@ -495,11 +528,20 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
             }}/>
           : <p className="rd-note">{shot.mode==='video'?t('footage'):shot.mode==='depth'?t('tilt')+' · '+t('diagram'):noClip||missingHere?t('noClip'):noDepth?t('unavailable'):t('note')}</p>}
       </div>
-      <EventLine b={b} shot={shot} lang={lang} pause={pauseHere} jump={(v,ref)=>seek(v,true,ref)}/>
+      <EventLine b={b} shot={shot} lang={lang} pause={pauseHere} step={v=>seek(v)} jump={(v,ref)=>seek(v,true,ref)}/>
       <ReplayTimeline b={b} shot={shot} lang={lang} stops={stops} jump={v=>seek(v)}
         choose={jumpMarker} whole={player.whole} toggle={toggle} pause={pauseHere} rate={rate=>patch({rate})}/>
     </div>
+    {!review && !working && !selfReplay && !shot.inspect && !player.chatting && trends}
     <DirectorRail board={b} lang={lang} shot={shot} picks={picks} stops={stops} choose={watchPick} play={runScene}/>
+    <div className="ink-index">
+      <InkGallery lang={lang} heroes={b.heroes.map(h=>h.hero)} onOpen={pauseHere} onHero={hero=>{
+        const i=b.heroes.findIndex(u=>u.hero===hero);
+        if(i>=0){inspect(i);setLineup(false);intoView();}
+      }}/>
+      {!base && lang==='zh' && b.match_id==='9100904020' &&
+        <a href="/ink-replay.html">兽王视角 · 八波精讲 <ArrowUpRight size={15}/></a>}
+    </div>
     <RoleReadings initial={edited ? focused.hero : undefined} board={b} review={review} picks={picks} stops={stops} lang={lang} base={base}
       read={(hero,event)=>{
         player.readRole(hero,event);

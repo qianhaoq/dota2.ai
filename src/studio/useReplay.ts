@@ -140,7 +140,8 @@ export function useReplay(b: Playback, stops: Stop[], initial: number | null, qu
     if (!Number.isFinite(time)) return;
     const {range}=recent.current;
     const aim=eventRef ? {inspect:false,frameAt:clamp(time)} : {frameAt:recent.current.inspect ? undefined : clamp(time)};
-    if (range && time>=range.from && time<=range.to) {
+    // A link from the overview opens its own moment even inside the current clip.
+    if (!(store && recent.current.overview) && range && time>=range.from && time<=range.to) {
       interrupt();
       // Scrubbing a clip moves the clock within the existing shot. Selecting
       // a specific row in the log deliberately reframes it.

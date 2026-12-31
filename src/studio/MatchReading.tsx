@@ -57,10 +57,10 @@ function actionLine(action: FindingAction, lang: Lang) {
 }
 
 type ReadingProps = { review: DeepReview; lang: Lang; jump?: (time: number, chapter?: number) => void; pause?: Stop;
-  direction?: React.ReactNode;
+  direction?: React.ReactNode; ink?: boolean;
   measurements?: ReturnType<typeof distanceReadback>[] };
 
-export function MatchReading({ review, lang, jump, pause, direction, measurements=[] }: ReadingProps) {
+export function MatchReading({ review, lang, jump, pause, direction, ink, measurements=[] }: ReadingProps) {
   const t = label(lang);
   const { sentence: lead, local } = matchLead(review);
   const why = review.game_plan?.why;
@@ -79,11 +79,16 @@ export function MatchReading({ review, lang, jump, pause, direction, measurement
   const proof = pause && named && distinct(pause.title, lead) && distinct(pause.detail, lead)
     && pause.title !== review.verdict && pause.title !== good?.title && pause.title !== finding?.title;
   const support = options.find(s=>disputed(s)<0);
+  const extraPath = ink && path && path !== support && distinct(path, lead) && !path.startsWith(lead) && disputed(path)<0;
+  const showWhy = ink && why && why !== support && distinct(why,lead) && !why.startsWith(lead) && disputed(why)<0;
+  const plan = ink && path && (support === path || extraPath) ? path : undefined;
   const prose = (text: string) => renderInlineProse(text, { lang, onJumpTime: jump });
   return <div className="rd-opening">
-    <div className="rd-theme">{t(local ? 'takeaway' : 'read')}</div>
+    <div className="rd-theme">{t(ink || local ? 'takeaway' : 'read')}</div>
     <h1 data-length={width(lead) > 130 ? 'body' : width(lead) > 52 ? 'medium' : 'short'}>{prose(lead)}</h1>
-    {support && distinct(support, lead) && <p className="rd-support">{prose(support)}</p>}
+    {support && support !== plan && distinct(support, lead) && <p className="rd-support">{prose(support)}</p>}
+    {showWhy && <p className="rd-support">{prose(why)}</p>}
+    {plan && <p className="rd-support ink-win"><b>{t('read')}</b> {prose(plan)}</p>}
     {review.team_lead_basis && /领先|落后|эконом|отставан|преимущест|(?:gold|lead|behind|ahead|oro|ventaja|desventaja)\b/i.test(lead+' '+(support ?? '')) &&
       <small className="rd-basis">{t(review.team_lead_basis==='earned'?'income':'worth')}</small>}
     {reading && <p className="rd-proof-line">
