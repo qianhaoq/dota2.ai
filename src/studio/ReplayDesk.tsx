@@ -377,7 +377,7 @@ export const ReplayDesk=forwardRef<DeskHandle,Props>(function ReplayDesk({
           <MatchReading review={review} lang={lang} pause={current ?? undefined} ink
             jump={readAt} measurements={measurements} direction={direction ?? <></>}/>
         </div>
-        <InkDecisions review={review} board={b} lang={lang} stops={stops} jump={readAt} visit={visit}
+        <InkDecisions review={review} board={b} lang={lang} stops={stops} jump={readAt} visit={visit} onTime={goTo}
           cue={(i,row)=>{choose(i);player.cue(row.t,row.ref);intoView();}}/>
       </section>
     </>}

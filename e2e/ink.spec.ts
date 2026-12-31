@@ -47,6 +47,25 @@ test('a live review opens only its own citations and keeps clock and selected ac
   await expect(page.locator('.ink-summary')).toHaveCount(0);
 });
 
+test('a correction citing an earlier success opens its own verified moment without relabelling the success',async({page})=>{
+  const example={clock:'27:27',refs:['cast:beastmaster:primal_roar:6'],fact:'隔着黑皇杖控住幻刺。'};
+  const mistake={clock:'36:05',refs:['death:beastmaster:9'],fact:'咆哮就绪时阵亡。'};
+  const review={match_id:9100904020,hero:'beastmaster',lang:'zh',verdict:'把咆哮留给幻刺。',
+    highlights:[{title:'成功留人',detail:example.fact,evidence:[example]}],
+    findings:[{title:'没能放出咆哮',claim:mistake.fact,actions:[],headline:{value:'36:05',label:'阵亡'},evidence:[example,mistake]}],
+    blind_spots:[]};
+  await page.route('**/api/agent/9100904020/review?*',route=>route.fulfill({json:{status:'ready',review}}));
+  for(const [index,time] of [[0,'1647.4'],[1,'2165.5']] as const){
+    await page.goto('/r/9100904020?internal=1&hero=beastmaster&lang=zh');
+    const links=page.locator('.ink-decisions .ink-byline button');
+    await expect(links).toHaveText(['27:27.4','36:05.5']);
+    await links.nth(index).click();
+    await expect(page.locator('.rd-transport input[type=range]')).toHaveValue(time);
+    await expect(page.locator('.ink-summary')).toHaveCount(0);
+    if(index===0) await expect(page.locator('.rd-reading')).not.toContainText('没能放出咆哮');
+  }
+});
+
 test('the last partial minute uses the same time axis, and going back closes the gallery cleanly',async({page})=>{
   await page.goto('/ink-replay.html?internal=1');
   const field=page.locator('#plot input');
