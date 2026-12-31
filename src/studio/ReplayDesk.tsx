@@ -13,7 +13,7 @@ import { useReplay, type ReplayBookmark } from './useReplay';
 import { useGuidedReel } from './useGuidedReel';
 import { useFigures } from './useFigures';
 import { MatchNotes, MatchReading, openingPause } from './MatchReading';
-import { CastOrder, questionPointer, QuestionReplay, ReplayMoments } from './ReplayMoments';
+import { CastOrder, replayMoments, questionPointer, QuestionReplay, ReplayMoments } from './ReplayMoments';
 import { PinnedDeath, ReplayRecord } from './ReplayRecord';
 import { ClientClip } from './ClientClip';
 import { RecordingControl } from './RecordingControl';
@@ -31,10 +31,13 @@ import { InkPortrait, InkGallery } from './InkPortrait';
 import { InkDecisions, useDecisionPages } from './InkDecisions';
 import { InkTrends } from './InkTrends';
 import './inkOverview.css';
+import { lessonCopy } from './lessonCopy';
+import { lessonChapters, recordedChapters } from './lessonChapters';
+import { InkLesson, LessonEntry } from './InkLesson';
 
 const BattleView = lazy(()=>import('./BattleView'));
 type Props = {
-  scoreboard?: CoachReport | null; side?: 'radiant' | 'dire';
+  archive?: React.ReactNode; scoreboard?: CoachReport | null; side?: 'radiant' | 'dire';
   bookmark: ReplayBookmark; evidenceContext?: EvidenceQueryContext;
   report?: (frame:URLSearchParams)=>void; hasChat:boolean;
   board: Playback; lang: Lang; review: DeepReview | null;
@@ -76,7 +79,7 @@ export const ReplayDesk=forwardRef<DeskHandle,Props | NotesProps>(function Repla
 });
 
 const ReplayField=forwardRef<DeskHandle,Props>(function ReplayField({
-  board,scoreboard,side,steam,lang,review:result,bookmark,evidenceContext,chatting,chat,question,initialTime,initialEvent,won,onPlayer,working,
+  board,archive,scoreboard,side,steam,lang,review:result,bookmark,evidenceContext,chatting,chat,question,initialTime,initialEvent,won,onPlayer,working,
   disabled,start,startLabel,team,report,hasChat,status,problem,onQuestionSent,selfReplay,questionChoice,questionTime,questionEvent,spectator,initialCamera,initialRole,
 },ref){
   const theme=useTheme();
@@ -108,6 +111,13 @@ const ReplayField=forwardRef<DeskHandle,Props>(function ReplayField({
   const first=picks[0]?.index ?? 0;
   const player=useReplay(b,stops,startAt,question,bookmark,first,initialEvent,picks,initialCamera,
     {offerLesson:!review && !base && !working && selfReplay==='limit',initialRole});
+  const chapters=useMemo(()=>{
+    const written=lessonChapters(board,review,stops);
+    if (written.length || (!review && selfReplay!=='limit' && (!start || working))) return written;
+    return recordedChapters(board,replayMoments(board).flatMap(group=>group.rows));
+  },[board,review,stops,selfReplay,!!start,working]);
+  const [book,setBook]=useState<{source:typeof chapters;page:number}|null>(null);
+  const entrance=Math.max(0,chapters.findIndex(c=>c.index===first && c.notes.length));
   const figures=useFigures(b);
   const {shot,choose,seek,patch,inspect,toggle}=player;
   const [copied,setCopied]=useState(false);
@@ -409,6 +419,9 @@ const ReplayField=forwardRef<DeskHandle,Props>(function ReplayField({
         </button>)}</div>)}
       {plan && <CoachProse text={plan} lang={lang} onJumpTime={t=>{setLineup(false); goTo(t);}}/>}
     </div>}
+    {archive}
+    {!review && !shot.inspect && !player.chatting && <LessonEntry chapters={chapters} lang={lang} start={0}
+      launch={page=>{pauseHere();setBook({source:chapters,page});}}/>}
     {overview && review && <>
       <section className="ink-summary">
         <div className="ink-title">
@@ -418,10 +431,15 @@ const ReplayField=forwardRef<DeskHandle,Props>(function ReplayField({
           <MatchReading review={review} lang={lang} pause={current ?? undefined} ink
             jump={readAt} measurements={measurements} direction={direction ?? <></>}/>
         </div>
+        <LessonEntry chapters={chapters} lang={lang} start={entrance}
+          launch={page=>{pauseHere();setBook({source:chapters,page});}}/>
         <InkDecisions review={review} pagination={decisionPages} board={b} lang={lang} stops={stops} jump={readAt} visit={visit} onTime={goTo}
           cue={(i,row)=>{choose(i);player.cue(row.t,row.ref);intoView();}}/>
       </section>
     </>}
+    {book?.source===chapters && <InkLesson b={b} lang={lang} review={review}
+      report={scoreboard} chapters={chapters} initial={book.page} close={()=>setBook(null)}
+      open={(at,ref)=>{setBook(null);goTo(at,ref);}}/>}
     {overview && trends}
     <div className="rd-stage" data-overview={overview || undefined}>
       <div className="rd-reading" tabIndex={-1}>
@@ -503,6 +521,10 @@ const ReplayField=forwardRef<DeskHandle,Props>(function ReplayField({
               }}><TransportIcon kind={inExcerpt && shot.playing?'pause':'play'}/>{t(inExcerpt && shot.playing && shot.range?.exchangeRef?'pauseFight':'watch')}</button>}
             {canStart && start && startLabel && <button type="button" className={selfReplay || narrated?'rd-retry':'rd-primary'} disabled={disabled}
               onClick={start}>{selfReplay?t('reviewRetry'):startLabel}<ArrowRight size={16}/></button>}
+            {guided && !overview && chapters.some(c=>c.index===shot.stop) &&
+              <button type="button" aria-haspopup="dialog" data-local-play="" onClick={()=>{
+                pauseHere();setBook({source:chapters,page:chapters.findIndex(c=>c.index===shot.stop && c.notes.length)});
+              }}>{lessonCopy(lang)('enter')}<ArrowRight size={16}/></button>}
             {guided && <>
               <button type="button" className="rd-primary" data-local-play="" data-coach-reel={!!offerReel || !!reel.phase || undefined} onClick={()=>{
                 if (reel.phase) {reel.stop();return;}

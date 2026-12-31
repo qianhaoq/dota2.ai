@@ -2,9 +2,11 @@
 .rd-desk .ink-result {font-size:18px;font-family:Georgia,serif}
 .rd-desk .ink-duration {color:var(--rd-muted)}
 .rd-desk .rd-head .ink-portrait,.rd-desk .rd-lineup .ink-portrait,.rd-desk .rd-cast .ink-portrait {object-fit:contain;background:none;border-radius:0}
-.ink-summary {
+.ink-summary,.il-book {
   --brush:polygon(1% 11%,12% 6%,8% 3%,35% 5%,92% 1%,85% 5%,100% 4%,98% 20%,100% 16%,99% 48%,98% 51%,100% 53%,98% 74%,99% 90%,85% 94%,88% 97%,35% 95%,7% 99%,9% 95%,0 96%,1% 77%,0 70%,2% 42%,0 55%);
   --title-font:'Songti SC',STSong,'Noto Serif CJK SC',Georgia,serif;
+}
+.ink-summary {
   font-size:16px;line-height:1.65;overflow-wrap:anywhere
 }
 .ink-summary button,.ink-index button,.ink-index a {font:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:6px;background:none;border:0;padding:0;box-shadow:none;color:var(--rd-red);text-decoration:none}

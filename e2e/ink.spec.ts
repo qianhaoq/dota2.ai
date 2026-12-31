@@ -82,3 +82,51 @@ test('the last partial minute uses the same time axis, and going back closes the
   await page.locator('.atlas-mount button').click();
   await expect(page.locator('.ink-gallery')).toBeVisible();
 });
+
+test('a logged decision starts before the reveal and keeps the exact row on return', async ({page})=>{
+  const review={match_id:9100904020,hero:'beastmaster',lang:'zh',verdict:'先保护后排。',
+    findings:[{title:'接应天怒',claim:'幻刺切入。',actions:[{when:'幻刺动手前',do:'先靠近天怒',why:'留出反手距离'}],
+      evidence:[{clock:'30:32',refs:['log:cast:1253'],fact:'幻刺跳向天怒。'}]}],
+    highlights:[],blind_spots:[]};
+  const posts:string[]=[];
+  page.on('request',r=>{if(r.method()==='POST'&&/\/api\/agent\//.test(r.url()))posts.push(r.url());});
+  await page.route('**/api/agent/9100904020/review?*',route=>route.fulfill({json:{status:'ready',review}}));
+  await page.goto('/r/9100904020?internal=1&hero=beastmaster&lang=zh');
+  const trigger=page.locator('.il-entry');
+  await trigger.click();
+  const dialog=page.locator('dialog.il-book');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('.il-map time')).toHaveText('30:27.0');
+  await expect(dialog.locator('.il-coach,.il-list')).toHaveCount(0);
+  await expect(dialog.locator('.il-seats button')).toHaveCount(10);
+  await dialog.locator('.il-seats [data-team=enemy] button').first().click();
+  await expect(dialog.locator('.il-unit')).toContainText('对方');
+  await dialog.locator('.il-reveal').click();
+  await expect(dialog.locator('.il-option')).toContainText('先靠近天怒');
+  await expect(dialog.locator('.il-map time')).toHaveText('30:32.9');
+  await expect(dialog.locator('.il-caption')).toContainText('幻影刺客');
+  await dialog.locator('.il-stages button').last().click();
+  await expect(dialog.locator('.il-map time')).toHaveText('30:48.0');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await dialog.locator('.il-reveal').click();
+  expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  await dialog.locator('.il-seek button').last().click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('.rd-transport input[type=range]')).toHaveValue('1832.9');
+  expect(posts).toEqual([]);
+});
+
+test('without a written verdict, the walkthrough only names recorded plays',async({page})=>{
+  await page.route('**/api/agent/9100904020/review?*',route=>route.fulfill({json:{status:'none'}}));
+  await page.goto('/r/9100904020?internal=1&hero=beastmaster&lang=zh');
+  await expect(page.locator('.il-entry')).toContainText('仅展示录像记录');
+  await page.locator('.il-entry').click();
+  await page.locator('.il-reveal').click();
+  await expect(page.locator('.il-coach')).toContainText('录像记录');
+  await expect(page.locator('.il-option')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('dialog.il-book')).toHaveCount(0);
+});

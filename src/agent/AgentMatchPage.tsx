@@ -1332,6 +1332,7 @@ export const AgentMatchPage: React.FC = () => {
     const failed=state?.status==='failed';
     const unavailable=state?.status==='unavailable';
     const internal=failed && state.reason==='internal_error';
+    const archived=isReady && state.stale_version===true && Number.isInteger(state.prompt_version);
     const retryable=statusOnly || (!noModel && !internal && (!unavailable || state.retry_in_sec!=null || Boolean(reviewLimit)));
     const problem=()=>{
       if (isReady || notice || waitNotice || reviewLimit) return;
@@ -1343,7 +1344,15 @@ export const AgentMatchPage: React.FC = () => {
     };
     return <Shell wide>
       {studioContextBar}
-      <ReplayDesk key={deskKey} initialEvent={startEvent} ref={desk} bookmark={bookmark} evidenceContext={evidenceContext} board={playback} scoreboard={board} side={hero.team} lang={lang} review={isReady ? state.review : null}
+      <ReplayDesk key={deskKey} initialEvent={startEvent} ref={desk} bookmark={bookmark} evidenceContext={evidenceContext} board={playback} scoreboard={board} side={hero.team} lang={lang} review={isReady && !archived ? state.review : null}
+        archive={archived && <aside className="ag-cache-banner" role="note">
+          <div className="ag-cache-banner-row">
+            <span>{t(T.cacheStaleTextPlain).replace('{v}',String(state.prompt_version))}</span>
+            {!noModel && <button type="button" className="ag-btn ag-cache-regen" onClick={go}
+              disabled={Boolean(wait) || refreshing}>{t(T.cacheRegenPlain)}</button>}
+            <button type="button" className="ag-btn" onClick={()=>switchView(true)}>{copy('review')}</button>
+          </div>
+        </aside>}
         chatting={activeChatRail} chat={chat} question={initialQuestion} questionChoice={incoming?.choice} spectator={spectator} steam={steam}
         questionTime={incoming?.time} questionEvent={incoming?.eventRef}
         onQuestionSent={()=>setRequest(null)} initialTime={startAt} initialCamera={initialCamera} initialRole={initialRole} won={won}
