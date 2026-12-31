@@ -58,6 +58,7 @@ import { HeroBriefingTheater } from './HeroBriefingTheater';
 import { ReviewWaitingView } from './ReviewWaitingView';
 import { DemUploadCard } from './DemUploadCard';
 import './agent.css';
+import './deskNotes.css';
 
 export { REPLAY_NOT_READY, DOWNLOAD_RETRY, PARSE_STALL_RECOVERY, journeyStep };
 
@@ -72,6 +73,9 @@ export { REPLAY_NOT_READY, DOWNLOAD_RETRY, PARSE_STALL_RECOVERY, journeyStep };
  * cannot be had, the page says why and shows the scoreboard; it does not
  * put a guess in the review's place.
  */
+
+const frameParams = ['t','event','frame','film','read_as'] as const;
+const frameKey = (params:URLSearchParams) => JSON.stringify(frameParams.map(key => params.get(key)));
 
 const TEAM_MODE_COPY = {
   soloTab: { en: 'Solo Review', zh: '单人复盘', ru: 'Личный разбор', es: 'Análisis individual' },
@@ -168,7 +172,15 @@ export const AgentMatchPage: React.FC = () => {
   const deskKey=JSON.stringify([matchId,seat,lang,routeModel,incoming?.ticket,startAt,startEvent,initialCamera,initialRole]);
   // Replacing the language reloads the translated trace. New games, questions,
   // seats and explicit links start separately, including browser back/forward.
-  const bookmark=useMemo<ReplayBookmark>(()=>({}),[matchId,seat,routeModel,incoming?.ticket,startAt,startEvent,initialCamera,initialRole,isTeamMode,reportMode]);
+  const handoff=useMemo<{frame?:string; source?:string; bookmark?:ReplayBookmark}>(()=>({}),
+    [matchId,seat,routeModel,incoming?.ticket,isTeamMode]);
+  const frame=frameKey(search);
+  const bookmark=useMemo<ReplayBookmark>(()=>
+    (handoff.frame===frame || handoff.source===frame) && handoff.bookmark ? handoff.bookmark : {},
+    [handoff,frame,reportMode]);
+  useEffect(()=>{
+    if (!reportMode) { delete handoff.frame; delete handoff.source; delete handoff.bookmark; }
+  },[handoff,frame,reportMode]);
   const {board:playback,busy:readLimit,retry:retryFilm}=usePlaybackRead(matchId,
     hasTrace && !isTeamMode && !isPveUnsupported ? heroKey : early,lang,!!early);
   // A pending lookup can finish in the new UI language. Never transfer it
@@ -417,6 +429,19 @@ export const AgentMatchPage: React.FC = () => {
     pendingMapSecondRef.current = null;
   }, [matchId, heroKey]);
 
+  // A shared anchor can point inside a tab which is not initially mounted.
+  useEffect(() => {
+    if (location.hash === '#review-map') setDeepTab('map');
+    if (location.hash === '#review-team') setDeepTab('scoreboard');
+    if (location.hash === '#review-blueprint') setDeepTab('blueprint');
+  }, [matchId, heroKey, location.hash]);
+
+  useEffect(() => {
+    if (!reportMode || state?.status !== 'ready' || !location.hash.startsWith('#review-')) return;
+    const target = document.getElementById(location.hash.slice(1));
+    if (target?.closest('.rd-notebook')) target.scrollIntoView?.({block:'start'});
+  }, [reportMode, state?.status, location.hash, deepTab, heroKey, matchId]);
+
   useEffect(() => {
     const pending = pendingTeamAskRef.current;
     if (!pending || isTeamMode || heroKey !== pending.hero || !chat.current) return;
@@ -574,14 +599,22 @@ export const AgentMatchPage: React.FC = () => {
     || (!hasTrace && degradedAvailable),
   );
   const readyWithMap = state?.status === 'ready' && hasTrace && !readyDegraded;
-  const switchView=(report:boolean, time?:number)=>{
+  const switchView=(report:boolean, position?:URLSearchParams)=>{
     const next=new URLSearchParams(search);
     if(report) next.set('view','report');
     else next.delete('view');
-    if (time!=null) {
-      const at=String(Math.floor(time*10+1e-6)/10);
-      if (at!==next.get('t')) { next.delete('event'); next.delete('frame'); }
-      next.set('t',at);
+    if (position) {
+      // Use the exact same public frame as the share button. Camera, speed
+      // and inspected hero are local to this visit and stay off the URL.
+      for (const key of frameParams) {
+        const value=position.get(key);
+        if (value==null) next.delete(key);
+        else next.set(key,value);
+      }
+      handoff.source=frame;
+      handoff.frame=frameKey(next);
+      // A video link must reopen its film. A local bookmark restores maps only.
+      handoff.bookmark=position.has('film') ? undefined : bookmark;
     }
     setSearch(next);
     if (typeof window.scrollTo==='function') window.scrollTo({top:0,behavior:'instant'});
@@ -597,6 +630,7 @@ export const AgentMatchPage: React.FC = () => {
       lang={lang}
       hero={hero}
       board={board}
+      ink={readyDegraded || !hasTrace}
       verdict={state?.status === 'ready' ? state.review.verdict ?? null : null}
       onPickHero={pickHero}
       autoSelectedMine={autoSelectedMine}
@@ -1314,7 +1348,7 @@ export const AgentMatchPage: React.FC = () => {
           {byokAvailable && !reviewLimit && !isReady && !byokKey && noModel && <ByokKeyBar onSaved={()=>void go()}/>}
           {!reviewLimit && (notice ?? waitNotice) && <p role="alert">{notice ?? waitNotice}</p>}
           {ownModelNote}
-        </>} team={switchPerspective} report={time=>switchView(true,time)} hasChat={!!visit.turns?.length}/>
+        </>} team={switchPerspective} report={position=>switchView(true,position)} hasChat={!!visit.turns?.length}/>
     </Shell>;
   }
 
@@ -1333,10 +1367,9 @@ export const AgentMatchPage: React.FC = () => {
     </button>
   ) : null;
 
-  return (
-    <Shell wide={forceWideShell}>
+  const notes = (
+    <>
       {header}
-      {studioContextBar}
       {readyHeroTheater}
       {activeChatRail ? (
         <div className="ag-layout" data-chat-open={chatOpen ? 'true' : 'false'}>
@@ -1346,6 +1379,13 @@ export const AgentMatchPage: React.FC = () => {
         </div>
       ) : stageMainContent}
       {activeChatFab}
+    </>
+  );
+  return (
+    <Shell wide={forceWideShell}>
+      {studioContextBar}
+      <ReplayDesk lang={lang} hero={hero.hero} perspective={heroLabel(hero,lang)} notes={notes}
+        time={startAt} onReturn={reportMode && (playback || readLimit) && !readyDegraded ? ()=>switchView(false) : undefined}/>
     </Shell>
   );
 };

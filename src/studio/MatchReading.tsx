@@ -3,9 +3,9 @@ import type { DeepReview, EvidenceItem, FindingAction } from '../agent/api';
 import { verdictLines } from '../agent/posterText';
 import { splitClockSegments } from '../agent/reviewShareCard';
 import { renderInlineProse } from '../coach/CoachProse';
-import { ArrowUpRight } from '../coach/Icons';
+import { ArrowUpRight, CirclePlay } from '../coach/Icons';
 import { label } from './replayCopy';
-import { fmt, mentionsReadback, parseClock, type distanceReadback, type Lang, type Stop } from './playback';
+import { fmt, mentionsReadback, parseClock, stopRef, type distanceReadback, type Lang, type Stop } from './playback';
 
 const distinct = (line: string, other?: string) => line.trim().replace(/[。.!！]$/, '') !== other?.trim().replace(/[。.!！]$/, '');
 const width = (line: string) => line.replace(/[\u3000-\u9fff\uff00-\uffef]/g, 'xx').length;
@@ -56,7 +56,7 @@ function actionLine(action: FindingAction, lang: Lang) {
   return [action.when, action.do].filter(Boolean).join(lang === 'zh' ? '，' : ' — ');
 }
 
-type ReadingProps = { review: DeepReview; lang: Lang; jump?: (time: number, chapter?: number) => void; pause?: Stop;
+type ReadingProps = { review: DeepReview; lang: Lang; jump?: (time: number, chapter?: number, source?: EvidenceItem, ref?: string) => void; pause?: Stop;
   direction?: React.ReactNode; ink?: boolean;
   measurements?: ReturnType<typeof distanceReadback>[] };
 
@@ -83,24 +83,43 @@ export function MatchReading({ review, lang, jump, pause, direction, ink, measur
   const showWhy = ink && why && why !== support && distinct(why,lead) && !why.startsWith(lead) && disputed(why)<0;
   const plan = ink && path && (support === path || extraPath) ? path : undefined;
   const prose = (text: string) => renderInlineProse(text, { lang, onJumpTime: jump });
+  const explanation = support && support !== plan && distinct(support,lead) ? support : showWhy ? why : null;
+  // Keep long coach commentary intact, including its links. On a small
+  // screen the next action and measured clocks should be in reach first.
+  const fold = ink && plan && explanation && move?.do;
+  // The selected chapter can share its second with another cast. Pass its
+  // own evidence through the same reader as the replay controls.
+  const source = pause?.anchors?.[0] ?? pause?.evidence?.[0];
+  const watch = ink && pause && source?.refs?.length && source.fact?.trim() && Number.isFinite(pause.t) &&
+    jump ? <div className="rd-leadin">
+      <button type="button" className="ink-watch" data-local-play=""
+        title={pause.title} onClick={() => jump(pause.t,undefined,source,stopRef(pause) ?? source.refs[0])}>
+        <strong><CirclePlay size={21}/>{t('watch')}<time>{fmt(pause.t,pause.t%1!==0)}</time></strong>
+        {distinct(pause.title,lead) && <span>{pause.title}</span>}
+      </button>
+    </div> : null;
+  const summary = {en:'Coach’s reasoning',zh:'教练怎么判断的',ru:'Обоснование тренера',es:'Razonamiento del entrenador'};
   return <div className="rd-opening">
     <div className="rd-theme">{t(ink || local ? 'takeaway' : 'read')}</div>
     <h1 data-length={width(lead) > 130 ? 'body' : width(lead) > 52 ? 'medium' : 'short'}>{prose(lead)}</h1>
-    {support && support !== plan && distinct(support, lead) && <p className="rd-support">{prose(support)}</p>}
-    {showWhy && <p className="rd-support">{prose(why)}</p>}
+    {explanation && !fold && <p className="rd-support">{prose(explanation)}</p>}
     {plan && <p className="rd-support ink-win"><b>{t('read')}</b> {prose(plan)}</p>}
+    {watch}
     {review.team_lead_basis && /领先|落后|эконом|отставан|преимущест|(?:gold|lead|behind|ahead|oro|ventaja|desventaja)\b/i.test(lead+' '+(support ?? '')) &&
       <small className="rd-basis">{t(review.team_lead_basis==='earned'?'income':'worth')}</small>}
+    {explanation && fold && <details className="ink-commentary">
+      <summary>{summary[lang]}</summary><p className="rd-support">{prose(explanation)}</p>
+    </details>}
     {reading && <p className="rd-proof-line">
       <button type="button" className="ag-clock-jump" onClick={()=>jump?.(reading.at,index)}>{fmt(reading.at)}</button>
       {t('distanceAtCast').replace('{hero}',reading.hero).replace('{n}',reading.actual.toLocaleString(lang))}
     </p>}
-    {proof && !direction && !reading && !support && width(pause.detail) <= 190 &&
+    {proof && !watch && !direction && !reading && !support && width(pause.detail) <= 190 &&
       <p className="rd-proof-line">{jump && <button type="button" onClick={()=>jump(pause.t)}>{fmt(pause.t)}</button>}{prose(pause.detail)}</p>}
-    {direction ?? <dl>
+    {!watch && (direction ?? <dl>
       {keep && distinct(keep, lead) && distinct(keep, support) && <div><dt>{t('keep')}</dt><dd>{prose(keep)}</dd></div>}
       {change && distinct(change, lead) && distinct(change, support) && <div className="rd-change"><dt>{t('change')}</dt><dd>{prose(change)}</dd></div>}
-    </dl>}
+    </dl>)}
   </div>;
 }
 

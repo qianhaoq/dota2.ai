@@ -1,0 +1,189 @@
+/* Decision cards. Only the ink and time markers move. The record stays legible. */
+.tide, .tide button, .pair-nav [role="group"], .ink-signal, .weigh, .think-facts, .think-choices {
+  display:flex;
+  align-items:center;
+}
+.tide {
+  margin:7px 0 -8px;
+  gap:12px;
+  width:max-content;
+  max-width:100%;
+  color:var(--soft);
+  font-size:13px;
+}
+.tide button {font:16px var(--num);gap:6px;position:relative;min-height:40px}
+.tide time {color:var(--soft);font-size:15px}
+.tide button+button::before {
+  content:"";width:clamp(20px,3vw,48px);height:5px;
+  background:currentColor;
+  opacity:.68;
+  margin-right:5px;
+  clip-path:polygon(0 34%,80% 39%,74% 0,100% 53%,72% 100%,78% 60%,11% 68%);
+}
+.tide button:hover strong {text-decoration:underline;text-underline-offset:4px}
+.pair-nav {margin:19px 0 12px;flex-wrap:wrap;gap:10px}
+.pair-nav h2 {font-size:21px}
+.pair-nav [role="group"] {isolation:isolate;gap:10px}
+.pair-option {
+  position:relative;
+  font-size:15px;
+  color:var(--soft);
+  padding:0 17px;
+  min-height:40px;
+}
+.pair-option::before {
+  content:"";position:absolute;inset:1px -3px;z-index:-1;
+  clip-path:polygon(3% 8%,11% 10%,13% 8%,89% 2%,85% 5%,99% 6%,96% 16%,99% 23%,98% 26%,97% 60%,100% 66%,97% 71%,98% 91%,93% 90%,59% 96%,62% 93%,9% 99%,2% 91%,6% 86%,0 84%,4% 46%,1% 37%);
+}
+.pair-option:hover::before {background:#c4ab8922}
+.pair-option[aria-pressed=true] {color:var(--paper);font-weight:600}
+.pair-option[aria-pressed=true]::before {background:linear-gradient(112deg,#282c29f2,#1d2421 73%,#393b35dd)}
+.pair-option[aria-pressed=true]:hover {color:white}
+.duel {
+  display:grid;
+  gap:20px;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  padding:0 0 22px;
+}
+.duel > article.case {
+  --wash:color-mix(in srgb,var(--accent) 6%,transparent);
+  padding:15px clamp(16px,1.85vw,28px) 13px;
+  display:flex;
+  flex-direction:column;
+  min-width:0;
+  position:relative;
+  border:1px solid var(--line);
+  border-radius:4px;
+  background:radial-gradient(ellipse at 14% 0%,var(--wash),transparent 68%),#fffefa62;
+}
+.case.caseAmber {--accent:#855518}
+.case:before {
+  content:"";position:absolute;inset:-1px auto auto 12px;height:4px;width:100px;
+  background:linear-gradient(90deg,var(--accent),var(--accent) 60%,transparent);opacity:.81;
+  clip-path:polygon(0 90%,3% 25%,41% 8%,100% 23%,87% 45%,99% 78%,17% 100%,6% 80%);
+}
+.case .line {min-height:32px}
+.case .tinyPlay {min-height:36px}
+.case h2 {font-size:clamp(21px,1.85vw,30px);margin:2px 0}
+.case .chain {margin:10px 0}
+.case .chain .face {width:clamp(56px,5vw,82px)}
+.case .chain>button+button:before {
+  height:7px;opacity:.92;top:29%;
+  clip-path:polygon(0 69%,10% 54%,5% 49%,56% 29%,98% 44%,96% 62%,53% 55%,26% 70%,28% 60%);
+}
+.case .chain>button+button:after {top:calc(29% + 1px)}
+.case .chain button:focus-visible strong, .case .chain button:hover strong {text-decoration:underline;text-underline-offset:4px}
+.ink-signal {
+  gap:10px;min-height:36px;margin:0 0 8px;padding:5px 10px;
+  font-size:14px;background:var(--wash);color:var(--ink);font-weight:530;
+}
+.ink-signal b {color:var(--accent);text-align:right}
+.ink-signal>span:first-child {flex:none}
+.chapter-dash {flex:1;border-top:1px dashed var(--line)}
+.reach {position:relative;margin:0 5px;height:1px;flex:1;background:#79664c42}
+.reach i {height:3px;position:absolute;left:0;top:-1px;width:var(--extent);background:var(--accent);transform-origin:left}
+.reach:before,.reach i:after {content:"";position:absolute;left:-3px;top:-3px;width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.reach i:after {left:auto;right:-4px;top:-2px}
+.case>p {margin:0 0 6px;text-wrap:pretty;line-height:1.65}
+.weigh {align-self:flex-start;margin-top:auto;gap:6px;min-height:40px;font-size:14px;font-weight:560;color:var(--accent)}
+.weigh:hover {text-decoration:underline;text-underline-offset:4px}
+#modal:has(.think) {width:min(94vw,585px);max-width:none;overscroll-behavior:contain}
+#modal:has(.think) h2 {font:500 16px var(--text);color:var(--red)}
+#modal:has(.think) .quiet {min-height:38px}
+.think h3 {margin:12px 0 18px;font-size:clamp(22px,2vw,30px)}
+.think-facts {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;
+  background:linear-gradient(110deg,#ebe6d790,#ebdfc657);
+  padding:12px 0;
+  border-block:1px solid var(--line);
+}
+.think-facts div {display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;padding:0 3px;min-width:0}
+.think-facts div+div {border-left:1px solid var(--line)}
+.think-facts span {font-size:14px;color:var(--soft)}
+.think-facts b {font-size:16px;font-weight:630}
+.think-facts .face {width:min(17vw,74px)}
+#modal .think p {margin:12px 0 6px;font-size:16px;line-height:1.7}
+.think small {font-size:13px;color:var(--soft)}
+.think-choices {margin:16px 0 6px;gap:12px;align-items:stretch}
+.weigh-option {flex:1;border:1px solid #978974;min-height:47px;line-height:1.4;padding:7px 10px;border-radius:3px;font-size:15px}
+.weigh-option:hover:not(:disabled) {border-color:var(--red)}
+.weigh-option[aria-pressed=true],.weigh-option[aria-pressed=true]:hover {background:var(--teal);color:white;border-color:var(--teal)}
+.think-answer h4 {margin:0;font-size:15px;color:var(--soft)}
+.think-answer>div {margin:18px 0 0}
+.think-answer .vermilion {padding-left:14px;border-left:3px solid var(--red)}
+.think-answer .vermilion h4 {color:var(--red)}
+#modal .think-answer p {margin:2px 0 4px}
+.think-answer strong {font-size:16px}
+.think-go {margin-top:12px;gap:12px;flex-wrap:wrap}
+.think-go button {min-height:40px}
+.round .roundLinks {flex-wrap:wrap}
+@media (max-width:960px) {
+  .duel {gap:12px}
+  .ink-signal {font-size:13px;gap:6px}
+  .case .chain strong {font-size:14px}
+  .pair-option {padding:0 10px}
+  .tide {gap:7px}
+  .tide button+button::before {margin:0;width:17px}
+}
+@media (max-width:820px) {
+  .duel {grid-template-columns:minmax(0,1fr);padding-bottom:17px}
+  .duel > article.case {padding:11px 15px 8px}
+  .pair-nav {margin:16px 0 10px}
+  .pair-nav h2 {font-size:18px}
+  .tide {margin:9px 0 -2px;display:grid;grid-template-columns:repeat(4,1fr);width:100%;gap:0}
+  .tide span {grid-column:1/-1;text-align:left;font-size:12px}
+  .tide button {flex-direction:column;gap:2px;min-height:48px}
+  .tide button+button:before {position:absolute;left:-9px;top:56%;width:18px}
+  .case .chain {margin:7px 0 8px}
+  .case h2 {font-size:21px}
+  .case .chain .face {width:56px}
+  .case>p {margin-bottom:3px}
+  .case .eyeline {gap:9px}
+  .case .tinyPlay {min-height:40px}
+  .weigh {min-height:44px}
+  .think-facts b {font-size:14px}
+  .think-facts span {font-size:13px}
+  .think-choices {gap:7px}
+  .weigh-option {font-size:14px;padding:6px}
+}
+@media (max-width:570px) {
+  .pair-nav {gap:0}
+  .pair-nav h2 {display:none}
+  .pair-nav [role="group"] {width:100%;gap:0}
+  .pair-option {flex:1;min-height:44px}
+  .think-go {gap:6px}
+  .think-go button {font-size:14px}
+}
+@media (prefers-reduced-motion:no-preference) {
+  body:not(.still) .chain>button+button:before, body:not(.still) .reach i {
+    animation:draw-thread .46s cubic-bezier(.23,.78,.41,1) both;
+  }
+  body:not(.still) .chain>button:nth-child(3):before {animation-delay:.28s}
+  body:not(.still) .reach i {animation-delay:.4s}
+  body:not(.still) .pair-option[aria-pressed=true]::before,
+  body:not(.still) .vermilion {animation:brush-in .34s ease-out}
+  body:not(.still) .case:before {animation:brush-in .55s ease-out}
+  body:not(.still) .chain>button:is(:hover,:focus-visible) time {color:var(--accent);font-weight:bold}
+  @keyframes draw-thread {from {transform:scaleX(.02)} to {transform:scaleX(1)}}
+  @keyframes brush-in {
+    from {clip-path:polygon(0 0,1% 0,0% 30%,1% 70%,0 100%,0 100%)}
+    85% {clip-path:polygon(0 0,96% 0,90% 30%,99% 70%,94% 100%,0 100%)}
+    to {clip-path:polygon(0 0,100% 0,100% 30%,100% 70%,100% 100%,0 100%)}
+  }
+}
+.roarRing {opacity:0}
+.lifeGauge {width:64%;background:#d5d0bf;display:block;height:4px;border-radius:1px;margin:1px 0 3px;overflow:hidden}
+.lifeGauge i {display:block;height:100%;transform-origin:left}
+@media (prefers-reduced-motion:no-preference) {
+  body:not(.still) .lifeGauge i {animation:draw-thread .46s ease-out both}
+  body:not(.still) .roarLine {stroke-dasharray:1;animation:ink-advance .22s ease-out both}
+  body:not(.still) .roarRing {animation:ink-echo .66s .14s ease-out both}
+  body:not(.still) .roarRing.echo {animation-delay:.28s}
+  @keyframes ink-advance {from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+  @keyframes ink-echo {
+    0% {transform:scale(.67);opacity:0}
+    18% {opacity:.93}
+    100% {transform:scale(2.7);opacity:0}
+  }
+}

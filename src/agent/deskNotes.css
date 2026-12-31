@@ -1,0 +1,46 @@
+/* Let the evidence grid use the full reading width. Inline-size containment
+   would also trap the mobile coach drawer below the sticky navigation. */
+.rd-desk.rd-notebook {
+  container: none;
+  max-width: none;
+  color: var(--text);
+}
+.rd-notebook > .rd-head {
+  flex-wrap: wrap;
+  padding-block: 10px;
+  color: var(--rd-muted);
+}
+.rd-notebook > .rd-head .rd-perspective { flex: 1 1 120px; }
+.rd-notebook > .rd-head .rd-perspective img { flex: none; }
+.rd-notebook > .rd-head button {
+  color: var(--rd-red);
+  font-weight: 650;
+  min-height: 44px;
+}
+.rd-notebook > .rd-head button:hover { text-decoration: underline; text-underline-offset: 4px; }
+.rd-notebook > .rd-head time {
+  border-inline-start: 1px solid var(--rd-line);
+  padding-inline-start: 10px;
+  margin-inline-start: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.pz-match .pz-render.ink-portrait {
+  object-fit: contain;
+  filter: contrast(1.03);
+  mask-image: radial-gradient(ellipse,#000 49%,transparent 74%);
+}
+.rd-notebook :is(#review-team,#review-map,#review-blueprint) {
+  scroll-margin-top: calc(var(--ag-subnav-top,57px) + 72px);
+}
+.rd-desk .rd-chapter > .rd-details > button {
+  color: var(--rd-red);
+  margin: -6px 0 10px;
+  min-height: 44px;
+  padding: 6px 0;
+  text-align: start;
+  max-width: 100%;
+}
+.rd-desk .rd-chapter > .rd-details > button:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
