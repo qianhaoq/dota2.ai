@@ -2,7 +2,7 @@ import React from 'react';
 import { History } from './Icons';
 import { Link } from 'react-router-dom';
 import { useUserState } from '../user/userStore';
-import { useCoachPreferences } from './coachStore';
+import { useCoachPreferences, type CoachDrillPin } from './coachStore';
 import { useLang } from './ui';
 
 const T = {
@@ -12,7 +12,19 @@ const T = {
   drillSource: { en: 'Match #{id}', zh: '来自比赛 #{id}', ru: 'Матч #{id}', es: 'Partida #{id}' },
 };
 
-/** A guest can pin a drill too. Reuse existing local records without fetching a player. */
+function savedMomentLink({ matchId, hero, second, eventRef }: CoachDrillPin, lang: string) {
+  const query = new URLSearchParams();
+  if (hero) query.set('hero', hero);
+  query.set('lang', lang);
+  if (second != null) {
+    query.set('t', String(second));
+    if (eventRef) query.set('event', eventRef);
+    else query.set('frame', 'clock');
+  }
+  return `/r/${matchId}?${query}`;
+}
+
+/** A guest can save a moment too. Reuse existing local records without fetching a player. */
 export const ReturnToReview: React.FC<React.PropsWithChildren<{ compact?: boolean }>> = ({ compact = false, children }) => {
   const { lang, L } = useLang();
   const coachPrefs = useCoachPreferences('pvp');
@@ -45,7 +57,7 @@ export const ReturnToReview: React.FC<React.PropsWithChildren<{ compact?: boolea
                 <div className="hc-drill-ops">
                   {d.matchId && /^[1-9]\d{0,12}$/.test(d.matchId) && (
                     <Link
-                      to={`/r/${d.matchId}?${d.hero ? `hero=${encodeURIComponent(d.hero)}&` : ''}lang=${lang}${d.second == null ? '' : `&t=${d.second}`}`}
+                      to={savedMomentLink(d, lang)}
                       className="hc-drill-link"
                     >
                       {L(T.drillSource).replace('{id}', d.matchId)}

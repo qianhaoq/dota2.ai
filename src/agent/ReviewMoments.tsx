@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useCoachPreferences } from '../coach/coachStore';
+import { exactEventRef, matchesEvent, type Playback } from '../studio/playback';
 import { CirclePlay, X } from '../coach/Icons';
 import type { DeepReview, EvidenceItem, EvidenceQueryContext } from './api';
 import { EvidenceCard, momentOf, stripLeadingClock } from './EvidenceCard';
@@ -37,13 +38,26 @@ export function indexReviewMoments(review: DeepReview) {
   return [...groups.entries()].sort(([a], [b]) => a - b);
 }
 
+// The verifier prints whole seconds. A bookmark can name a more precise
+// action only when this second has one cited row and it backs the saved text.
+function bookmarkFrame(second: number, items: EvidenceItem[], board?: Playback | null) {
+  if (!board || second < board.from || second > board.to) return { second };
+  const rows = board.events.filter(row => Math.floor(row.t) === second &&
+    items.some(item => matchesEvent(row, item.refs[0])));
+  const [row] = rows;
+  if (rows.length !== 1 || row.t > board.to || !matchesEvent(row, items[0].refs[0])) return { second };
+  const eventRef = exactEventRef(board, row.t, row.ref);
+  return eventRef ? { second: row.t, eventRef } : { second };
+}
+
 /** The selected time, the playable clip and the question context share one source. */
-export function ReviewMoments({ review, matchId, hero, lang, evidenceContext, onJumpTime, onAsk,
+export function ReviewMoments({ review, matchId, hero, lang, playback, evidenceContext, onJumpTime, onAsk,
   onWatch, walkthroughOpen, children }: React.PropsWithChildren<{
     review: DeepReview;
     matchId: string;
     hero: string;
     lang: DeepReview['lang'];
+    playback?: Playback | null;
     evidenceContext?: EvidenceQueryContext;
     onJumpTime: (second: number) => void;
     onAsk: (label: string, refs: string[]) => void;
@@ -62,8 +76,10 @@ export function ReviewMoments({ review, matchId, hero, lang, evidenceContext, on
   const toggle = () => {
     if (!active || active[0] < 0) return;
     if (pinned) { prefs.unpinDrill(pinId); return; }
-    const [second, [item]] = active;
-    prefs.pinDrill({ id: pinId, matchId, hero, second, coachId: prefs.coachId,
+    const [second, items] = active, [item] = items;
+    const board = playback?.match_id === matchId && playback.me === hero &&
+      String(review.match_id) === matchId && review.hero === hero && review.lang === lang ? playback : null;
+    prefs.pinDrill({ id: pinId, matchId, hero, ...bookmarkFrame(second, items, board), coachId: prefs.coachId,
       title: item.clock!, when: '', do: stripLeadingClock(item.fact, item.clock) || item.fact });
   };
   useEffect(() => { if (walkthroughOpen) setSelected(null); }, [walkthroughOpen]);

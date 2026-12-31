@@ -51,6 +51,7 @@
   line-height:1.28;
   text-wrap:pretty;
 }
+.rd-notebook:not([lang=zh]) .pz-verdict {font-family:Georgia,"Times New Roman",serif}
 .rd-notebook .pz-landscape {opacity:.35}
 .rd-notebook .pz-render.ink-portrait {
   mix-blend-mode:multiply;

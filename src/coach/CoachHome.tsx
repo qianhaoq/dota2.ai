@@ -112,7 +112,7 @@ export const CoachHome: React.FC = () => {
   );
   return (
     <Shell isHome wide>
-      <div className="hp-home" data-ink={inDsh ? undefined : "web"}>
+      <div className="hp-home" lang={lang} data-ink={inDsh ? undefined : "web"}>
         <div className="hp-entry">
           <div className="hp-utilities">
             <Link to={`/pve?lang=${lang}`} className="hp-midway">

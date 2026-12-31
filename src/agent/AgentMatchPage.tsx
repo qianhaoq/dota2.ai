@@ -1024,7 +1024,7 @@ export const AgentMatchPage: React.FC = () => {
     if (showTraceVisuals && !isDegradedReview) {
       momentIndex = <div className="ht-shell">
         <ReviewMoments key={selection} review={state.review} matchId={matchId} hero={hero.hero}
-          lang={lang} evidenceContext={evidenceContext} onAsk={ask} onJumpTime={jumpToMapSecond} />
+          playback={playback} lang={lang} evidenceContext={evidenceContext} onAsk={ask} onJumpTime={jumpToMapSecond} />
       </div>;
     }
     const staleVersion = state.stale_version === true && Number.isInteger(state.prompt_version);

@@ -47,7 +47,15 @@ test('a cited second opens its own map and coaching context, then a pinned cue r
   await expect(reminder).toContainText('9100904020');
   await expect(reminder).toContainText('27:27');
   await expect(reminder).toContainText('黑皇杖');
-  await expect(reminder.locator('a')).toHaveAttribute('href','/r/9100904020?hero=beastmaster&lang=zh&t=1647');
+  // At 27:27.0 the last action is PA's dagger. The Roar shares its tenth
+  // with Sven's item and a stun, so both the time and event are required.
+  await expect(reminder.locator('a')).toHaveAttribute('href',
+    '/r/9100904020?hero=beastmaster&lang=zh&t=1647.4&event=log%3Acast%3A1081');
+  await reminder.locator('a').click();
+  const replay = page.locator('.rd-desk:has(.rd-scene)');
+  await expect(replay.getByRole('slider', { name: '比赛时间' })).toHaveValue('1647.4');
+  await expect(replay.locator('.rd-events summary')).toContainText('兽王 原始咆哮 → 幻影刺客');
+  await page.locator('header .cx-brand').click();
   await reminder.getByRole('button', { name: '移除收藏' }).click();
   await expect(reminder).toHaveCount(0);
   await expect(page.locator('.hp-history a').first()).toBeVisible();
