@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { bindAccount } from '../user/userStore';
+import { leaveIntent } from '../coach/reviewIntent';
+import { configureDota2AiRuntime } from '../runtime/dota2aiRuntime';
 
 vi.mock('../v2/i18n/I18nProvider', () => ({ useI18n: () => ({ lang: 'zh', setLang: () => {} }) }));
 
@@ -81,6 +83,48 @@ const renderMatch = (url: string) => render(
 );
 
 describe('AgentMatchPage user identity integration', () => {
+  it.each([false,true])('uses the DSH home submission once, respecting a bound profile (%s) over a recording hint',async bound=>{
+    if(bound) bindAccount('86745912');
+    const id='9096792210', scan=vi.fn();
+    const restore=configureDota2AiRuntime({surface:'dsh',apiFetch:async (url,init)=>{
+      if (url.endsWith('/recording')) {
+        scan(JSON.parse(String(init?.body)));
+        return Response.json({state:'matched',ticket:'local',hero:'axe',windows:[[0,42]]});
+      }
+      return new Response(null,{status:404});
+    }});
+    try {
+      availability.mockResolvedValue({trace:true,model_configured:true,can_parse:true,heroes:ROSTER});
+      scoreboard.mockResolvedValue(BOARD);
+      reviewStatus.mockResolvedValue({status:'none'});
+      reviewStart.mockResolvedValue({status:'running',steps:[]});
+      const state=leaveIntent({kind:'match',id,question:''});
+      render(<React.StrictMode><MemoryRouter initialEntries={[{pathname:'/r/'+id,state}]}>
+        <Routes><Route path="/r/:matchId" element={<AgentMatchPage/>}/></Routes>
+      </MemoryRouter></React.StrictMode>);
+      await waitFor(()=>expect(reviewStart).toHaveBeenCalledTimes(1));
+      await waitFor(()=>expect(scan).toHaveBeenCalledTimes(1));
+      expect(scan.mock.calls[0][0].op).toBe('find');
+      expect(reviewStart.mock.calls[0].slice(0,3)).toEqual([id,bound?'phantom_assassin':'axe','zh']);
+      expect(JSON.stringify(reviewStart.mock.calls)).not.toContain('local');
+      expect(prepare).not.toHaveBeenCalled();
+    } finally {restore();}
+  });
+
+  it('does not turn a plain DSH URL into a submission or a recording request',async()=>{
+    const transport=vi.fn();
+    const restore=configureDota2AiRuntime({surface:'dsh',apiFetch:transport});
+    try {
+      availability.mockResolvedValue({trace:true,model_configured:true,can_parse:true,heroes:ROSTER});
+      scoreboard.mockResolvedValue(BOARD);
+      renderMatch('/r/9096792210');
+      await waitFor(()=>expect(screen.getAllByText('幻影刺客').length).toBeGreaterThan(0));
+      expect(transport.mock.calls.some(c=>c[0].endsWith('/recording'))).toBe(false);
+      expect(prepare).not.toHaveBeenCalled();
+      expect(reviewStart).not.toHaveBeenCalled();
+    } finally {restore();}
+  });
+
   it('auto-selects the bound player hero without starting paid review, and allows switching hero without re-locking', async () => {
     bindAccount('86745912');
     availability.mockResolvedValue({ trace: true, model_configured: true, can_parse: true, heroes: ROSTER, models: ['deepseek'], default_model: 'deepseek' });

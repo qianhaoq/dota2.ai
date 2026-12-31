@@ -1,7 +1,7 @@
 import React, {useMemo, useState} from 'react';
 import { heroRenderPath } from '../agent/dotaAssets';
 import { CirclePlay } from '../coach/Icons';
-import { actionAt, actionFor, sceneFor, type Pick } from './director';
+import { actionAt, actionFor, localPlay, sceneFor, type Pick } from './director';
 import { fmt, type Film, type Lang, type Playback, type Shot, type Stop } from './playback';
 import { eventText, label, mapName } from './replayCopy';
 
@@ -57,7 +57,7 @@ export function DirectorRail({board:b,lang,shot,picks,stops,choose,play}:RailPro
   const films=b.films ?? [];
   const recording=!!films.length && (!hasGuide || (tab ? tab==='films':!!shot.lesson && !!shot.film));
   const chapters=useMemo(()=>picks.map(({index})=>({
-    id:String(index),at:stops[index].t,title:stops[index].title,native:!!sceneFor(b,stops[index]),index,
+    id:String(index),at:stops[index].t,title:stops[index].title,native:!!(sceneFor(b,stops[index]) || localPlay(b,stops[index])),index,
   })),[picks,b,stops]);
   const cuts=useMemo(()=>(b.films ?? []).map((f,index)=>{
     const event=actionAt(b,f);

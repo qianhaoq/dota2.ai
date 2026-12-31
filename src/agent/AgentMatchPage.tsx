@@ -135,7 +135,7 @@ export const AgentMatchPage: React.FC = () => {
   const machine = useMatchReviewMachine(matchId, lang, gameOnly);
   const {
     valid, search, setSearch, arrivedBy, avail, availError, report, scoreboardError, board, roster, hero, heroKey, autoSelectedMine,
-    guidedEntry, spectator, selectionLoaded,
+    guidedEntry, spectator, steam, selectionLoaded,
     selectedPlayerAccountId, selectedPlayerRole, isPveUnsupported,
     offered, defaultModel, model, pickModel, labelForModel, waitForModel,
     writtenBy, goTime, workTime, hasTrace, degradedAvailable, canReview, parse, parsing,
@@ -807,6 +807,9 @@ export const AgentMatchPage: React.FC = () => {
     );
   }
 
+  if (guidedEntry && !heroKey && steam?.initial) {
+    return <Shell><div className="rd-search-steam" role="status">{playbackLabel(lang)('steamSearch')}</div></Shell>;
+  }
   if (guidedEntry && !heroKey && !hasTrace && avail.can_parse && ((submittedHere && !routeModel) || parsing)) {
     if (parse?.status==='failed' && parse.reason==='replay_gone')
       return dead(T.goneTitle, T.goneBody, false, false, again, uploadCard);
@@ -1302,7 +1305,7 @@ export const AgentMatchPage: React.FC = () => {
     return <Shell wide>
       {studioContextBar}
       <ReplayDesk key={deskKey} initialEvent={startEvent} ref={desk} bookmark={bookmark} evidenceContext={evidenceContext} board={playback} lang={lang} review={isReady ? state.review : null}
-        chatting={activeChatRail} chat={chat} question={initialQuestion} questionChoice={incoming?.choice} spectator={spectator}
+        chatting={activeChatRail} chat={chat} question={initialQuestion} questionChoice={incoming?.choice} spectator={spectator} steam={steam}
         questionTime={incoming?.time} questionEvent={incoming?.eventRef}
         onQuestionSent={()=>setRequest(null)} initialTime={startAt} initialCamera={initialCamera} initialRole={initialRole} won={won}
         onPlayer={pickHero} start={again} startLabel={retryable ? t(failed || unavailable ? T.retry : T.go) : null}

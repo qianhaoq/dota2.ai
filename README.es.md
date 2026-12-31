@@ -21,6 +21,8 @@
 
 Introduce solo el ID para abrir el análisis. Con la cuenta vinculada, el entrenador empieza por tu héroe. En los demás casos se indica la perspectiva elegida. El entrenador puede empezar por la pelea decisiva y volver atrás para buscar la causa. Elige a cualquiera de los diez héroes para ver sus definitivas, bajas y muertes. En «Esta jugada» puedes comparar los objetos y hechizos usados con los periodos de control. El registro de combate no indica qué teclas intentó pulsar el jugador.
 
+**¿Grabaste la partida con Steam?** Introduce el ID en el [panel local de DSH](packages/dsh/README.md#steam-game-recording). El entrenador elige las jugadas a partir de la repetición. Al iniciar el recorrido, la grabación de tu pantalla se detiene en cada decisión clave. Los tramos sin vídeo se muestran en el mapa táctico. La grabación se queda en tu dispositivo, fuera del modelo y de los enlaces compartidos.
+
 [¿Por qué saltó PA sobre Sky?](https://dota2.ai/r/9100904020?hero=beastmaster&t=1832.9&film=phantom_assassin&lang=es) Cambia entre las cámaras de Beastmaster y PA en el mismo segundo. El ejemplo incluye seis jugadas comentadas por separado y once vídeos del cliente sin sonido. En otras partidas se muestra vídeo cuando existe una grabación autorizada. El mapa y el 3D usan datos del replay. Cambiar de cámara no gasta cuota. La grabación de espectador no demuestra quién podía ver a quién.
 
 Si el entrenador gratuito está en pausa, puedes seguir viendo la repetición. Una lección destacada se abre en el momento de la decisión. En otras partidas puedes ver una pelea desde el primer contacto hasta la última muerte de la secuencia o saltar a un solo hechizo. Las muertes agrupadas por tiempo pueden ocurrir en líneas distintas.

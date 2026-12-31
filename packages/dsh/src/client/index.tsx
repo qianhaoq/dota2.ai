@@ -1,6 +1,7 @@
 import React from 'react';
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store';
 import { configureDota2AiRuntime } from '../../../../src/runtime/dota2aiRuntime';
+import { leaveIntent } from '../../../../src/coach/reviewIntent';
 import { clearAgentCaches } from '../../../../src/agent/api';
 import tokensCss from '../../../../src/styles/tokens.css';
 import coachCss from '../../../../src/coach/coach.css';
@@ -69,11 +70,12 @@ export async function apply(ctx: any): Promise<void> {
     const t = scope.locale.bind('dota2ai') as (key: LocaleKey) => string;
     const navStore = createSnapshotStore<PanelNavigationState>({ path: '', revision: 0 });
 
-    const openPath = (path: string, sessionId?: string) => {
+    const openPath = (path: string, sessionId?: string, submitId?:string) => {
       const snap = navStore.getSnapshot();
       navStore.set({
         path,
         revision: snap.revision + 1,
+        ...(submitId ? leaveIntent({kind:'match',id:submitId,question:''}) : {}),
         ...(sessionId ? { sessionId } : snap.sessionId ? { sessionId: snap.sessionId } : {}),
       });
       scope.layout.selectPanel(PANEL_ID);
@@ -157,7 +159,7 @@ export async function apply(ctx: any): Promise<void> {
             key: toolName,
             locale: 'dota2ai',
             inject: (sessionId: string) => ({
-              openPath: (path: string) => openPath(path, sessionId),
+              openPath: (path: string, submitId?:string) => openPath(path, sessionId, submitId),
             }),
           },
           ToolCard,

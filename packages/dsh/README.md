@@ -49,12 +49,21 @@ dsh plugin --profile web add @qianhaoq/dsh-dota2ai
 DEEPSEEK_API_KEY=sk-... dsh web      # or start plain `dsh web` and enter the key in DSH's own API-key dialog
 ```
 
-Then open **dota2.ai** in the DSH sidebar, paste a match ID and pick your hero. The review runs on your own
-DeepSeek key, so it has no queue and no daily limit. A deep review is a few hundred thousand input tokens.
+Then open **dota2.ai** in the DSH sidebar and enter a match ID. A new review uses your selected DSH model and its quota. A deep review is a few hundred thousand input tokens.
 To check the download, fetch `SHA256SUMS` from the same
 [release](https://github.com/qianhaoq/dota2.ai/releases) and run `sha256sum -c SHA256SUMS`.
 
 One archive serves Linux, macOS and Windows: there is no native code. Parsed replay traces (~250 KB gzipped) are fetched from `dota2.ai` (or built locally when `extractorBin` is set) and cached under `$DSH_HOME/dota2ai/traces/`. Reviews, chats, pinned practice focus cards and your practice log stay on your machine under `$DSH_HOME/dota2ai`. The public `dota2.ai/r/<match>` page does not show them.
+
+### Steam Game Recording
+
+1. For future matches, enable **Record in Background** in [Steam → Settings → Game Recording](https://store.steampowered.com/gamerecording). Retain the recording until you review the match.
+2. Submit the match ID in the local DSH panel, or use **Start review and find local recording** on the match card in chat. Your linked player takes priority. Without one, the panel can use a hero supported by several personal events, or open a spectator review. You can change heroes.
+3. Start **Watch … plays** to follow the coach. It pauses at the decision and continues to the next play. Seek or pause to take over. The model selects plays using parsed replay evidence. The local video shows only the screen Steam captured. A different hero on the map doesn't create another camera.
+
+Automatic matching is experimental. It checks Dota events against the replay clock in recent Steam timelines and indexed clips. It needs a parsed PvP replay, sufficient matching markers and readable video fragments on the same machine. If a play is missing or the clocks disagree, use the map. For an exported video, open the recording control under the player, choose the file and enter the game clock visible on a paused frame. Use a continuous segment without cuts or pauses.
+
+Only the local DSH owner panel reads the recording. It requests short, silent video segments as needed. The plugin doesn't launch Steam, upload the video, send it to the model or attach it to shared links. Rescanning and switching views use no model calls. A replay file alone cannot recover an unrecorded screen.
 
 ### Web site, DSH or an agent?
 
@@ -113,6 +122,8 @@ In the profile's `cordis.patch.yml`, under the `dota2ai` entry:
 | `homeDir` | `""` | Custom local storage directory (defaults to `$DSH_HOME/dota2ai` or `~/.dsh/dota2ai`) |
 | `extractorBin` | `""` | Optional local `dota-extract` binary path for offline replay parsing and in-panel local `.dem` import (file picker, Steam scan, or path input via `dota2ai/importLocalDem`) |
 | `replaysDir` | `""` | Optional custom Steam Dota 2 `replays/` folder searched for local `.dem` files (in addition to standard OS Steam paths) |
+| `steamRecordings` | `true` | Set to `false` or set `DOTA_STEAM_RECORDINGS=0` to disable matching |
+| `recordingsDir` | `""` | Optional absolute path to the Steam recording root containing `gamerecording.pb`, `timelines/` and `video/`. Overrides auto-discovery. Also accepts `DOTA_RECORDINGS_DIR` |
 | `replayArchiveMaxGb` | `2` | Maximum disk budget (GB) for the local LRU `.dem` replay archive under `$DSH_HOME/dota2ai/replays/` |
 | `enableWebSearch` | *(unset / off)* | Allow local reviews and follow-up chats to call DeepSeek Search (`web_search`) using `DEEPSEEK_API_KEY` (off by default; opt in with `true` or `DOTA2AI_DSH_WEB_SEARCH=1` when unset; explicit `false` or `AGENT_WEB_SEARCH=0` disables) |
 | `preArchive` | `false` | Opt-in low-priority background pre-archival of recent (<10d) replays when `extractorBin` is configured |
@@ -133,6 +144,12 @@ DEEPSEEK_API_KEY=… node packages/dsh/scripts/live-review.mjs packages/dsh/dist
 ---
 
 ## 简体中文
+
+**跟教练看实机画面**　先在 [Steam → 设置 → 游戏录制](https://store.steampowered.com/gamerecording) 开启后台录制。赛后在本机 DSH 面板输入比赛号，或点对话卡上的「开始复盘并匹配本机录屏」。优先复盘绑定账号的英雄。没有绑定时，面板会尝试用击杀、阵亡等记录对上英雄，无法确认就从观战视角开始。新复盘使用 DSH 所选模型的额度。
+
+点「跟教练看」，每到关键选择会短暂停住。拖时间轴就能接管。教练依据比赛录像数据挑选片段。自动匹配还在试验中，需要本机保留了 Steam 录屏、时间标记和可读的视频分片。时间对不上或没录到就看战术地图。有导出的连续视频，也可以点播放器下方的录屏状态，暂停画面，填入游戏内时间。
+
+录屏只在本机播放，自动读取的是无声画面。模型和分享链接都拿不到视频。切换英雄不会凭空多出一个机位。设置 `steamRecordings: false` 可停用匹配，`recordingsDir` 可指定录屏根目录。
 
 在侧栏面板进入 **PVE · 迷乱奇境**，可查每位英雄的木偶王（N5）攻略、在本机勾选进度、向 DSH 模型提问，或用四人局 ID 和自述复盘。动态来源包括 Steam、YouTube 和 Midway Stats。主动补查纪念品才会把对局 ID 发到 Midway Stats。扩展搜索需启用网页搜索。
 
@@ -175,7 +192,7 @@ dsh plugin --profile web add @qianhaoq/dsh-dota2ai
 DEEPSEEK_API_KEY=sk-... dsh web      # 或者直接 dsh web，在 DSH 弹出的 API Key 窗口里填
 ```
 
-然后在 DSH 左侧栏打开 **dota2.ai**，贴比赛 ID、选英雄即可。复盘用的是你自己的 DeepSeek Key：不排队、不限次（一次深度复盘大约几十万输入 token）。复盘、追问、置顶练习课题和练习日志都保存在你自己电脑的 `$DSH_HOME/dota2ai` 下，公开的 `dota2.ai/r/<比赛>` 页面看不到它们。
+然后在 DSH 左侧栏打开 **dota2.ai**，贴比赛号即可。一次深度复盘大约需要几十万输入 token。复盘、追问、置顶练习课题和练习日志都保存在你自己电脑的 `$DSH_HOME/dota2ai` 下，公开的 `dota2.ai/r/<比赛>` 页面看不到它们。
 
 **常见问题**
 
@@ -190,6 +207,8 @@ DEEPSEEK_API_KEY=sk-... dsh web      # 或者直接 dsh web，在 DSH 弹出的 
 ---
 
 ## Русский
+
+Включите фоновую запись в Steam и введите ID матча в локальной панели DSH. Тренер выберет моменты по повтору, а панель попробует сопоставить их с записью экрана. Просмотр останавливается на ключевых решениях. Если времени или видео не хватает, эпизод откроется на карте. Можно выбрать файл и указать время на игровых часах. Запись остаётся на устройстве. Новый разбор использует квоту вашей модели в DSH.
 
 В разделе **PVE** есть гайды на пятую сложность «Балагана безумия» по всем героям, местный список побед, ответы модели DSH и разборы по номеру матча или описанию. Новости и данные поступают из Steam, YouTube и Midway Stats. Номер матча передаётся в Midway Stats только по запросу сувениров. Для дополнительного поиска включите веб-поиск.
 

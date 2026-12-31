@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { runtimeFetch } from '../runtime/dota2aiRuntime';
 import type { Clip, Lang, Shot } from './playback';
 import { label } from './replayCopy';
+import { localMovie } from './localRecording';
 
 type Props = {
   match: string; clip: Clip; shot: Shot; lang: Lang;
@@ -17,7 +18,19 @@ export function ClientClip({match,clip,shot,lang,update,failed,digest,cameraName
   const [ready,setReady]=useState(false);
   const callbacks=useRef({update,failed});
   callbacks.current={update,failed};
-  const {from,to}=clip;
+  const {from,to,local}=clip;
+  // DSH keeps the keyframe preceding a cut. All desk state is expressed
+  // in match time, including replay speed, questions and shared links.
+  const lead=useRef(0);
+  const [positioned,setPositioned]=useState(!local);
+  useLayoutEffect(()=>{
+    if (local) {
+      // A rescan or another manual file can cover exactly the same seconds.
+      setReady(false);
+      setPositioned(false);
+      lead.current=0;
+    }
+  },[local]);
   useEffect(()=>{
     const video=ref.current!;
     if (digest) {
@@ -39,6 +52,14 @@ export function ClientClip({match,clip,shot,lang,update,failed,digest,cameraName
     let alive=true;
     const load=async()=>{
       try {
+        if (local) {
+          const movie=await localMovie(match,local,from,to,controller.signal);
+          if (!alive) return;
+          lead.current=movie.lead;
+          url=URL.createObjectURL(movie.blob);
+          video.src=url;
+          return;
+        }
         const res=await runtimeFetch('/api/agent/'+encodeURIComponent(match)+'/clip',{
           method:'POST',signal:controller.signal,headers:{'Content-Type':'application/json'},
           body:JSON.stringify({from,to}),
@@ -63,13 +84,13 @@ export function ClientClip({match,clip,shot,lang,update,failed,digest,cameraName
       video.load();
       if(url) URL.revokeObjectURL(url);
     };
-  },[match,from,to,digest]);
+  },[match,from,to,digest,local]);
 
   useLayoutEffect(()=>{
     const video=ref.current;
     if(!ready || !video) return;
-    const position=shot.time-from;
-    if (position<0 || shot.time>to) return;
+    const position=lead.current+shot.time-from;
+    if (shot.time<from || shot.time>to) return;
     if (Math.abs(video.currentTime-position)>(shot.playing && !video.paused ? .4 : .016)) video.currentTime=position;
   },[shot.time,shot.playing,ready,from,to]);
   useEffect(()=>{
@@ -87,7 +108,13 @@ export function ClientClip({match,clip,shot,lang,update,failed,digest,cameraName
       if (closed || video.ended) return;
       if (!video.seeking && now-last>32) {
         last=now;
-        callbacks.current.update({time:Math.min(to,from+video.currentTime)});
+        const time=from+video.currentTime-lead.current;
+        if (time>=to) {
+          video.pause();
+          callbacks.current.update({time:to,playing:false});
+          return;
+        }
+        callbacks.current.update({time:Math.max(from,time)});
       }
       raf=requestAnimationFrame(tick);
     };
@@ -103,14 +130,21 @@ export function ClientClip({match,clip,shot,lang,update,failed,digest,cameraName
   },[ready,shot.playing,from,to]);
 
   return <div className="rd-client-clip">
-    {!ready && <span role="status">{label(lang)(digest?'loadingFilm':'cutting')}</span>}
+    {(!ready || !positioned) && <span role="status">{label(lang)(local?'steamLoading':digest?'loadingFilm':'cutting')}</span>}
     <video ref={ref} muted playsInline preload="auto" disablePictureInPicture onClick={toggle}
-      aria-label={[label(lang)('footage'),cameraName].filter(Boolean).join(' · ')}
+      style={positioned ? undefined : {visibility:'hidden'}}
+      aria-label={[label(lang)(local?'steamVideo':'footage'),cameraName].filter(Boolean).join(' · ')}
       onLoadedMetadata={e=>{
         const duration=e.currentTarget.duration;
-        if (!Number.isFinite(duration) || Math.abs(duration-(to-from))>.15) return failed();
+        if (!Number.isFinite(duration) || (local ? lead.current<0 || duration+.1<lead.current+to-from : Math.abs(duration-(to-from))>.15)) return failed();
+        if (local) {
+          const target=lead.current+Math.max(0,shot.time-from);
+          if (target>.001) e.currentTarget.currentTime=target;
+          else setPositioned(true);
+        }
         setReady(true);
       }}
+      onSeeked={()=>setPositioned(true)}
       onError={failed} onEnded={()=>update({time:to,playing:false})} />
   </div>;
 }

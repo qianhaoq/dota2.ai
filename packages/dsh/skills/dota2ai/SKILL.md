@@ -64,8 +64,13 @@ resolved, so ask for the friend code.
   DSH model is investigating it locally (`stage: 'review'`). Tell the user it
   takes 2–4 minutes, wait `poll_after_sec`, then call again with the **same
   arguments**.
-- `pick_hero`: ask the user which hero they played (`heroes` lists the game's);
-  never guess.
+- `pick_hero`: when only a PvP ID was supplied and the trace is ready, the
+  match card can start a review and match a local Steam recording in one click.
+  Point to that action. For a personal answer in chat, ask which hero they
+  played (`heroes` lists the roster). Never guess.
+- The local panel can pause on the coach's plays using Steam footage or show
+  the tactical map when video is missing. The tools see replay evidence only.
+  Don't claim a recording exists, describe pixels, or ask for a video upload.
 - `ready`: `verdict`, `highlights` (up-front 0–3 evidence-backed positives),
   `findings` (up-front 0–3 highest-leverage player-controlled improvements, each
   with `claim`, structured `actions` [`when` observable cue / `do` step / `why`
