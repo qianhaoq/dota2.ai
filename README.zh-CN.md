@@ -228,6 +228,8 @@ node packages/cli/bin/dota2ai.js trace
 
 需要 **Node 20.10+**。
 
+运行 `npm run build && npm start` 后，Express 会提供 [robots.txt](https://dota2.ai/robots.txt) 和[站点地图](https://dota2.ai/sitemap.xml)。首页、玩家讨论区、版本、接入说明和使用统计页的四种语言版本各有规范网址，并互相链接。站点地图不列出玩家档案、比赛或单个帖子。
+
 ```bash
 npm ci
 cp .env.example .env                     # 需在 shell 中导出环境变量；server.js 本身不读取 .env

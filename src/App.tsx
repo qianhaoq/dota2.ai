@@ -1,6 +1,7 @@
 import React, { Component, Suspense, lazy, useEffect, useRef, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import { useVisualViewportHeight } from './app/useVisualViewportHeight';
+import { PublicPageHead } from './app/PublicPageHead';
 import { I18nProvider } from './v2/i18n/I18nProvider';
 import { CoachHome } from './coach/CoachHome';
 import { PanelHistoryProvider } from './coach/panelHistory';
@@ -215,6 +216,7 @@ export const AppRoutes: React.FC = () => {
 const App: React.FC = () => (
   <BrowserRouter>
     <I18nProvider>
+      <PublicPageHead />
       <AppRoutes />
     </I18nProvider>
   </BrowserRouter>

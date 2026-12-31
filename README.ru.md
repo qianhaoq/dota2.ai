@@ -217,6 +217,8 @@ node packages/cli/bin/dota2ai.js trace
 
 Требуется **Node 20.10+**.
 
+После запуска `npm run build && npm start` Express отдаёт [robots.txt](https://dota2.ai/robots.txt) и [карту сайта](https://dota2.ai/sitemap.xml) для главной страницы, сообщества, патча, раздела для разработчиков и статистики. У каждой языковой версии есть свой канонический URL и ссылки на остальные версии. Профили игроков, матчи и отдельные темы в карту сайта не входят.
+
 ```bash
 npm ci
 cp .env.example .env                     # Экспортируйте переменные в shell; server.js сам .env не читает

@@ -217,6 +217,8 @@ Para las comprobaciones en serie, `POST /api/agent/:matchId/review/guarded` util
 
 Requiere **Node 20.10+**.
 
+Tras ejecutar `npm run build && npm start`, Express sirve [robots.txt](https://dota2.ai/robots.txt) y un [mapa del sitio](https://dota2.ai/sitemap.xml) para las páginas de inicio, comunidad, parche, desarrolladores y estadísticas. Cada idioma tiene su propia URL canónica y enlaces a las demás versiones. El mapa excluye los perfiles de jugadores, las partidas y los hilos individuales.
+
 ```bash
 npm ci
 cp .env.example .env                     # Exporta las variables en tu shell; server.js no carga .env
