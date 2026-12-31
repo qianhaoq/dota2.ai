@@ -32,6 +32,11 @@ export type Playback = {
   local?: LocalRecording;
   films?: Film[];
   editedRoles?: {hero:string;job:string;plays:{at:number;ref:string;title:string;text:string}[]}[];
+  /** Optional whole-minute leads from the replay, already relative to me. */
+  trends?: {
+    xp: (number | null)[] | null;
+    gold: { kind:'net_worth'|'income'; lead:(number | null)[] } | null;
+  } | null;
   leadPeaks?: {ref:string;from:number;t:number;value:number;ahead:'my_team'|'enemy'}[] | null;
   end: 'ancient' | 'last_sample'; interval: 1; names: Record<string,string>;
   heroes: Unit[]; events: ReplayEvent[]; gaps: string[];

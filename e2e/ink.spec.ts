@@ -1,0 +1,65 @@
+import { expect, test } from '@playwright/test';
+
+test('the annotated lesson is independent of model availability and keeps a hero on the selected exchange', async ({page})=>{
+  const calls: string[]=[];
+  await page.goto('/?internal=1&lang=zh');
+  await expect(page.locator('.hp-ink a')).toHaveAttribute('href','/ink-replay.html');
+  await page.route('**/api/**',route=>{ calls.push(route.request().method()); return route.abort(); });
+  await page.locator('.hp-ink a').click();
+  await expect(page.locator('.front h1')).toContainText('幻刺五杀前');
+  await expect(page.locator('.turn')).toHaveCount(8);
+  await expect(page.locator('.pick')).toHaveCount(10);
+  await page.locator('[data-a="play:30:1831"]').click();
+  await expect(page.locator('#measure')).toContainText('1,400');
+  await page.locator('.jumpTick[data-a="seek:1833"]').click();
+  await expect(page.locator('#measure')).toContainText('1,073 → 85');
+  await expect(page.locator('#callout')).toContainText('26%');
+  await page.locator('[data-a="one:1"]').click();
+  await expect(page).toHaveURL(/#play\/30\/1834$/);
+  await page.reload();
+  await expect(page.locator('#now')).toHaveText('30:34');
+  await page.locator('.jumpTick[data-a="seek:1850"]').click();
+  await expect(page.locator('.five time')).toHaveCount(5);
+  await page.locator('nav .atlas-mount button').click();
+  await page.locator('.ig-grid .ig-tile').filter({hasText:'幻影刺客'}).click();
+  await page.locator('.ig-open').click();
+  await expect(page).toHaveURL(/#hero\/phantom_assassin\/30$/);
+  await expect(page.locator('.actions')).toContainText('跳到天怒身边');
+  await expect(page.locator('.actions')).toContainText('击杀兽王');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  expect(calls).toEqual([]);
+});
+
+test('a live review opens only its own citations and keeps clock and selected action together', async ({page})=>{
+  const evidence=[{clock:'30:32',refs:['log:cast:1253'],fact:'幻刺跳向天怒。'}];
+  const review={match_id:9100904020,hero:'beastmaster',lang:'zh',verdict:'优先保护天怒。',
+    findings:[{title:'先保护后排',claim:'天怒被切。',actions:[{when:'幻刺切入',do:'回头接她'}],evidence}],
+    highlights:[],blind_spots:[]};
+  await page.route('**/api/agent/9100904020/review?*',route=>route.fulfill({json:{status:'ready',review}}));
+  await page.goto('/r/9100904020?internal=1&hero=beastmaster&lang=zh');
+  await expect(page.locator('.ink-summary h1')).toHaveText(review.verdict);
+  await expect(page.locator('.ink-decisions article')).toHaveCount(1);
+  await expect(page.locator('.ink-alternative')).toContainText('回头接她');
+  await expect(page.locator('.ink-trends')).toBeVisible();
+  await page.locator('.ink-chain button').click();
+  await expect(page.locator('.rd-transport input[type=range]')).toHaveValue('1832.9');
+  await expect(page.locator('.rd-kicker')).toContainText('30:32');
+  await expect(page.locator('.ink-summary')).toHaveCount(0);
+});
+
+test('the last partial minute uses the same time axis, and going back closes the gallery cleanly',async({page})=>{
+  await page.goto('/ink-replay.html?internal=1');
+  const field=page.locator('#plot input');
+  const box=await field.boundingBox();
+  await field.click({position:{x:box!.width*2523/2551,y:box!.height/2}});
+  await expect(page.locator('#clock')).toHaveText('42:00');
+  await field.press('ArrowRight');
+  await expect(page.locator('#clock')).toHaveText('42:31');
+  await page.locator('.caseGood .tinyPlay').click();
+  await page.locator('.atlas-mount button').click();
+  await expect(page.locator('.ink-gallery')).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('.atlas-mount button')).toHaveAttribute('aria-expanded','false');
+  await page.locator('.atlas-mount button').click();
+  await expect(page.locator('.ink-gallery')).toBeVisible();
+});

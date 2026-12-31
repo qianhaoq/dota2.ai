@@ -1,0 +1,1468 @@
+{
+  "18": {
+    "axe": [
+      {
+        "t": 1144.2,
+        "label": "被小仙女的荆棘缠住",
+        "ref": "modifiers:115"
+      },
+      {
+        "t": 1146.5,
+        "label": "被兽王击杀",
+        "ref": "deaths:40"
+      },
+      {
+        "t": 1181.5,
+        "label": "用了传送卷轴",
+        "ref": "item_uses:461"
+      }
+    ],
+    "phantom_assassin": [
+      {
+        "t": 1111.1,
+        "label": "飞镖扔向斯温",
+        "ref": "casts:702"
+      },
+      {
+        "t": 1112.4,
+        "label": "跳到斯温身边",
+        "ref": "casts:705"
+      },
+      {
+        "t": 1164,
+        "label": "用了传送卷轴",
+        "ref": "item_uses:456"
+      }
+    ],
+    "necrolyte": [
+      {
+        "t": 1087.4,
+        "label": "放出死亡脉冲",
+        "ref": "casts:686"
+      },
+      {
+        "t": 1095.3,
+        "label": "被天怒击杀",
+        "ref": "deaths:38"
+      },
+      {
+        "t": 1174.8,
+        "label": "开雾",
+        "ref": "item_uses:459"
+      }
+    ],
+    "venomancer": [
+      {
+        "t": 1103.3,
+        "label": "用了传送卷轴",
+        "ref": "item_uses:428"
+      },
+      {
+        "t": 1107.5,
+        "label": "甩出瘴气",
+        "ref": "casts:701"
+      },
+      {
+        "t": 1117.9,
+        "label": "被天怒击杀",
+        "ref": "deaths:39"
+      }
+    ],
+    "mirana": [
+      {
+        "t": 1087.8,
+        "label": "射出月神之箭",
+        "ref": "casts:687"
+      },
+      {
+        "t": 1143.2,
+        "label": "放群星风暴",
+        "ref": "casts:721"
+      },
+      {
+        "t": 1183.1,
+        "label": "开大招月之暗面",
+        "ref": "casts:745"
+      }
+    ],
+    "sven": [
+      {
+        "t": 1088.8,
+        "label": "用了传送卷轴",
+        "ref": "item_uses:418"
+      },
+      {
+        "t": 1113,
+        "label": "普攻幻刺",
+        "ref": "damage:4079"
+      },
+      {
+        "t": 1182,
+        "label": "点下路一塔",
+        "ref": "damage:4212"
+      }
+    ],
+    "beastmaster": [
+      {
+        "t": 1122,
+        "label": "点中路一塔",
+        "ref": "damage:4117"
+      },
+      {
+        "t": 1146.5,
+        "label": "击杀斧王",
+        "ref": "deaths:40"
+      },
+      {
+        "t": 1180,
+        "label": "点下路一塔",
+        "ref": "damage:4207"
+      }
+    ],
+    "undying": [
+      {
+        "t": 1087,
+        "label": "点上路一塔",
+        "ref": "damage:4037"
+      },
+      {
+        "t": 1117,
+        "label": "打到剧毒",
+        "ref": "damage:4104"
+      },
+      {
+        "t": 1120.9,
+        "label": "放腐朽",
+        "ref": "casts:710"
+      }
+    ],
+    "skywrath_mage": [
+      {
+        "t": 1095.3,
+        "label": "击杀死灵法",
+        "ref": "deaths:38"
+      },
+      {
+        "t": 1117.9,
+        "label": "击杀剧毒",
+        "ref": "deaths:39"
+      },
+      {
+        "t": 1179,
+        "label": "点下路一塔",
+        "ref": "damage:4206"
+      }
+    ],
+    "dark_willow": [
+      {
+        "t": 1122,
+        "label": "点中路一塔",
+        "ref": "damage:4116"
+      },
+      {
+        "t": 1144.2,
+        "label": "荆棘缠住斧王",
+        "ref": "modifiers:115"
+      },
+      {
+        "t": 1150.2,
+        "label": "用秘法鞋",
+        "ref": "item_uses:452"
+      }
+    ]
+  },
+  "25": {
+    "axe": [
+      {
+        "t": 1517.5,
+        "label": "交跳刀",
+        "ref": "item_uses:634"
+      },
+      {
+        "t": 1525.5,
+        "label": "击杀尸王",
+        "ref": "deaths:51"
+      },
+      {
+        "t": 1527.2,
+        "label": "被小仙女击杀",
+        "ref": "deaths:52"
+      }
+    ],
+    "phantom_assassin": [
+      {
+        "t": 1512.4,
+        "label": "用了传送卷轴",
+        "ref": "item_uses:631"
+      },
+      {
+        "t": 1526.3,
+        "label": "跳到兽王身边",
+        "ref": "casts:1016"
+      },
+      {
+        "t": 1530.6,
+        "label": "击杀兽王",
+        "ref": "deaths:53"
+      }
+    ],
+    "necrolyte": [
+      {
+        "t": 1520.4,
+        "label": "对尸王用死亡搜寻",
+        "ref": "casts:1003"
+      },
+      {
+        "t": 1523.1,
+        "label": "镰刀给了尸王",
+        "ref": "casts:1011"
+      },
+      {
+        "t": 1525.4,
+        "label": "开幽魂护罩",
+        "ref": "casts:1014"
+      }
+    ],
+    "venomancer": [
+      {
+        "t": 1512.6,
+        "label": "甩出瘴气",
+        "ref": "casts:992"
+      },
+      {
+        "t": 1516.3,
+        "label": "对尸王放大",
+        "ref": "casts:995"
+      },
+      {
+        "t": 1519.1,
+        "label": "用毒牙咬尸王",
+        "ref": "casts:998"
+      }
+    ],
+    "mirana": [
+      {
+        "t": 1518,
+        "label": "仍在等复活",
+        "ref": "states:4:1518"
+      }
+    ],
+    "sven": [
+      {
+        "t": 1506,
+        "label": "人在下路",
+        "ref": "states:5:1506"
+      },
+      {
+        "t": 1516.6,
+        "label": "开疯脸",
+        "ref": "item_uses:633"
+      },
+      {
+        "t": 1520,
+        "label": "还在下路",
+        "ref": "states:5:1520"
+      }
+    ],
+    "beastmaster": [
+      {
+        "t": 1505,
+        "label": "点上路二塔",
+        "ref": "damage:5155"
+      },
+      {
+        "t": 1519.8,
+        "label": "吼斧王",
+        "ref": "casts:1002"
+      },
+      {
+        "t": 1527,
+        "label": "还在普攻斧王",
+        "ref": "damage:5343"
+      }
+    ],
+    "undying": [
+      {
+        "t": 1518.1,
+        "label": "开大鞋",
+        "ref": "item_uses:637"
+      },
+      {
+        "t": 1519.1,
+        "label": "插墓碑",
+        "ref": "casts:999"
+      },
+      {
+        "t": 1525.5,
+        "label": "被斧王击杀",
+        "ref": "deaths:51"
+      }
+    ],
+    "skywrath_mage": [
+      {
+        "t": 1498.2,
+        "label": "奥法鹰隼打向死灵法",
+        "ref": "casts:982"
+      },
+      {
+        "t": 1505,
+        "label": "点上路二塔",
+        "ref": "damage:5157"
+      },
+      {
+        "t": 1520,
+        "label": "已在上半野区",
+        "ref": "states:8:1520"
+      }
+    ],
+    "dark_willow": [
+      {
+        "t": 1520.1,
+        "label": "恐惧命中斧王",
+        "ref": "modifiers:180"
+      },
+      {
+        "t": 1521.4,
+        "label": "给斧王戴皇冠",
+        "ref": "casts:1006"
+      },
+      {
+        "t": 1527.2,
+        "label": "击杀斧王",
+        "ref": "deaths:52"
+      }
+    ]
+  },
+  "27": {
+    "axe": [
+      {
+        "t": 1666.9,
+        "label": "交跳刀",
+        "ref": "item_uses:741"
+      },
+      {
+        "t": 1667.3,
+        "label": "吼住斯温",
+        "ref": "modifiers:214"
+      },
+      {
+        "t": 1668.4,
+        "label": "击杀斯温",
+        "ref": "deaths:58"
+      }
+    ],
+    "phantom_assassin": [
+      {
+        "t": 1647.3,
+        "label": "开黑皇杖",
+        "ref": "item_uses:712"
+      },
+      {
+        "t": 1651.3,
+        "label": "跳到天怒身边",
+        "ref": "casts:1091"
+      },
+      {
+        "t": 1653.3,
+        "label": "击杀天怒",
+        "ref": "deaths:55"
+      }
+    ],
+    "necrolyte": [
+      {
+        "t": 1656.1,
+        "label": "对尸王用死亡搜寻",
+        "ref": "casts:1101"
+      },
+      {
+        "t": 1660.3,
+        "label": "镰刀给了尸王",
+        "ref": "casts:1109"
+      },
+      {
+        "t": 1664.3,
+        "label": "击杀尸王",
+        "ref": "deaths:57"
+      }
+    ],
+    "venomancer": [
+      {
+        "t": 1656.1,
+        "label": "甩出瘴气",
+        "ref": "casts:1100"
+      },
+      {
+        "t": 1657.1,
+        "label": "对尸王放大",
+        "ref": "casts:1103"
+      },
+      {
+        "t": 1662,
+        "label": "瘴气打到尸王",
+        "ref": "damage:5753"
+      }
+    ],
+    "mirana": [
+      {
+        "t": 1648.1,
+        "label": "开大招月之暗面",
+        "ref": "casts:1085"
+      },
+      {
+        "t": 1658.6,
+        "label": "阿托斯捆住尸王",
+        "ref": "modifiers:209"
+      },
+      {
+        "t": 1659.2,
+        "label": "射出月神之箭",
+        "ref": "casts:1107"
+      }
+    ],
+    "sven": [
+      {
+        "t": 1660.8,
+        "label": "锤死灵法",
+        "ref": "casts:1110"
+      },
+      {
+        "t": 1667.3,
+        "label": "被斧王吼住",
+        "ref": "modifiers:214"
+      },
+      {
+        "t": 1668.4,
+        "label": "被斧王击杀",
+        "ref": "deaths:58"
+      }
+    ],
+    "beastmaster": [
+      {
+        "t": 1647.4,
+        "label": "吼幻刺",
+        "ref": "casts:1081"
+      },
+      {
+        "t": 1658.2,
+        "label": "战鹰击杀幻刺",
+        "ref": "deaths:56"
+      },
+      {
+        "t": 1661.8,
+        "label": "甩出飞斧",
+        "ref": "casts:1113"
+      }
+    ],
+    "undying": [
+      {
+        "t": 1651.6,
+        "label": "插墓碑",
+        "ref": "casts:1094"
+      },
+      {
+        "t": 1658.6,
+        "label": "被白虎的阿托斯捆住",
+        "ref": "modifiers:209"
+      },
+      {
+        "t": 1664.3,
+        "label": "被死灵法击杀",
+        "ref": "deaths:57"
+      }
+    ],
+    "skywrath_mage": [
+      {
+        "t": 1646.7,
+        "label": "阿托斯捆住幻刺",
+        "ref": "modifiers:194"
+      },
+      {
+        "t": 1646.8,
+        "label": "放出神秘之耀",
+        "ref": "casts:1078"
+      },
+      {
+        "t": 1653.3,
+        "label": "被幻刺击杀",
+        "ref": "deaths:55"
+      }
+    ],
+    "dark_willow": [
+      {
+        "t": 1648.5,
+        "label": "荆棘缠住幻刺",
+        "ref": "modifiers:198"
+      },
+      {
+        "t": 1651.9,
+        "label": "恐惧命中死灵法",
+        "ref": "modifiers:204"
+      },
+      {
+        "t": 1654.7,
+        "label": "给幻刺戴皇冠",
+        "ref": "casts:1098"
+      }
+    ]
+  },
+  "30": {
+    "axe": [
+      {
+        "t": 1827.5,
+        "label": "交跳刀",
+        "ref": "item_uses:812"
+      },
+      {
+        "t": 1828.6,
+        "label": "吼住斯温",
+        "ref": "modifiers:235"
+      },
+      {
+        "t": 1833,
+        "label": "被斯温击杀",
+        "ref": "deaths:62"
+      }
+    ],
+    "phantom_assassin": [
+      {
+        "t": 1832.2,
+        "label": "飞镖丢给天怒",
+        "ref": "casts:1251"
+      },
+      {
+        "t": 1832.9,
+        "label": "跳到天怒身边",
+        "ref": "casts:1253"
+      },
+      {
+        "t": 1833.7,
+        "label": "击杀天怒",
+        "ref": "deaths:63"
+      },
+      {
+        "t": 1834.7,
+        "label": "开黑皇杖",
+        "ref": "item_uses:818"
+      },
+      {
+        "t": 1837,
+        "label": "击杀斯温",
+        "ref": "deaths:64"
+      },
+      {
+        "t": 1838.7,
+        "label": "跳向尸王",
+        "ref": "casts:1257"
+      },
+      {
+        "t": 1840.7,
+        "label": "击杀尸王",
+        "ref": "deaths:65"
+      },
+      {
+        "t": 1842.3,
+        "label": "击杀兽王",
+        "ref": "deaths:66"
+      },
+      {
+        "t": 1848.2,
+        "label": "击杀小仙女",
+        "ref": "deaths:67"
+      }
+    ],
+    "necrolyte": [
+      {
+        "t": 1822.7,
+        "label": "被小仙女恐惧",
+        "ref": "modifiers:230"
+      },
+      {
+        "t": 1825.6,
+        "label": "被兽王晕住",
+        "ref": "modifiers:232"
+      },
+      {
+        "t": 1826.5,
+        "label": "被斯温击杀",
+        "ref": "deaths:60"
+      }
+    ],
+    "venomancer": [
+      {
+        "t": 1827.6,
+        "label": "对斯温放大",
+        "ref": "casts:1245"
+      },
+      {
+        "t": 1828.2,
+        "label": "被斯温晕住",
+        "ref": "modifiers:234"
+      },
+      {
+        "t": 1828.8,
+        "label": "被小仙女击杀",
+        "ref": "deaths:61"
+      }
+    ],
+    "mirana": [
+      {
+        "t": 1822,
+        "label": "开大招月之暗面",
+        "ref": "casts:1237"
+      },
+      {
+        "t": 1832.3,
+        "label": "射出月神之箭",
+        "ref": "casts:1252"
+      },
+      {
+        "t": 1844.4,
+        "label": "使用跳跃",
+        "ref": "casts:1262"
+      }
+    ],
+    "sven": [
+      {
+        "t": 1827.9,
+        "label": "向剧毒扔锤",
+        "ref": "casts:1246"
+      },
+      {
+        "t": 1833,
+        "label": "击杀斧王",
+        "ref": "deaths:62"
+      },
+      {
+        "t": 1837,
+        "label": "被幻刺击杀",
+        "ref": "deaths:64"
+      }
+    ],
+    "beastmaster": [
+      {
+        "t": 1825.6,
+        "label": "吼死灵法",
+        "ref": "casts:1242"
+      },
+      {
+        "t": 1828.7,
+        "label": "开笛子",
+        "ref": "item_uses:813"
+      },
+      {
+        "t": 1831,
+        "label": "普攻斧王打了 31 点",
+        "ref": "damage:6302"
+      },
+      {
+        "t": 1831,
+        "label": "吃到斧王刃甲 91 点反伤",
+        "ref": "damage:6303"
+      },
+      {
+        "t": 1832,
+        "label": "普攻斧王打了 56 点",
+        "ref": "damage:6311"
+      },
+      {
+        "t": 1832,
+        "label": "吃到斧王刃甲 94 点反伤",
+        "ref": "damage:6312"
+      },
+      {
+        "t": 1837,
+        "label": "吃到幻刺狂战斧 345 点分裂伤害",
+        "ref": "damage:6345"
+      },
+      {
+        "t": 1838,
+        "label": "吃到幻刺狂战斧 129 点分裂伤害",
+        "ref": "damage:6355"
+      },
+      {
+        "t": 1839,
+        "label": "吃到幻刺狂战斧 964 点分裂伤害",
+        "ref": "damage:6360"
+      },
+      {
+        "t": 1840,
+        "label": "吃到幻刺狂战斧 456 点分裂伤害",
+        "ref": "damage:6366"
+      },
+      {
+        "t": 1841,
+        "label": "吃到幻刺狂战斧 447 点分裂伤害",
+        "ref": "damage:6370"
+      },
+      {
+        "t": 1842.3,
+        "label": "被幻刺击杀",
+        "ref": "deaths:66"
+      }
+    ],
+    "undying": [
+      {
+        "t": 1831.5,
+        "label": "开大变身",
+        "ref": "casts:1250"
+      },
+      {
+        "t": 1834.7,
+        "label": "插墓碑",
+        "ref": "casts:1254"
+      },
+      {
+        "t": 1840.7,
+        "label": "被幻刺击杀",
+        "ref": "deaths:65"
+      }
+    ],
+    "skywrath_mage": [
+      {
+        "t": 1824.1,
+        "label": "用秘法鞋",
+        "ref": "item_uses:811"
+      },
+      {
+        "t": 1832.9,
+        "label": "被幻刺跳脸",
+        "ref": "casts:1253"
+      },
+      {
+        "t": 1833.7,
+        "label": "被幻刺击杀",
+        "ref": "deaths:63"
+      }
+    ],
+    "dark_willow": [
+      {
+        "t": 1822.7,
+        "label": "恐惧命中死灵法",
+        "ref": "modifiers:230"
+      },
+      {
+        "t": 1828.8,
+        "label": "击杀剧毒",
+        "ref": "deaths:61"
+      },
+      {
+        "t": 1848.2,
+        "label": "被幻刺击杀",
+        "ref": "deaths:67"
+      }
+    ]
+  },
+  "33": {
+    "axe": [
+      {
+        "t": 2006.9,
+        "label": "被小仙女晕住",
+        "ref": "modifiers:253"
+      },
+      {
+        "t": 2007.4,
+        "label": "被兽王接晕",
+        "ref": "modifiers:255"
+      },
+      {
+        "t": 2011.2,
+        "label": "被天怒击杀",
+        "ref": "deaths:69"
+      }
+    ],
+    "phantom_assassin": [
+      {
+        "t": 2017.3,
+        "label": "跳到斯温身边",
+        "ref": "casts:1374"
+      },
+      {
+        "t": 2017.5,
+        "label": "开黑皇杖",
+        "ref": "item_uses:906"
+      },
+      {
+        "t": 2020.5,
+        "label": "击杀斯温",
+        "ref": "deaths:72"
+      }
+    ],
+    "necrolyte": [
+      {
+        "t": 2005.8,
+        "label": "对小仙女用死亡搜寻",
+        "ref": "casts:1345"
+      },
+      {
+        "t": 2015.5,
+        "label": "被天怒沉默",
+        "ref": "modifiers:261"
+      },
+      {
+        "t": 2017.5,
+        "label": "被兽王击杀",
+        "ref": "deaths:70"
+      }
+    ],
+    "venomancer": [
+      {
+        "t": 2012.4,
+        "label": "对小仙女放大",
+        "ref": "casts:1362"
+      },
+      {
+        "t": 2016.2,
+        "label": "被斯温晕住",
+        "ref": "modifiers:266"
+      },
+      {
+        "t": 2019.8,
+        "label": "被尸王的僵尸击杀",
+        "ref": "deaths:71"
+      }
+    ],
+    "mirana": [
+      {
+        "t": 2006.3,
+        "label": "晕住小仙女",
+        "ref": "modifiers:252"
+      },
+      {
+        "t": 2015.7,
+        "label": "阿托斯捆住小仙女",
+        "ref": "modifiers:262"
+      },
+      {
+        "t": 2018.5,
+        "label": "使用跳跃",
+        "ref": "casts:1377"
+      }
+    ],
+    "sven": [
+      {
+        "t": 2014.2,
+        "label": "开大招神之力量",
+        "ref": "casts:1365"
+      },
+      {
+        "t": 2016.1,
+        "label": "锤剧毒",
+        "ref": "casts:1369"
+      },
+      {
+        "t": 2020.5,
+        "label": "被幻刺击杀",
+        "ref": "deaths:72"
+      }
+    ],
+    "beastmaster": [
+      {
+        "t": 2007.4,
+        "label": "吼斧王",
+        "ref": "casts:1349"
+      },
+      {
+        "t": 2009.2,
+        "label": "开笛子",
+        "ref": "item_uses:893"
+      },
+      {
+        "t": 2017.5,
+        "label": "击杀死灵法",
+        "ref": "deaths:70"
+      }
+    ],
+    "undying": [
+      {
+        "t": 2008.2,
+        "label": "插墓碑",
+        "ref": "casts:1350"
+      },
+      {
+        "t": 2017.1,
+        "label": "噬魂打死灵法",
+        "ref": "casts:1372"
+      },
+      {
+        "t": 2019.8,
+        "label": "僵尸击杀剧毒",
+        "ref": "deaths:71"
+      }
+    ],
+    "skywrath_mage": [
+      {
+        "t": 2010.2,
+        "label": "放出神秘之耀",
+        "ref": "casts:1356"
+      },
+      {
+        "t": 2011.2,
+        "label": "击杀斧王",
+        "ref": "deaths:69"
+      },
+      {
+        "t": 2015.5,
+        "label": "沉默死灵法",
+        "ref": "modifiers:261"
+      }
+    ],
+    "dark_willow": [
+      {
+        "t": 2006.9,
+        "label": "晕住斧王",
+        "ref": "modifiers:253"
+      },
+      {
+        "t": 2006.9,
+        "label": "晕住死灵法",
+        "ref": "modifiers:254"
+      },
+      {
+        "t": 2017.5,
+        "label": "荆棘缠住幻刺",
+        "ref": "modifiers:271"
+      }
+    ]
+  },
+  "39": {
+    "axe": [
+      {
+        "t": 2349.9,
+        "label": "给斯温挂上战斗饥渴",
+        "ref": "casts:1605"
+      },
+      {
+        "t": 2350.5,
+        "label": "被斯温晕住",
+        "ref": "modifiers:322"
+      },
+      {
+        "t": 2353.8,
+        "label": "被兽王吼住",
+        "ref": "modifiers:323"
+      },
+      {
+        "t": 2363.1,
+        "label": "被尸王的僵尸击杀",
+        "ref": "deaths:85"
+      }
+    ],
+    "phantom_assassin": [
+      {
+        "t": 2355.3,
+        "label": "跳到斯温身边",
+        "ref": "casts:1613"
+      },
+      {
+        "t": 2356.5,
+        "label": "击杀斯温",
+        "ref": "deaths:83"
+      },
+      {
+        "t": 2361.8,
+        "label": "击杀兽王",
+        "ref": "deaths:84"
+      },
+      {
+        "t": 2381.9,
+        "label": "再次击杀斯温",
+        "ref": "deaths:86"
+      }
+    ],
+    "necrolyte": [
+      {
+        "t": 2350.8,
+        "label": "放出死亡脉冲",
+        "ref": "casts:1607"
+      },
+      {
+        "t": 2353.2,
+        "label": "对野怪用死亡搜寻",
+        "ref": "casts:1609"
+      },
+      {
+        "t": 2356.2,
+        "label": "再放死亡脉冲",
+        "ref": "casts:1615"
+      }
+    ],
+    "venomancer": [
+      {
+        "t": 2350,
+        "label": "人在自家基地",
+        "ref": "states:3:2350"
+      },
+      {
+        "t": 2359.5,
+        "label": "放瘟疫守卫",
+        "ref": "casts:1624"
+      }
+    ],
+    "mirana": [
+      {
+        "t": 2358.2,
+        "label": "使用跳跃",
+        "ref": "casts:1619"
+      },
+      {
+        "t": 2358.8,
+        "label": "放群星风暴",
+        "ref": "casts:1622"
+      },
+      {
+        "t": 2360.7,
+        "label": "射出月神之箭",
+        "ref": "casts:1628"
+      }
+    ],
+    "sven": [
+      {
+        "t": 2350.3,
+        "label": "向斧王扔锤",
+        "ref": "casts:1606"
+      },
+      {
+        "t": 2356.5,
+        "label": "被幻刺击杀",
+        "ref": "deaths:83"
+      },
+      {
+        "t": 2358,
+        "label": "已在自家基地存活",
+        "ref": "states:5:2358"
+      },
+      {
+        "t": 2364.6,
+        "label": "开启神之力量",
+        "ref": "casts:1633"
+      },
+      {
+        "t": 2365.9,
+        "label": "开启黑皇杖",
+        "ref": "item_uses:1035"
+      },
+      {
+        "t": 2374.8,
+        "label": "向幻刺扔锤",
+        "ref": "casts:1646"
+      },
+      {
+        "t": 2381.9,
+        "label": "再次被幻刺击杀",
+        "ref": "deaths:86"
+      }
+    ],
+    "beastmaster": [
+      {
+        "t": 2353.8,
+        "label": "吼斧王",
+        "ref": "casts:1610"
+      },
+      {
+        "t": 2356,
+        "label": "普攻斧王",
+        "ref": "damage:7936"
+      },
+      {
+        "t": 2361.8,
+        "label": "被幻刺击杀",
+        "ref": "deaths:84"
+      }
+    ],
+    "undying": [
+      {
+        "t": 2356.9,
+        "label": "插墓碑",
+        "ref": "casts:1616"
+      },
+      {
+        "t": 2358,
+        "label": "噬魂打幻刺",
+        "ref": "casts:1617"
+      },
+      {
+        "t": 2363.1,
+        "label": "僵尸击杀斧王",
+        "ref": "deaths:85"
+      }
+    ],
+    "skywrath_mage": [
+      {
+        "t": 2350,
+        "label": "还没复活",
+        "ref": "states:8:2350"
+      },
+      {
+        "t": 2352.4,
+        "label": "放震荡光弹",
+        "ref": "casts:1608"
+      },
+      {
+        "t": 2364.4,
+        "label": "沉默幻刺",
+        "ref": "modifiers:330"
+      }
+    ],
+    "dark_willow": [
+      {
+        "t": 2359.4,
+        "label": "放荆棘迷宫",
+        "ref": "casts:1623"
+      },
+      {
+        "t": 2360.1,
+        "label": "进入暗影之境",
+        "ref": "casts:1626"
+      },
+      {
+        "t": 2365.4,
+        "label": "给幻刺戴皇冠",
+        "ref": "casts:1636"
+      }
+    ]
+  },
+  "10": {
+    "axe": [
+      {
+        "t": 341.7,
+        "label": "上路吼住斯温",
+        "ref": "modifiers:17"
+      },
+      {
+        "t": 399.4,
+        "label": "被斯温击杀",
+        "ref": "deaths:16"
+      },
+      {
+        "t": 512.4,
+        "label": "再次被斯温击杀",
+        "ref": "deaths:23"
+      }
+    ],
+    "phantom_assassin": [
+      {
+        "t": 373.8,
+        "label": "下路击杀兽王",
+        "ref": "deaths:14"
+      },
+      {
+        "t": 376.5,
+        "label": "被近战兵打死",
+        "ref": "deaths:15"
+      },
+      {
+        "t": 494.7,
+        "label": "击杀尸王",
+        "ref": "deaths:20"
+      }
+    ],
+    "necrolyte": [
+      {
+        "t": 428.7,
+        "label": "在上路被天怒沉默",
+        "ref": "modifiers:26"
+      },
+      {
+        "t": 435.8,
+        "label": "被小仙女击杀",
+        "ref": "deaths:18"
+      },
+      {
+        "t": 486.5,
+        "label": "转到下路，被兽王击杀",
+        "ref": "deaths:19"
+      }
+    ],
+    "venomancer": [
+      {
+        "t": 368.3,
+        "label": "被墓碑的僵尸击杀",
+        "ref": "deaths:13"
+      },
+      {
+        "t": 424.7,
+        "label": "用毒牙咬尸王",
+        "ref": "casts:215"
+      },
+      {
+        "t": 435.1,
+        "label": "被兽王的野猪击杀",
+        "ref": "deaths:17"
+      }
+    ],
+    "mirana": [
+      {
+        "t": 349.1,
+        "label": "上路击杀斯温",
+        "ref": "deaths:12"
+      },
+      {
+        "t": 500.4,
+        "label": "用传送卷轴赶往下路",
+        "ref": "item_uses:168"
+      },
+      {
+        "t": 507.3,
+        "label": "在下路击杀兽王",
+        "ref": "deaths:22"
+      }
+    ],
+    "sven": [
+      {
+        "t": 349.1,
+        "label": "在上路被白虎击杀",
+        "ref": "deaths:12"
+      },
+      {
+        "t": 427.8,
+        "label": "向死灵法扔锤",
+        "ref": "casts:219"
+      },
+      {
+        "t": 512.4,
+        "label": "击杀斧王，追平人头",
+        "ref": "deaths:23"
+      }
+    ],
+    "beastmaster": [
+      {
+        "t": 432,
+        "label": "下路飞斧打到剧毒",
+        "ref": "damage:1683"
+      },
+      {
+        "t": 435.1,
+        "label": "野猪收掉剧毒",
+        "ref": "deaths:17"
+      },
+      {
+        "t": 486.5,
+        "label": "击杀死灵法",
+        "ref": "deaths:19"
+      }
+    ],
+    "undying": [
+      {
+        "t": 363.9,
+        "label": "下路插下墓碑",
+        "ref": "casts:179"
+      },
+      {
+        "t": 368.3,
+        "label": "僵尸收掉剧毒",
+        "ref": "deaths:13"
+      },
+      {
+        "t": 423.2,
+        "label": "对剧毒用噬魂",
+        "ref": "casts:210"
+      }
+    ],
+    "skywrath_mage": [
+      {
+        "t": 428.7,
+        "label": "在上路沉默死灵法",
+        "ref": "modifiers:26"
+      },
+      {
+        "t": 429,
+        "label": "神秘之耀打中死灵法",
+        "ref": "damage:1655"
+      },
+      {
+        "t": 504,
+        "label": "神秘之耀打中斧王",
+        "ref": "damage:1980"
+      }
+    ],
+    "dark_willow": [
+      {
+        "t": 428.1,
+        "label": "荆棘缠住死灵法",
+        "ref": "modifiers:23"
+      },
+      {
+        "t": 435.8,
+        "label": "上路收掉死灵法",
+        "ref": "deaths:18"
+      },
+      {
+        "t": 502,
+        "label": "转到下路击杀剧毒",
+        "ref": "deaths:21"
+      }
+    ]
+  },
+  "36": {
+    "axe": [
+      {
+        "t": 2161.9,
+        "label": "跳吼控住兽王",
+        "ref": "modifiers:287"
+      },
+      {
+        "t": 2182,
+        "label": "在拆上路二塔",
+        "ref": "damage:7465"
+      },
+      {
+        "t": 2200.3,
+        "label": "攻高地时被天怒击杀",
+        "ref": "deaths:77"
+      }
+    ],
+    "phantom_assassin": [
+      {
+        "t": 2140.1,
+        "label": "上路击杀斯温",
+        "ref": "deaths:73"
+      },
+      {
+        "t": 2155.1,
+        "label": "再杀尸王",
+        "ref": "deaths:75"
+      },
+      {
+        "t": 2203.2,
+        "label": "不朽盾触发，不计人头",
+        "ref": "deaths:78"
+      }
+    ],
+    "necrolyte": [
+      {
+        "t": 2150.6,
+        "label": "对尸王放死亡搜寻",
+        "ref": "casts:1466"
+      },
+      {
+        "t": 2164.8,
+        "label": "镰刀给了兽王",
+        "ref": "casts:1490"
+      },
+      {
+        "t": 2165.5,
+        "label": "击杀兽王",
+        "ref": "deaths:76"
+      }
+    ],
+    "venomancer": [
+      {
+        "t": 2162.3,
+        "label": "对兽王放大",
+        "ref": "casts:1485"
+      },
+      {
+        "t": 2165,
+        "label": "大骨灰烧到兽王",
+        "ref": "damage:7428"
+      },
+      {
+        "t": 2182.4,
+        "label": "被小仙女的荆棘缠住",
+        "ref": "modifiers:293"
+      }
+    ],
+    "mirana": [
+      {
+        "t": 2141.1,
+        "label": "被天怒用阿托斯捆住",
+        "ref": "modifiers:279"
+      },
+      {
+        "t": 2142.9,
+        "label": "又被小仙女的荆棘缠住",
+        "ref": "modifiers:282"
+      },
+      {
+        "t": 2143.5,
+        "label": "被天怒击杀",
+        "ref": "deaths:74"
+      }
+    ],
+    "sven": [
+      {
+        "t": 2135.6,
+        "label": "被幻刺击晕",
+        "ref": "modifiers:275"
+      },
+      {
+        "t": 2137.2,
+        "label": "开启黑皇杖",
+        "ref": "item_uses:949"
+      },
+      {
+        "t": 2140.1,
+        "label": "被幻刺击杀",
+        "ref": "deaths:73"
+      }
+    ],
+    "beastmaster": [
+      {
+        "t": 2161.6,
+        "label": "开启笛子",
+        "ref": "item_uses:961"
+      },
+      {
+        "t": 2161.9,
+        "label": "被斧王吼住",
+        "ref": "modifiers:287"
+      },
+      {
+        "t": 2165.5,
+        "label": "被死灵法一镰刀收掉",
+        "ref": "deaths:76"
+      }
+    ],
+    "undying": [
+      {
+        "t": 2139.5,
+        "label": "对斯温用噬魂",
+        "ref": "casts:1448"
+      },
+      {
+        "t": 2143.7,
+        "label": "插下墓碑",
+        "ref": "casts:1459"
+      },
+      {
+        "t": 2155.1,
+        "label": "被幻刺击杀",
+        "ref": "deaths:75"
+      }
+    ],
+    "skywrath_mage": [
+      {
+        "t": 2143.5,
+        "label": "在上路野区击杀白虎",
+        "ref": "deaths:74"
+      },
+      {
+        "t": 2200.3,
+        "label": "守高时击杀斧王",
+        "ref": "deaths:77"
+      },
+      {
+        "t": 2203.2,
+        "label": "打掉幻刺的不朽盾",
+        "ref": "deaths:78"
+      }
+    ],
+    "dark_willow": [
+      {
+        "t": 2142.9,
+        "label": "荆棘缠住白虎",
+        "ref": "modifiers:282"
+      },
+      {
+        "t": 2194.6,
+        "label": "守高时用荆棘缠住幻刺",
+        "ref": "modifiers:294"
+      },
+      {
+        "t": 2197.7,
+        "label": "荆棘也缠住了斧王",
+        "ref": "modifiers:297"
+      }
+    ]
+  }
+}

@@ -153,7 +153,7 @@ export interface CoachReport {
   };
   players: Player[];
   reviews?: Review[];
-  timeline: { radiant_gold_adv: number[] } | null;
+  timeline: { radiant_gold_adv: number[] | null; radiant_xp_adv?: (number | null)[] } | null;
   /** Per slot: finished key items and Aegis pickups from the replay; null when not parsed. */
   spikes?: (PowerSpikes | null)[] | null;
   /** Where the pro baselines come from (engine >= 1.7). */

@@ -1,6 +1,6 @@
 import React, {useMemo, useState} from 'react';
 import type { DeepReview } from '../agent/api';
-import { heroRenderPath } from '../agent/dotaAssets';
+import { InkPortrait } from './InkPortrait';
 import { ArrowUpRight } from '../coach/Icons';
 import { fmt, type Lang, type Playback, type ReplayEvent, type Stop } from './playback';
 import { label, mapName } from './replayCopy';
@@ -69,7 +69,7 @@ export function RoleReadings({board:b,review,picks,stops,lang,base,read,visit,in
         {seats.filter(s=>s.enemy===enemy).map(s=><button type="button" data-local-play="" key={s.hero}
           title={b.names[s.hero]} aria-label={t('roleFor')+' · '+b.names[s.hero]} aria-pressed={s.hero===seat.hero}
           onClick={()=>setSelected(s.hero)}>
-          <img src={base+heroRenderPath(s.hero)} alt="" loading="lazy" width="46" height="46"/>
+          <InkPortrait hero={s.hero} width="46" height="46"/>
           <span>{seatName(b,s.hero,lang)}</span>
         </button>)}
       </div>)}

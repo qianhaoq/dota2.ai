@@ -1,0 +1,991 @@
+@media (min-width: 1480px) {
+  .paper {
+    width: 86%;
+  }
+  .front p,
+  .case p,
+  .opinion p,
+  .desk p,
+  .follow p {
+    font-size: 18px;
+  }
+}
+@media (max-width: 1150px) {
+  .paper {
+    width: 91%;
+  }
+  .frontArt {
+    right: -3%;
+    width: 44%;
+  }
+  .frontArt img {
+    right: -8%;
+    height: 135%;
+    top: 0;
+  }
+  .front h1 {
+    font-size: clamp(28px, 3.5vw, 40px);
+  }
+  .arena {
+    grid-template-columns: minmax(0, 1.2fr) minmax(350px, 1fr);
+    gap: 2.7%;
+  }
+  .front p {
+    font-size: 15.5px;
+  }
+  #spells {
+    gap: 5px;
+  }
+  .health {
+    grid-template-columns: 36px auto;
+    column-gap: 2px;
+  }
+  .health img {
+    width: 36px;
+  }
+  .health b,
+  .health small {
+    font-size: 12px;
+  }
+  .health small {
+    margin-left: 3px;
+  }
+  .health em {
+    font-size: 12px;
+  }
+  .caption h3 {
+    font-size: 21px;
+  }
+  #plot {
+    grid-template-columns: 80px auto;
+    gap: 3px;
+  }
+  .readouts strong {
+    font-size: 18px;
+  }
+  .eyeline {
+    font-size: 13px;
+    gap: 9px;
+  }
+  .chain strong {
+    font-size: 14px;
+  }
+  .winStrip,
+  .follow {
+    gap: 16px;
+  }
+  .planSteps {
+    gap: 3%;
+  }
+  .heroPage p {
+    font-size: 15px;
+  }
+}
+@media (max-width: 970px) {
+  .meta small {
+    display: none;
+  }
+  .frontArt img {
+    right: -16%;
+    height: 124%;
+    top: 0;
+  }
+  .paper {
+    width: 93%;
+  }
+  .case h2 {
+    font-size: 22px;
+  }
+  .duel > article:first-child,
+  .teams > div:first-child,
+  .bioCards > article:first-child {
+    padding-right: 4%;
+  }
+  .duel > article + article,
+  .teams > div + div,
+  .bioCards > article + article {
+    padding-left: 4%;
+  }
+  .plotDeck {
+    grid-template-columns: minmax(0, 1.5fr) minmax(295px, 1fr);
+    column-gap: 2.8%;
+  }
+  .plotSide {
+    padding-right: 4%;
+  }
+  .legend b,
+  .legend,
+  .zoom {
+    font-size: 12px;
+    gap: 5px;
+  }
+  .legend {
+    gap: 12px;
+  }
+  #plot {
+    grid-template-columns: 72px minmax(0, 1fr);
+    --height: 210px;
+  }
+  .readouts strong {
+    font-size: 16px;
+  }
+  .levels .face {
+    width: 48px;
+  }
+  .caption > .line:last-child small {
+    font-size: 12px;
+  }
+  .solid {
+    padding: 0 14px;
+    font-size: 14px;
+  }
+  .turn strong {
+    font-size: 14px;
+  }
+  .turn time {
+    font-size: 14px;
+  }
+  .arena {
+    grid-template-columns: minmax(0, 1.1fr) minmax(317px, 1fr);
+  }
+  .controls {
+    gap: 2px;
+  }
+  .roll {
+    font-size: 13px;
+    min-width: 70px;
+  }
+  .jumpTick time {
+    font-size: 12px;
+  }
+  .boardFoot > div {
+    gap: 6px;
+  }
+  .boardFoot .quiet,
+  .nudge {
+    font-size: 12px;
+  }
+  .boardFoot .quiet svg {
+    display: none;
+  }
+  .marker img {
+    width: 48px;
+  }
+  .marker small {
+    font-size: 11px;
+  }
+  .marker.many img {
+    width: 36px;
+  }
+  .marker small {
+    font-size: 11px;
+  }
+  .health {
+    grid-template-columns: 1fr;
+    text-align: center;
+  }
+  .health img {
+    display: none;
+  }
+  .health em {
+    margin-top: 4px;
+  }
+  .health b {
+    font-size: 13px;
+  }
+  .roundHead {
+    flex-wrap: wrap;
+    gap: 0;
+  }
+  .teams {
+    grid-template-columns: 1fr;
+    gap: 25px;
+  }
+  .teams > div + div {
+    padding: 0;
+    border: 0;
+  }
+  .teams > div:first-child {
+    padding-right: 0;
+  }
+  .pick .face {
+    width: 85px;
+  }
+  .desk p {
+    font-size: 15px;
+  }
+  .nameplate p {
+    font-size: 16px;
+  }
+}
+@media (max-width: 820px) {
+  .plotDeck {
+    grid-template-columns: 1fr;
+  }
+  .plotSide {
+    border: 0;
+    padding: 0;
+  }
+  #plot {
+    --height: 176px;
+  }
+  .caption {
+    grid-row: 3;
+    margin-top: 14px;
+  }
+  .turns {
+    grid-row: 2;
+    margin-top: 4px;
+  }
+  .caption p {
+    margin: 6px 0 12px;
+  }
+  .caption h3 {
+    margin: 4px 0;
+  }
+  .compareAmt,
+  .levels {
+    padding: 5px 0;
+  }
+  .turn {
+    min-height: 72px;
+  }
+  .legend b,
+  .zoom {
+    font-size: 14px;
+  }
+  .levels {
+    max-width: 400px;
+  }
+  .arrows {
+    gap: 12px;
+  }
+  .arena {
+    grid-template-columns: 1fr;
+    gap: 15px;
+  }
+  .desk {
+    padding: 0;
+  }
+  .board {
+    height: 312px;
+  }
+  .desk #spells {
+    margin: 13px 0;
+  }
+  .health {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+  }
+  .health img {
+    display: block;
+    width: 40px;
+  }
+  .health > div {
+    min-width: 56px;
+  }
+  .health em {
+    margin: 0;
+  }
+  .controls {
+    gap: 15px;
+  }
+  .boardFoot > div {
+    gap: 12px;
+  }
+  .jumpTick time {
+    font-size: 15px;
+  }
+  .boardFoot .quiet,
+  .nudge {
+    font-size: 13px;
+  }
+  .duel > article:first-child {
+    padding-right: 3%;
+  }
+  .duel > article + article {
+    padding-left: 3%;
+  }
+  .case h2 {
+    font-size: 21px;
+  }
+  .case .eyeline b {
+    font-size: 15px;
+  }
+  .chain strong {
+    font-size: 13px;
+  }
+  .front p {
+    max-width: 62%;
+  }
+  .wide {
+    display: none;
+  }
+  .frontArt img {
+    right: -32%;
+    height: 119%;
+  }
+}
+@media (max-width: 740px) {
+  .paper {
+    width: 90%;
+  }
+  header {
+    display: flex;
+    gap: 10px;
+    min-height: 55px;
+    justify-content: space-between;
+  }
+  .meta {
+    gap: 0;
+  }
+  .meta span {
+    display: none;
+  }
+  .meta button {
+    width: 30px;
+  }
+  .brand {
+    font-size: 23px;
+    gap: 5px;
+  }
+  .brand svg {
+    width: 25px;
+  }
+  nav {
+    gap: 15px;
+    font-size: 14px;
+  }
+  nav .navOn,
+  nav button[data-a='home'] {
+    display: none;
+  }
+  nav > * {
+    height: 55px;
+  }
+  .front {
+    padding: 17px 0 14px;
+    min-height: 0;
+  }
+  .frontArt {
+    width: 41%;
+    right: -5%;
+    height: 121px;
+    top: 0;
+    mask-image: linear-gradient(to bottom, #000 65%, transparent);
+  }
+  .frontArt img {
+    right: -10%;
+    height: 114%;
+    top: 0;
+  }
+  .front h1 {
+    max-width: 70%;
+    line-height: 1.32;
+    font-size: clamp(25px, 4.75vw, 32px);
+    margin: 7px 0 15px;
+  }
+  .front p {
+    max-width: none;
+    font-size: 15px;
+    line-height: 1.65;
+  }
+  .ministat {
+    gap: 9px;
+    font-size: 13px;
+  }
+  .ministat b {
+    font-size: 13px;
+    padding: 1px 3px;
+  }
+  .ministat em {
+    font-size: 17px;
+  }
+  .ministat span:last-child {
+    padding-left: 9px;
+    font-size: 14px;
+  }
+  .winStrip,
+  .follow {
+    display: block;
+    padding: 9px 0 13px;
+  }
+  .winBtn,
+  .follow strong {
+    font-size: 17px;
+    min-height: 28px;
+  }
+  .winStrip p,
+  .follow p {
+    font-size: 15px;
+    line-height: 1.66;
+  }
+  .duel,
+  .bioCards,
+  .planSteps {
+    display: block;
+    padding: 0;
+  }
+  .duel > article:first-child,
+  .duel > article + article,
+  .bioCards > article:first-child,
+  .bioCards > article + article,
+  .planSteps article {
+    padding: 13px 0 17px;
+    border-left: 0;
+  }
+  .duel > article + article,
+  .bioCards > article + article,
+  .planSteps article + article {
+    border-top: 1px solid var(--line);
+  }
+  .case h2 {
+    font-size: 23px;
+  }
+  .eyeline,
+  .case .tinyPlay {
+    font-size: 14px;
+  }
+  .case > p {
+    font-size: 15px;
+    line-height: 1.62;
+  }
+  .chain {
+    margin: 5px 0 10px;
+  }
+  .chain .face {
+    width: 63px;
+  }
+  .chain time {
+    font-size: 13px;
+  }
+  .chain strong {
+    font-size: 14px;
+  }
+  .trendTitle {
+    margin-bottom: 8px;
+  }
+  .lineups,
+  .personal,
+  #trend {
+    margin-top: 22px;
+  }
+  .legend b,
+  .zoom {
+    font-size: 13px;
+  }
+  .pin {
+    font-size: 12px;
+  }
+  .footplot span,
+  .footplot button {
+    font-size: 12px;
+  }
+  .turns {
+    grid-template-columns: repeat(4, 1fr);
+    row-gap: 1px;
+  }
+  .turn {
+    min-height: 63px;
+    gap: 5px;
+  }
+  .turn strong {
+    font-size: 13px;
+  }
+  .turn time {
+    font-size: 14px;
+  }
+  .turn i {
+    width: 6px;
+    height: 6px;
+  }
+  .turn[aria-pressed='true'] i {
+    box-shadow: 0 0 0 3px #a7321f20;
+  }
+  #plot {
+    --height: 157px;
+    grid-template-columns: 66px minmax(0, 1fr);
+    margin-right: 2px;
+  }
+  .axis {
+    font-size: 12px;
+  }
+  .readouts time {
+    font-size: 16px;
+  }
+  .readouts strong {
+    font-size: 16px;
+  }
+  .readouts div {
+    font-size: 12px;
+  }
+  .caption h3 {
+    font-size: 22px;
+  }
+  .caption p {
+    font-size: 15px;
+  }
+  .lineups {
+    padding-top: 17px;
+  }
+  .team {
+    gap: 2px;
+  }
+  .pick .face {
+    width: min(96%, 77px);
+  }
+  .pick strong {
+    font-size: 15px;
+  }
+  .pick small {
+    font-size: 12px;
+  }
+  .teams h3 b {
+    font-size: 16px;
+    margin-right: 10px;
+  }
+  .teams h3 {
+    font-size: 14px;
+  }
+  .crumb {
+    padding: 10px 0 12px;
+  }
+  .crumb .quiet {
+    font-size: 13px;
+  }
+  .roundHead h1 {
+    font-size: 25px;
+    margin: 6px 0;
+  }
+  .roundHead {
+    display: block;
+    margin-bottom: 3px;
+  }
+  .roundLinks {
+    border-bottom: 1px solid var(--line);
+  }
+  .roundLinks > * {
+    font-size: 14px;
+  }
+  .filmBar {
+    margin-bottom: 1px;
+  }
+  .filmBar time {
+    font-size: 19px;
+  }
+  .filmBar span,
+  .filmBar button {
+    font-size: 13px;
+  }
+  .board {
+    height: 266px;
+    background-size: 26px 26px;
+  }
+  .marker.many img {
+    width: 33px;
+  }
+  .marker small {
+    font-size: 11px;
+  }
+  #measure {
+    gap: 5px;
+    font-size: 13px;
+  }
+  #measure b {
+    font-size: 15px;
+  }
+  #measure small {
+    font-size: 11px;
+  }
+  .controls {
+    gap: 6px;
+  }
+  .roll {
+    min-width: 68px;
+    font-size: 12px;
+    gap: 3px;
+  }
+  .roll svg {
+    width: 12px;
+  }
+  .jumpTick time {
+    font-size: 12px;
+  }
+  .boardFoot > div {
+    gap: 6px;
+  }
+  .boardFoot .quiet,
+  .nudge {
+    font-size: 12px;
+  }
+  .nudge {
+    min-width: 34px;
+  }
+  .boardFoot .quiet {
+    gap: 0;
+  }
+  .arena {
+    gap: 10px;
+  }
+  #callout h2 {
+    margin: 4px 0 6px;
+  }
+  #callout p {
+    min-height: auto;
+  }
+  .health {
+    display: grid;
+    gap: 0;
+    grid-template-columns: 1fr;
+  }
+  .health img {
+    display: none;
+  }
+  .desk p {
+    font-size: 15px;
+  }
+  .opinion h3 {
+    font-size: 19px;
+  }
+  .lineups .line .quiet {
+    font-size: 12px;
+  }
+  .balances {
+    grid-template-columns: 1fr 1fr 1fr;
+    font-size: 14px;
+    gap: 5px;
+  }
+  .balances > b {
+    grid-column: 1/-1;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  .balances i {
+    margin: 0;
+  }
+  .after {
+    margin-top: 15px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .after button {
+    font-size: 13px;
+  }
+  .nameplate {
+    gap: 10px;
+    align-items: flex-start;
+  }
+  .nameplate h1 {
+    font-size: 29px;
+  }
+  .nameplate .face {
+    width: 27%;
+  }
+  .nameplate small {
+    font-size: 16px;
+    display: block;
+    margin: 4px 0;
+  }
+  .nameplate p,
+  .bioCards p {
+    font-size: 15px;
+  }
+  .myTabs {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .actions {
+    display: block;
+    font-size: 15px;
+  }
+  .actions time {
+    display: inline-block;
+    width: 72px;
+  }
+  .switcher {
+    grid-template-columns: repeat(5, 1fr);
+    row-gap: 14px;
+  }
+  .plan {
+    padding: 6px 0;
+  }
+  .plan h1 {
+    font-size: 28px;
+  }
+  .plan p {
+    max-width: none;
+    font-size: 15px;
+  }
+  .mountain {
+    inset: 0 -5% auto 55%;
+    height: 105px;
+    opacity: 0.76;
+  }
+  .planSteps {
+    margin-top: 8px;
+  }
+  .planSteps article {
+    padding: 16px 0;
+  }
+  .planSteps p {
+    font-size: 15px;
+    margin-bottom: 7px;
+  }
+  .planSteps h2 {
+    margin: 4px 0;
+  }
+  footer {
+    font-size: 12px;
+    padding: 8px 0;
+    margin-top: 22px;
+  }
+  footer button.quiet {
+    font-size: 13px;
+  }
+  #modal {
+    padding: 18px;
+  }
+}
+@media (max-width: 500px) {
+  nav {
+    gap: 11px;
+    font-size: 13px;
+  }
+  .brand {
+    font-size: 21px;
+  }
+  .brand svg {
+    width: 21px;
+  }
+  .meta button {
+    width: 19px;
+  }
+  header {
+    gap: 5px;
+  }
+  .frontArt img {
+    right: -28%;
+    height: 108%;
+  }
+  .front h1 {
+    max-width: 67%;
+    margin-bottom: 11px;
+  }
+  .frontArt {
+    width: 42%;
+    height: 109px;
+  }
+}
+@media (max-width: 380px) {
+  .brand {
+    font-size: 19px;
+  }
+  nav {
+    gap: 8px;
+    font-size: 12px;
+  }
+  .front h1 {
+    font-size: 23px;
+  }
+  .frontArt img {
+    right: -33%;
+  }
+  .frontArt {
+    height: 99px;
+  }
+  .ministat {
+    gap: 6px;
+  }
+  .ministat span:last-child {
+    font-size: 12px;
+    padding-left: 5px;
+  }
+  .chain strong {
+    font-size: 13px;
+  }
+  .jumpTick time {
+    font-size: 10px;
+  }
+  .ticks {
+    gap: 1px;
+  }
+  .controls {
+    gap: 1px;
+  }
+  .boardFoot .quiet,
+  .nudge {
+    font-size: 11px;
+  }
+  .boardFoot > div {
+    gap: 3px;
+  }
+  .balances {
+    font-size: 13px;
+    grid-template-columns: 1fr 1fr;
+  }
+  .lineups .line .quiet {
+    font-size: 11px;
+  }
+  .teams h3 {
+    font-size: 13px;
+  }
+  .roundHead h1 {
+    font-size: 23px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *:before,
+  *:after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.inlineWave {
+  display: inline;
+  min-height: 0;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: #ae3926a8;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.front h1 span {
+  white-space: nowrap;
+}
+.five {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  padding-top: 8px;
+  gap: 3px;
+}
+.five > div {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.five .face {
+  width: 43px;
+}
+.five small {
+  font-size: 13px;
+}
+.five time {
+  font-size: 13px;
+  color: var(--red);
+}
+@media (max-width: 1000px) {
+  .ticks:has(:nth-child(7)) .jumpTick time {
+    font-size: 11px;
+  }
+}
+@media (min-width: 510px) and (max-width: 820px) {
+  .ticks:has(:nth-child(7)) .jumpTick time {
+    font-size: 13px;
+  }
+}
+@media (max-width: 500px) {
+  .front h1 span {
+    display: block;
+  }
+  .case h2 {
+    font-size: 21px;
+  }
+  .chain {
+    margin: 2px 0 8px;
+  }
+  .chain .face {
+    width: 55px;
+  }
+  .duel > article:first-child,
+  .duel > article + article {
+    padding: 8px 0 12px;
+  }
+  .case > p {
+    font-size: 14.5px;
+    line-height: 1.55;
+  }
+  .winStrip {
+    padding: 6px 0 9px;
+  }
+  .front {
+    padding: 12px 0 10px;
+  }
+  .front p,
+  .winStrip p {
+    line-height: 1.53;
+  }
+  .chain time {
+    margin-top: 0;
+  }
+  .front h1 {
+    margin: 5px 0 11px;
+  }
+  .ticks:has(:nth-child(7)) .jumpTick time {
+    font-size: 10px;
+    letter-spacing: -0.6px;
+  }
+}
+@media (max-width: 370px) {
+  .ticks:has(:nth-child(7)) {
+    flex-wrap: wrap;
+  }
+  .ticks:has(:nth-child(7)) .jumpTick {
+    flex: 0 0 24%;
+    min-height: 34px;
+  }
+  .ticks:has(:nth-child(7)) .jumpTick time {
+    font-size: 12px;
+    letter-spacing: normal;
+  }
+}
+
+#measure em {
+  font: 500 15px var(--num);
+  color: var(--soft);
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.still) .sweep {
+    stroke-dasharray: 1;
+    animation: ink-sweep 0.68s cubic-bezier(0.16, 0.65, 0.2, 1) both;
+  }
+  body:not(.still) .tip {
+    animation: ink-tip 0.22s 0.2s both;
+  }
+  @keyframes ink-sweep {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  @keyframes ink-tip {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
+@media (max-width: 740px) {
+  #measure em {
+    font-size: 13px;
+  }
+  .ticks:has(:nth-child(7)) .jumpTick {
+    min-height: 42px;
+  }
+}
+@media (max-width: 380px) {
+  #measure small {
+    font-size: 10px;
+  }
+  #measure em {
+    font-size: 12px;
+  }
+}
