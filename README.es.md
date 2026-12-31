@@ -34,6 +34,10 @@ Pega el ID de la partida para entender por qué ganaste o perdiste. Vuelve al mo
 
 Un análisis nuevo con DeepSeek 4.1 Flash suele tardar **2–3 minutos**. La descarga y el procesamiento llevan unos 45–60 segundos y el análisis otros 60–90. Si ya hay un análisis verificado de la versión actual en otro idioma, la web puede traducirlo y volver a comprobarlo.
 
+**Introduce el ID de tu partida y elige «Analizar las jugadas».** Cada capítulo se crea a partir de las referencias del análisis a tu repetición. Detén la acción, selecciona un héroe y comprueba vida, maná, distancia y recarga de la definitiva. Descubre qué pasó, qué alternativas propone el coach y qué objetivos cayeron después. Compara dos usos del mismo hechizo o abre el instante exacto. Las diferencias por minuto incluyen todo el mapa. La repetición muestra incluso a héroes ocultos por la niebla.
+
+Si hay repetición pero falta la valoración, «Ver los momentos» muestra los eventos en orden. El marcador por sí solo no permite reconstruir posiciones ni recargas. Cambiar de héroe no inicia un análisis de pago.
+
 <a id="una-partida-real-de-dem-al-veredicto"></a>
 <a id="play"></a>
 

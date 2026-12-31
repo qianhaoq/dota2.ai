@@ -2,9 +2,9 @@ import React, { useState } from 'react';
 import type { DeepReview, EvidenceItem, ReviewFinding, ReviewHighlight } from '../agent/api';
 import { renderInlineProse } from '../coach/CoachProse';
 import { ChevronLeft, ChevronRight, CirclePlay } from '../coach/Icons';
-import { decisionRows, decisionDistances } from './inkCitations';
+import { citedPlay, decisionDistances } from './inkCitations';
 import { InkPortrait } from './InkPortrait';
-import { CLOCK_ONLY, evidenceTime, exactEventRef, fmt, parseClock, type Playback, type ReplayEvent, type Stop, type Lang } from './playback';
+import { CLOCK_ONLY, fmt, type Playback, type ReplayEvent, type Stop, type Lang } from './playback';
 import { eventText, label } from './replayCopy';
 
 type Note = ReviewHighlight | ReviewFinding;
@@ -19,30 +19,7 @@ export function useDecisionPages(review: DeepReview | null, lang: Lang) {
   return { pages, setPages };
 }
 
-/** An exact pause can be shared by different comments. Use this comment's
- * own citations, not all the references that landed in the chapter. */
-export function citedPlay(note: Note, stops: Stop[], board: Playback) {
-  const index = stops.findIndex(s => (s.anchors ?? s.evidence).some(item => note.evidence?.includes(item)));
-  if (index < 0) return { index, rows: [] };
-  const stop = stops[index];
-  // A correction may cite a successful play first for comparison. Only use
-  // the coach's chosen clock when it identifies a unique verified record.
-  // Leave the film programme and chapter order untouched.
-  const clock = parseClock(note.headline?.value);
-  const named = clock == null ? [] : note.evidence.filter(e => e.refs?.length && e.fact?.trim() && parseClock(e.clock) === clock);
-  const at = named.length === 1 ? evidenceTime(named[0],board) : null;
-  const time = at ?? stop.t;
-  const shared = !stop.evidence.some(e => note.evidence.includes(e));
-  const source = at != null ? named[0] : stop.anchors?.find(e => note.evidence.includes(e));
-  const direct = shared || time !== stop.t
-    ? {time, ref:exactEventRef(board,time,source?.refs[0]) ?? CLOCK_ONLY} : undefined;
-  const rows = decisionRows(note.evidence,board,time);
-  // Three clocks fit across a narrow phone. Keep the cited pause in the
-  // strip even when the evidence also includes a long lead-in.
-  const pivot = rows.findIndex(row => row.t >= time);
-  const first = Math.max(0, Math.min(rows.length - 3, (pivot < 0 ? rows.length : pivot) - 1));
-  return { index, rows: rows.slice(first, first + 3), direct };
-}
+export { citedPlay } from './inkCitations';
 
 type Props = {
   review: DeepReview; board: Playback; stops: Stop[]; lang: Lang;

@@ -34,6 +34,10 @@ Paste a match ID to see why the game went your way or slipped away. Revisit a tu
 
 A new review on DeepSeek 4.1 Flash typically takes **2–3 minutes**. Allow about 45–60 seconds for the replay and 60–90 seconds for analysis. If a verified review for the current version exists in another language, the site can translate and check it again.
 
+**Enter your match ID and select “Play through the decisions”.** Each chapter comes from a citation in your review. Pause before the play and select a hero to check health, mana, distance and ultimate cooldown. Reveal the sequence, the coach’s alternatives and the objectives that followed. Compare two casts of the same spell or open the original frame. Minute leads include events across the map. Replay positions can include heroes hidden by fog.
+
+With a full replay but no verdict, “Replay walkthrough” offers a chronological event index. Scoreboard-only games have no reconstructed positions or timers. Changing perspective never purchases a review.
+
 <a id="one-real-match-from-dem-to-verdict"></a>
 <a id="play"></a>
 

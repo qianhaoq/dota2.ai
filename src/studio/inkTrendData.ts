@@ -62,7 +62,10 @@ export function inkTrendData(b: Playback, report?: CoachReport | null) {
   };
   // Pick one source per line. Never splice net worth into a gap in income.
   const replay = b.trends;
-  if (!add('income', same?.timeline?.radiant_gold_adv, sign) && replay?.gold) {
+  // The review uses the replay ledger. Scoreboard samples can disagree by
+  // thousands at the same minute. Never replace or patch this ledger with them.
+  if (replay?.gold?.kind === 'income') add('income', replay.gold.lead);
+  else if (!add('income', same?.timeline?.radiant_gold_adv, sign) && replay?.gold) {
     add(replay.gold.kind, replay.gold.lead);
   }
   if (!add('xp', replay?.xp)) add('xp', same?.timeline?.radiant_xp_adv, sign);
