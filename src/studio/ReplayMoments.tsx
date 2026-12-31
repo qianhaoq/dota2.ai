@@ -1,6 +1,7 @@
 import React, {useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {modifierImpact} from '../../packages/review-engine/src/trace/modifierImpact.js';
-import {CLOCK_ONLY, eventIndex, fmt, matchesEvent, parseClock, replayRange, type Lang, type Playback, type ReplayEvent, type Shot} from './playback';
+import {CLOCK_ONLY, eventIndex, fmt, matchesEvent, replayRange, type Lang, type Playback, type ReplayEvent, type Shot} from './playback';
+import {questionClock} from '../coach/questionClock';
 import type {Playhead} from '../agent/ChatRail';
 import {eventText, label, mapName, type Label} from './replayCopy';
 import {CirclePlay} from '../coach/Icons';
@@ -165,14 +166,11 @@ export function CastOrder({board,lang,action,select}: Pick<Props,'board'|'lang'>
 // Never pair it with the events at the cursor, choose between two clocks
 // or change the original playhead sent when retrying a question.
 export function questionPointer(at:Playhead,question:string) {
-  const text=question.normalize('NFKC').replace(/https?:\/\/\S+/gi,'');
-  const tokens=text.match(/(?<![a-zA-Z0-9_:/])[-−]?\d{1,4}:[0-5]\d(?:[.,]\d+)?(?![\d:])/g);
-  if (!tokens) return at;
-  const times=new Set(tokens.map(t=>t.replace(',','.')));
-  if (times.size!==1) return null;
-  const [clock]=times, time=parseClock(clock);
-  if (time==null || time<0) return null;
-  if (time===(clock.includes('.') ? at.time : Math.floor(at.time))) return at;
+  const point=questionClock(question);
+  if (point===undefined) return at;
+  if (!point) return null;
+  const {time,fine}=point;
+  if (time===(fine ? at.time : Math.floor(at.time))) return at;
   return {time,focus:at.focus,eventRef:CLOCK_ONLY};
 }
 

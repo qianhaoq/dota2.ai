@@ -170,7 +170,7 @@ interface Turn {
 
 /** Lives only inside the mounted match and the current hero/language/model.
  * Switching between the board and the evidence view is still the same visit. */
-export type MatchConversation = { turns?:Turn[]; draft?:string };
+export type MatchConversation = { turns?:Turn[]; draft?:string; point?:Playhead };
 
 export interface Playhead {
   time: number;
@@ -178,13 +178,19 @@ export interface Playhead {
   /** Local row the viewer selected, including multiple actions in one tenth. */
   eventRef?: string;
 }
+type PromptChoice = {label:string; text:string};
+type ReplayPrompt = PromptChoice & {point?:Playhead; choices?:PromptChoice[]};
 export interface ReplayChat {
   cursor: () => Playhead | undefined;
   onStart: () => void;
   onAnswer: (time: number | undefined, at: Playhead | undefined) => void;
   onDismiss: () => void;
+  onResume?: () => void;
   describe: (at:Playhead,limitedQuestion?:string) => string;
   revisit: (at:Playhead) => void;
+  prompts?: (previous?:{playhead?:Playhead; time?:number}) => ReplayPrompt[];
+  onPrepare?: () => void;
+  answerLink?: (time:number, at:Playhead) => React.ReactNode;
   limitedReplay?: (at:Playhead,question:string) => React.ReactNode;
   placeholder: string;
 }
@@ -244,11 +250,16 @@ export const ChatRail = forwardRef<ChatHandle, {
     });
   };
   const [draft, setDraft] = useState(visit?.draft ?? '');
+  const [point, setPoint] = useState<Playhead|undefined>(visit?.point);
+  const [intents,setIntents]=useState<ReplayPrompt>();
+  const writing = useRef(draft);
+  writing.current=draft;
   useEffect(()=>{
     if (!visit || sessionTurns.key!==sessionKey) return;
     visit.turns=turns.filter(turn=>!turn.pending);
     visit.draft=draft;
-  },[visit,sessionTurns,sessionKey,turns,draft]);
+    visit.point=point;
+  },[visit,sessionTurns,sessionKey,turns,draft,point]);
   const [context, setContext] = useState<ChatContext | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const abort = useRef<AbortController | null>(null);
@@ -280,6 +291,8 @@ export const ChatRail = forwardRef<ChatHandle, {
     abort.current = null;
     setSessionTurns({ key: sessionKey, items: [] });
     setDraft('');
+    setIntents(undefined);
+    setPoint(undefined);
     setContext(null);
     setNote(null);
   }, [sessionKey]);
@@ -366,21 +379,33 @@ export const ChatRail = forwardRef<ChatHandle, {
   // Keep the latest message / lookup step in view inside the chat log container without scrolling the page.
   useEffect(() => {
     const el = logRef.current;
-    if (el && turns.length > 0) el.scrollTop = el.scrollHeight;
-  }, [turns]);
+    if (el && turns.length > 0 && open) el.scrollTop = el.scrollHeight;
+  }, [turns,open]);
 
   // The latest `send` for the handle below: it closes over the turns so far.
   const sendRef = useRef<(text: string, ctx?: ChatContext | null) => void>(() => {});
   const busyRef = useRef(false);
+  // A suggestion is a local draft. Selecting an intent must neither open
+  // the phone keyboard nor attribute an intention to the player on its own.
+  const prepare=(prompt:ReplayPrompt)=>{
+    if (!replay || busy || context || draft.trim() || prompt.text.length>MAX_WIRE_CHARS) return;
+    replay.onPrepare?.();
+    setIntents(prompt.choices?.length ? prompt : undefined);
+    setDraft(prompt.text);
+    setPoint(prompt.point);
+    setNote(null);
+  };
   useImperativeHandle(ref, () => ({
     ask: (label, refs) => {
+      setIntents(undefined);
+      setPoint(undefined);
       setContext({ label, refs });
       setNote(null);
       pendingFocusRef.current = true;
       input.current?.focus();
       input.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
     },
-    prefill: question => { setDraft(question); setNote(null); },
+    prefill: question => { setIntents(undefined); setPoint(undefined); setDraft(question); setNote(null); },
     send: (question, ctx = null) => {
       if (busyRef.current) { input.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); return false; }
       sendRef.current(question, ctx);
@@ -425,7 +450,10 @@ export const ChatRail = forwardRef<ChatHandle, {
     }
     setNote(null);
     const previous=opts.replaceTurnId==null ? undefined : turns.find(x=>x.id===opts.replaceTurnId);
-    const playhead = opts.replaceTurnId == null ? replay?.cursor() : previous?.playhead;
+    // Ordinary questions follow the clock at send. A deliberate reply to
+    // a prior play keeps its visible, removable attachment through a scrub.
+    const pinned=opts.about && replay ? point : undefined;
+    const playhead = opts.replaceTurnId == null ? pinned ?? replay?.cursor() : previous?.playhead;
     replay?.onStart();
     // That a question was asked, never what: no text leaves in the event.
     trackEvent('chat_asked', { matchId, lang, hero });
@@ -473,7 +501,7 @@ export const ChatRail = forwardRef<ChatHandle, {
         ...prev,
         { id: turnId, q: question, playhead, a: '', steps: [], pending: true, verified: false, context: usedContext, about: opts.about },
       ]);
-      if (opts.about) { setDraft(''); setContext(null); }
+      if (opts.about) { setDraft(''); setPoint(undefined); setContext(null); setIntents(undefined); }
     }
 
     const myReqId = ++reqIdRef.current;
@@ -487,7 +515,10 @@ export const ChatRail = forwardRef<ChatHandle, {
       else setTurns(prev=>prev.filter(x=>x.id!==turnId || x.verified===true));
       if(!stopped) return;
       if(!previous) {
-        setDraft(cur=>cur.trim()?cur:question);
+        if (!writing.current.trim()) {
+          setDraft(question);
+          setPoint(pinned);
+        }
         if(usedContext) setContext(cur=>cur ?? usedContext);
       }
       setNote(null);
@@ -500,7 +531,8 @@ export const ChatRail = forwardRef<ChatHandle, {
         hero,
         lang,
         question: sent,
-        ...(playhead ? { playhead: { time: playhead.time, focus: playhead.focus } } : replay ? { resolve_replay_time: true } : {}),
+        ...(playhead ? { playhead: { time: playhead.time, focus: playhead.focus } } : {}),
+        ...(replay ? { resolve_replay_time: true } : {}),
         history,
         coach: coachId,
         ...(model ? { model } : {}),
@@ -608,6 +640,12 @@ export const ChatRail = forwardRef<ChatHandle, {
   const activeSuffix = refSuffix(context, true);
   const maxUserChars = Math.max(0, MAX_WIRE_CHARS - activeSuffix.length);
   const remaining = maxUserChars - draft.length;
+  // Closing an answer restores the current frame as the subject. Keep
+  // its choices independent of the old question in the resume button.
+  const previous = open ? last : undefined;
+  const starters = replay && !busy && !context && !intents && !draft.trim() &&
+    (!previous || (previous.verified && !previous.unverified?.length && !previous.error))
+    ? replay.prompts?.(previous ? {playhead:previous.playhead,time:previous.replayTime} : undefined) : null;
 
   return (
     <>
@@ -670,10 +708,14 @@ export const ChatRail = forwardRef<ChatHandle, {
           {turns.map((turn) => (
             <div key={turn.id} className="ag-turn">
               <p className="ag-q"><span>{t(T.you)}</span>
-                {turn.playhead && (replay || onJumpTime) && <button type="button" className="rd-stamp"
+                {turn.playhead && (replay || onJumpTime) && <span className="rd-pointers">
+                <button type="button" className="rd-stamp"
                   onClick={()=>replay ? replay.revisit(turn.playhead!) : onJumpTime?.(turn.playhead!.time)}>
-                  {replay ? replay.describe(turn.playhead,turn.limit ? turn.q : undefined) : Math.floor(turn.playhead.time/60)+':'+String(Math.floor(turn.playhead.time%60)).padStart(2,'0')}
-                </button>}
+                  {replay ? replay.describe(turn.playhead,turn.q) : Math.floor(turn.playhead.time/60)+':'+String(Math.floor(turn.playhead.time%60)).padStart(2,'0')}
+                </button>
+                {turn.a && turn.verified && !turn.pending && !turn.error && !turn.unverified?.length && turn.replayTime!=null &&
+                  replay?.answerLink?.(turn.replayTime,turn.playhead)}
+                </span>}
                 {turn.q}</p>
               <div className="ag-a">
                 <span>{t(T.coach)}</span>
@@ -719,7 +761,30 @@ export const ChatRail = forwardRef<ChatHandle, {
             </div>
           ))}
         </div>
+        {!open && replay?.onResume && last && <button type="button" className="rd-resume" onClick={replay.onResume}>
+          <strong>{busy ? t(T.thinking) :
+            {en:'Return to chat',zh:'回到对话',ru:'Вернуться в чат',es:'Volver al chat'}[lang]}</strong>
+          <span dir="auto">{last.q}</span>
+        </button>}
+        {!!starters?.length && <div className="rd-starters">
+          {starters.map(s=><button type="button" data-local-play="" key={s.label} aria-label={s.label}
+            onClick={()=>prepare(s)}>{s.label}</button>)}
+        </div>}
         <form className="ag-chat-form" onSubmit={(e) => { e.preventDefault(); void send(draft); }}>
+          {intents && replay && <div className="rd-intents" role="group" aria-label={intents.label}>
+            <strong>{intents.label}</strong>
+            {intents.choices?.map(c=><button key={c.label} type="button" data-local-play=""
+              aria-pressed={draft===c.text} onClick={()=>setDraft(c.text===draft?'':c.text)}>{c.label}</button>)}
+            <button type="button" data-local-play="" onClick={()=>{setIntents(undefined);setDraft('');setPoint(undefined);}}>
+              {{en:'Cancel',zh:'取消',ru:'Отмена',es:'Cancelar'}[lang]}
+            </button>
+          </div>}
+          {point && replay && <div className="ag-context rd-attachment">
+            <button type="button" className="rd-stamp" onClick={()=>replay.revisit(point)}>{replay.describe(point)}</button>
+            <button type="button" onClick={()=>{setPoint(undefined);setIntents(undefined);}}>{{
+              en:'Use current frame',zh:'改用当前画面',ru:'Взять текущий кадр',es:'Usar el instante actual',
+            }[lang]}</button>
+          </div>}
           {context && (
             <p className="ag-context">
               {t(T.about)} <b>{context.label}</b>
@@ -731,9 +796,11 @@ export const ChatRail = forwardRef<ChatHandle, {
             value={draft}
             rows={replay ? 1 : 3}
             maxLength={600}
-            placeholder={replay?.placeholder ?? t(T.placeholder)}
+            placeholder={intents ? {
+              en:'Or describe your idea…',zh:'也可以写下你当时的想法…',ru:'Или опиши свою идею…',es:'O explica tu idea…',
+            }[lang] : replay?.placeholder ?? t(T.placeholder)}
             aria-label={t(T.title)}
-            onChange={(e) => { setDraft(e.target.value); if (note) setNote(null); }}
+            onChange={(e) => { setIntents(undefined); setDraft(e.target.value); if (!e.target.value.trim()) setPoint(undefined); if (note) setNote(null); }}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(draft); } }}
           />
           {note && <p className="ag-warn" role="alert">{note}</p>}

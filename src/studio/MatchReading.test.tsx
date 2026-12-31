@@ -2,7 +2,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { DeepReview } from '../agent/api';
-import { MatchNotes, MatchReading, matchLead, matchNotes, openingPause } from './MatchReading';
+import { MatchNotes, MatchReading, matchLead, matchNotes, matchExamples, moveAt, actionLine, openingPause } from './MatchReading';
 import { coachStops, type Playback } from './playback';
 
 const board = { me:'beastmaster', match_id:'9100904020', from:0, to:2551, events:[] } as unknown as Playback;
@@ -21,6 +21,37 @@ const stops = coachStops(review, board);
 const html = (r:DeepReview) => renderToStaticMarkup(<MatchReading review={r} lang={r.lang} pause={stops[openingPause(r,stops)]}/>);
 
 describe('what the player learns before touching the recording', () => {
+  it('keeps the finding’s own evidence when a story and two decisions share a clock',()=>{
+    const anchor={refs:['state:second'],clock:'25:05',fact:'行动前的位置'};
+    const nuance={...review.findings[0],evidence:[anchor]};
+    const candidate={...review,findings:[nuance]};
+    const joint=[{...stops.find(s=>s.t===1505)!,anchors:[...tower.evidence,anchor]}];
+    const examples=matchExamples(candidate,joint);
+    expect(examples.adjust[0].anchor).toBe(anchor);
+    expect(examples.adjust[0].index).toBe(0);
+    expect(moveAt(candidate,joint[0])).toBeUndefined();
+    expect(moveAt(candidate,{...joint[0],title:nuance.title,anchors:[anchor]})).toBe(nuance.actions![0]);
+    const view=renderToStaticMarkup(<MatchReading lang="zh" review={candidate}
+      guide={{examples,selected:{part:'adjust',n:0},stops:joint,open:()=>{},inspect:()=>{}}}/>);
+    expect(view).toContain('带队撤回河道');
+    expect(view).not.toContain(tower.detail);
+    expect(view).not.toContain('下局');
+  });
+  it('shows an untimed note as written without borrowing a time or adding missing alternatives',()=>{
+    const source={refs:['match:me'],fact:'关键装备未到'};
+    const candidate={...review,highlights:[],findings:[{title:'先撤',claim:'正面接不了',evidence:[source],actions:[]}]};
+    const examples=matchExamples(candidate,stops);
+    expect(examples.adjust[0]).toMatchObject({index:-1,anchor:undefined});
+    const view=renderToStaticMarkup(<MatchReading lang="zh" review={candidate}
+      guide={{examples,selected:{part:'adjust',n:0},stops,open:()=>{},inspect:()=>{}}}/>);
+    expect(view).toContain('正面接不了');
+    expect(view).toContain('录像记录');
+    expect(view).not.toMatch(/<time|哪里做得好|rd-task|25:05/);
+  });
+  it('preserves a complete condition without repeating punctuation',()=>{
+    expect(actionLine({when:'塔拆了，',do:' 就撤。',why:''},'zh')).toBe('塔拆了，就撤。');
+    expect(actionLine({when:'Once it falls,',do:'back off.',why:''},'en')).toBe('Once it falls, back off.');
+  });
   it('surfaces the measured distance only for the same ally, clock and reading in the opening explanation',()=>{
     const sample={hero:'斯温',from:1510,at:1519,actual:12484,field:14151};
     const show=(why:string)=>renderToStaticMarkup(<MatchReading lang="zh" measurements={[null,sample]}
@@ -102,6 +133,15 @@ describe('what the player learns before touching the recording', () => {
     expect(out).toContain('没等输出位。');
     expect(out).toContain('带队撤回河道');
     expect(out).not.toMatch(/<select|<details/);
+  });
+  it('shows the trade on the map even with a story and retains each conditional alternative',()=>{
+    const r={...review,findings:review.findings.map(f=>({...f,actions:[...f.actions,
+      {when:'斯温能赶到',do:'在兵线后等人',why:'防斧王跳'}]})),
+      game_plan:{...review.game_plan!,tempo_check:[{phase:'mid' as const,should:'控住下波兵',
+        actual:'推掉塔后进了野区',evidence:tower.evidence}]}};
+    const out=renderToStaticMarkup(<MatchNotes review={r} lang="zh" stops={coachStops(r,board)}
+      choose={()=>{}} selected={null} inspect={()=>{}}/>);
+    for(const t of ['拿塔后先撤','带队撤回河道','在兵线后等人','运营选择','控住下波兵','本局实际','推掉塔后进了野区']) expect(out).toContain(t);
   });
   it('coalesces identical text without losing distinct sources or mutating the submitted review', () => {
     const extra = {refs:['timeline:1505-1520'],clock:'25:05',fact:'斯温的位置'};

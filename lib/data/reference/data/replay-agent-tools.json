@@ -1,0 +1,635 @@
+[
+  {
+    "name": "draft_and_timing",
+    "description": "Draft+scaling (`draft:<hero>`, `lineup_timing`): roles/abilities, `team_structure`, `match_kb_interactions`, lanes, length curves.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "hero": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "hero"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "lane_report",
+    "description": "0–10m lane (`lane:<hero>`): 5:00/10:00 CS/gold/XP, deaths, visits, roams, harass, regen, neutrals.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "hero": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "hero"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "economy_and_tempo",
+    "description": "Farm/windows/tempo (`farm/window/tempo:<hero>`): rows; `ref` opens; opt `compare_hero`.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "hero": {
+          "type": "string"
+        },
+        "sections": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "farm",
+              "windows",
+              "tempo"
+            ]
+          }
+        },
+        "ref": {
+          "type": "string"
+        },
+        "compare_hero": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "hero"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "item_analysis",
+    "description": "Builds (`build/pro_items/item_impact:<hero>`,`item:*`): `item_impact`,`killer_detail`,`timeline`.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "hero": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "full",
+            "pro_items",
+            "killer_detail",
+            "item_impact",
+            "timeline"
+          ]
+        },
+        "killer": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "hero"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "power_spikes",
+    "description": "Spikes (`spikes:<hero>`): Lv 6/12/18, big items, enemy kills before/after items.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "hero": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "hero"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "fight_report",
+    "description": "Fights (`fights:<hero>`): brief `fights:<hero>:<n>`; `fight` opens; opt `compare_hero`.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "hero": {
+          "type": "string"
+        },
+        "fight": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "compare_hero": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "hero"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "fight_timeline",
+    "description": "1s window (`timeline:<from>-<to>`, <=180s): pos, casts, items, BKB, deaths, buildings, damage.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": [
+            "number",
+            "string"
+          ]
+        },
+        "to": {
+          "type": [
+            "number",
+            "string"
+          ]
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "game_state",
+    "description": "10 heroes: place, doing, ult/BKB/TP, lead. Add focus=hero key for decision snapshot instead: distances, ult timers, waves, no later play.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "hero": {
+          "type": "string"
+        },
+        "at": {
+          "type": [
+            "number",
+            "string"
+          ]
+        },
+        "focus": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "hero",
+        "at"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "death_context",
+    "description": "Deaths (`deaths:<hero>`): brief `death:<hero>:<n>` (state/smokes/wards/cc); `index` opens.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "hero": {
+          "type": "string"
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "window": {
+          "type": "number",
+          "minimum": 4,
+          "maximum": 30
+        }
+      },
+      "required": [
+        "hero"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "ability_audit",
+    "description": "Ability casts (`audit/cast:<hero>:<ab>`): targets, immunity, stuns, deaths, idle.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "hero": {
+          "type": "string"
+        },
+        "ability": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "hero",
+        "ability"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "skill_build",
+    "description": "Skill build (`skill_build:<hero>`): timeline, Lv 6/10, max order, ults, talents.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "hero": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "hero"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "immunity_windows",
+    "description": "BKB/immunity (`immunity:*`, `immune:<hero>:<n>`). Optional `watch_hero`+ability.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "hero": {
+          "type": "string"
+        },
+        "team": {
+          "type": "string",
+          "enum": [
+            "my_team",
+            "enemy"
+          ]
+        },
+        "watch_hero": {
+          "type": "string"
+        },
+        "watch_ability": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "roshan_report",
+    "description": "Roshan/Tormentors (`roshan:<hero>`, `:<n>`/`:t<n>`): hitters, Aegis, 300s outcomes.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "hero": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "hero"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "siege_report",
+    "description": "Pushes (`sieges:<hero>`): outcome/`me_when_it_fell`/waves; `push` opens one.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "hero": {
+          "type": "string"
+        },
+        "push": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "hero"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "decision_points",
+    "description": "Macro decisions (`decision:<hero>`): post-fight/tower/item; `index` opens.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "hero": {
+          "type": "string"
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "hero"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "ward_report",
+    "description": "Wards (`wards:<hero>[:<n>]`): placements, lifespans, <90s, dewards. Locations only.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "hero": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "hero"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "macro_report",
+    "description": "Smokes (`macro:<hero>:smoke:<n>`), runes, buybacks (`:bb:<n>`, diebacks, 30m+).",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "hero": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "hero"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "save_report",
+    "description": "Ally casts (`saves:<hero>[:<n>]`): target HP% & nearby enemies. Facts.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "hero": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "hero"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "replay_query",
+    "description": "log, track (1Hz, <=120s), ref, or hero vs against: distance (<=30s), compare (income, whole minutes [from,to)).",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "log",
+            "track",
+            "ref",
+            "compare",
+            "distance"
+          ]
+        },
+        "from": {
+          "type": [
+            "number",
+            "string"
+          ]
+        },
+        "to": {
+          "type": [
+            "number",
+            "string"
+          ]
+        },
+        "hero": {
+          "type": "string"
+        },
+        "against": {
+          "type": "string"
+        },
+        "kinds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "cast",
+              "item_use",
+              "death",
+              "purchase",
+              "damage",
+              "heal",
+              "effect",
+              "building",
+              "creep_kill",
+              "gold",
+              "xp",
+              "smoke",
+              "rune",
+              "buyback",
+              "glyph",
+              "scan",
+              "roshan_kill",
+              "tormentor_kill"
+            ]
+          }
+        },
+        "ref": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "match_patch_data",
+    "description": "Patch Valve data/notes: `abilities`, `item`/`items`, `hero`, `patch`.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "hero": {
+          "type": "string"
+        },
+        "item": {
+          "type": "string"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "mechanics_lookup",
+    "description": "KB/Wiki mechanics (`source`:\"kb\"|\"wiki\"): rules, interact, counters, macro, units, tables.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "string",
+          "enum": [
+            "kb",
+            "wiki"
+          ]
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "rule",
+            "hero",
+            "item",
+            "interact",
+            "counters",
+            "macro",
+            "units",
+            "search",
+            "mechanic",
+            "table",
+            "list"
+          ]
+        },
+        "hero": {
+          "type": "string"
+        },
+        "heroes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ability": {
+          "type": "string"
+        },
+        "item": {
+          "type": "string"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "topics": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "query": {
+          "type": "string"
+        },
+        "section": {
+          "type": "string"
+        },
+        "table": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "all",
+            "mechanic",
+            "hero",
+            "item",
+            "table",
+            "formula"
+          ]
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "categories",
+            "mechanisms",
+            "heroes",
+            "items"
+          ]
+        },
+        "role": {
+          "type": "string"
+        },
+        "bracket": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string",
+          "enum": [
+            "brief",
+            "full"
+          ]
+        },
+        "tables": {
+          "type": "boolean"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60
+        },
+        "offset": {
+          "type": "integer"
+        },
+        "include_items": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "match_baselines",
+    "description": "Rank matchup & pro item baselines (`kind`:\"matchup\"|\"pro_items\").",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "matchup",
+            "pro_items"
+          ]
+        },
+        "hero": {
+          "type": "string"
+        },
+        "against": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "hero"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "web_search",
+    "description": "Uncited web search (max 4); verify via `match_patch_data`/`mechanics_lookup`.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "additionalProperties": false
+    },
+    "run": null
+  }
+]

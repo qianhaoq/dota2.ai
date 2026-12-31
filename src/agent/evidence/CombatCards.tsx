@@ -1,5 +1,6 @@
 import React from 'react';
 import { logOrder } from '../../../packages/review-engine/src/trace/logOrder.js';
+import { DecisionFrame } from './DecisionFrame';
 import { Distances } from './Distances';
 import { DeathResources } from './DeathResources';
 import { teamGold } from './teamGold';
@@ -597,6 +598,7 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf, clockLink }: Ev
     );
   }
   if (data.kind === 'state') {
+    if (r.view==='decision') return <DecisionFrame data={data} r={r} lang={lang} t={t} N={N} clockLink={clockLink}/>;
     const sideKnown = data.subject_side !== null;
     const yes = (v: boolean | null | undefined) => (v == null ? '–' : t(v ? T.yes : T.no));
     const allStateHeroes = [...(r.my_team?.heroes ?? []), ...(r.enemy?.heroes ?? [])];

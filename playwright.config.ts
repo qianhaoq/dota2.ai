@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test';
 
 /**
  * e2e at 390 and 1280 wide: the home page, the match page's journey from no
- * replay to a review, evidence records, the chat, the next-game goal, axe and
+ * replay to a review, evidence records, the chat, saved decisions, axe and
  * keyboard. The webServer builds the app and serves it with the zero-outbound
  * fixture server (scripts/mock-review-server.mjs): the real agent over the
  * trace of match 9100904020, with a scripted model (scripts/mock-agent.mjs).

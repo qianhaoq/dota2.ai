@@ -17,9 +17,13 @@
 
 ---
 
-**dota2.ai** 是一个 Dota 2 录像教练（`v177`）。你可以问「最后一波我来得及吼幻刺吗」，也可以只给比赛号。教练用 **23 个查询工具** 核对本局双方的阵容、分路、经济、装备、关键技能和交战记录，挑出值得回看的决定。
+**dota2.ai** 是 Dota 2 录像教练（`v178`）。贴一个比赛号就能开始，不用想问题。教练可以用 **23 个查询工具** 核对阵容、分路、等级、经济、装备、技能和兵线。
 
-只填比赛号，直接进复盘。绑定账号会优先看你的英雄，否则页面标出当前复盘视角。教练可以先放决定胜负的一波，再倒回去找原因。点「双方阵容」里的任意英雄，能沿着他的时间线回看大招、击杀和阵亡。点「这一波」，对照物品、技能和受控时间。战斗日志能核对用出了什么，不能证明按过哪个键。
+**这局怎么赢。** 先看双方靠什么赢、什么时候有机会、谁能拆掉这套配合。账号能对应上的话，会优先看你玩的英雄。否则页面标明当前复盘视角，点英雄即可换人。
+
+**哪里做得好，哪里可以改。** 有录像依据时，点这两个入口分别看当时做对了什么、哪个选择还有别的走法，以及要付出什么代价。「双方阵容」能看同一秒的位置、血蓝和有记录的冷却。「对照看」能在两波之间切换，看看哪个条件改变了判断。下方也能直接读完关键取舍。
+
+**想补充再点。** 点「我当时想…」选意图，也可以补一句话，点「提问」才发送。回到更早的决定后，仍能一键回到原来那一秒。已有具体疑问时，首页也能点「带个问题」。
 
 **用自己的实机画面复盘。** 在 [DSH 本机面板](packages/dsh/README.md#steam-game-recording) 输入比赛号。教练从比赛录像里挑出关键几波，面板自动匹配 Steam 录屏。点「跟教练看」，画面会在你要做决定的那一刻停住。没录到的部分用战术地图。视频留在本机，模型和分享链接都拿不到。按 Esc 或拖动时间轴，随时接手。
 
@@ -161,7 +165,7 @@ DEEPSEEK_API_KEY=sk-... dsh web
 
 共享本机 `$DSH_HOME/dota2ai` 缓存，内置 12 个工具（详见 [`packages/dsh`](packages/dsh/README.md)）：`dota2ai_replay_review`、`dota2ai_recent_matches`、`dota2ai_match_scoreboard`、`dota2ai_replay_ask`、`dota2ai_hero_matchup`、`dota2ai_wiki_lookup`、`dota2ai_mechanics_lookup`、`dota2ai_player_history`、`dota2ai_player_trends`、`dota2ai_player_coach`（近 30 场标准 PvP 玩家维度跨场复盘与连败诊断）、`dota2ai_patch_advisor`、`dota2ai_pve_coach`（迷乱奇境 N5 0→1 PvE 教练与实时 `.dem` 录像复盘）。内嵌 DSH 界面与网页端对齐实时 SSE 流式体验，覆盖录像追问、开黑复盘局（`/api/agent/:id/team-audit/stream`）、玩家维度教练（`/api/agent/players/:id/coach` 实时工具排查步骤）、版本顾问（`/api/patch/chat` 增量流与多轮 `turn_manifest`）以及迷乱奇境 PvE 教练（`/api/pve/chat`）。
 
-**Dota 2 英雄数字人教练选项（`coach`）**：单局追问（`/api/agent/:matchId/chat`）、迷乱奇境 PvE 对话（`/api/pve/chat`）、玩家跨场教练（`/api/agent/players/:id/coach`）、MCP `replay_ask`、内嵌 DSH RPC 以及原生 DSH 工具（`dota2ai_replay_ask`、`dota2ai_player_coach`、`dota2ai_pve_coach`）均支持可选 `coach` 参数，可选 6 位招牌英雄导师（`axe`、`invoker`、`crystal_maiden`、`legion_commander`、`oracle`、`gyrocopter`）或 `played_hero`（自动切换为本局所玩英雄亲自复盘，覆盖全部 128 位英雄）。留空或传入无效值时会安全回退为默认中性教练提示词，且始终保留严格事实核验门禁（`verifyText` / `verifyMidwayReply` / `verifyPlayerDiagnosis`）。导师偏好与锁定的「下局军令」严格保存在本机（`dota2ai.heroCoach.v1`），并在首页导师大厅、个人工作台与跨场教练面板自动联动提醒。
+**Dota 2 英雄数字人教练选项（`coach`）**：单局追问（`/api/agent/:matchId/chat`）、迷乱奇境 PvE 对话（`/api/pve/chat`）、玩家跨场教练（`/api/agent/players/:id/coach`）、MCP `replay_ask`、内嵌 DSH RPC 以及原生 DSH 工具（`dota2ai_replay_ask`、`dota2ai_player_coach`、`dota2ai_pve_coach`）均支持可选 `coach` 参数，可选 6 位招牌英雄导师（`axe`、`invoker`、`crystal_maiden`、`legion_commander`、`oracle`、`gyrocopter`）或 `played_hero`（自动切换为本局所玩英雄亲自复盘，覆盖全部 128 位英雄）。留空或传入无效值时会安全回退为默认中性教练提示词，且始终保留严格事实核验门禁（`verifyText` / `verifyMidwayReply` / `verifyPlayerDiagnosis`）。导师偏好和手动收藏的复盘片段只保存在本机（`dota2ai.heroCoach.v1`）。在首页点收藏可回到原比赛，有时间记录时直接定位到该片段。
 
 **失败分流与诊断日志**：复盘界面将可重试的模型/网络瞬时故障（保留 **重试** 按钮）与不可通过重试解决的内部错误（`internal_error`，隐藏 **重试** 按钮，避免反复重试）区分呈现；在 DeepSeek Harness 中，内部错误会把脱敏后的本地诊断（自动剥离密钥与用户家目录）以及仅含数字的每次模型调用耗时写入 DSH 宿主日志，并引导查看日志或更新 `@qianhaoq/dsh-dota2ai` 插件。`dota2ai_player_coach` 工具超时上限为 **240 秒** 以兼容多轮跨场录像下钻与慢思考模型，`dota2ai_replay_review` 支持立即响应取消信号。
 

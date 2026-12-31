@@ -9,7 +9,7 @@ import { ReviewMoments } from './ReviewMoments';
  * - Trace-recomputed `<EvidenceCard />` resolution on demand (never displaying raw model
  *   prose as verified replay facts — AGENTS.md invariant)
  * - 1-click interrupt & ask follow-up chips (`onSendQuestion(q)` / `onAsk(...)`)
- * - 1-click local Next-Game Drill Order pinning (`dota2ai.heroCoach.v1`, zero server PII)
+ * - Local bookmarks for match decisions (`dota2ai.heroCoach.v1`, zero server PII)
  * - Auto-play stepping & optional browser-native Web SpeechSynthesis readout
  */
 import React, { useEffect, useMemo, useState } from 'react';
@@ -23,15 +23,15 @@ import { EvidenceCard } from './EvidenceCard';
 
 const T = {
   coach: { en: 'Coach walkthrough', zh: '听教练讲这局', ru: 'Разбор с тренером', es: 'Análisis con el entrenador' },
-  nextGame: { en: 'Next game', zh: '下局怎么练', ru: 'На следующий матч', es: 'Próxima partida' },
+  decision: { en: 'Key choice', zh: '本局关键选择', ru: 'Ключевое решение', es: 'Decisión clave' },
   local: { en: 'Pinned on this device', zh: '已保存到本机', ru: 'Сохранено на устройстве', es: 'Guardado en este dispositivo' },
   prev: { en: 'Prev', zh: '上一幕', ru: 'Назад', es: 'Anterior' },
   next: { en: 'Next', zh: '下一幕', ru: 'Далее', es: 'Siguiente' },
   play: { en: 'Auto-play', zh: '自动播讲', ru: 'Авто', es: 'Auto' },
   pause: { en: 'Pause', zh: '暂停播讲', ru: 'Пауза', es: 'Pausar' },
   when: { en: 'Signal', zh: '触发信号', ru: 'Сигнал', es: 'Señal' },
-  pinDrill: { en: 'Pin Next-Game Order', zh: '锁定下局军令', ru: 'Закрепить цель', es: 'Fijar orden' },
-  pinnedDrill: { en: 'Pinned for Next Game ✓', zh: '已锁定为下局军令 ✓', ru: 'Закреплено на матч ✓', es: 'Fijada para la próxima ✓' },
+  pinDrill: { en: 'Save this play', zh: '收藏这波', ru: 'Сохранить момент', es: 'Guardar jugada' },
+  pinnedDrill: { en: 'Play saved ✓', zh: '已收藏这波 ✓', ru: 'Момент сохранён ✓', es: 'Jugada guardada ✓' },
   evidenceToggle: { en: 'Check replay records ({n})', zh: '核对本幕录像原始记录（{n}）', ru: 'Проверить записи реплея ({n})', es: 'Comprobar registros del replay ({n})' },
   scenesLabel: { en: 'Briefing scenes', zh: '互动复盘分幕', ru: 'Сцены разбора', es: 'Escenas del informe' },
 } as const;
@@ -46,7 +46,7 @@ export interface HeroBriefingTheaterProps {
   degraded?: boolean;
   /** Avoid repeating the headline verdict verbatim when PosterHeader already renders it directly above. */
   hideVerdictEcho?: boolean;
-  /** A compact entry to the walkthrough and its verified next-game cue. */
+  /** A compact entry to the walkthrough and its verified decision. */
   collapsible?: boolean;
   evidenceContext?: EvidenceQueryContext;
   onJumpTime?: (sec: number) => void;
@@ -150,6 +150,7 @@ export const HeroBriefingTheater: React.FC<HeroBriefingTheaterProps> = ({
         id: drillId,
         matchId,
         hero: heroKey,
+        clockSec: scenes.find(s=>s.kind==='drill')?.clockSec ?? undefined,
         coachId: prefs.coachId,
         title: briefing.drillOrder.title,
         when: briefing.drillOrder.when,
@@ -354,7 +355,7 @@ export const HeroBriefingTheater: React.FC<HeroBriefingTheaterProps> = ({
             selectScene(drillIndex);
             setExpanded(!(expanded && safeIdx === drillIndex));
           }}>
-          {isPinned ? T.local[lang] : T.nextGame[lang]}
+          {isPinned ? T.local[lang] : T.decision[lang]}
           <ChevronDown size={15} />
         </button>
       )}

@@ -1135,6 +1135,19 @@
 .hm-status-row { justify-content: space-between; padding-inline: 2px; }
 .hm-status { min-width: 0; overflow-wrap: anywhere; }
 .hm-status .cx-err { margin: 0; }
+.cx-search.hm-ford:has(.hm-question) {display:grid;grid-template-columns:auto minmax(0,1fr) auto;row-gap:3px}
+.hm-question {grid-column:1/-1;display:flex;align-items:flex-start;gap:8px;color:var(--text-3);
+  border-top:1px solid var(--edge);padding:12px 0 4px}
+.cx-search.hm-ford:has(.hm-question) .hm-submit {grid-column:1/-1;justify-self:end}
+.hm-question textarea:focus-visible {outline:none}
+.hm-question textarea { flex:1; min-width:0; border:0; border-radius:0; font:inherit; font-size:16px; line-height:1.5;
+  background:transparent; color:var(--text); resize:vertical; }
+.hm-question textarea::placeholder {color:var(--text-3)}
+.hm-question .hm-help { min-width:32px; justify-content:center }
+.hm-status :is(.hm-target, .hm-add) {color:var(--brand-text);font-family:inherit}
+.hm-target time {font-variant-numeric:tabular-nums}
+.ag-pick-question { margin:0 0 20px; padding:3px 16px; border-left:3px solid var(--brand); color:var(--text);
+  font-size:clamp(16px,1.5vw,20px); line-height:1.5; overflow-wrap:anywhere; max-height:6.5em; overflow:auto; }
 .hm-help, .hm-example, .hm-sample-link {
   display: inline-flex;
   align-items: center;
@@ -1161,6 +1174,8 @@
   .cx-search.hm-ford { flex-wrap: wrap; gap: 6px; padding: 6px; }
   .hm-ford-icon { margin-left: 7px; width: 17px; }
   .hm-submit { flex: 1 1 100%; }
+  .cx-search.hm-ford:has(.hm-question) .hm-submit {justify-self:stretch}
+  .hm-question {padding-inline-start:8px}
   .cx-search.hm-ford input { font-size: 16px; }
   .hm-mode { gap: 20px; }
   .hm-mode button { font-size: 14px; }

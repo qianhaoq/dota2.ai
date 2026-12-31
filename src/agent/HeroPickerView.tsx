@@ -31,6 +31,7 @@ const PARTY_CTA = {
 
 interface HeroPickerViewProps {
   header: React.ReactNode;
+  question?: string;
   banner?: React.ReactNode;
   matchId?: string;
   lang: Lang;
@@ -43,7 +44,7 @@ interface HeroPickerViewProps {
 }
 
 export const HeroPickerView: React.FC<HeroPickerViewProps> = ({
-  header, banner = null, matchId, lang, roster, board, arrivedBy, hasUnknownHeroParam, onPickHero, onOpenTeamAudit,
+  header, question, banner = null, matchId, lang, roster, board, arrivedBy, hasUnknownHeroParam, onPickHero, onOpenTeamAudit,
 }) => {
   const t = (b: Bi) => b[lang] ?? b.en;
   const theme = useTheme();
@@ -60,6 +61,7 @@ export const HeroPickerView: React.FC<HeroPickerViewProps> = ({
             </div>
             <InkScene subject="rift" />
           </div>
+          {question && <blockquote className="ag-pick-question" dir="auto">{question}</blockquote>}
           {banner}
           {hasUnknownHeroParam && <p className="ag-warn" role="alert">{t(T.unknownHero)}</p>}
           <div className="ag-pick-teams">

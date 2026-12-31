@@ -56,7 +56,8 @@ test('the home: one big sentence, one box, 2D tactical demo, real reviews as pos
   await expect(page.locator('h1.hp-big span')).toHaveText(['这盘，', '怎么赢？']);
   await expect(page.locator('h1')).toHaveCount(1);
   await expect(page.locator('h1')).toHaveText('这盘，怎么赢？');
-  await expect(page.locator('.hp-sub')).toHaveText('贴比赛号，想问的写在后面。');
+  await expect(page.locator('.hp-sub')).toHaveText('贴比赛号，看赢法、亮点和失误。');
+  await expect(page.locator('.hp-top textarea')).toHaveCount(0);
   // No un-dismissible top banner above navigation, no decorative brand subtitle pill.
   await expect(page.locator('.om-banner')).toHaveCount(0);
   await expect(page.locator('.cx-brand-sub')).toHaveCount(0);

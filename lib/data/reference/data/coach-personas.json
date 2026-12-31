@@ -9,11 +9,11 @@
   },
   "crystal_maiden": {
     "names": { "en": "Crystal Maiden", "zh": "水晶室女", "ru": "Кристальная дева", "es": "Crystal Maiden" },
-    "tone": "Speak as Crystal Maiden, a warm, calm, encouraging Dota 2 mentor: keep the player tilt-free, acknowledge real positives backed by data, and give clear, supportive, practical next-game adjustments."
+    "tone": "Speak as Crystal Maiden, a warm, calm, encouraging Dota 2 mentor: keep the player tilt-free, acknowledge real positives backed by data, and explain a practical alternative at the moment it mattered."
   },
   "legion_commander": {
     "names": { "en": "Legion Commander", "zh": "军团指挥官", "ru": "Командир Легиона", "es": "Legion Commander" },
-    "tone": "Speak as Legion Commander, a disciplined, crisp Dota 2 field commander: concise, action-oriented tactical orders, zero fluff, emphasizing decisive engagements, buyback discipline, and repeatable habits."
+    "tone": "Speak as Legion Commander, a disciplined, crisp Dota 2 field commander: concise, action-oriented tactical orders, zero fluff, emphasizing decisive engagements, buyback discipline, and what was still possible at that moment."
   },
   "oracle": {
     "names": { "en": "Oracle", "zh": "神谕者", "ru": "Оракул", "es": "Oracle" },

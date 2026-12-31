@@ -1,4 +1,6 @@
 import React, { useEffect, useId, useState } from 'react';
+import { heroByKey } from '../../packages/review-engine/src/staticHeroes.js';
+import { questionClock } from './questionClock';
 import { moveSelection } from './selectionKeys';
 import { ArrowRight, CircleHelp, Search, Swords, User, X } from './Icons';
 import { Link, useNavigate } from 'react-router-dom';
@@ -10,8 +12,14 @@ import { useLang } from './ui';
 
 const T = {
   placeholder: { en: 'Match ID or OpenDota / Dotabuff / STRATZ link', zh: '比赛 ID，或 OpenDota / Dotabuff / STRATZ 链接', ru: 'ID матча или ссылка OpenDota / Dotabuff / STRATZ', es: 'ID de partida o enlace de OpenDota / Dotabuff / STRATZ' },
+  addQuestion: { en: 'Add a question', zh: '带个问题', ru: 'Задать вопрос', es: 'Añadir una pregunta' },
+  removeQuestion: { en: 'Remove question', zh: '移除问题', ru: 'Убрать вопрос', es: 'Quitar pregunta' },
+  questionHint: { en: 'I played Beastmaster. At 30:32, should I have saved Roar?', zh: '比如，我玩兽王，30:32 那波该留吼吗？', ru: 'Я на Beastmaster. Стоило ли поберечь рёв на 30:32?', es: 'Jugué con Beastmaster. ¿Debí guardar el rugido en 30:32?' },
+  ask: { en: 'Ask the coach', zh: '问教练', ru: 'Спросить тренера', es: 'Preguntar al coach' },
+  firstQuestion: { en: 'Question first', zh: '先答你的问题', ru: 'Сначала ваш вопрос', es: 'Primero tu pregunta' },
   matchShort: { en: 'Match ID or link', zh: '比赛 ID 或比赛链接', ru: 'ID матча или ссылка', es: 'ID o enlace de partida' },
   accountShort: { en: 'Friend code or profile link', zh: '好友码或个人资料链接', ru: 'Код друга или профиль', es: 'Código de amigo o perfil' },
+  full: { en:'Full review', zh:'完整复盘', ru:'Полный разбор', es:'Análisis completo' },
   review: { en: 'Review', zh: '开始复盘', ru: 'Разобрать', es: 'Analizar' },
   clearInput: { en: 'Clear input', zh: '清空输入', ru: 'Очистить поле', es: 'Borrar texto' },
   invalidMatch: { en: 'That does not look like a match ID.', zh: '这看起来不是一个比赛 ID。', ru: 'Это не похоже на ID матча.', es: 'Eso no parece un ID de partida.' },
@@ -46,7 +54,10 @@ const T = {
 
 export const GameLookup: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
   const { lang, L } = useLang();
-  const { mode, setMode, value, setValue, inputRef, account, busy, detected, error, submit } = useGameLookup();
+  const { mode, setMode, value, setValue, inputRef, account, busy, detected, error, submit,
+    detail, setDetail, question, perspective } = useGameLookup();
+  const clock = questionClock(question);
+  const hero = perspective && heroByKey(perspective);
   const [help, setHelp] = useState(false);
   const [narrow, setNarrow] = useState(false);
   const uid = useId();
@@ -106,8 +117,20 @@ export const GameLookup: React.FC<{ compact?: boolean }> = ({ compact = false })
             <X size={17} />
           </button>
         )}
+        {detail != null && <div className="hm-question">
+          <textarea autoFocus rows={2} maxLength={500} autoComplete="off" value={detail}
+            aria-label={L(T.addQuestion)} placeholder={L(T.questionHint)}
+            onChange={e=>setDetail(e.target.value)} onKeyDown={e=>{
+              if(e.key==='Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                e.currentTarget.form?.requestSubmit();
+              }
+            }}/>
+          <button type="button" className="hm-help" aria-label={L(T.removeQuestion)}
+            onClick={()=>{setDetail(null);inputRef.current?.focus();}}><X size={17}/></button>
+        </div>}
         <button type="submit" className="hm-submit" disabled={busy}>
-          {busy ? L(T.resolvingVanity) : L(account ? T.showRecent : T.review)}
+          {busy ? L(T.resolvingVanity) : L(account ? T.showRecent : question ? T.ask : T.review)}
           <ArrowRight size={18} />
         </button>
       </form>
@@ -117,6 +140,11 @@ export const GameLookup: React.FC<{ compact?: boolean }> = ({ compact = false })
             : detected.kind === 'match' ? (
               <>
                 <span>{L(T.detectedMatch).replace('{id}', detected.id)}</span>
+                {hero && <strong>{lang==='zh'?hero.nameZh:hero.nameEn}</strong>}
+                {!question && <strong className="hm-target">{L(T.full)}</strong>}
+                {question && <strong className="hm-target">{L(T.firstQuestion)}{clock && <> · <time>{clock.clock}</time></>}</strong>}
+                {detail==null && !question && <button type="button" className="hm-example hm-add"
+                  onClick={()=>setDetail('')}>{L(T.addQuestion)}</button>}
                 {canBeFriendCode && <button type="button" className="hm-example" onClick={() => {
                   switchMode('account');
                   inputRef.current?.focus();

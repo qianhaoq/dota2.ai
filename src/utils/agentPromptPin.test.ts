@@ -40,7 +40,7 @@ const stripTool = ({ name, description, input_schema }: { name: string; descript
  *
  * Changing any of these requires raising `DEEP_REVIEW_PROMPT_VERSION` and updating `PIN`.
  */
-const PIN = { version: 177, hash: 'a5c58f783f2355b56cac18054afba77cde5aac1e43316ed4fcfaecaae1893a08' };
+const PIN = { version: 178, hash: 'fda39911e9e1150a4688bdc4e9bbf82e4d106dccdca18da5d9d82c54b47930f9' };
 
 /**
  * Layer 2 — Independent Surface Change-Detection Pins (DECOUPLED from `DEEP_REVIEW_PROMPT_VERSION`).
@@ -49,17 +49,17 @@ const PIN = { version: 177, hash: 'a5c58f783f2355b56cac18054afba77cde5aac1e43316
  * surface's pin below — never invalidating stored Deep Review caches under `DEEP_REVIEW_PROMPT_VERSION`.
  */
 const SURFACE_PINS = {
-  chatVersion: 2,
-  chat: '8b5540752baf3f95ce146c6c5ef82b85f1a83ea4ef547b6fdd1a2105ac2124be',
+  chatVersion: 3,
+  chat: '2c62bc01da16f9c987e7fe1d17829cbed64ef76e64e6f4f597ff54118474f91c',
   advisorVersion: 2,
   advisor: '8a826950a2ea80ac0ce17f567f61476bf302b3c157fb477c90c5724fca9b18ca',
   midwayVersion: 28,
   midway: 'a17d8acab41990d5cd02b1d8879609d488d1aa7668372ea8ef1c8672929ae948',
   teamAuditVersion: 5,
   teamAudit: 'a1e4de052570f6cb765cf031a8d056b0d63ea01cce92b9b34bb4063db87fb234',
-  playerCoachVersion: 6,
-  playerCoach: '79575790595bac763d301cc7d289e2a5d7af41a8d56cd5f93d64cf054aa74289',
-  coachPersona: '03fa8f4cbd390b6fda3520b81364d4d17733d8375e5fc16d09532d44b354c7a9',
+  playerCoachVersion: 7,
+  playerCoach: '575b2f3ec8265fcac766d0a56827ce8de4796094eade332248d07a70ca4f38bb',
+  coachPersona: 'c8b671b308c97ba2b27d939823bb1f1229ea1e0facbec4b177b35a595b6f3e16',
   externalToolDocs: '42402ca66228c50c52192acd5d68a81bb46961fe0449821f3ebb7d16214e94f3',
 };
 

@@ -554,6 +554,15 @@ export function coachStops(review: DeepReview | null, b: Playback) {
   return stops;
 }
 
+/** In the open record list put the source of this pause first. Keep
+ * unscheduled summaries and all other records, in their original order.
+ * The review's evidence order still determines sequences and ownership. */
+export function pauseRecords(s:Stop) {
+  const anchor=s.anchors?.[0];
+  const index=anchor ? s.evidence.indexOf(anchor) : -1;
+  return index<=0 ? s.evidence : [s.evidence[index],...s.evidence.slice(0,index),...s.evidence.slice(index+1)];
+}
+
 export interface Clip { from: number; to: number; local?: LocalSource }
 export interface Film extends Clip {
   at: number;
@@ -584,6 +593,9 @@ export type Shot = {
   // The deliberate cue survives play, pause and theme changes. Playing a
   // different event later cannot select a different camera target by itself.
   frameAt?: number;
+  /** Which verified observation the reader opened in the match overview. */
+  example?: {part:'bright'|'adjust'; n:number};
+  comparing?: boolean;
   eventRef?: string; overview?: boolean; time: number; playing: boolean; rate: number; mode: 'map' | 'depth' | 'video';
   clip?: Clip | null;
   film?: Film | null;

@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>整局复盘盲评 · dota2.ai</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f8f5f0;color:#24201d;font:16px/1.65 system-ui,sans-serif}
+header,main{margin:auto;max-width:1200px;padding:18px 5%}header,nav,footer{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+header{border-bottom:1px solid #d9d0c8}header strong{margin-right:auto;letter-spacing:-.03em}
+h1,h2,h3,p{margin:.45em 0}h1,h2{font-family:Georgia,'Songti SC',serif;line-height:1.36}
+h2{font-size:1.45em}h3,summary{font-size:1em;color:#036456}small,details,footer{font-size:14px;color:#59534c}
+textarea,select,button,input{font:inherit;color:inherit}textarea,select,button{background:white;border:1px solid #958b84;border-radius:6px;padding:6px 11px}
+textarea{width:100%;min-height:88px}select{max-width:100%}button,summary{cursor:pointer}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid #c14d2b;outline-offset:2px}
+.primary{background:#26211e;color:white}.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4vw}
+article{min-width:0;overflow-wrap:anywhere}section,footer,form{margin-top:24px;border-top:1px solid #c9bfb6;padding-top:16px}
+label{display:block;margin:10px 0}label>small{display:block}input[type=checkbox]{margin:0 8px 0 0}
+fieldset{border:1px solid #c9bfb6;margin:14px 0 0;padding:0 12px}summary{font-weight:600}
+.notice{color:#9e3216}details{overflow-wrap:anywhere;margin:10px 0}li{margin-bottom:6px}
+@media(max-width:720px){.pair{grid-template-columns:minmax(0,1fr)}body{font-size:15px}header,main{padding:16px}}
+</style>
+<header><strong>dota2.ai　整局盲评</strong><span id="progress"></span><button id="save" type="button">导出记录</button></header>
+<main>
+<nav><button id="prev" type="button">上一份</button><select aria-label="选择对局" id="games"></select><button type="button" id="next">下一份</button></nav>
+<div id="content"></div>
+<footer>评委专用 · 内容只在当前页面。关闭前导出，保管好原票。<label>继续评阅 <input type="file" id="load" accept="application/json"></label></footer>
+<p id="status" class="notice" role="status"></p>
+</main>
+<script>
+'use strict';
+const study=/*PAYLOAD*/;
+let index=0, draft={}, marks={};
+const id=q=>document.getElementById(q);
+const node=(root,tag,value)=>{
+  const el=document.createElement(tag);
+  if(value!=null) el.textContent=value;
+  root.append(el);return el;
+};
+const nonempty=x=>typeof x==='string' && !!x.trim();
+const options=(el,values)=>values.forEach(([key,label])=>{node(el,'option',label).value=key;});
+const update=()=>{
+  id('progress').textContent='评委 '+study.reader+'　'+Object.keys(marks).length+' / '+study.cases.length;
+  id('games').value=index;
+  id('prev').disabled=index===0;
+  id('next').disabled=index===study.cases.length-1;
+};
+function note(parent,label,obj,key,repaint){
+  const area=node(node(parent,'label',label),'textarea');
+  area.value=obj[key]??'';
+  area.oninput=()=>{obj[key]=area.value;repaint();};
+  return area;
+}
+function evidence(section,xs) {
+  if(!xs?.length)return;
+  const box=node(section,'details');
+  node(box,'summary','查看这条判断的依据 · '+xs.length);
+  for (const e of xs) {
+    node(box,'p',[e.clock,e.fact].filter(Boolean).join('　'));
+    node(box,'small',e.refs?.join(' / '));
+  }
+}
+function report(parent,r) {
+  node(parent,'h2',r.verdict);
+  for(const line of [r.why,r.path,r.strengths,r.threats]) if(line)node(parent,'p',line);
+  evidence(parent,r.evidence);
+  for(const [title,lines] of [['我方',r.allies],['对方',r.opponents],['接团顺序',r.fight]]) if(lines?.length) {
+    const d=node(parent,'details');node(d,'summary',title);
+    for(const l of lines)node(d,'p',l);
+  }
+  for(const [label,notes] of [['哪里做得好',r.bright],['哪里可以改',r.adjust],['关键过程',r.story],['局势与运营',r.tempo]]) {
+    if(!notes?.length)continue;
+    const sec=node(parent,'section');node(sec,'h3',label);
+    for(const n of notes) {
+      node(sec,'strong',n.title);
+      node(sec,'p',n.body);
+      for(const move of n.actions??[])node(sec,'p',move);
+      evidence(sec,n.evidence);
+    }
+  }
+  if(r.gaps?.length)node(parent,'p','资料局限　'+r.gaps.join(' / '));
+}
+function rating(parent,value,failed,edit) {
+  const form=node(parent,'section');
+  node(form,'h3','独立评分');
+  study.dimensions.forEach(([dim,...levels],idx)=>{
+    const label=node(form,'label',dim+' ');
+    const sel=node(label,'select');
+    options(sel,[['','未评'],...levels.map((x,i)=>[String(i),String(i)])]);
+    sel.value=value.marks[idx]??'';sel.disabled=failed;
+    sel.onchange=()=>{value.marks[idx]=sel.value===''?null:Number(sel.value);edit();};
+    node(label,'small',levels.map((x,i)=>i+'　'+x).join('　/　'));
+  });
+  const fields=node(form,'fieldset');node(fields,'legend','关键问题 · 有则勾选');
+  for(const [code,name] of Object.entries(study.objections)) {
+    if(code==='failed' && !failed)continue;
+    const line=node(fields,'label'), input=node(line,'input');
+    input.type='checkbox';input.checked=value.errors.includes(code);input.disabled=failed;
+    input.onchange=()=>{value.errors=input.checked?[...value.errors,code]:value.errors.filter(x=>x!==code);edit();};
+    line.append(name);
+  }
+  note(form,'依据和时间点',value,'reason',edit).disabled=failed;
+}
+
+function draw() {
+  const c=study.cases[index], p=id('content');p.replaceChildren();id('status').textContent='';
+  const v=draft[c.panel]??={reference:'',basis:'',choice:'',ratings:c.reports.map(r=>r?
+    {errors:[],marks:study.dimensions.map(()=>null),reason:''}:
+    {errors:['failed'],marks:study.dimensions.map(()=>0),reason:'未交付复盘'})};
+  node(p,'h1',c.hero+'　#'+c.id);
+  node(p,'p','首轮没有玩家问题。先用同一份录像独立判断，再核对两个版本。允许不同打法。');
+  const edit=()=>{delete marks[c.panel];update();id('status').textContent='修改后请重新确认本份记录。';};
+  const ref=note(p,'先写赢法、做对的地方和仍能改的选择，记下时刻与限制。',v,'reference',edit);
+  ref.readOnly=!!v.revealed;
+  if(!v.revealed) {
+    const open=node(p,'button','查看两版复盘');open.className='primary';
+    open.onclick=()=>{
+      if(!nonempty(v.reference)){ref.focus();return;}
+      v.revealed=true;draw();
+    };
+    update();return;
+  }
+  const pair=node(p,'div');pair.className='pair';
+  c.reports.forEach((r,i)=>{
+    const side=node(pair,'article');node(side,'h3','版本 '+['A','B'][i]);
+    if(r)report(side,r);else node(side,'p','未交付复盘');
+    rating(side,v.ratings[i],!r,edit);
+  });
+  const form=node(p,'section');
+  const selector=node(node(form,'label','更愿意交给玩家的版本　'),'select');
+  options(selector,[['','未选择'],['A','A'],['B','B'],['tie','同样可用'],['neither','均不推荐']]);
+  selector.value=v.choice;selector.onchange=()=>{v.choice=selector.value;edit();};
+  note(form,'决定因素',v,'basis',edit);
+  const done=node(form,'button','确认本份记录');done.className='primary';
+  const msg=node(form,'p',marks[c.panel]?'这份记录已确认。':'');msg.setAttribute('role','status');
+  done.onclick=()=>{
+    const eligible=v.ratings.map(r=>r.errors.length===0);
+    if(!v.ratings.every(r=>r.marks.every(n=>[0,1,2].includes(n)) && nonempty(r.reason)) || !v.choice || !nonempty(v.basis))
+      return void (msg.textContent='请补齐评分、依据、偏好与决定因素。');
+    if((v.choice==='tie' && !eligible.every(Boolean)) || ((v.choice==='A'||v.choice==='B') && !eligible[v.choice==='A'?0:1]))
+      return void (msg.textContent='存在关键问题的版本不能推荐。');
+    marks[c.panel]=structuredClone(v);update();
+    msg.textContent='这份记录已确认。';id('status').textContent='关闭前请导出记录。';
+  };
+  update();
+}
+function show(i){index=i;draw();window.scrollTo(0,0);}
+options(id('games'),study.cases.map((c,i)=>[i,(i+1)+' · '+c.hero+' · '+c.lang]));
+id('games').onchange=e=>show(Number(e.target.value));
+id('prev').onclick=()=>show(index-1);
+id('next').onclick=()=>show(index+1);
+id('save').onclick=()=>{
+  const {version,run,reader}=study;
+  const link=document.createElement('a');
+  const url=URL.createObjectURL(new Blob([JSON.stringify({version,run,reader,marks,draft},null,2)],{type:'application/json'}));
+  link.download='whole-'+reader+'.json';link.href=url;link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+};
+id('load').onchange=async e=>{
+  const file=e.target.files[0];if(!file)return;
+  try{
+    const v=JSON.parse(await file.text());
+    if(!['run','reader','version'].every(k=>v[k]===study[k])||!v.marks||!v.draft)throw Error();
+    if(Object.keys(draft).some(k=>draft[k].reference||draft[k].revealed) && !confirm('用导出文件替换当前进度吗？'))return;
+    marks=v.marks;draft=v.draft;show(0);
+  }catch{id('status').textContent='请使用同一轮次、同一评委的导出记录。';}
+};
+draw();
+</script>
+</html>

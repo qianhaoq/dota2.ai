@@ -7,6 +7,7 @@ import { runChat } from '../../lib/agent/chat.js';
 import { studyComplete } from '../../scripts/coach-study.mjs';
 import { playbackOf } from '../../lib/agent/playback.js';
 import { activeControl, impactAt, coachStops, sequenceOf, type Playback } from '../studio/playback';
+import { programme } from '../studio/director';
 import type { DeepReview } from '../agent/api';
 
 const trace=linkHeroNames(JSON.parse(gunzipSync(readFileSync(
@@ -15,6 +16,14 @@ const args={
   trace, hero:'beastmaster', complete:studyComplete,
   match:JSON.parse(readFileSync('src/fixtures/agent/match9100904020.scoreboard.json','utf8')),
 };
+
+// A valid tool ref isn't enough. The desk must find the right authored
+// decision even if a phase summary cites the same action again.
+function routes(review:DeepReview, board:Playback, stops:ReturnType<typeof coachStops>) {
+  const second = (index?:number) => index == null ? null : Math.floor(stops[index].t);
+  return programme(board,review,stops,0).map(({index,setup,compare}) =>
+    [second(index),second(setup),second(compare)]);
+}
 
 describe('offline rehearsal through the real tools, verifier and desk',()=>{
   it.each(['zh','en','ru','es'])('keeps the verdict, jump time and event order together in %s', async(lang)=>{
@@ -25,6 +34,9 @@ describe('offline rehearsal through the real tools, verifier and desk',()=>{
     expect(result.verification).toMatchObject({repaired:false,dropped:0,first_pass_problems:0});
     const board=playbackOf(trace,'beastmaster',lang) as Playback;
     const stops=coachStops(result.review as DeepReview,board);
+    expect(routes(result.review as DeepReview,board,stops)).toEqual([
+      [1506,null,1641], [1519,1506,2350], [1829,1825,1641], [2007,null,2350],
+    ]);
     const turn=stops.find(s=>s.t===1829)!;
     const sequence = (at: number) => {
       const stop=stops.find(s=>s.t===at)!;
@@ -92,6 +104,11 @@ describe('second match, with the counterexample told from both sides',()=>{
       expect(board.heroes.find(h=>h.side==='me')?.hero).toBe(hero);
       const stops=coachStops(result.review as DeepReview,board);
       expect(stops[0].t).toBe(first);
+      if (hero==='night_stalker') {
+        expect(routes(result.review as DeepReview,board,stops)).toEqual([
+          [270,null,940], [490,null,940], [940,null,490],
+        ]);
+      }
       const fight=stops.find(s=>s.t===940)!;
       expect(sequenceOf(fight.evidence,board,940).map(e=>e.t)).toEqual([940.3,941.1,942.2,942.5,946.2]);
       expect(impactAt(board,1,941.1)).toEqual({t:941.1,kind:'silenced'});

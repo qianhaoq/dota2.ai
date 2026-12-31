@@ -160,7 +160,7 @@ export function useReplay(b: Playback, stops: Stop[], initial: number | null, qu
     lastStop.current=i;
     const pair=order.find(p=>p.index===i)?.pair;
     setShot(s=>{
-      const next:Shot={...s,readAs:undefined,stop:i,overview,frameAt:stop.t,eventRef:stopRef(stop),time:stop.t,range:null,
+      const next:Shot={...s,example:undefined,comparing:false,readAs:undefined,stop:i,overview,frameAt:stop.t,eventRef:stopRef(stop),time:stop.t,range:null,
         focus:pair ? seatOf(pair[0]) : me,inspect:false,playing:false,film:null,lesson:false,clip:null,mode:s.mode==='video'?'map':s.mode};
       if (play) return playbackShot(next,stop,allowVideo && s.mode!=='depth');
       const scene=allowVideo && overview && s.mode!=='depth' && sceneFor(b,stop);
@@ -379,9 +379,21 @@ export function useReplay(b: Playback, stops: Stop[], initial: number | null, qu
     return {time,focus:b.heroes[s.focus].hero,...(s.frameAt===time && s.eventRef ? {eventRef:s.eventRef} : {})};
   };
   return {me,shot,stack,chatting,choose,back,watch,watchAt,watchEvent,video,switchCamera,playFilm,readRole,whole,cue,seek,toggle,patch,inspect,cursor,onStart,onAnswer,
+    example:(example:NonNullable<Shot['example']>, index:number)=>{
+      if (index>=0) {
+        choose(index,true,true);
+        patch({example});
+      } else {
+        // A valid observation without a verified pause stays readable.
+        // Don't attach the previous decision, clip or marker to this note.
+        remember();
+        patch({example,stop:null,overview:true,playing:false,inspect:false,range:null,
+          frameAt:undefined,eventRef:undefined,film:null,mode:'map',clip:null});
+      }
+    },
     overview:()=>{
       if (stops.length) choose(first,true,true);
-      else { remember(); patch({overview:true,playing:false,inspect:false,range:null}); }
+      else { remember(); patch({example:undefined,overview:true,playing:false,inspect:false,range:null}); }
     },next:()=>choose(((shot.stop ?? lastStop.current)+1)%stops.length),
     resume:()=>choose(lastStop.current), setChatting, dismiss:()=>{
       request.current=null; setChatting(false);

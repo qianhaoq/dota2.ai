@@ -9,7 +9,7 @@ import { towerBearings } from './landmarks';
 import { groupMarks, readClock } from './ReplayTimeline';
 import { castOrder, questionExcerpt, questionPointer, replayMoments, sameTimeEffect } from './ReplayMoments';
 import {
-  activeControl, activeLink, advance, clipFor, coachStops, continuous, cooldownAt, deathSource, defaultCamera, eventAt, eventIndex,
+  activeControl, activeLink, advance, clipFor, coachStops, pauseRecords, continuous, cooldownAt, deathSource, defaultCamera, eventAt, eventIndex,
   distanceFromPlayer, distanceReadback, evidenceTime, fmt, healthRatio, impactAt, linkedStop, parseClock, pinnedAction, positionAt, proseTarget, restoredActionRange, sampleAt, sequenceOf, shareReplay,
   type Playback, type Shot,
 } from './playback';
@@ -656,6 +656,7 @@ describe('what a viewer can verify in the full recording',()=>{
     expect(stops.map(s=>s.t)).toEqual([1519.8,1506]);
     const total={fact:'all casts',refs:['audit:beastmaster:primal_roar']};
     const mixed=coachStops({...review,story:[{title:'later',detail:'target',evidence:[total,evidence]}]},board);
+    expect(pauseRecords(mixed[0])).toEqual([evidence,total]);
     expect(mixed[0]).toMatchObject({t:1519.8,anchors:[evidence],evidence:[total,evidence]});
     expect(groupMarks(stops,320,0,board.to)).toEqual([{at:1506,marks:[1,0]}]);
     expect(coachStops({...review,match_id:9100904021},board)).toEqual([]);

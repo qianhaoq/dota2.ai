@@ -44,7 +44,7 @@
   {"id":"compare","kind":"compare","scope":"single","pattern":"compare:[a-z0-9_]+:[a-z0-9_]+:\\d{1,5}-\\d{1,5}","tool":"replay_query","replayRecord":true,"economy":false,"degraded":false},
   {"id":"distance","kind":"distance","scope":"single","pattern":"distance:[a-z0-9_]+:[a-z0-9_]+:\\d{1,5}-\\d{1,5}","tool":"replay_query","replayRecord":true,"economy":false,"degraded":false},
   {"id":"track","kind":"track","scope":"single","pattern":"track:[a-z0-9_]+:-?\\d{1,5}:-?\\d{1,5}","tool":"replay_query","replayRecord":false,"economy":false,"degraded":false},
-  {"id":"state","kind":"state","scope":"single","pattern":"state:[a-z0-9_]+:-?\\d{1,5}","tool":"game_state","replayRecord":false,"economy":false,"degraded":false},
+  {"id":"state","kind":"state","scope":"single","pattern":"state:[a-z0-9_]+:-?\\d{1,5}(?::at_[a-z0-9_]+)?","tool":"game_state","replayRecord":false,"economy":false,"degraded":false},
   {"id":"moments","kind":"moments","scope":"summary","pattern":"moments:[a-z0-9_]+","tool":"key_moments","replayRecord":false,"economy":false,"degraded":false},
   {"id":"item_info","kind":"item_info","scope":"single","pattern":"item_info:[a-z0-9_]+","tool":"match_patch_data","replayRecord":false,"economy":false,"degraded":false},
   {"id":"hero_info","kind":"hero_info","scope":"single","pattern":"hero_info:[a-z0-9_]+","tool":"match_patch_data","replayRecord":false,"economy":false,"degraded":false},

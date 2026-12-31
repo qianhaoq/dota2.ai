@@ -44,8 +44,15 @@ export function useGameLookup(onOpen?: () => void) {
   const [mode, changeMode] = useState<LookupMode>('match');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<'invalidMatch' | 'invalidAccount' | 'vanity' | null>(null);
-  const input = splitReviewInput(value, mode);
-  const detected = detectSmartInput(input.value, input.mode);
+  // Keep the optional second line scoped to its match. Replacing an ID or
+  // switching to account lookup must never send a hidden question.
+  const [extra, setExtra] = useState<{id:string; text:string} | null>(null);
+  const main = splitReviewInput(value, mode);
+  const detected = detectSmartInput(main.value, main.mode);
+  const match = detected.kind === 'match' ? detected.id : null;
+  const detail = extra && extra.id === match ? extra.text : null;
+  const input = detail?.trim() ? splitReviewInput(value.trimEnd() + ' ' + detail, mode) : main;
+  const setDetail = (text:string | null) => setExtra(match && text != null ? {id:match,text} : null);
   const account = mode === 'account' || detected.kind === 'account' || detected.kind === 'vanity';
 
   // An old Steam result must never take the player away from a newer query.
@@ -63,6 +70,7 @@ export function useGameLookup(onOpen?: () => void) {
   const open = (kind: 'match' | 'account', id: string, choice=captureModelChoice()) => {
     onOpen?.();
     changeValue('');
+    setExtra(null);
     const hero = kind === 'match' && 'hero' in input ? input.hero : undefined;
     const params = new URLSearchParams({ lang });
     if (hero) params.set('hero', hero);
@@ -113,8 +121,16 @@ export function useGameLookup(onOpen?: () => void) {
   };
 
   return {
-    mode, value, inputRef, detected, account, busy, error, cancel, submit,
-    setMode: (next: LookupMode) => { cancel(); changeMode(next); },
-    setValue: (next: string) => { cancel(); changeValue(next); },
+    mode, value, inputRef, detected, account, busy, error, cancel, submit, detail, setDetail,
+    question: input.question, perspective: 'hero' in input ? input.hero : undefined,
+    setMode: (next: LookupMode) => { cancel(); if (next !== mode) setExtra(null); changeMode(next); },
+    setValue: (next: string) => {
+      cancel();
+      if (extra) {
+        const updated=splitReviewInput(next,mode);
+        if (updated.mode!=='match' || parseMatchInput(updated.value)!==extra.id) setExtra(null);
+      }
+      changeValue(next);
+    },
   };
 }

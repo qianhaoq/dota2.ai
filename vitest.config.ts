@@ -28,7 +28,7 @@ export default defineConfig({
     // Node 25+/26+ exposes experimental global WebStorage that collides with jsdom's Storage
     // unless disabled; keep empty on Node 20–24 which do not recognize the flag.
     ...(nodeMajor >= 25 ? { execArgv: ['--no-experimental-webstorage'] } : {}),
-    include: ['src/**/*.test.{ts,tsx}', 'packages/*/test/**/*.test.{js,ts}'],
+    include: ['src/**/*.test.{ts,tsx}', 'packages/*/test/**/*.test.{js,ts}', 'evals/coaching/**/*.test.js'],
     // One temp directory per run, removed when the run ends: tests leave what they make in `os.tmpdir()` (#735).
     globalSetup: ['./scripts/vitest-tmp-root.mjs'],
     server: {

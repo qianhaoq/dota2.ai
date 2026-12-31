@@ -296,13 +296,72 @@ export function studyReview(lang, hero = 'beastmaster') {
       'Al principio evita pelear solo. Aquí estás cerca para acompañar la Lápida con hachas y jabalí. Al matar a Veno compensasteis la muerte de Undying.'),
     evidence:[nearby,laneTrade,absent],
   };
-  return { verdict, story, findings:[counter,gear], highlights:[last,lane], blind_spots:[],
+  // The recording pairs contrasting choices. These directions must
+  // survive the same verifier as any generated review.
+  const anchor=i=>story[i].evidence[0].refs[0];
+  const watch=[
+    {ref:anchor(0),ally:'sven',enemy:'axe',compare:anchor(2)},
+    {ref:anchor(1),ally:'undying',enemy:'necrolyte',setup:anchor(0),compare:anchor(5)},
+    {ref:anchor(3),ally:'skywrath_mage',enemy:'phantom_assassin',setup:counter.evidence[0].refs[0],compare:anchor(2)},
+    {ref:anchor(4),ally:'skywrath_mage',enemy:'axe',compare:anchor(5)},
+  ];
+  const role=(hero,...text)=>({hero,job:speak(...text)});
+  const draft_blueprint={
+    our_strengths:speak('吼住一个，斯温能砍，天怒也能接大。','Sven or Sky can finish a target held by Roar.',
+      'Свен или Скай могут добить цель под рёвом.','Sven o Sky pueden rematar al objetivo del rugido.'),
+    our_weaknesses:speak('斧王拖住斯温，幻刺就有机会绕过去切天怒。','While Axe holds Sven, PA can go around him for Sky.',
+      'Пока Акс держит Свена, Фантомка может зайти к Скаю.','Si Axe retiene a Sven, PA puede rodearlo y saltar sobre Sky.'),
+    win_condition:speak('带兵点塔，等他们来守。谁能接吼，决定你能不能先手。','Bring the wave to the tower. Who can follow Roar when they come to defend?',
+      'Подведите крипов к вышке. Когда придут защищать, кто сможет дать урон под рёв?','Lleva la oleada a la torre. Cuando la defiendan, ¿quién puede seguir tu rugido?'),
+    my_team_roles:[
+      role(hero,'有人能接伤害再吼，否则留给切后排的幻刺。','Roar with follow-up or save it for PA diving your back line.',
+        'Реви под урон команды или оставь рёв на прыжок Фантомки.','Usa el rugido con apoyo o guárdalo por si PA salta atrás.'),
+      role('sven','能赶到就报一声，别让兽王空等。','Tell Beastmaster when you can get there.','Скажи Бисту, когда будешь рядом.','Avisa a Beastmaster de cuándo llegas.'),
+      role('skywrath_mage','跟吼接大，打完回到能被保护的位置。','Follow Roar with your ult, then fall back into cover.',
+        'Дай ульт под рёв и отойди к своим.','Lanza la ulti tras el rugido y vuelve con tu equipo.'),
+      role('dark_willow','把恐惧和吼错开，接下一手。','Stagger Terrorize and Roar.','Дай страх после рёва, не одновременно.','Encadena el miedo con el rugido sin solaparlos.'),
+      role('undying','让对手先来找你，确认后面有人再往前。','Draw them in only with backup.','Выманивай соперника, когда свои рядом.','Atrae al rival cuando tengas apoyo.'),
+    ],
+    enemy_roles:[
+      role('axe','先缠住能接吼的斯温。','Tie up Sven before he can follow Roar.','Связать Свена до рёва.','Retener a Sven antes de que siga el rugido.'),
+      role('phantom_assassin','等吼交了再切天怒。','Go for Sky once Roar is spent.','Прыгнуть на Ская после рёва.','Ir a por Sky tras el rugido.'),
+      role('necrolyte','等前排掉血，再用镰刀收尾。','Use Scythe to finish a wounded frontliner.','Добить раненого героя впереди косой.','Rematar con la guadaña a quien aguanta delante.'),
+      role('venomancer','拖住走在前面的人，掩护后排。','Slow the front line to cover the supports.','Замедлить передних, прикрывая поддержку.','Frenar la primera línea para cubrir a los apoyos.'),
+      role('mirana','等斧王先控，再接箭。','Follow Call with Arrow.','Дать стрелу под агр Акса.','Encadenar la flecha con la llamada de Axe.'),
+    ],
+    teamfight_steps:[
+      speak('推塔前先问斯温能不能到，天怒有没有大。','Before pushing, check where Sven is and whether Sky has his ult.',
+        'Перед пушем проверь, где Свен и есть ли ульт у Ская.','Antes de empujar, comprueba dónde está Sven y si Sky tiene la ulti.'),
+      speak('没人能接就拿塔后退。交了吼就喊天怒靠过来。','With no follow-up, leave after the tower. Once you Roar, call Sky back to you.',
+        'Без урона отойдите после вышки. После рёва позови Ская к себе.','Sin apoyo, sal tras tirar la torre. Cuando uses el rugido, pide a Sky que se acerque.'),
+    ],
+  };
+  // The last fight is inconclusive. Keep it in the timeline, and use
+  // the successful Axe pick and lane trade to explain actual good play.
+  return { verdict, story:[...story.slice(0,4),story[5],last], watch, draft_blueprint,
+    findings:[counter,gear], highlights:[story[4],lane], blind_spots:[],
     game_plan:{main_reason:'team_play',
       why:speak('你们连拆三座一塔。趁斯温能接吼，推下一座，谁来守就打谁。对面最舒服的是斧王拖住斯温，幻刺绕过他切天怒。斯温不在，塔拿了就散。',
         'You took all three tier ones in quick succession. Push while Sven can follow Roar and kill whoever defends. Axe wants to hold Sven while PA jumps Sky. Without Sven, take the tower and leave.',
         'Вы быстро снесли три Т1. Давите дальше, пока Свен готов бить под рёв. Акс хочет связать Свена, а Фантомка — прыгнуть на Ская. Без Свена берите вышку и уходите.',
         'Tirasteis las tres primeras torres seguidas. Seguid cuando Sven pueda rematar a quien defienda. Axe quiere retener a Sven para que PA salte a Sky. Sin Sven, torre y atrás.'),
-      evidence:[push,tower,caught,turn]} };
+      evidence:[push,tower,caught,turn],
+      tempo_check:[
+        {phase:'mid',should:speak('上二塔到手，趁能接应的人还没走远就撤。','Leave with the top tier two while allies are still close.',
+          'Снесли верхнюю Т2 — уходите, пока союзники рядом.','Retiraos al caer la segunda torre de arriba, con los aliados aún cerca.'),
+          actual:speak('塔拿到了。天怒越走越远，兽王还在跟斧王对砍。尸王和兽王先后阵亡。',
+            'The tower fell. Sky moved away while Beastmaster kept hitting Axe. Undying and Beastmaster died.',
+            'Вышку снесли. Скай уходил, а Бист ещё бил Акса. Погибли Зомби и Бист.',
+            'Cayó la torre. Sky se alejaba y Beastmaster seguía pegando a Axe. Murieron Undying y Beastmaster.'),
+          evidence:[tower,split,scythe]},
+        {phase:'late',should:speak('保住斯温守高地，斧王跑了也能接受。','Keep Sven alive for high ground, even if Axe escapes.',
+          'Сохраните Свена для защиты базы, даже если Акс уйдёт.','Proteged a Sven para defender la base, aunque escape Axe.'),
+          actual:speak('天怒还没复活，斯温没有黑皇杖可用。吼交给斧王，幻刺跳进来，斯温倒了。',
+            'Sky was still dead. Sven’s BKB was on cooldown. Roar went on Axe, PA jumped in and Sven died.',
+            'Скай был мёртв, БКБ Свена на перезарядке. Рёв ушёл в Акса, влетела Фантомка, Свен погиб.',
+            'Sky seguía muerto y la BKB de Sven estaba en recarga. El rugido fue para Axe, PA saltó y murió Sven.'),
+          evidence:[hammer,dive]},
+      ]} };
 }
 export async function studyComplete({system,messages,tools}) {
   const lang = system.includes('简体中文')?'zh':system.includes('на русском языке')?'ru':system.includes('en español')?'es':'en';
@@ -317,11 +376,12 @@ export async function studyComplete({system,messages,tools}) {
   if (review) return { toolCalls:messages.at(-1)?.role!=='tool' ? (other?.calls() ?? calls(hero)) : [{name:'submit_review',args:data,id:'show'}] };
   const user=messages.filter(m=>m.role==='user').at(-1)?.content??'';
   const clock = Number(/"player_points_here":\{"time":([0-9.]+)/.exec(input)?.[1]);
-  const [last,lane] = data.highlights;
+  const [,lane] = data.highlights;
   const [counter,gear] = data.findings;
   // Each example uses the same primary evidence as the review. A new beat
   // must not shift a separate array of hard-coded timecodes.
-  const byRef = new Map(data.story.map(b=>[b.evidence[0].refs[0],b]));
+  const byRef = new Map([...data.story,...data.highlights].map(b=>[b.evidence[0].refs[0],b]));
+  const last=data.story.at(-1);
   const wonLane = /对线|下路|线上|laning|línea|лини/i.test(user);
   const plan = /运营|阵容|怎么赢|怎么输|怎么打这|game plan|win condition|план|cómo gan/i.test(user);
   const save = /省(下|大|吼|吗)|留(吼|大|给幻刺)|30:25|save roar|беречь рёв|guardar el rugido/i.test(user);
@@ -342,6 +402,15 @@ export async function studyComplete({system,messages,tools}) {
     if(hero!=='beastmaster') return !located || near(1820,1849) ? [data.story.at(-1),['caught']] : [];
     if(immunity && located && !near(1640,1660) && !near(1820,1849) && !near(2150,2169) && !near(2340,2365))return [];
     if(finalFight) return [last,['end']];
+    if(near(1820,1849) && /想先救|想保|想救|wanted to save|было спасти|quería salvar/i.test(user)) {
+      const protect={
+        zh:'想救队友，回头的方向是对的。再往前看，吼死灵法帮斯温接上了输出，也用掉了拦幻刺的控制。交吼就喊天怒靠过来，自己往他那边走。可以放走残血，别让幻刺单独抓到天怒。',
+        en:'Turning back made sense for a save. Roaring Necro let Sven hit, but spent your answer to PA. As soon as you Roar, call Sky over and move toward him. Let a low target go if staying would leave him isolated.',
+        ru:'Развернуться ради спасения было правильно. Рёв по Некрофосу дал Свену время бить, но ты потратил контроль против Фантомки. Сразу после рёва позови Ская и иди ему навстречу. Лучше упустить цель, чем оставить Ская одного.',
+        es:'Para salvar a un aliado, volver tenía sentido. El rugido a Necro dejó pegar a Sven, pero gastaste el control contra PA. Al rugir, llama a Sky y acércate a él. Mejor dejar escapar a un rival que dejar solo a Sky.',
+      }[lang];
+      return [chapter(protect,counter.evidence),['caught','save','jump','roar']];
+    }
     if(plan) return [chapter(data.game_plan.why,data.game_plan.evidence),['push','tower','caught']];
     if(wonLane) return [lane,['lane']];
     if(build || near(2150,2169)) return [chapter(gear.claim,gear.evidence),['gear','roar']];

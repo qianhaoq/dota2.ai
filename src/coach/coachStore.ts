@@ -2,7 +2,7 @@
  * Browser-local preference store for the active Dota 2 Hero Digital-Human Coach (ADR-003 zero server PII).
  *
  * Stores ONLY the chosen mentor ID (one of the 6 signature heroes or `played_hero`), voice toggle,
- * and optional pinned next-game drill orders strictly in browser `localStorage`.
+ * and optional saved match decisions (legacy drill keys) strictly in browser `localStorage`.
  */
 import { useCallback, useEffect, useState } from 'react';
 import {
@@ -19,6 +19,7 @@ export interface CoachDrillPin {
   id: string;
   matchId?: string;
   hero?: string;
+  clockSec?: number;
   coachId: CoachPersonaId;
   title: string;
   when: string;
@@ -70,6 +71,7 @@ function readRaw(): CoachPreferences {
           .map((d: any) => ({
             id: String(d.id).slice(0, 64),
             ...(typeof d.matchId === 'string' ? { matchId: d.matchId.slice(0, 20) } : {}),
+            ...(Number.isSafeInteger(d.clockSec) && d.clockSec>=0 ? { clockSec: d.clockSec } : {}),
             ...(typeof d.hero === 'string' ? { hero: d.hero.slice(0, 40) } : {}),
             coachId: (parseCoachId(d.coachId) ?? DEFAULT_PVP_COACH_ID) as CoachPersonaId,
             title: typeof d.title === 'string' ? d.title.slice(0, 120) : '',

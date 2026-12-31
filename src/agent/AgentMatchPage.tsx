@@ -52,6 +52,7 @@ import {
   useMatchReviewMachine,
   type Bi,
 } from './useMatchReviewMachine';
+import { questionClock } from '../coach/questionClock';
 import { HeroPickerView } from './HeroPickerView';
 import { useReviewSections } from './useReviewSections';
 import { HeroBriefingTheater } from './HeroBriefingTheater';
@@ -150,9 +151,14 @@ export const AgentMatchPage: React.FC = () => {
   const preparedTicket = useRef<number | null>(null);
   const [request,setRequest] = useState<{id:number; hero:string; model:string|null} | null>(null);
   const desk=useRef<DeskHandle>(null);
-  const startAt=replayTime(search.get('t'));
+  const linkTime=replayTime(search.get('t'));
+  // Keep typed clocks in the one-use intent. An explicit link owns its
+  // original frame, even if the question asks about several different plays.
+  const typedTime=incoming?.question && (!incoming.hero || sameReplaySeat(incoming.hero,heroKey))
+    ? questionClock(incoming.question)?.time : undefined;
+  const startAt=linkTime ?? typedTime ?? null;
   const initialCamera=startAt==null || inDsh ? undefined : search.get('film') || undefined;
-  const startEvent=startAt==null ? undefined : replayEvent(search.get('event')) ??
+  const startEvent=startAt==null ? undefined : linkTime==null ? CLOCK_ONLY : replayEvent(search.get('event')) ??
     (search.get('frame')===CLOCK_ONLY ? CLOCK_ONLY : undefined);
   const initialRole=!inDsh && startEvent && startEvent!==CLOCK_ONLY ? search.get('read_as') || undefined : undefined;
   // A shared link can open an existing film while the score provider is
@@ -527,7 +533,7 @@ export const AgentMatchPage: React.FC = () => {
     const copy=playbackLabel(lang);
     return <Shell wide>
       <ReplayDesk key={deskKey} initialTime={startAt} initialEvent={startEvent} initialCamera={initialCamera} initialRole={initialRole} ref={desk} bookmark={bookmark}
-        board={playback} lang={lang} review={null} chatting={null} chat={chat} hasChat={false}
+        board={playback} lang={lang} review={null} chatting={null} chat={chat}
         question="" won={null} onPlayer={pickHero} team={null} selfReplay="preview"
         status={<p role="status">{copy(availError?'matchDelayed':'matchLoading')}{availError &&
           <> <button type="button" className="rd-jump" onClick={retryOpen}>{t(T.retry)}</button></>}</p>}/>
@@ -928,6 +934,7 @@ export const AgentMatchPage: React.FC = () => {
   if (!hero) {
     return (
       <HeroPickerView
+        question={incoming && !incoming.hero && ticket.current!==incoming.ticket ? incoming.question : undefined}
         header={header}
         banner={degradedAvailable ? degradedBanner : null}
         matchId={matchId}
@@ -1306,7 +1313,8 @@ export const AgentMatchPage: React.FC = () => {
       {studioContextBar}
       <ReplayDesk key={deskKey} initialEvent={startEvent} ref={desk} bookmark={bookmark} evidenceContext={evidenceContext} board={playback} lang={lang} review={isReady ? state.review : null}
         chatting={activeChatRail} chat={chat} question={initialQuestion} questionChoice={incoming?.choice} spectator={spectator} steam={steam}
-        questionTime={incoming?.time} questionEvent={incoming?.eventRef}
+        questionTime={incoming?.time ?? typedTime}
+        questionEvent={incoming?.time==null && typedTime!=null ? CLOCK_ONLY : incoming?.eventRef}
         onQuestionSent={()=>setRequest(null)} initialTime={startAt} initialCamera={initialCamera} initialRole={initialRole} won={won}
         onPlayer={pickHero} start={again} startLabel={retryable ? t(failed || unavailable ? T.retry : T.go) : null}
         working={working || !state} disabled={Boolean(wait)} problem={problem()} selfReplay={reviewLimit && !isReady ? 'limit' : undefined}
@@ -1314,7 +1322,7 @@ export const AgentMatchPage: React.FC = () => {
           {byokAvailable && !reviewLimit && !isReady && !byokKey && noModel && <ByokKeyBar onSaved={()=>void go()}/>}
           {!reviewLimit && (notice ?? waitNotice) && <p role="alert">{notice ?? waitNotice}</p>}
           {ownModelNote}
-        </>} team={switchPerspective} report={time=>switchView(true,time)} hasChat={!!visit.turns?.length}/>
+        </>} team={switchPerspective} report={time=>switchView(true,time)}/>
     </Shell>;
   }
 

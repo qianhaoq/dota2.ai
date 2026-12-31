@@ -81,7 +81,8 @@ describe('the home page in the poster look: the first screen', () => {
     expect([...h1.querySelectorAll('span')].map((s) => s.textContent)).toEqual(['How do we', 'win this game?']);
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(h1.textContent).toBe('How do we win this game?');
-    expect(container.querySelector('.hp-sub')!.textContent).toBe('Paste a match ID. Add a question if you have one.');
+    expect(container.querySelector('.hp-sub')!.textContent).toBe('Paste a match ID to see what worked and where you had a better play.');
+    expect(container.querySelector('.hp-sub')!.textContent).not.toMatch(/question|next game/i);
     // The box and what goes with it are the ones the page has always had.
     expect(screen.getByRole('radiogroup', { name: 'What are you pasting?' })).toBeTruthy();
     expect(container.querySelector('form.cx-search.hm-ford input')).toBeTruthy();

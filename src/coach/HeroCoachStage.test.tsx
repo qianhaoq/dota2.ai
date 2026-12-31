@@ -80,7 +80,7 @@ describe('HeroCoachStage & HeroBriefingTheater', () => {
     expect(getCoachPreferences().pvpCoach).toBe('played_hero');
   });
 
-  it('steps through deterministic briefing scenes, syncs minimap clock, sends live interrupt questions, and pins next-game drill locally', () => {
+  it('steps through deterministic briefing scenes, syncs minimap clock, sends live interrupt questions, and saves the match decision locally', () => {
     const onJumpTime = vi.fn();
     const onSendQuestion = vi.fn();
 
@@ -111,14 +111,17 @@ describe('HeroCoachStage & HeroBriefingTheater', () => {
       { label: '大招留给错误目标', refs: ['cast:beastmaster:30:25'] },
     );
 
-    // Step to the final Next-Game Order scene and pin drill locally
+    // Save the final decision without offering a next-game assignment
     const tabs = screen.getAllByRole('tab');
     fireEvent.click(tabs[tabs.length - 1]);
-    const pinBtn = screen.getByRole('button', { name: '锁定下局军令' });
+    expect(document.body.textContent).not.toMatch(/下局|下一局|军令/);
+    const pinBtn = screen.getByRole('button', { name: '收藏这波' });
     fireEvent.click(pinBtn);
-    expect(screen.getByRole('button', { name: '已锁定为下局军令 ✓' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '已收藏这波 ✓' })).toBeTruthy();
     expect(getCoachPreferences().drills).toHaveLength(1);
     expect(getCoachPreferences().drills[0].matchId).toBe('9100904020');
+    // The verdict and the decision have different verified clocks.
+    expect(getCoachPreferences().drills[0].clockSec).toBe(30*60+25);
   });
 
   it('speaks persona.greeting via Web SpeechSynthesis when Voice is enabled on a greeting-only stage (PvE/Home)', () => {
@@ -184,14 +187,15 @@ describe('compact review walkthrough', () => {
 
   it('opens the final cue in one step and unmounts the coach again on collapse', () => {
     const { container } = render(compact(SAMPLE_REVIEW));
-    const next = screen.getByRole('button', { name: '下局怎么练' });
+    expect(screen.queryByRole('button', { name: '下局怎么练' })).toBeNull();
+    const next = screen.getByRole('button', { name: '本局关键选择' });
     const panel = document.getElementById(next.getAttribute('aria-controls')!)!;
     expect(panel.hidden).toBe(true);
     expect(panel.childElementCount).toBe(0);
     fireEvent.click(next);
     expect(panel.hidden).toBe(false);
     expect(next.getAttribute('aria-expanded')).toBe('true');
-    fireEvent.click(screen.getByRole('button', { name: '锁定下局军令' }));
+    fireEvent.click(screen.getByRole('button', { name: '收藏这波' }));
     expect(getCoachPreferences().drills[0].do).toBe(SAMPLE_REVIEW.findings[0].actions![0].do);
     fireEvent.click(screen.getByRole('button', { name: '已保存到本机' }));
     expect(panel.hidden).toBe(true);
@@ -200,9 +204,9 @@ describe('compact review walkthrough', () => {
 
   it('does not advertise a drill when the review has no action or plan', () => {
     render(compact({ ...SAMPLE_REVIEW, findings: [], game_plan: undefined }));
-    expect(screen.queryByRole('button', { name: '下局怎么练' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '本局关键选择' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /听教练讲这局/ }));
     expect(screen.getByText(/斧王看完录像了/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: '锁定下局军令' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '收藏这波' })).toBeNull();
   });
 });

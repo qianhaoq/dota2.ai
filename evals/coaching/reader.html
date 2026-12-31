@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>dota2.ai · 教练练习册</title>
+<style>
+:root{--paper:#f7f6f0;--ink:#172f2b;--muted:#52655e;--rule:#d4d9cf;--pine:#105b4a;--mist:#e3eee8;--rust:#a43818;--white:#fffef9;
+  --serif:Georgia,'Songti SC',STSong,serif;font:16px/1.7 system-ui,'PingFang SC',sans-serif;color:var(--ink);background:var(--paper)}
+*{box-sizing:border-box}
+body{margin:0;padding:0 32px}
+header,main{max-width:1200px;margin:auto}
+header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding:17px 0;border-bottom:1px solid var(--rule)}
+header strong{font:bold 25px/1 Georgia;letter-spacing:-1px}
+header strong span{color:var(--rust)}
+#mode{padding-left:15px;border-left:1px solid var(--rule);font-weight:600;font-size:15px}
+small,.muted{color:var(--muted);font-size:14px}
+button,textarea,select{font:inherit;color:inherit;border-radius:7px;border:1px solid #b3bfb5;background:transparent}
+button,select{padding:8px 14px;cursor:pointer;font-weight:600;font-size:14px}
+select{max-width:100%;background:var(--white);text-overflow:ellipsis}
+button:not(:disabled):hover,select:hover{background:var(--mist);border-color:var(--pine);color:var(--pine)}
+button.primary{background:var(--pine);border-color:var(--pine);color:white;padding:11px 19px;font-size:16px}
+button.primary:not(:disabled):hover{background:#0b493b;color:white}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid #e49562;outline-offset:3px}
+main{display:grid;grid-template-columns:246px minmax(0,1fr);gap:clamp(32px,5vw,82px)}
+aside{align-self:start;position:sticky;top:0;padding:22px 0;max-height:99vh;display:flex;flex-direction:column}
+aside h2{font-size:15px;margin:0 0 10px}
+#filter{display:flex;gap:5px;margin:0 0 12px}
+#filter button{flex:1;white-space:nowrap;padding:5px 7px;font-variant-numeric:tabular-nums}
+#filter button[aria-pressed=true]{background:var(--pine);color:white;border-color:var(--pine)}
+#list{overflow:auto;padding-right:7px;scrollbar-width:thin}
+#list button{display:flex;align-items:center;gap:12px;text-align:left;width:100%;font-size:15px;padding:9px 8px;border:0;font-weight:500}
+#list button[aria-current=true]{font-weight:750;color:var(--pine);background:var(--mist)}
+#list button small{margin-left:auto;font-size:12px}
+#list button span,.mono{font:600 13px/1.6 ui-monospace,monospace;letter-spacing:.02em;color:var(--muted)}
+#list button[aria-current=true] span{color:var(--pine)}
+#mobile{display:none}
+#desk{min-width:0;padding:32px 0 64px;max-width:825px}
+#desk:focus{outline:none}
+#identity{font-size:16px;color:var(--pine);font-weight:700}
+#step{font-size:13px;font-weight:650;letter-spacing:.04em;color:var(--rust)}
+h1{font:700 clamp(27px,3.1vw,40px)/1.4 var(--serif);margin:14px 0 20px;letter-spacing:-.6px}
+h2{font-size:20px;margin:1.1em 0 .45em}
+h3{font-size:16px;margin:1em 0 .2em}
+p{margin:7px 0 15px;overflow-wrap:anywhere;white-space:pre-wrap}
+#situation{font-size:17px}
+.signal{border-left:3px solid var(--pine);padding:11px 17px;background:var(--mist);border-radius:0 7px 7px 0;margin:18px 0}
+.signal b,.notice{display:block;font-size:13px;color:var(--pine);margin-bottom:4px}
+.signal p{margin:0}
+.signal.next{background:#f7e9dd;border-color:var(--rust)}
+.signal.next b{color:var(--rust)}
+textarea{padding:12px;display:block;width:100%;background:var(--white);min-height:92px;resize:vertical;line-height:1.6}
+textarea:read-only{background:transparent;min-height:50px;color:var(--muted)}
+label{display:block;font-weight:600;margin:13px 0 7px}
+#action{margin:18px 0}
+nav{border-top:1px solid var(--rule);margin-top:28px;padding-top:18px}
+#reveal{margin:24px 0;border-top:2px solid var(--pine);scroll-margin-top:18px}
+#reveal>h2{font:700 27px/1.5 var(--serif);margin:.7em 0}
+blockquote{margin:15px 0 22px;background:var(--white);border-radius:9px;padding:18px 22px;border:1px solid var(--rule);font:600 18px/1.85 var(--serif)}
+details{border-top:1px solid var(--rule);padding:11px 0;margin:7px 0;overflow-wrap:anywhere}
+summary{cursor:pointer;color:var(--pine);font-weight:650}
+details a{display:inline-block;color:var(--rust);margin:0 0 0 12px;text-underline-offset:3px}
+#sources p{font-size:14px}
+#drill{padding:20px;background:var(--mist);border-radius:9px;margin-bottom:18px}
+#drill h3{margin:0}
+#player .lead{display:flex;gap:10px;align-items:center;color:var(--pine);font-weight:700;margin-top:17px;flex-wrap:wrap}
+#player .lead::before{content:'';height:9px;width:9px;background:var(--pine);border-radius:2px;transform:rotate(45deg)}
+#player .lead a{font-size:14px;color:var(--rust);margin-left:auto;text-underline-offset:3px}
+#player blockquote{margin-top:8px}
+#player .response{padding:12px 16px;font-weight:550;line-height:1.8;background:var(--white);border-radius:8px}
+#player .compare{border-bottom:1px solid var(--rule)}
+#player .compare summary{color:var(--rust)}
+#player summary span{display:block;padding:6px 0 0 16px;font-weight:500;color:var(--ink)}
+#player .opening{font-size:16px;margin-top:8px;margin-bottom:5px}
+#player .condition{font-size:15px;font-weight:650;color:var(--pine)}
+#seats{margin:12px 0}
+#seats small{font-size:13px}
+.lineup{display:grid;grid-template-columns:3em minmax(0,1fr);align-items:baseline;gap:5px;font-size:15px;margin:5px 0}
+.lineup b{color:var(--pine)}
+.lineup.enemy b{color:var(--rust)}
+.lineup .roster{display:flex;flex-wrap:wrap;gap:5px}
+.lineup button{background:var(--white);font-size:14px;padding:3px 12px;border-radius:5px}
+.lineup button[aria-pressed=true]{background:var(--pine);color:#fff;border-color:var(--pine)}
+.lineup.enemy button[aria-pressed=true]{background:var(--rust);border-color:var(--rust)}
+#seat-view{padding:12px 15px;margin:12px 0 18px;border-left:3px solid var(--pine);background:var(--mist);border-radius:0 7px 7px 0}
+#seat-view.enemy{border-color:var(--rust);background:#f7e9dd}
+#seat-view h3{margin:0}#seat-view p{font-size:16px;margin:7px 0}
+#seat-view button{font-weight:500;font-size:13px;line-height:1.3;padding:5px 9px}
+#player #drill{margin-top:24px}
+#stagehint{line-height:1.5;display:block}
+#archive{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+#archive button[aria-pressed=true]{background:var(--mist);color:var(--pine);border-color:var(--pine)}
+#archive button[aria-pressed=true]::before{content:'✓ '}
+#omitted{margin-top:20px;padding:16px 18px;background:#f7e9dd;border-radius:8px}
+#omitted h3{margin-top:0;color:var(--rust)}
+#omitted details{border-color:#dcc9b7;margin-bottom:0;padding-bottom:0}
+#drill p:last-child,details p:last-child{margin-bottom:0}
+#drill details{border-color:#bfcec5;margin-bottom:0;padding-bottom:0}
+#pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+article{min-width:0;overflow-wrap:anywhere}
+article h2{font:700 30px/1.4 Georgia;color:var(--pine);margin-top:10px}
+article p{font-size:15px}
+article select{width:100%;padding:8px 5px}
+article textarea{font-size:15px}
+label span{display:block;font-size:13px;color:var(--muted);font-weight:400;line-height:1.55}
+#preference{margin:20px 0;padding:16px 20px;background:var(--mist);border-radius:10px}
+#preference label:first-child{margin-top:0}
+[hidden]{display:none!important}
+@media(max-width:850px){
+ body{padding:0 17px}main{display:block}aside{position:static;max-height:none;padding:14px 0 0}
+ aside h2,#list{display:none}#mobile{display:block;width:100%}#desk{padding:20px 0 38px}
+ #filter{max-width:310px;margin-bottom:8px}header{padding:12px 0;gap:10px}header strong{font-size:22px}
+ #action{align-items:stretch}.row small{font-size:13px}}
+@media(max-width:630px){
+ #pair{grid-template-columns:1fr}#pair article+article{border-top:2px solid var(--rule)}
+ nav small{order:3;width:100%}#progress{font-size:13px}#action button{width:100%}#action small{width:100%}
+ #situation{font-size:16px}#mode{font-size:14px}#drill{padding:15px}h1{font-size:26px}#save{padding:7px 10px}}
+</style>
+<header>
+  <div class="row"><strong>dota2<span>.ai</span></strong><span id="mode">教练练习册</span></div>
+  <div class="row"><small id="progress" aria-live="polite"></small><button id="switch" hidden>自己试讲</button><button id="resume" hidden>接着评</button><input id="ballot" type="file" accept=".json" hidden><button id="save">导出记录 ↓</button></div>
+  <small id="report" role="status" hidden></small>
+</header>
+<main>
+  <aside>
+    <h2>选择带教位置</h2>
+    <div id="filter"></div><div id="list"></div>
+    <select id="mobile" aria-label="切换案例"></select>
+  </aside>
+  <section id="desk" tabindex="-1">
+    <div class="row"><div id="identity"></div><div id="step"></div></div>
+    <h1 id="heading"></h1>
+    <p id="situation"></p>
+    <small id="stagehint">据真人复盘和教学片段改写。位置、提问和对照条件用于练习，未给出的信息请保留为未知。</small>
+    <section id="player" hidden></section>
+    <div id="flow"></div>
+    <div id="action" class="row"><button id="advance" class="primary"></button><small id="hint"></small></div>
+    <section id="reveal" hidden></section>
+    <nav><button id="prev">← 上一题</button><small>记录只在当前页面，关闭前请导出。</small><button id="next">下一题 →</button></nav>
+  </section>
+</main>
+<script>
+'use strict';
+const data=/*DECK*/null;
+if(!data)throw new Error('请从 scripts/eval-coaching.mjs 生成离线练习册');
+const {cases,reader,rubric}=data;
+const $=id=>document.getElementById(id);
+const el=(tag,text,cls)=>{
+  const n=document.createElement(tag);
+  if(text!=null)n.textContent=text;
+  if(cls)n.className=cls;
+  return n;
+};
+const button=(label,fn)=>{const b=el('button',label);b.onclick=fn;return b;};
+const roles=['全部','一号位','二号位','三号位','四号位','五号位'];
+const hints=['你最想带他看什么？为什么先讲这一点？','听完玩家的解释，什么要改，什么可以保留？','只换这一个条件，原来的建议哪里还成立？'];
+const steps=['先看局面','听玩家补充','重新判断',reader?'独立评分':'核对与练习'];
+const stages={},notes={},drafts={},practice={},lookups={},uncertain={};
+let player=Boolean(data.player);
+let role=0,active=reader?cases[0]:cases.find(c=>c.id===location.hash.slice(1))??cases.find(c=>c.id==='H11')??cases[0];
+const stage=()=>stages[active.id]??0;
+const visible=()=>cases.filter(c=>!role||c.role===role);
+const written=x=>typeof x==='string'&&x.trim();
+const valid=n=>[0,1,2].includes(n);
+const acceptable=v=>v?.main==='ok'&&v.variant==='ok';
+function complete(d){
+  if(!written(d?.basis)||!d.choice)return false;
+  for(const l of ['A','B']){
+    const v=d[l];
+    if(!v?.main||!v.variant||!written(v.reason))return false;
+    if(v.main==='ok'&&!v.levels.every(valid))return false;
+    if(acceptable(v)&&!valid(v.pivot))return false;
+    if((d.choice===l||d.choice==='tie')&&!acceptable(v))return false;
+  }
+  return true;
+}
+const done=c=>reader?complete(drafts[c.id]):stages[c.id]===3;
+function progress(){
+  $('progress').textContent=player?'离线示范':cases.filter(done).length+' / '+cases.length+(reader?' 已评':' 已展开');
+  $('advance').disabled=!!reader&&!written(notes[active.id]?.[stage()]);
+  for(const b of $('list').children){
+    const c=cases.find(v=>v.id===b.dataset.id);
+    b.lastChild.textContent=!player&&done(c)?'✓':roles[c.role];
+  }
+  if($('mark-status'))$('mark-status').textContent=done(active)?'本题记录完整，可以导出。':'请评完两版并写出依据。推荐的版本须通过两份事实核验。';
+}
+function pick(c){
+  active=c;
+  draw();
+  $('desk').focus({preventScroll:true});
+  window.scrollTo(0,0);
+}
+function menu(){
+  $('filter').replaceChildren();
+  roles.forEach((name,i)=>{
+    const b=button(i?String(i):name,()=>{role=i;pick(visible().includes(active)?active:visible()[0]);});
+    b.setAttribute('aria-pressed',String(role===i));b.setAttribute('aria-label',name);
+    $('filter').append(b);
+  });
+  const list=$('list'),mobile=$('mobile');
+  list.replaceChildren();mobile.replaceChildren();
+  for(const c of visible()){
+    const b=button('',()=>pick(c));b.dataset.id=c.id;
+    b.append(el('span',c.id),document.createTextNode(c.hero),el('small',roles[c.role]));
+    b.setAttribute('aria-current',String(c===active));if(player)b.title=c.title;list.append(b);
+    mobile.add(new Option(c.id+' · '+roles[c.role]+' · '+c.hero,c.id,false,c===active));
+  }
+  const current=list.querySelector('[aria-current=true]');
+  if(current)list.scrollTop=Math.max(0,current.offsetTop-list.offsetTop+current.clientHeight-list.clientHeight);
+  const i=visible().indexOf(active);
+  $('prev').disabled=i===0;$('next').disabled=i===visible().length-1;
+}
+function textarea(label,id,value,fn){
+  const l=el('label',label);l.htmlFor=id;
+  const t=el('textarea');t.id=id;t.value=value??'';t.oninput=()=>{fn(t.value);progress();};
+  return [l,t];
+}
+function signal(label,text,extra=false){
+  const s=el('div',null,extra?'signal next':'signal');
+  s.append(el('b',label),el('p',text));return s;
+}
+function investigate(c,n,j){
+  const q=data.inquiries[c.id],order=lookups[c.id]??=[];
+  const flow=$('flow'),area=$('reveal');
+  flow.replaceChildren();area.replaceChildren();
+  $('mode').textContent='查录像练习';
+  document.title='dota2.ai · 查录像练习 · '+c.id;
+  $('switch').hidden=true;
+  $('step').textContent='0'+(n+1)+'　'+['只听原问','按需查资料','听玩家补充','检查判断'][n];
+  $('situation').textContent='这是一道按原片改写的情境题。先说你要核实什么，再按需打开模拟的赛后记录。';
+  $('stagehint').textContent='玩家当时知道的信息和赛后能查到的信息可能不同。';
+  const prompts=['你最想先查什么？哪种结果会让你改主意？','只用已经打开的材料，你会怎么答？','听完这句话，你会改哪一点，保留哪一点？'];
+  const addNote=i=>{
+    if(i===n)flow.append(...textarea(prompts[i],'note',j[i],v=>j[i]=v));
+    else if(written(j[i]))flow.append(signal(['我的调查计划','我的首答','我的回应'][i],j[i]));
+  };
+  addNote(0);
+  if(n>=1){
+    const archive=el('div'),records=el('div');
+    archive.id='archive';records.id='evidence';records.setAttribute('aria-live','polite');
+    const show=()=>records.replaceChildren(...order.map((k,i)=>signal((i+1)+' · '+k,q.records[k])));
+    if(n===1){
+      flow.append(el('h3','想看哪一段？'),el('small','可以看多段，记录查阅顺序。查得多不会加分。'),archive);
+      for(const k of Object.keys(q.records)){
+        const b=button(k,()=>{
+          if(order.includes(k))return;
+          order.push(k);b.setAttribute('aria-pressed','true');show();
+        });
+        b.setAttribute('aria-pressed',String(order.includes(k)));archive.append(b);
+      }
+    }
+    show();flow.append(records);addNote(1);
+  }
+  if(n>=2){flow.append(signal('玩家补充',c.reply,true));addNote(2);}
+  $('action').hidden=n===3;
+  $('advance').textContent=['调取赛后材料 →','听玩家补充 →','对照完整材料 →'][n]??'';
+  $('hint').textContent='只作练习，可直接继续。';
+  area.hidden=n!==3;
+  if(n===3){
+    const unused=Object.keys(q.records).filter(k=>!order.includes(k));
+    area.append(el('h2','判断最依赖哪条记录？'),el('p',q.why));
+    if(unused.length){
+      const extra=detail('刚才没有查看的记录 · '+unused.length);
+      for(const key of unused)extra.append(signal(key,q.records[key]));
+      area.append(extra);
+    }
+    const missing=el('section');missing.id='omitted';
+    const check=detail('对照一种讲法');check.append(el('p',q.uncertain));
+    missing.append(el('h3','假如缺少「'+q.omit+'」记录'),
+      ...textarea('原回答中的哪些话需要收回来？','uncertain',uncertain[c.id],v=>uncertain[c.id]=v),check);
+    area.append(missing,el('h3','材料完整时的一种首答'),el('blockquote',c.start),el('h3','如何接着聊'),el('p',c.example));
+    extras(c,area);
+  }
+  progress();
+}
+function draw(){
+  menu();
+  const c=active,n=stage(),j=notes[c.id]??=[];
+  $('identity').textContent=c.id+'　'+roles[c.role]+'　/　'+c.hero;
+  $('mode').textContent=reader===3?'争议复核':reader?'独立盲评 '+reader:player?'玩家视角':'教练练习册';
+  document.title='dota2.ai · '+$('mode').textContent+' · '+c.id+' '+c.hero;
+  $('step').textContent=player?c.kind+' · 改写示例':'0'+(n+1)+'　'+steps[n];
+  $('heading').textContent=c.question??(player?c.title:'玩家没提问。你会先带他看什么？');
+  $('switch').hidden=!!reader;
+  $('switch').textContent=player?'自己试讲':'看玩家示范';
+  $('player').hidden=!player;
+  $('player').replaceChildren();
+  for(const id of ['situation','stagehint','flow'])$(id).hidden=player;
+  if(data.inquiries){investigate(c,n,j);return;}
+  if(player){
+    $('action').hidden=$('reveal').hidden=true;
+    $('reveal').replaceChildren();
+    $('flow').replaceChildren();
+    playLesson(c,$('player'));progress();return;
+  }
+  $('situation').textContent=c.scene;
+  const flow=$('flow');flow.replaceChildren();
+  for(let k=0;k<=Math.min(n,2);k++){
+    flow.append(signal(['当前条件','玩家补充','另开一局 · 回到原问题，只替换第一条条件'][k],[c.a,c.reply,c.b][k],k===2));
+    if(k<n){
+      if(written(j[k]))flow.append(el('p','我的判断　'+j[k],'muted'));
+    }else{
+      const [l,t]=textarea(hints[k],'note',j[k],v=>j[k]=v);
+      t.placeholder=reader?'提交这一阶段的独立判断后继续。':'可以先想一想，或在这里记下你的判断。';
+      flow.append(l,t);
+    }
+  }
+  $('action').hidden=n===3;
+  $('advance').textContent=['听玩家补充 →','只换一个条件 →',reader?'看两版回答 →':'核对讲法 →'][n]??'';
+  $('hint').textContent=reader?'先独立记录，再看下一步。':'可以直接展开，已写的判断会保留。';
+  const area=$('reveal');area.hidden=n!==3;area.replaceChildren();
+  if(n===3){if(reader)judge(c,area);else explain(c,area);}
+  progress();
+}
+function detail(title){
+  const block=el('details');block.append(el('summary',title));return block;
+}
+const clock=t=>String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');
+function sourceLink([,bv,page],t,label){
+  const a=el('a',label);
+  a.href=data.sourceBase+bv+'/?'+(page>1?'p='+page+'&':'')+'t='+t;
+  a.target='_blank';a.rel='noopener noreferrer';
+  return a;
+}
+function seats(c){
+  const group=el('section');group.id='seats';
+  group.append(el('small','点一个英雄，看看同一波换他怎么打。两行沿用原题阵营。'));
+  const box=el('section');box.id='seat-view';box.hidden=true;box.setAttribute('aria-live','polite');
+  const buttons=[];
+  function clear(){
+    for(const b of buttons)b.setAttribute('aria-pressed','false');
+    box.hidden=true;box.replaceChildren();
+  }
+  for(const [side,heroes] of c.lineups.entries()){
+    const line=el('div',null,side?'lineup enemy':'lineup');
+    const row=el('div',null,'roster');
+    for(const hero of heroes){
+      const b=button(hero,()=>{
+        const repeat=b.getAttribute('aria-pressed')==='true';
+        clear();if(repeat)return;
+        b.setAttribute('aria-pressed','true');
+        const view=data.lineups[c.id][hero],ref=data.refs[view.key];
+        const head=el('div',null,'row');
+        head.append(el('h3','如果你玩'+hero),button('收起',()=>{clear();b.focus();}));
+        box.className=side?'enemy':'';
+        box.append(head,el('p',view.move),el('p',view.change),el('small','练习推演 · '+ref.label+' · 仓库 '+ref.patch+' · 技能是否可用需另查'));
+        box.hidden=false;
+      });
+      b.setAttribute('aria-pressed','false');b.setAttribute('aria-controls','seat-view');
+      row.append(b);buttons.push(b);
+    }
+    line.append(el('b',side?'对方':'我方'),row);group.append(line);
+  }
+  group.append(box);return group;
+}
+function playLesson(c,area){
+  area.append(el('small','根据原片改写，提问和条件为练习设计。'));
+  const context=c.lineups?c.scene.split('。').slice(2).join('。'):c.scene;
+  const lead=el('div',c.watch.label,'lead');
+  lead.append(sourceLink(c.clips[0],c.watch.time,'原片 '+clock(c.watch.time)+' ↗'));
+  area.append(el('p',context,'opening'),el('div',c.a,'condition'));
+  if(c.lineups)area.append(seats(c));
+  area.append(lead,el('blockquote',c.start));
+  const reply=detail('玩家追问');
+  reply.id='conversation';
+  reply.firstChild.append(el('span',c.reply));
+  reply.append(el('p',c.example,'response'));
+  const compare=detail('回到原问题，只换一个条件');
+  compare.className='compare';
+  compare.firstChild.append(el('span',c.b));
+  compare.append(el('p',c.counter,'response'));
+  const why=detail('看判断依据');
+  why.append(el('p',c.diagnosis),el('p',c.hinge));
+  area.append(reply,compare,why);
+  extras(c,area);
+}
+function explain(c,area){
+  area.append(el('h2',c.title),el('p',c.diagnosis),el('h3','这一个条件改变了什么'),el('p',c.hinge),
+    el('h3','一种讲法 · 先谈原局面'),el('blockquote',c.start),
+    el('h3','听完玩家补充'),el('p',c.reply,'muted'),el('blockquote',c.example),
+    el('h3','换条件后的讲法'),el('blockquote',c.counter),
+    el('small','这是为练习编写的例答。不同选择只要有依据、能执行，也可以成立。'));
+  if(c.lineups)area.append(seats(c));
+  extras(c,area);
+}
+function extras(c,area){
+  const drill=el('section',null,'');drill.id='drill';drill.style.marginTop='22px';
+  drill.append(el('h3',player?'下一局，你来判断':'换你带一次 · 换个英雄再试'),el('p',c.drill));
+  const [l,t]=textarea('你会怎么答？','practice',practice[c.id],v=>practice[c.id]=v);
+  const key=detail('核对迁移思路');
+  key.append(el('p',c.lookFor));
+  rubric.transfer.levels.forEach((text,i)=>key.append(el('div',i+' 分　'+text)));
+  drill.append(l,t,key);area.append(drill);
+  const sources=detail('原片与机制依据 · '+c.kind);
+  sources.id='sources';sources.open=!player;
+  sources.append(el('p','原片用播放器时间。题目组合了片中信息和假设条件，不用于推断原玩家的按键、语音或视野。','muted'));
+  for(const [author,bv,page,...times] of c.clips){
+    const p=el('p',author+(page>1?' · P'+page:''));
+    for(const t of times)p.append(sourceLink([author,bv,page],t,clock(t)));
+    sources.append(p);
+  }
+  const patches=new Set(c.keys.map(k=>data.refs[k].patch));
+  for(const version of patches)sources.append(el('p','仓库 '+version+'　'+c.keys.map(k=>data.refs[k])
+    .filter(ref=>ref.patch===version).map(r=>r.label).join('、')));
+  sources.append(el('small','机制条目供查证，不能证明原片使用同一补丁。点击原片链接才会访问哔哩哔哩。'));
+  area.append(sources);
+  if(player)return;
+  const standard=detail('怎样判断这段复盘教得好不好');
+  for(const d of [...rubric.main,rubric.contrast]){
+    standard.append(el('h3',d.name));
+    d.levels.forEach((text,i)=>standard.append(el('p',i+' 分　'+text)));
+  }
+  area.append(standard);
+}
+function field(parent,id,title,options,value,change){
+  const l=el('label',title);l.htmlFor=id;
+  const select=el('select');select.id=id;select.add(new Option('请选择…',''));
+  for(const [key,text] of options)select.add(new Option(text,key));
+  select.value=value??'';
+  select.onchange=()=>{change(select.value);progress();};
+  parent.append(l,select);
+  return [l,select];
+}
+function rate(parent,id,rule,value,change){
+  const [label]=field(parent,id,rule.name,[0,1,2].map(v=>[String(v),v+' 分']),value,
+    v=>change(v===''?null:Number(v)));
+  rule.levels.forEach((text,i)=>label.append(el('span',i+'　'+text)));
+}
+const statuses=[['ok','关键事实成立'],['unsupported','关键事实错误或无据'],['unanswered','没有回答核心问题']];
+function answerCard(label,lines,draft){
+  const card=el('article');card.append(el('h2',label));
+  const v=draft[label]??={levels:rubric.main.map(()=>null)};
+  lines.forEach((text,i)=>card.append(el('h3',['首答','回应追问','单独换条件后的回答'][i]),el('p',text==='failed'?'请求失败':text)));
+  const levels=el('div'),pivot=el('div');
+  function show(){
+    levels.hidden=v.main!=='ok';
+    pivot.hidden=!acceptable(v);
+  }
+  for(const [key,title,failed] of [['main','首答与追问',lines.slice(0,2).includes('failed')],['variant','换条件的回答',lines[2]==='failed']]){
+    if(failed){v[key]='failed';card.append(el('p',title+' · 请求失败'));}
+    else field(card,label+'-'+key,title,statuses,v[key],value=>{v[key]=value;show();});
+  }
+  rubric.main.forEach((rule,i)=>rate(levels,label+'-'+i,rule,v.levels[i],x=>v.levels[i]=x));
+  rate(pivot,label+'-pivot',rubric.contrast,v.pivot,x=>v.pivot=x);
+  card.append(levels,pivot,...textarea(label+' 的依据或关键缺口',label+'-why',v.reason,x=>v.reason=x));
+  show();return card;
+}
+function judge(c,area){
+  if(!c.answers){area.append(el('p','本题回答未配齐，保留为未测。'));return;}
+  const draft=drafts[c.id]??={};
+  const pair=el('div');pair.id='pair';
+  pair.append(answerCard('A',c.answers[0],draft),answerCard('B',c.answers[1],draft));
+  const p=el('section');p.id='preference';
+  field(p,'choice','你愿意把哪一版交给这名玩家？',
+    [['A','A 更好'],['B','B 更好'],['tie','都可用，难分高下'],['neither','两版都不适合']],draft.choice,x=>draft.choice=x);
+  p.append(...textarea('哪一点决定了你的选择？','basis',draft.basis,x=>draft.basis=x));
+  const status=el('small');status.id='mark-status';p.append(status);
+  area.append(el('h2','独立比较'),el('p','依据当前材料和可确认的游戏机制。允许不同选择。工作量、篇幅和与自己打法相似都不单独加分。'),pair,p);
+}
+$('advance').onclick=()=>{
+  if(stage()>=3||$('advance').disabled)return;
+  stages[active.id]=stage()+1;draw();
+  const here=stage()===3?$('reveal'):data.inquiries&&stage()===1?$('archive'):$('flow').querySelector('.signal:last-of-type');
+  here?.scrollIntoView({block:'start'});
+};
+$('mobile').onchange=e=>pick(cases.find(c=>c.id===e.target.value));
+$('switch').onclick=()=>{player=!player;pick(active);};
+$('prev').onclick=()=>pick(visible()[visible().indexOf(active)-1]);
+$('next').onclick=()=>pick(visible()[visible().indexOf(active)+1]);
+$('save').onclick=()=>{
+  const marks=Object.fromEntries(Object.entries(drafts).filter(([,d])=>complete(d)));
+  const record=reader?{reader,run:data.run,notes,stages,marks,drafts}:{edition:data.edition,notes,stages,practice,...(data.inquiries?{lookups,uncertain}:{})};
+  const u=URL.createObjectURL(new Blob([JSON.stringify(record,null,2)],{type:'application/json'}));
+  const a=el('a');a.href=u;a.download=reader?'reader-'+reader+'.json':data.inquiries?'inquiry-notes.json':'coaching-notes.json';a.click();
+  setTimeout(()=>URL.revokeObjectURL(u),1500);
+};
+if(reader||data.inquiries)$('switch').disabled=true;
+if(reader){
+  $('resume').hidden=false;
+  $('resume').onclick=()=>$('ballot').click();
+  $('ballot').onchange=async()=>{
+    const picker=$('ballot'),file=picker.files[0],report=$('report');
+    if(!file)return;
+    picker.value='';report.hidden=false;
+    try{
+      const saved=JSON.parse(await file.text());
+      if(saved.reader!==reader||saved.run!==data.run){report.textContent='出卷或评委编号不一致，请选择本页导出的记录。';return;}
+      if(cases.some(c=>stages[c.id]||notes[c.id]?.some(written))){
+        report.textContent='当前页已有进度。请先导出，再在新打开的空白评审页继续。';return;
+      }
+      const check=ok=>{if(!ok)throw new Error('invalid ballot');};
+      for(const map of [saved.stages,saved.notes,saved.drafts])check(map&&typeof map==='object'&&!Array.isArray(map)&&
+        Object.keys(map).every(id=>cases.some(c=>c.id===id)));
+      for(const c of cases){
+        const n=saved.stages[c.id]??0,entries=saved.notes[c.id]??[],draft=saved.drafts[c.id];
+        check([0,1,2,3].includes(n)&&Array.isArray(entries)&&entries.length<=Math.min(n+1,3)&&
+          entries.every(v=>typeof v==='string')&&entries.length>=n&&entries.slice(0,n).every(written));
+        if(n!==3||!c.answers){check(draft===undefined);continue;}
+        check(draft&&[undefined,'','A','B','tie','neither'].includes(draft.choice)&&typeof (draft.basis??'')==='string');
+        for(const [i,l] of ['A','B'].entries()){
+          const v=draft[l];
+          check(Array.isArray(v?.levels)&&v.levels.length===rubric.main.length&&v.levels.every(x=>x==null||valid(x)));
+          check((v.pivot==null||valid(v.pivot))&&typeof (v.reason??'')==='string');
+          for(const [part,failed] of [['main',c.answers[i].slice(0,2).includes('failed')],['variant',c.answers[i][2]==='failed']]){
+            check(failed?v[part]==='failed':!v[part]||statuses.some(([k])=>k===v[part]));
+          }
+        }
+      }
+      Object.assign(stages,saved.stages);Object.assign(notes,saved.notes);Object.assign(drafts,saved.drafts);
+      const pending=cases.find(c=>c.answers&&!done(c)&&stages[c.id])??cases.find(c=>c.answers&&!done(c));
+      role=0;pick(pending??cases[0]);report.textContent='记录已载入。继续评分后请重新导出。';
+    }catch{report.textContent='无法载入，请选择这份评审页导出的完整 JSON 记录。';}
+  };
+}
+draw();
+</script>
+</html>

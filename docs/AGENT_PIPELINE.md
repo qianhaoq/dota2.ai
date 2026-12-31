@@ -19,6 +19,27 @@ are read-only until the player requests more. The map can be used as soon as a
 trace with positions is available. [Replay desk](REPLAY_DESK.md) covers the
 clock, client recordings, the player dossier and how to test the boundaries.
 
+## Whole-game review
+
+A fresh match number can start one site review. A matching linked seat takes
+priority. A fallback camera is a labelled perspective, never a claimed player
+identity. The home composer accepts a choice of perspective and optional prose.
+A question submitted up front is answered first. Suggested intentions are local
+drafts until the viewer sends them. A stored personal key requires a separate
+confirmation before a new call.
+
+Review v178 uses the existing 23 tools. `game_state({hero, at, focus})` returns
+a decision sample at the last whole second reached. It has its own
+`state:<hero>:<second>:at_<focus>` reference. The older call without focus is
+still a post-game activity window. Both go through tool provenance and record
+reconstruction. The coach weighs the win condition, effective decisions,
+alternatives and the opponent's reply. No coverage rule invents missing plays.
+
+The chat body's optional `resolve_replay_time: true` lets a verified reply
+reference a different replay second even when it has a playhead. The original
+question retains its own time. Both web and DSH use the same checks. A marker
+from a question, review text or knowledge source alone is insufficient.
+
 ## What runs where
 
 | Piece | Where | Needs |

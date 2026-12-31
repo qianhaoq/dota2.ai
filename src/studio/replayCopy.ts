@@ -3,6 +3,30 @@ import { HERO_INPUT_ALIASES, heroByKey } from '../../packages/review-engine/src/
 import { type Lang, type Playback, type ReplayEvent } from './playback';
 
 const strings = {
+  now: ['At this moment','此刻状态','Сейчас','En este instante'],
+  jobs: ['Roles','阵容分工','Задачи героев','Funciones'],
+  noJob: ['Role not specified','未标注分工','Задача не указана','Sin función indicada'],
+  matchPlan: ['Matchup and fight plan','阵容克制与接团思路','Матчап и план боя','Enfrentamiento y plan de pelea'],
+  strength: ['Our edge','我方优势','Наше преимущество','Nuestra ventaja'],
+  threat: ['Where we’re vulnerable','对手的机会','Чем воспользуется враг','Dónde somos vulnerables'],
+  sampleLimit: ['Distance and cooldown alone don’t tell us who can act.', '距离和冷却只能说明一部分情况，还要看控制和实际出手。', 'Дальность и откат сами по себе не гарантируют возможность действовать.', 'La distancia y la recarga por sí solas no garantizan que se pueda actuar.'],
+  returnMe: ['Back to {hero}','回到{hero}','Вернуться к {hero}','Volver a {hero}'],
+  otherMoment: ['Back to the other play','回到对照那波','К другому моменту','Volver a la otra jugada'],
+  compare: ['Compare with','对照看','Сравнить с','Comparar con'],
+  fromHero: ['{n} from {hero}','距{hero} {n}','{n} до героя {hero}','A {n} de {hero}'],
+  reviewSeat: ['Review focus','复盘视角','Герой разбора','Héroe del análisis'],
+  fromMe: ['{n} from you','距你 {n}','От вас · {n}','A {n} de ti'],
+  setup: ['Earlier choice','回到前面的选择','Предыдущее решение','Decisión anterior'],
+  tellIntent: ['My plan was…','我当时想…','Моя цель…','Mi idea era…'],
+  askAlternative: ['What would change the call?', '什么情况要换打法？', 'Когда сыграть иначе?', '¿Cuándo jugar distinto?'],
+  askAlternativeDraft: ['Which signal would make you change that call? Is there another play in this game that shows it?', '这波哪个条件变了，你会建议我换个打法？这局有可以对照的一波吗？', 'Что заставило бы тебя изменить решение? Есть похожий эпизод в этой игре?', '¿Qué señal te haría cambiar la decisión? ¿Hay una jugada comparable en esta partida?'],
+  readCounter: ['How can they stop us?', '对面怎么破？', 'Чем они ответят?', '¿Cómo nos frenan?'],
+  readCounterDraft: ['Who on their team can stop our move here? How should I adjust?', '这波对面谁能拆掉我们的配合？我该怎么应对？', 'Кто в этой ситуации может сломать нашу комбинацию и как мне подстроиться?', '¿Quién puede frustrar nuestra jugada aquí y cómo me adapto?'],
+  readMap: ['What can we take?', '这波能拿什么？', 'Что можно забрать?', '¿Qué podemos sacar?'],
+  readMapDraft: ['Given the lanes and who can join, what can we take here? When should I leave?', '看这时的兵线和能赶到的人，我们能拿什么？什么时候该撤？', 'С учётом линий и того, кто может подойти, что можно забрать? Когда уходить?', 'Con las líneas así y los que pueden llegar, ¿qué podemos sacar? ¿Cuándo me retiro?'],
+  lookHere: ['Read the play','拆解这一步','Разбор момента','Ver análisis'],
+  rewindTo: ['Rewind to','往前回看','Перемотать к','Retrocede a'],
+  alsoLook: ['See also','对照看','Сравнить с','Compara con'],
   roles: ['How each hero plays this game','这局换你来打','Как играть на каждом герое','Cómo jugar con cada héroe'],
   roleFor: ['Game plan','打法','План на игру','Plan de juego'],
   ourRoles: ['Allies','己方','Союзники','Aliados'],
@@ -89,10 +113,17 @@ const strings = {
   record: ['Match stats and progress','查看战报与进度','Статистика и ход разбора','Estadísticas y progreso'],
   review: ['Match notes and evidence','查看整局分析与证据','Разбор и факты','Análisis y pruebas'],
   angle: ['Change player','换英雄复盘','Сменить героя','Cambiar de héroe'],
+  reading: ['Game plan','这局怎么赢','План игры','Plan de juego'],
+  bright: ['What went well','哪里做得好','Что удалось','Qué salió bien'],
+  adjust: ['What to change','哪里可以改','Что изменить','Qué mejorar'],
+  topic: ['Review topics','复盘重点','Темы разбора','Temas del análisis'],
+  moreChoices: ['More examples','其他例子','Другие примеры','Otros ejemplos'],
   read: ['How this game was winnable','这局怎么赢','Как выиграть эту игру','Cómo ganar esta partida'],
   takeaway: ['Match review','本局复盘','Разбор матча','Análisis de partida'],
   keep: ['What worked','打得好','Что удалось','Acierto'],
   change: ['What to change','可以改','Что изменить','Ajuste'],
+  tempo: ['Map plan','运营选择','План по карте','Plan de mapa'],
+  actual: ['What happened','本局实际','Что произошло','Qué pasó'],
   turns: ['Key decisions','关键取舍','Ключевые решения','Decisiones clave'],
   overview: ['Match overview','整局判断','Весь матч','Análisis general'],
   shareMatch: ['Copy review link','复制复盘链接','Скопировать ссылку на разбор','Copiar enlace al análisis'],
@@ -192,6 +223,32 @@ export function mapName(b: Playback, key: string, lang: Lang) {
   const id = heroByKey(key)?.id;
   const aliases: string[] = id && (HERO_INPUT_ALIASES as Record<number,string[]>)[id] || [];
   return aliases.find(a => a.length < full.length && /^\p{Script=Han}+$/u.test(a)) ?? full;
+}
+/** Optional intentions, never inferred facts. A selected hero gives the
+ * player a more precise way to describe a save or a disable. */
+export function intentChoices(b: Playback, lang: Lang, focus?: string) {
+  const side=b.heroes.find(u=>u.hero===focus)?.side;
+  const name=focus && mapName(b,focus,lang);
+  const choices=[
+    side==='ally' && name ? ['Save '+name,'先救'+name,'Спасти '+name,'Salvar a '+name]
+      : ['Save a teammate','先救队友','Спасти союзника','Salvar a un aliado'],
+    ['Wait for help','等人到齐','Дождаться команды','Esperar al equipo'],
+    side==='enemy' && name ? ['Disable '+name,'先控'+name,'Дать контроль в '+name,'Controlar a '+name]
+      : ['Initiate','先手控人','Начать драку','Iniciar la pelea'],
+    ['Disengage','打完就撤','Выйти из драки','Retirarme'],
+    ['Take a tower','先推塔','Снести башню','Tirar una torre'],
+  ];
+  return choices.map(words=>{
+    const label=words[{en:0,zh:1,ru:2,es:3}[lang]];
+    const goal=label[0].toLowerCase()+label.slice(1);
+    const text={
+      en:`I wanted to ${goal}. With that in mind, what did I do well here and what could I have done differently?`,
+      zh:`那波我其实是想${label}。按这个目标看，哪一步做得好，哪一步可以换个打法？`,
+      ru:`Моей целью было ${goal}. Что в этом эпизоде получилось, а что можно было сделать иначе?`,
+      es:`Quería ${goal}. Con esa idea, ¿qué hice bien en esa jugada y qué podría haber hecho de otra forma?`,
+    }[lang];
+    return {label,text};
+  });
 }
 export function eventText(b: Playback, e: ReplayEvent, lang: Lang, {omitCaster=false}={}) {
   const t = label(lang);

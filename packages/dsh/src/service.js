@@ -1727,6 +1727,7 @@ export function createDshService({
             model,
             question: body.question,
             ...(body.playhead ? { playhead: body.playhead } : {}),
+            ...(parsed?.resolve_replay_time === true ? { resolveReplayTime: true } : {}),
             history: body.history,
             signal,
             onEvent: (e) => {

@@ -113,12 +113,34 @@ export function laneStudy(lang, hero) {
     ],[at(424),log(410,425,'item_use'),['ward_report',{hero:'witch_doctor'}]]);
   const primary = hero==='night_stalker';
   const support = hero==='witch_doctor';
-  const story = primary ? [curse,levels,clash] : support ? [ward,clash] : [clash];
+  // Being left alone isn't itself a good play. Keep the lane history as
+  // context, credit the silence during Death Ward and compare the earlier
+  // two-on-two when the same combination was unavailable.
+  const story = primary ? [curse,partner] : support ? [ward] : [clash];
+  const positive=primary || support ? [clash] : [];
+  const finding={
+    title:levels.title, claim:levels.detail, evidence:levels.evidence,
+    actions:[{
+      when:tr('巫医回线但还没大时','When Witch Doctor returns without his ult',
+        'Когда Доктор вернулся без ульта','Cuando vuelve Witch Doctor sin su ulti'),
+      do:tr('先放这波兵，退到屠夫够不着的地方。','Give up this wave and back out of Pudge’s reach.',
+        'Отдай волну и отойди от Пуджа.','Cede la oleada y sal del alcance de Pudge.'),
+      why:tr('亏几个兵，也比两个人都死好。','A few missed creeps cost less than losing both heroes.',
+        'Лучше пропустить несколько крипов, чем погибнуть вдвоём.','Perder unos creeps cuesta menos que morir los dos.'),
+    }],
+  };
+  const lens=(at,enemy,other)=>({ref:state(at),ally:'witch_doctor',enemy,compare:state(other)});
   const review = {
     verdict: primary ? tr('下路先亏在追小鱼，反打也靠小鱼追进来。','You lost ground chasing Slark. You got a chance when he chased in.',
       'На линии ты гнался за Сларком. Шанс появился, когда погнался он.','Perdiste terreno persiguiendo a Slark. La oportunidad llegó cuando él se lanzó.') : angle,
-    story, findings:[], highlights:primary?[partner]:[], blind_spots:[],
-    game_plan:{main_reason:'team_play',why:choice,evidence:clash.evidence},
+    story, findings:primary?[finding]:[], highlights:positive, blind_spots:[],
+    ...(primary && {watch:[lens(270,'slark',940),lens(490,'pudge',940),lens(940,'slark',490)]}),
+    game_plan:{main_reason:'team_play',why:primary ?
+      tr('别和小鱼、屠夫硬换血。让他们先冲进巫医大招的火力里，你再贴上去沉默小鱼，让他开不出大。',
+        'Avoid trading hits with Slark and Pudge. Let them dive into Death Ward, then close in and silence Slark before he can use Shadow Dance.',
+        'Не разменивайся со Сларком и Пуджом. Когда они зайдут под ульт Доктора, подойди и не дай Сларку включить ульт сайленсом.',
+        'Evita intercambiar golpes con Slark y Pudge. Deja que entren en la zona de la ulti de Witch Doctor y silencia a Slark antes de que use la suya.')
+      : choice,evidence:primary ? [...clash.evidence,levels.evidence[0]] : clash.evidence},
   };
   const follow = (q,t)=>{
     if(Number.isFinite(t)){
@@ -137,7 +159,7 @@ export function laneStudy(lang, hero) {
     if(/4:|小鱼|诅咒|maledict|maldici|проклят/i.test(q)) return curse;
     return curse;
   };
-  const calls = beat=>(beat?reads.get(beat):[...story,...review.highlights].flatMap(b=>reads.get(b)))
+  const calls = beat=>(beat?reads.get(beat):[...story,...positive,...(primary?[levels]:[])].flatMap(b=>reads.get(b)))
     .map(([name,args],i)=>({name,args,id:'lane'+i}));
   return {review,follow,calls};
 }

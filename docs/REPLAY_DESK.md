@@ -34,6 +34,14 @@ Open [the entry page](http://127.0.0.1:4180/?lang=zh&internal=1). The study serv
 - The player page reads public candidates. Only an active coach turn can request a missing trace via `inspect_match_replay` with `fetch_if_missing: true`. Up to two distinct candidates per turn use the existing parse path and its limits. Concurrent requests for a game share the attempt. A wait is capped at 60 seconds. A cancelled reader stops waiting and starts no more work. A shared worker may still finish. Results are scoped to that dossier and seat. No cross-match account memory or provider key is stored on the server.
 - For PvE, run snapshots, the final scoreboard and a parsed combat trace answer different questions. An incomplete roster cannot establish a team share or rank. Bot games can show available records. Unsupported custom modes must not inherit a ranked PvP diagnosis.
 
+## Read a complete match without typing
+
+The opening leads with the coach's win condition. Where supported, **What went well** and **What to change** each take the reader to their own decision and its evidence. Untimed observations stay readable. A marker shared by two notes never changes the source of the selected note. The timeline also retains individual alternatives and phase trades when story beats are present.
+
+**Both lineups** compares observed stats and distances at the same second. Role descriptions, threats and fight plans come from the reviewed draft. Select a hero to inspect it without changing your seat.
+
+**My plan was…** offers intentions for the selected play, including saves and initiations. Select one or type your own. Editing stays local until **Ask**. The removable attachment holds the original focus and time through a scrub. A checked earlier time in the answer provides a second jump. The attachment never changes what the server can verify.
+
 ## Checking a play
 
 ### When the free coach is paused
@@ -54,7 +62,7 @@ An [example from Sven's perspective](https://dota2.ai/r/9100904020?hero=beastmas
 
 ### How the coach picks a replay
 
-The agent can return `watch` with up to four decisions in the order it wants to teach. Each entry uses the first reference of a surviving story, finding or highlight, one hero from each side, and nothing else. The reader finds that note's pause in the linked trace. It ignores missing or mismatched directions, retains the full set of notes, and uses the previous opening for older reviews. The camera choice carries no claim about vision, intent or who started the fight.
+The agent can return `watch` with up to four decisions in its chosen order. Each entry uses the first reference of a surviving story, finding or highlight and one hero from each side. Optional `setup` and `compare` pointers must resolve to distinct, unambiguous verified notes. The former has to be earlier both in the evidence and in the player. A comparison keeps both explanations in view and can restore the exact original tab. The reader finds that note's pause in the linked trace. It ignores missing or mismatched directions, retains the full set of notes, and uses the previous opening for older reviews. The camera choice carries no claim about vision, intent or who started the fight.
 
 Select a hero in the lineup to browse their own recorded ultimates, kills and deaths. Changing the unit, comparing the two sides of a play, and opening a published recording are local replay operations. They leave the review on the original hero. A question includes the focused unit and clock at submission. A new analysis of another hero is a separate action.
 

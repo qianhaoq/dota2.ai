@@ -82,6 +82,16 @@ describe('the coach’s viewing order and the two actual sides',()=>{
     expect(localSequence(blank,seat,1321.1)?.states).toBeUndefined();
     expect(localSequence({...blank,events:[]},seat,1321.1)).toBeNull();
   });
+  it('a phase summary may cite the same play, but two different judgments cannot own a comparison',()=>{
+    const watch=[{...picks[1],compare:picks[0].ref}];
+    const r={...review,watch,game_plan:{evidence:[],tempo_check:[{phase:'mid' as const,
+      should:'撤',actual:'交战',evidence:structuredClone(story[0].evidence)}]}};
+    const order=(doc:DeepReview)=>programme(b,doc,coachStops(doc,b),0);
+    expect(order(r)[0]).toMatchObject({index:1,compare:0});
+    expect(order({...r,highlights:[structuredClone(story[0])]})[0]).not.toHaveProperty('compare');
+    expect(order({...r,story:[story[1]]})[0]).not.toHaveProperty('compare');
+    expect(order({...r,watch:[{...picks[0],setup:picks[1].ref}]})[0]).not.toHaveProperty('setup');
+  });
   it('uses the verified order, keeping the full index stable and independent of media',()=>{
     expect(stops.map(s=>s.t)).toEqual([1519.8,1832.9]);
     const order=[{index:1,pair:Object.values(pair)},{index:0,pair:Object.values(pair)}];

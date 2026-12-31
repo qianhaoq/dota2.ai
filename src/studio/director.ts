@@ -1,7 +1,7 @@
 import type { DeepReview } from '../agent/api';
 import { clipFor, evidenceTime, filmAt, sequenceOf, type Film, type Playback, type ReplayEvent, type Stop } from './playback';
 
-export type Pick = { index:number; pair?:[string,string] };
+export type Pick = { index:number; pair?:[string,string]; setup?:number; compare?:number };
 
 /** The film, the empirical timeline and the coach's order are distinct.
  * Never rank a play by its kill count, the outcome or availability of video.
@@ -11,11 +11,31 @@ export function programme(b:Playback, review:DeepReview|null, stops:Stop[], open
       review.source_mode==='opendota_parsed_only' || !stops.length) return [];
   const picks:Pick[]=[];
   const side=(key:string)=>b.heroes.find(h=>h.hero===key)?.side;
+  // Use the same addressable notes as verifiedPicks. A phase summary
+  // re-citing a play is not a second decision. Two actual notes sharing
+  // the same first ref remain ambiguous, even if they share one marker.
+  const notes=[...review.story??[],...review.findings??[],...review.highlights??[]];
+  const owner=(key:string)=>{
+    const found=notes.filter(n=>n.evidence?.[0]?.refs?.[0]===key);
+    if (found.length!==1) return undefined;
+    const at=stops.findIndex(s=>(s.anchors ?? s.evidence)[0]===found[0].evidence[0]);
+    return at>=0 ? at : undefined;
+  };
   for (const p of review.watch ?? []) {
     if (!p?.ref || !side(p.ally) || side(p.ally)==='enemy' || side(p.enemy)!=='enemy') continue;
     const index=stops.findIndex(s=>(s.anchors ?? s.evidence).some(e=>e.refs?.[0]===p.ref));
     if (index<0 || picks.some(x=>x.index===index)) continue;
-    picks.push({index,pair:[p.ally,p.enemy]});
+    const linked=(ref?:string)=>{
+      if (!ref || ref===p.ref) return undefined;
+      const to=owner(ref);
+      if (to==null || owner(p.ref)!==index || stops[to].t===stops[index].t) return undefined;
+      return to;
+    };
+    const earlier=linked(p.setup);
+    const setup=earlier!=null && stops[earlier].t<stops[index].t ? earlier : undefined;
+    const compare=linked(p.compare);
+    picks.push({index,pair:[p.ally,p.enemy],...(setup!=null && {setup}),
+      ...(compare!=null && compare!==setup && {compare})});
     if (picks.length===4) break;
   }
   if (picks.length) return picks;

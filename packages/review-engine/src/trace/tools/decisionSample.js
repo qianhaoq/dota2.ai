@@ -53,8 +53,11 @@ export function positionsAt(trace, seat, time, unavailable = null) {
 // An idle timer alone does not establish charges, mana, range or lack of stun.
 export function sampledTimer(entry, at) {
   if (!Array.isArray(entry?.levels) || !abilityLevel(entry, at) || !Array.isArray(entry.cd)) return null;
-  if (entry.cd.some(iv => !Number.isFinite(iv?.[0]) || !Number.isFinite(iv?.[1]) || iv[1] < iv[0])) return null;
-  const span = entry.cd.find(([a,b]) => a <= at && at < b);
+  // A later interval (even one truncated by end of recording) cannot
+  // change what was known at this sample. Unplaceable starts stay unknown.
+  const observed = entry.cd.filter(iv => !Number.isFinite(iv?.[0]) || iv[0] <= at);
+  if (observed.some(iv => !Number.isFinite(iv?.[0]) || !Number.isFinite(iv?.[1]) || iv[1] < iv[0])) return null;
+  const span = observed.find(([,b]) => at < b);
   if (!span) return 0;
   const remaining = span[2] - (at - span[0]);
   return Number.isFinite(span[2]) && remaining > 0 ? Math.max(.1, Math.round(remaining * 10) / 10) : null;

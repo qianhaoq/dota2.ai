@@ -80,9 +80,10 @@ resolved, so ask for the friend code.
   (`main_reason`, `why`, chronological `tempo_check` rows for `early`/`mid`/`late`
   comparing `should` vs `actual` with `evidence`, optional `evidence`),
   `blind_spots`, and `panel_route`.
-  Present directly and concisely with zero template fluff, zero repetition
-  across sections, and no mechanical next-game numeric quotas: lead with
-  `verdict`, immediately give **what went well** (`highlights`) and **what to
+  A match alone is sufficient. Start with the win condition in this game and
+  how the opposing lineup can stop it. Explain the choices that were available
+  at the time, how to respond and what each alternative would cost.
+  Lead with `verdict`, immediately give **what went well** (`highlights`) and **what to
   change** (`findings` with concrete `actions` and `evidence`), then summarize
   the `draft_blueprint` and phase-by-phase `tempo_check`.
   Quote times and numbers as given, say what the review cannot see
@@ -182,8 +183,7 @@ resolved, so ask for the friend code.
 hero → `dota2ai_replay_review` (poll until `ready`) → lead with `verdict`, then
 up-front **what went well** (`highlights`) and **what to change** (`findings`
 with structured `actions` and replay evidence), then the 5v5 `draft_blueprint`
-and phase `tempo_check` with zero repetition or
-mechanical next-game numeric quotas → open it in the DSH `dota2.ai` panel.
+and phase `tempo_check` for this match → open it in the DSH `dota2.ai` panel.
 
 **"Why did I lose?"**: `dota2ai_replay_review` for the full replay diagnosis,
 then `dota2ai_replay_ask` for specific follow-up fights, deaths, or item

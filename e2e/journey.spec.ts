@@ -13,7 +13,7 @@ async function accessible(page: Page, scope: string) {
   expect(results.violations.map(rule => [rule.id, rule.nodes.map(node => node.target)])).toEqual([]);
 }
 
-test('a cited second opens its own map and coaching context, then a pinned cue returns home', async ({ page }) => {
+test('a cited second opens its own map and coaching context, then a saved play returns home', async ({ page }) => {
   await page.goto('/r/9100904020?internal=1&hero=beastmaster&lang=zh&view=report');
   const start = page.getByRole('button', { name: '开始复盘' });
   const time = page.getByRole('button', { name: '回看 27:27', exact: true });
@@ -36,14 +36,19 @@ test('a cited second opens its own map and coaching context, then a pinned cue r
   await stage.getByRole('button', { name: '收起回放' }).press('Escape');
   await expect(time).toBeFocused();
   await expect(stage).toBeHidden();
-  await page.getByRole('button', { name: '下局怎么练' }).click();
-  await page.getByRole('button', { name: '锁定下局军令', exact: true }).click();
+  await expect(page.getByRole('button',{name:/下局|军令/})).toHaveCount(0);
+  await page.getByRole('button', { name: '本局关键选择' }).click();
+  await page.getByRole('button', { name: '收藏这波', exact: true }).click();
   await page.locator('header .cx-brand').click();
   await expect(page.locator('.hp-history a').first()).toHaveAttribute('href', '/r/9100904020?hero=beastmaster&lang=zh');
   await page.reload();
   const reminder = page.locator('.hp-pins');
   await expect(reminder).toContainText('9100904020');
-  await reminder.getByRole('button', { name: '已完成' }).click();
+  await expect(reminder.getByRole('heading')).toHaveText('收藏的复盘片段');
+  await expect(reminder).not.toContainText('下一局');
+  await expect(reminder.getByRole('link')).toHaveAttribute('href', '/r/9100904020?hero=beastmaster&lang=zh&t=1647&frame=clock');
+  await expect(reminder.locator('time')).toHaveText('27:27');
+  await reminder.getByRole('button', { name: '取消收藏' }).click();
   await expect(reminder).toHaveCount(0);
   await expect(page.locator('.hp-history a').first()).toBeVisible();
   await fits(page);

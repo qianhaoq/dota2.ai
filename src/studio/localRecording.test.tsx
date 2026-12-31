@@ -40,10 +40,11 @@ describe('DSH recording and coach timeline',()=>{
     const bookmark={};
     const lesson={...review,verdict:'先看团战。',findings:[],highlights:[],blind_spots:[]};
     const desk=()=> <ReplayDesk board={b} review={lesson} lang="zh" initialTime={null} bookmark={bookmark}
-      hasChat chatting={<Rail key={1}/>} chat={{current:null}} question="" onPlayer={()=>{}} team={null} won={false}
+      chatting={<Rail key={1}/>} chat={{current:null}} question="" onPlayer={()=>{}} team={null} won={false}
       steam={{state:'missing',initial:false,retry:()=>{}}}/>;
     const view=render(desk());
     const chat=view.getByLabelText('question');
+    fireEvent.change(chat,{target:{value:'先救队友'}});
     fireEvent.click(view.container.querySelector('[data-coach-reel]')!);
     const chapter=view.container.querySelector('.rd-chapter');
     expect(chapter?.querySelector('h1')?.textContent).toBe(story[1].title);
@@ -51,6 +52,7 @@ describe('DSH recording and coach timeline',()=>{
     expect(view.container.querySelectorAll('.rd-chapter')).toHaveLength(1);
     expect(view.container.querySelector('.rd-chapter')).toBe(chapter);
     expect(view.getByLabelText('question')).toBe(chat);
+    expect((chat as HTMLInputElement).value).toBe('先救队友');
   });
   it('starts paused on the first verified coach choice, leaving both actual timestamps intact',()=>{
     const h=renderHook(()=>useReplay(board,stops,null,'',{},picks[0].index,undefined,picks));

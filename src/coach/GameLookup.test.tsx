@@ -29,6 +29,47 @@ afterEach(() => {
 });
 
 describe('finding a match or a player', () => {
+  it('can attach a private question before opening the desk, without assuming the target is my hero',()=>{
+    mount();
+    enter('9100904020');
+    fireEvent.click(button('Add a question'));
+    const box=screen.getByRole('textbox',{name:'Add a question'});
+    fireEvent.change(box,{target:{value:'Should I save Roar for Phantom Assassin at 30:32?'}});
+    expect(screen.getByText('30:32')).toBeTruthy();
+    fireEvent.submit(box.closest('form')!);
+    expect(route()).toBe('/r/9100904020?lang=en');
+    expect(JSON.stringify({...localStorage})).not.toContain('Roar');
+  });
+
+  it('preserves a chosen seat and a pasted frame when the question has another clock',()=>{
+    mount();
+    enter('https://dota2.ai/r/9100904020?hero=axe&t=1825&frame=clock');
+    fireEvent.click(button('Add a question'));
+    const box=screen.getByRole('textbox',{name:'Add a question'});
+    fireEvent.change(box,{target:{value:'I played Beastmaster. At 30:32, should I have saved Roar?'}});
+    fireEvent.submit(box.closest('form')!);
+    expect(route()).toBe('/r/9100904020?lang=en&hero=beastmaster&t=1825&frame=clock');
+  });
+
+  it('discards a question when its match is replaced, the user removes it or switches to account lookup',()=>{
+    mount();
+    const field=screen.getByRole('textbox');
+    const add=()=>{
+      fireEvent.click(button('Add a question'));
+      const box=screen.getByRole('textbox',{name:'Add a question'});
+      expect((box as HTMLTextAreaElement).value).toBe('');
+      fireEvent.change(box,{target:{value:'I played Beastmaster, should I push?'}});
+    };
+    enter('9100904020');add();
+    fireEvent.change(field,{target:{value:'9080127650'}});add();
+    fireEvent.click(button('Remove question'));add();
+    fireEvent.click(screen.getByRole('radio',{name:'Friend code'}));
+    expect(screen.getAllByRole('textbox')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('radio',{name:'Match'}));
+    fireEvent.submit(field.closest('form')!);
+    expect(route()).toBe('/r/9080127650?lang=en');
+  });
+
   it('opens the available full replay directly without a new review intent', () => {
     mount();
     fireEvent.click(button('9100904020'));

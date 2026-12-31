@@ -207,7 +207,7 @@ export interface DeepReview {
   /** Optional chronological causal story beats telling how the match turned (v154+). */
   story?: ReviewStoryBeat[];
   /** Viewing order only. Clocks and events are resolved against the playback. */
-  watch?: { ref: string; ally: string; enemy: string }[];
+  watch?: { ref: string; ally: string; enemy: string; setup?: string; compare?: string }[];
   team_lead_basis?: 'earned' | 'net_worth';
   /** Up front — concrete, replay-backed positives from this match. */
   highlights: ReviewHighlight[];
