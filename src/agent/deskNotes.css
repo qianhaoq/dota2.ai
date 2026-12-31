@@ -59,3 +59,10 @@
 [data-theme=dark] .rd-notebook .pz-render.ink-portrait {mix-blend-mode:normal}
 .rd-notebook .pz-turn-curve {min-width:0}
 .rd-notebook .ink-trends {margin:0 0 12px; padding-inline:0}
+.rd-notebook .ri-save {
+  color:var(--rd-ally); min-height:40px; background:none; border:0;
+  display:flex;align-items:center;gap:6px;cursor:pointer;font:600 14px var(--heading)
+}
+.rd-notebook .ri-save:before {content:"";width:11px;height:15px;background:currentColor;clip-path:polygon(0 0,100% 0,100% 100%,50% 78%,0 100%)}
+.rd-notebook .ri-save:hover {text-decoration:underline}
+.rd-notebook .ri-save[aria-pressed=true] {color:var(--rd-red)}

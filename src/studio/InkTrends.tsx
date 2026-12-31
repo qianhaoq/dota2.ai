@@ -28,6 +28,8 @@ const words = {
 type Props = {
   board: Playback; lang: Lang; stops: Stop[]; active?: number | null;
   scoreboard?: CoachReport | null; fallback?: React.ReactElement | null;
+  /** The evidence sheet has no playback slider. Provide a keyboard scrubber here. */
+  scrub?: boolean;
   onStop: (index: number) => void; onTime: (seconds: number, ref?: string) => void;
 };
 type Series = NonNullable<ReturnType<typeof inkTrendData>>;
@@ -41,7 +43,7 @@ export function InkTrends(props: Props) {
   return <Chart key={key} {...props} data={data}/>;
 }
 
-function Chart({ board, data, lang, stops, active, onStop, onTime }: Props & { data: Series }) {
+function Chart({ board, data, lang, stops, active, onStop, onTime, scrub }: Props & { data: Series }) {
   const { rows, times, events } = data;
   const uid = useId();
   const t = (k: keyof typeof words) => words[k][{ en:0,zh:1,ru:2,es:3 }[lang]];
@@ -56,6 +58,7 @@ function Chart({ board, data, lang, stops, active, onStop, onTime }: Props & { d
     for (let i = end; i >= 0; i--) if (rows.some(r => !r.scores && r.values[i] != null)) return i;
     return end;
   });
+  const [keyboard, setKeyboard] = useState<number | null>(null);
   const [zoom, setZoom] = useState<number | null>(null);
   const left = zoom == null ? 0 : Math.max(0, zoom - 4);
   const right = zoom == null ? end : Math.min(end, zoom + 4);
@@ -106,7 +109,7 @@ function Chart({ board, data, lang, stops, active, onStop, onTime }: Props & { d
         </div>
         <div className="it-tracks">
           <div className="it-hint">{t('hint')}</div>
-          <div className="it-curves ag-gold" aria-hidden="true"
+          <div className="it-curves" aria-hidden={scrub ? undefined : true}
             onPointerDown={e => { if (e.button === 0) { e.currentTarget.setPointerCapture(e.pointerId); drag(e); } }}
             onPointerMove={e => { if (e.currentTarget.hasPointerCapture(e.pointerId)) drag(e); }}>
             {pins.map(s => <i key={s.i} className="it-pin" data-on={s.i === focus}
@@ -114,8 +117,22 @@ function Chart({ board, data, lang, stops, active, onStop, onTime }: Props & { d
             {paths.map(({ area,line,y },i) => {
               const v = rows[i].values[at];
               const id = uid + '-it-' + i;
-              return <div className="it-line" key={id}>
-                <svg viewBox="0 0 1000 100" preserveAspectRatio="none">
+              const gold = rows[i].key === 'income' || rows[i].key === 'net_worth';
+              const val = fmt(second) + ' · ' + value(i, at);
+              return <div className={gold && scrub ? 'it-line ag-gold' : 'it-line'} key={id}>
+                <svg viewBox="0 0 1000 100" preserveAspectRatio="none"
+                  {...(scrub && {
+                    role: 'slider', tabIndex: 0, 'aria-label': t(rows[i].key),
+                    'aria-valuemin': 0, 'aria-valuemax': end, 'aria-valuenow': at, 'aria-valuetext': val,
+                    onFocus: () => setKeyboard(i), onBlur: () => setKeyboard(null),
+                    onKeyDown: (e: React.KeyboardEvent<SVGSVGElement>) => {
+                      const next = { ArrowRight: at + 1, ArrowUp: at + 1, ArrowLeft: at - 1, ArrowDown: at - 1,
+                        Home: 0, End: end, PageUp: at + 5, PageDown: at - 5 }[e.key];
+                      if (typeof next !== 'number') return;
+                      e.preventDefault();
+                      minute(limit(next, 0, end));
+                    },
+                  })}>
                   <defs><linearGradient id={id} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2="100">
                     <stop offset=".5" stopColor="var(--rd-ally)"/><stop offset=".5" stopColor="var(--rd-red)"/>
                   </linearGradient></defs>
@@ -123,6 +140,8 @@ function Chart({ board, data, lang, stops, active, onStop, onTime }: Props & { d
                   <path d={line} stroke={'url(#' + id + ')'} strokeWidth="2" strokeLinejoin="round"
                     fill="none" vectorEffect="non-scaling-stroke"/>
                 </svg>
+                {scrub && keyboard === i && <span className="ag-gold-tip" aria-hidden="true"
+                  style={{left:'clamp(58px, '+percent(second)+'%, 100% - 58px)'}}>{val}</span>}
                 {v != null && <b data-side={Math.sign(v)} style={{ left:percent(second)+'%',top:y(v)+'%' }}/>}
               </div>;
             })}

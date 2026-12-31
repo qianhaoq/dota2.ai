@@ -34,7 +34,9 @@
 .it-readout span,.it-hint,.it-axis,.it-compare span,.it-compare i {color:var(--rd-muted)}
 .it-tracks {min-width:0}
 .it-hint {font-size:12px;justify-content:flex-end}
-.ink-trends .it-curves.ag-gold {margin:0;padding:0;border:0;box-shadow:none;border-radius:0;background:transparent}
+.ink-trends .it-curves .it-line.ag-gold {margin:0;padding:0;border:0;box-shadow:none;border-radius:0;background:transparent}
+.it-curves .it-line [role=slider]:focus-visible {outline:2px solid var(--rd-red);outline-offset:-2px}
+.it-line .ag-gold-tip {background:var(--rd-paper);color:var(--rd-ink);z-index:2;white-space:nowrap}
 .it-curves {position:relative;cursor:ew-resize;touch-action:pan-y;user-select:none;
   background:repeating-linear-gradient(90deg,var(--rd-line) 0 1px,transparent 1px 12.5%)}
 .it-line svg,.it-line::before,.it-pin,.it-cursor,.it-line b {position:absolute;pointer-events:none}

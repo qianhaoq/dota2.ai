@@ -7,8 +7,8 @@ import { useLang } from './ui';
 
 const T = {
   recent: { en: 'Recent reviews on this device', zh: '本机最近复盘', ru: 'Недавние разборы на устройстве', es: 'Análisis recientes en este dispositivo' },
-  drillsTitle: { en: 'Practice next game', zh: '下一局，记住这件事', ru: 'На следующую игру', es: 'Para la próxima partida' },
-  drillDone: { en: 'Clear', zh: '已完成', ru: 'Готово', es: 'Hecho' },
+  drillsTitle: { en: 'Saved moments', zh: '收藏的片段', ru: 'Сохранённые моменты', es: 'Jugadas guardadas' },
+  drillDone: { en: 'Clear', zh: '移除收藏', ru: 'Готово', es: 'Hecho' },
   drillSource: { en: 'Match #{id}', zh: '来自比赛 #{id}', ru: 'Матч #{id}', es: 'Partida #{id}' },
 };
 
@@ -45,7 +45,7 @@ export const ReturnToReview: React.FC<React.PropsWithChildren<{ compact?: boolea
                 <div className="hc-drill-ops">
                   {d.matchId && /^[1-9]\d{0,12}$/.test(d.matchId) && (
                     <Link
-                      to={`/r/${d.matchId}?${d.hero ? `hero=${encodeURIComponent(d.hero)}&` : ''}lang=${lang}`}
+                      to={`/r/${d.matchId}?${d.hero ? `hero=${encodeURIComponent(d.hero)}&` : ''}lang=${lang}${d.second == null ? '' : `&t=${d.second}`}`}
                       className="hc-drill-link"
                     >
                       {L(T.drillSource).replace('{id}', d.matchId)}

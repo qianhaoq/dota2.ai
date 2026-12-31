@@ -18,6 +18,7 @@ export type CoachPersonaId = (typeof SIGNATURE_COACHES)[number]['id'] | typeof P
 export interface CoachDrillPin {
   id: string;
   matchId?: string;
+  second?: number;
   hero?: string;
   coachId: CoachPersonaId;
   title: string;
@@ -69,6 +70,7 @@ function readRaw(): CoachPreferences {
           .slice(0, MAX_DRILLS)
           .map((d: any) => ({
             id: String(d.id).slice(0, 64),
+            ...(Number.isInteger(d.second) && d.second >= 0 && d.second <= 86400 ? { second: d.second } : {}),
             ...(typeof d.matchId === 'string' ? { matchId: d.matchId.slice(0, 20) } : {}),
             ...(typeof d.hero === 'string' ? { hero: d.hero.slice(0, 40) } : {}),
             coachId: (parseCoachId(d.coachId) ?? DEFAULT_PVP_COACH_ID) as CoachPersonaId,

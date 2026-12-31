@@ -20,6 +20,7 @@ import { CLOCK_ONLY, coachStops, shareReplay, stopRef } from '../studio/playback
 import { heroByKey } from '../../packages/review-engine/src/staticHeroes.js';
 import { TacticalStage, type TacticalStageHandle } from '../studio/TacticalStage';
 import { ChatRail, type ChatHandle, type MatchConversation } from './ChatRail';
+import { ReviewMoments } from './ReviewMoments';
 import { EventRecord } from './EventRecord';
 import { MatchBoard, MatchGoldCurve } from './MatchBoard';
 import { ReviewDoc, type DeepTabId } from './ReviewDoc';
@@ -1013,12 +1014,19 @@ export const AgentMatchPage: React.FC = () => {
       ? { snapshot: 'live', localSnapshot: (state.baseline_snapshot as EvidenceQueryContext['localSnapshot']) ?? null }
       : { model: writtenBy, version: Number.isInteger(state.prompt_version) ? state.prompt_version : null };
   let stageMainContent: React.ReactNode = null;
+  let momentIndex: React.ReactNode = null;
   let forceWideShell = Boolean(instantChatRail);
 
   if (state?.status === 'ready') {
     forceWideShell = true;
     const isDegradedReview = readyDegraded;
     const showTraceVisuals = readyWithMap;
+    if (showTraceVisuals && !isDegradedReview) {
+      momentIndex = <div className="ht-shell">
+        <ReviewMoments key={selection} review={state.review} matchId={matchId} hero={hero.hero}
+          lang={lang} evidenceContext={evidenceContext} onAsk={ask} onJumpTime={jumpToMapSecond} />
+      </div>;
+    }
     const staleVersion = state.stale_version === true && Number.isInteger(state.prompt_version);
     const latestVersion = Number.isInteger(state.latest_prompt_version) ? state.latest_prompt_version : null;
     const staleText = staleVersion
@@ -1082,7 +1090,7 @@ export const AgentMatchPage: React.FC = () => {
         const target = shareReplay('https://dota2.ai', playback, lang, time, ref);
         switchView(false, new URL(target).searchParams);
       };
-      turnGoldCurve = <InkTrends board={playback} scoreboard={board} lang={lang} stops={stops}
+      turnGoldCurve = <InkTrends scrub board={playback} scoreboard={board} lang={lang} stops={stops}
         onStop={index => watch(stops[index].t, stopRef(stops[index]))}
         onTime={watch} fallback={scoreboardCurve} />;
     }
@@ -1367,6 +1375,7 @@ export const AgentMatchPage: React.FC = () => {
   const notes = (
     <>
       {header}
+      {momentIndex}
       {activeChatRail ? (
         <div className="ag-layout" data-chat-open={chatOpen ? 'true' : 'false'}>
           {readySubnav}
