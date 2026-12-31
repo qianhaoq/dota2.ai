@@ -3,6 +3,7 @@ import { fightOrigin, namesDistance } from '../../lib/agent/review/fightDistance
 import type { DeepReview, EvidenceItem } from '../agent/api';
 import { splitClockSegments } from '../agent/reviewShareCard';
 import { runtimeFetch } from '../runtime/dota2aiRuntime';
+import type { LocalRecording, LocalSource } from './localRecording';
 
 export type Lang = DeepReview['lang'];
 // A choice to show the clock alone survives sharing, including when there
@@ -28,6 +29,7 @@ export type Playback = {
   status: 'ok'; match_id: string; me: string; from: number; to: number; half: number;
   home?: 'southwest' | 'northeast';
   clip_windows?: [number,number][];
+  local?: LocalRecording;
   films?: Film[];
   editedRoles?: {hero:string;job:string;plays:{at:number;ref:string;title:string;text:string}[]}[];
   leadPeaks?: {ref:string;from:number;t:number;value:number;ahead:'my_team'|'enemy'}[] | null;
@@ -59,6 +61,8 @@ export async function fetchPlayback(id: string, hero: string, lang: Lang, signal
       !Number.isFinite(b.half) || b.half <= 0 || !Array.isArray(b.heroes) ||
       !b.heroes?.some(h => h.hero === hero && h.side === 'me') || !Array.isArray(b.events) ||
       !b.heroes.every(h => Array.isArray(h.samples))) throw new Error('invalid_playback');
+  // A recording is a capability of the local panel, never wire data.
+  delete b.local;
   return b;
 }
 
@@ -550,7 +554,7 @@ export function coachStops(review: DeepReview | null, b: Playback) {
   return stops;
 }
 
-export interface Clip { from: number; to: number }
+export interface Clip { from: number; to: number; local?: LocalSource }
 export interface Film extends Clip {
   at: number;
   views: {hero: string; sha256: string}[];
@@ -566,12 +570,12 @@ export function filmAt(board: Playback, time: number) {
 
 /** Never request footage beyond a contiguous interval of game time. */
 export function clipFor(board: Playback, time:number, range?:Clip): Clip | null {
-  const window=board.clip_windows?.find(([a,z])=>Number.isFinite(a) && Number.isFinite(z) && a<=time && time<z);
+  const window=(board.local?.windows ?? board.clip_windows)?.find(([a,z])=>Number.isFinite(a) && Number.isFinite(z) && a<=time && time<z);
   if(!window || time<board.from || time>board.to) return null;
   if(range && (range.from<window[0] || range.to>window[1])) return null;
   const from=Math.max(board.from,window[0],range?.from ?? time-7);
   const to=Math.min(board.to,window[1],range?.to ?? time+12);
-  return to-from>=1 && to-from<=24 ? {from,to} : null;
+  return to-from>=1 && to-from<=24 ? {from,to,...(board.local && {local:board.local.source})} : null;
 }
 
 export type Camera = { yaw: number; pitch: number; zoom: number };

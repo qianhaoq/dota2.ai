@@ -1,5 +1,5 @@
 import type { DeepReview } from '../agent/api';
-import { evidenceTime, filmAt, sequenceOf, type Film, type Playback, type ReplayEvent, type Stop } from './playback';
+import { clipFor, evidenceTime, filmAt, sequenceOf, type Film, type Playback, type ReplayEvent, type Stop } from './playback';
 
 export type Pick = { index:number; pair?:[string,string] };
 
@@ -43,6 +43,20 @@ export function sceneFor(b:Playback,stop:Stop) {
   const scene=filmAt(b,stop.t);
   if (!scene || !anchorsOf(stop,b).every(v=>v>=scene.from && v<scene.to)) return null;
   return scene;
+}
+
+/** Keep every cited event, trimming only the lead-in and tail when Steam
+ * has rotated the recording. No jumping over a pause or a missing chunk. */
+export function localPlay(b:Playback,stop:Stop) {
+  const span=b.local?.windows.find(([a,z])=>a<=stop.t && stop.t<z);
+  if (!span) return null;
+  const times=anchorsOf(stop,b);
+  const a=Math.min(...times), z=Math.max(...times);
+  if (a<span[0] || z>=span[1] || z-a>=24) return null;
+  const padding=Math.min(7,(24-(z-a))/2);
+  const from=Math.max(span[0],b.from,a-padding);
+  const to=Math.min(span[1],b.to,z+Math.min(6,padding),from+24);
+  return clipFor(b,stop.t,{from,to});
 }
 
 export function cameraFor(scene:Film,preferred:(string|undefined)[]) {

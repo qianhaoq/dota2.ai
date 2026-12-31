@@ -1,5 +1,5 @@
 import React, { Component, useEffect, useRef, type ReactNode } from 'react';
-import { MemoryRouter, useNavigate } from 'react-router-dom';
+import { MemoryRouter, parsePath, useNavigate } from 'react-router-dom';
 import { AppRoutes } from '../../../../src/App';
 import { useTheme } from '../../../../src/coach/themeStore';
 import { I18nProvider, useI18n } from '../../../../src/v2/i18n/I18nProvider';
@@ -9,6 +9,7 @@ export interface PanelNavigationState {
   path: string;
   revision: number;
   sessionId?: string;
+  reviewTicket?: number;
 }
 
 class PanelErrorBoundary extends Component<
@@ -59,7 +60,7 @@ const NavigationBridge: React.FC<{ nav: PanelNavigationState; hostLang: 'en' | '
   useEffect(() => {
     if (nav.revision !== lastRev.current) {
       lastRev.current = nav.revision;
-      navigate(nav.path);
+      navigate(nav.path, {state:nav.reviewTicket ? {reviewTicket:nav.reviewTicket} : null});
     }
   }, [nav.path, nav.revision, navigate]);
 
@@ -87,7 +88,7 @@ export const Dota2AiPanel: React.FC<Dota2AiPanelProps> = ({ t, useNav }) => {
   return (
     <div className="dota2ai-dsh-host" data-theme={theme} data-testid="dota2ai-dsh-panel">
       <PanelErrorBoundary t={t}>
-        <MemoryRouter initialEntries={[initialPath]}>
+        <MemoryRouter initialEntries={[nav.reviewTicket ? {...parsePath(initialPath),state:{reviewTicket:nav.reviewTicket}} : initialPath]}>
           <I18nProvider>
             <NavigationBridge nav={nav} hostLang={hostLang} />
             <AppRoutes />

@@ -11,6 +11,30 @@ afterEach(() => cleanup());
 const dictOf = (lang: 'en' | 'zh' | 'ru' | 'es') => (lang === 'zh' ? zh : lang === 'ru' ? ru : lang === 'es' ? es : en);
 
 describe('DSH ToolCard KB previews, player_coach summary, and safe panel_route (PR-6)', () => {
+  it('offers a fresh local review only on an explicit, matching ID-only native review card',()=>{
+    const match_id='9100904020';
+    const renderCard=(args:object,extra:object={})=>{
+      const openPath=vi.fn();
+      const card=render(<ToolCard t={k=>en[k]} openPath={openPath} toolName="dota2ai_replay_review"
+        block={{call:{arguments:args},content:[{type:'text',text:JSON.stringify({
+          surface:'native_dsh',status:'pick_hero',match_id,...extra,
+        })}]}}/>);
+      expect(openPath).not.toHaveBeenCalled();
+      return {openPath,card};
+    };
+    const {openPath,card}=renderCard({match_id});
+    fireEvent.click(card.getByRole('button',{name:/Start review and find local recording/}));
+    expect(openPath).toHaveBeenCalledExactlyOnceWith('/r/9100904020?lang=en',match_id);
+    card.unmount();
+    for (const [a,b] of [[{match_id,hero:44},{}],[{match_id},{match_id:'9100904021'}],
+      [{match_id},{panel_route:'/r/9100904020?model=custom'}],[{match_id},{status:'ready'}],
+      [{match_id},{source_mode:'opendota_parsed_only'}]]) {
+      const {card}=renderCard(a,b);
+      expect(card.queryByText(/Start review and find/)).toBeNull();
+      card.unmount();
+    }
+  });
+
   it('renders localized Mechanics KB titles, dispatcher-shaped rule previews in requested language, kb_patch badge, and wiki_conflicts_overridden count', () => {
     const expectedTitles: Record<'en' | 'zh' | 'ru' | 'es', string> = {
       en: 'dota2.ai · Mechanics KB',

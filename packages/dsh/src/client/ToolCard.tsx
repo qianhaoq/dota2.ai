@@ -21,7 +21,7 @@ export interface ToolCardProps {
   toolName: string;
   block: any;
   t: (key: LocaleKey) => string;
-  openPath: (path: string) => void;
+  openPath: (path: string, submitId?:string) => void;
 }
 
 interface PreviewHighlight {
@@ -123,6 +123,7 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
   const head = block?.call ?? block;
   let matchId: string | null = null;
   let hero: string | null = null;
+  let heroProvided = false;
   let account: string | null = null;
   let lang: string = uiLang;
 
@@ -131,6 +132,7 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
       ? JSON.parse(head.argsRaw)
       : (head?.arguments && typeof head.arguments === 'object' ? head.arguments : null);
     if (rawArgs && typeof rawArgs === 'object') {
+      heroProvided=rawArgs.hero!=null && String(rawArgs.hero).trim()!=='';
       const normalizedId = normalizeMatchId(rawArgs.match_id);
       if (normalizedId) {
         matchId = normalizedId;
@@ -166,6 +168,7 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
   let runMeta: ReviewRunMeta | null = null;
   let wikiPreview: WikiPreview | null = null;
   let panelRoute: string | null = null;
+  let submitId: string | null = null;
 
   if (rawText) {
     try {
@@ -273,6 +276,12 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
           };
         } else {
           const parsedId = normalizeMatchId(parsed.match_id);
+          // Only a deliberate click on a matching, hero-less review request
+          // creates a one-use submission. A supplied URL can never do so.
+          if (toolName==='dota2ai_replay_review' && parsed.status==='pick_hero' && parsed.surface==='native_dsh' &&
+              !parsed.source_mode && !parsed.panel_route && !parsed.hero && !heroProvided && matchId && parsedId===matchId) {
+            submitId=matchId;
+          }
           if (!matchId && parsedId) {
             matchId = parsedId;
           }
@@ -318,7 +327,7 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
           if (!statusBadge) {
             if (parsed.status === 'ready') statusBadge = tr('statusReady');
             else if (parsed.status === 'parsing' || parsed.status === 'reviewing') statusBadge = tr('statusWorking');
-            else if (parsed.status === 'pick_hero') statusBadge = tr('statusPick');
+            else if (parsed.status === 'pick_hero') statusBadge = submitId ? '#'+submitId : tr('statusPick');
             else if (parsed.status === 'failed') statusBadge = tr('statusFailed');
             else if (parsed.status === 'replay_unavailable' || parsed.status === 'unavailable') statusBadge = tr('statusUnavailable');
             else if (parsed.status === 'no_parsed_match') statusBadge = tr('statusNoParsed');
@@ -417,8 +426,9 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
             </a>
           ) : null
         ) : (
-          <button type="button" className="dota2ai-tool-open" onClick={() => openPath(targetPath)}>
-            {opensSpecificView ? tr('open') : tr('openHome')} →
+          <button type="button" className="dota2ai-tool-open"
+            onClick={() => submitId ? openPath(fallbackPath,submitId) : openPath(targetPath)}>
+            {submitId ? tr('reviewRecording') : opensSpecificView ? tr('open') : tr('openHome')} →
           </button>
         )}
       </div>

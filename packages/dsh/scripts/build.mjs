@@ -46,6 +46,17 @@ export async function buildPlugin({ outdir = join(root, 'lib'), outfile } = {}) 
     logLevel: 'warning',
   });
 
+  // Loaded only on a local recording lookup, never by a CLI/tool-only host.
+  await build({
+    entryPoints: [join(root, 'src/recordings/index.js')],
+    outfile: join(targetDir, 'recordings/index.js'),
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    target: 'node24',
+    logLevel: 'warning',
+  });
+
   // 2. Host & Remote Typert descriptors (`lib/typert.host.js`, `lib/typert.remote-client.js`)
   await build({
     entryPoints: {

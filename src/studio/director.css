@@ -142,3 +142,36 @@
 .rd-victims span[data-side=me]{font-weight:780;text-decoration:underline;text-underline-offset:3px}
 .rd-victims span[data-side=enemy]{color:var(--rd-red)}
 .rd-victims span+span:before {content:"›";color:var(--rd-muted);margin:0 5px;font-weight:450}
+
+/* DSH recording status and optional local file sync */
+.rd-search-steam {padding:18vh 20px;text-align:center;font-size:16px;color:var(--ink);font-weight:600}
+.rd-desk .rd-scene button.rd-recording {
+  pointer-events:auto;min-height:30px;padding-inline:6px;bottom:0;z-index:2;
+  color:var(--rd-muted);font-size:12px;gap:5px;max-width:min(72%,320px);line-height:1.3;
+}
+.rd-desk .rd-scene[data-mode=video] button.rd-recording {color:var(--rd-ally)}
+@container replay (max-width:960px) {
+  .rd-desk .rd-stage .rd-scene[data-recording] .rd-client-clip {inset:49px 0 33px}
+}
+@container replay (max-width:715px) {
+  .rd-desk .rd-stage .rd-scene[data-mode=video][data-recording] {height:calc(56.25cqw + 82px)}
+}
+.rd-desk .rd-scene button.rd-recording:hover {color:var(--rd-red)}
+.rd-desk .rd-recording-dialog {width:min(580px,92vw);font-size:15px;line-height:1.65}
+.rd-recording-dialog p {margin:16px 20px}
+.rd-recording-dialog form video {display:block;width:100%;max-height:40vh;background:#151210}
+.rd-recording-dialog footer,.rd-recording-dialog form>div,.rd-local-windows {display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px}
+.rd-recording-dialog footer,.rd-recording-dialog form>div {margin:14px 20px 0}
+.rd-desk .rd-recording-dialog footer button {font-size:14px;color:var(--rd-red)}
+.rd-recording-dialog label {font-size:14px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.rd-recording-dialog label input {border:1px solid var(--rd-line);border-radius:4px;padding:8px 10px;color:inherit;background:transparent;width:104px;font-size:16px}
+.rd-desk .rd-recording-dialog form .rd-primary {background:var(--rd-red);color:var(--rd-paper);padding:8px 14px;border-radius:4px}
+.rd-recording-dialog small {display:block;margin:10px 20px 18px;color:var(--rd-muted)}
+.rd-recording-dialog [role=alert] {color:var(--rd-red)}
+.rd-local-windows {font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.rd-desk .rd-kicker .rd-decision {color:var(--rd-red);font-weight:650}
+.rd-desk[data-reel=hold] .rd-plays [aria-current] time {text-decoration:underline;text-underline-offset:4px}
+@media (prefers-reduced-motion:no-preference) {
+  .rd-desk[data-reel=hold] .rd-decision {animation:rd-decision-in .25s ease-out both}
+  @keyframes rd-decision-in {from {opacity:0;transform:translateX(-5px)}}
+}

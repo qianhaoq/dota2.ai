@@ -1304,11 +1304,12 @@ export function createDshService({
     },
   };
 
+  let recordings;
   /**
    * Handle a non-streaming `/api/*` request from the DSH standalone UI (`runtimeFetch`).
    * Returns `{ status: number, body: unknown, retryAfterSec?: number }`.
    */
-  async function handleRequest({ method = 'GET', url: rawUrl, body: rawBody = null }, signal) {
+  async function handleRequest({ method = 'GET', url: rawUrl, body: rawBody = null }, signal, caller) {
     const u = new URL(rawUrl, 'http://dota2ai.local');
     const path = u.pathname;
     const m = method.toUpperCase();
@@ -1440,6 +1441,11 @@ export function createDshService({
         const query = queryObj();
         if (MATCH_ID.test(id) && query.model != null && query.model !== '') await models.refresh();
         return reply(await agentHandlers.evidence(id, query));
+      }
+      if (m === 'POST' && (match = path.match(/^\/api\/agent\/(\d{8,12})\/recording$/))) {
+        const file = './recordings/index.js';
+        recordings ??= import(file).then(m => m.recordingService({ config, env, agent }));
+        return (await recordings).request(match[1], parseBody(), caller, boundedSignal(12000));
       }
       if (m === 'GET' && (match = path.match(/^\/api\/agent\/([^/]+)\/playback$/))) {
         return reply(await agentHandlers.playback(decodeURIComponent(match[1]), queryObj()));
@@ -1962,13 +1968,14 @@ export function createDshService({
       return cleanJson(await getProfile());
     },
     saveProfile: async (patch) => cleanJson(await saveProfile(patch)),
-    handleRequest: async (req, signal) => cleanJson(await handleRequest(req, signal)),
+    handleRequest: async (req, signal, caller) => cleanJson(await handleRequest(req, signal, caller)),
     handleStream: async function* (req, signal) {
       for await (const frame of handleStream(req, signal)) {
         yield cleanJson(frame);
       }
     },
     shutdown: () => {
+      void recordings?.then(r=>r.close(),()=>{});
       archiveScheduler?.stop?.();
       agent.shutdown?.();
     },

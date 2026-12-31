@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { SHOWCASE_REVIEWS } from '../../lib/agent/showcase.js';
 import { CoachApiError, fetchScoreboard } from '../coach/api';
 import { sameReplaySeat } from '../coach/reviewIntent';
+import { useSteamRecording } from '../studio/localRecording';
 import { limitText, modelLimit, type Limit } from '../coach/ModelLimit';
 import { normalizePublicAccountId } from '../user/userStore';
 import { markMatchReviewed, myAccountIdSet, useUserState } from '../user/userStore';
@@ -504,13 +505,17 @@ export function useMatchReviewMachine(matchId: string, lang: Lang, submittedGame
   // A fresh, bare game number asks to watch the match. A bound account
   // still wins. Otherwise start from an existing showcase seat or the
   // first replay seat. This is a viewing angle, never a claim of identity.
-  const guidedEntry = submittedGame && !arrivedBy && !inDsh && autoHeroDismissedFor !== matchId &&
+  const guidedEntry = submittedGame && !arrivedBy && autoHeroDismissedFor !== matchId &&
     !['hero','p','ref','mode','t','event','frame','view','film','read_as'].some(key => search.has(key)) &&
     !!avail && !avail.midway_match_id && avail.review_supported !== false &&
     !board?.match?.is_pve && board?.match?.match_type !== 'pve' && board?.match?.review_supported !== false &&
     (avail.trace || !avail.degraded_available);
-  const openingHero = guidedEntry && avail?.trace && (!user.accounts.length || report)
-    ? roster.find(h => SHOWCASE_REVIEWS.some(s => s.matchId === matchId && s.hero === h.hero)) ?? roster[0]
+  const steam = useSteamRecording(matchId, inDsh && avail?.trace && avail.review_supported!==false &&
+    !avail.midway_match_id && !board?.match?.is_pve && (guidedEntry || explicitHero || autoHero)
+    ? roster[0]?.hero : undefined, board?.match?.start_time ?? null);
+  const openingHero = guidedEntry && avail?.trace && !steam?.initial && (!user.accounts.length || report)
+    ? roster.find(h=>h.hero===steam?.hero) ??
+      roster.find(h => SHOWCASE_REVIEWS.some(s => s.matchId === matchId && s.hero === h.hero)) ?? roster[0]
     : null;
   const hero = explicitHero ?? autoHero ?? openingHero ?? null;
   const spectator = !!hero && !explicitHero && !autoHero;
@@ -1128,7 +1133,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang, submittedGame
 
   return {
     valid, search, setSearch, arrivedBy, avail, availError, report, scoreboardError, board, roster, hero, heroKey, autoSelectedMine,
-    guidedEntry, spectator, selectionLoaded: stateBaseRef.current === reviewBaseSelection,
+    guidedEntry, spectator, steam, selectionLoaded: stateBaseRef.current === reviewBaseSelection,
     selectedPlayerAccountId, selectedPlayerRole, isPveUnsupported,
     offered, defaultModel, model, pickModel, labelForModel, waitForModel,
     writer, writtenBy, slow, goTime, workTime, hasTrace, degradedAvailable, canReview, parse, parsing,

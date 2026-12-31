@@ -26,6 +26,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync 
 import { createRequire, registerHooks } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { seedRecording, START } from '../test/recordingFixture.js';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   AGENT_MATCH,
@@ -178,7 +179,9 @@ async function withDshWeb({ env, label }, fn) {
 }
 
 const home = mkdtempSync(join(tmpdir(), 'dsh-dota2ai-smoke-'));
-const env = { ...process.env, DSH_HOME: home };
+const recordingsDir = join(home, 'gamerecordings');
+const env = { ...process.env, DSH_HOME: home, DOTA_RECORDINGS_DIR: recordingsDir, DOTA_STEAM_RECORDINGS: '1' };
+seedRecording(recordingsDir);
 // A replay submission in the temporary panel must never charge the developer's model.
 if (browserCheck) delete env.DEEPSEEK_API_KEY;
 // Step 2 loads the plugin into this process, and the plugin reads `process.env`. Without this line it
@@ -526,6 +529,23 @@ try {
     assert.equal(importRpc.ok, false, 'dota2ai/importLocalDem refuses cleanly without extractorBin');
     assert.equal(importRpc.reason, 'no_extractor', 'dota2ai/importLocalDem reports no_extractor when unconfigured');
 
+    // The actual packaged lazy host module, owner context, and per-match
+    // transport must survive installation. No Steam account or client needed.
+    const recordingCall = (body) => callWebRpc({
+      origin, cookieHeader, rpcId:'recording-'+body.op, method:'dota2ai/request',
+      rpcArgs:{req:{method:'POST',url:'/api/agent/9100904020/recording',body:JSON.stringify(body)}},
+    });
+    const scan = await recordingCall({op:'find',hero:'axe',startTime:START});
+    assert.equal(scan.body.state, 'matched');
+    assert.equal(scan.body.hero, 'beastmaster');
+    assert.deepEqual(scan.body.windows, [[1503,1521]]);
+    assert.ok(!JSON.stringify(scan).includes('private marker'));
+    assert.ok(!JSON.stringify(scan).includes('gamerecordings'));
+    const cut = await recordingCall({op:'cut',ticket:scan.body.ticket,from:1511,to:1520});
+    assert.equal(cut.body.lead, 2);
+    const block = await recordingCall({op:'part',key:cut.body.key,index:0});
+    assert.equal(Buffer.from(block.body.data,'base64').toString('ascii',4,8),'ftyp');
+
     if (browserCheck) {
       const { chromium } = await import('playwright');
       const browser = await chromium.launch({ headless: true });
@@ -566,10 +586,15 @@ try {
         // Submit match ID 9100904020 in the embedded SPA to verify in-panel /r/:matchId routing without page errors.
         await searchInput.fill('9100904020');
         await searchInput.press('Enter');
-        // Resolve the seat via the installed plugin. A silent routing or RPC failure
-        // leaves the page error-free but cannot produce this event from the trace.
-        await panel.locator('.pz-own-hero').filter({ hasText: 'Beastmaster' }).click({ timeout: 15_000 });
+        // A bare ID now opens the matched seat without a hero-picker click.
+        // Then exercise manual switching before checking the exact replay row.
         const desk = panel.locator('.rd-desk');
+        const perspective = desk.locator('.rd-perspective select');
+        assert.equal(await perspective.inputValue({timeout:15000}), 'beastmaster');
+        await perspective.selectOption('axe');
+        await desk.locator('.rd-perspective option[value="axe"]:checked').waitFor({state:'attached'});
+        await desk.locator('.rd-perspective select').selectOption('beastmaster');
+        await desk.locator('.rd-perspective option[value="beastmaster"]:checked').waitFor({state:'attached'});
         await desk.locator('.rd-clock').click({ timeout: 15_000 });
         const editor = desk.locator('.rd-clock-edit input');
         await editor.fill('27:27.4');
