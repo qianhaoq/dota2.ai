@@ -231,7 +231,7 @@ const ReplayField=forwardRef<DeskHandle,Props>(function ReplayField({
     try { await navigator.clipboard.writeText(url); setCopied(true); setPlainLink(''); }
     catch {setPlainLink(url);}
   };
-  const nearTitle=!review && !shot.inspect && !player.chatting;
+  const nearTitle=!review && !selfReplay && !shot.inspect && !player.chatting;
   const notesLink=report && <div className="rd-details">
     <button type="button" onClick={()=>report(replayLink().searchParams)}>
       {t(review?'review':'record')}<ArrowRight size={16}/>
@@ -253,8 +253,13 @@ const ReplayField=forwardRef<DeskHandle,Props>(function ReplayField({
   // On a phone the input starts below the map. Keep the reply and the
   // submitted question in view even if the previous chapter was much taller.
   function showOnPhone(selector:string, block:ScrollLogicalPosition) {
+    if(root.current && root.current.clientWidth<=715) revealControl(selector,block);
+  }
+  // A short desktop viewport can also put the clock beneath the event index.
+  // Measure after the selected action and its details have actually changed.
+  function revealControl(selector:string, block:ScrollLogicalPosition) {
     const desk=root.current;
-    if(!desk || desk.clientWidth>715) return;
+    if(!desk) return;
     requestAnimationFrame(()=>{
       if(!desk.isConnected) return;
       const el=desk.querySelector<HTMLElement>(selector);
@@ -455,7 +460,7 @@ const ReplayField=forwardRef<DeskHandle,Props>(function ReplayField({
             {status}
             <ReplayMoments board={b} lang={lang} shot={shot} play={(e,group)=>{
               player.watchEvent(e,group);
-              showOnPhone('.rd-transport','end');
+              revealControl('.rd-transport','end');
             }}/>
           </>}
           {explanation && explanation!==title && <CoachProse text={explanation} onJumpTime={at=>readAt(at,shot.stop ?? undefined)} lang={lang}/>}
