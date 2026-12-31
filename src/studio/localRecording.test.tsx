@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
+import React from 'react';
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import {act,cleanup,renderHook,waitFor} from '@testing-library/react';
+import {act,cleanup,fireEvent,render,renderHook,waitFor} from '@testing-library/react';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {playbackOf} from '../../lib/agent/playback.js';
@@ -13,6 +14,7 @@ import {clipFor,coachStops,shareReplay,type Playback} from './playback';
 import {localPlay,programme} from './director';
 import {useReplay} from './useReplay';
 import {useGuidedReel} from './useGuidedReel';
+import {ReplayDesk} from './ReplayDesk';
 
 const trace=linkHeroNames(JSON.parse(gunzipSync(readFileSync('packages/review-engine/test/fixtures/trace-9100904020.json.gz')).toString()));
 const b=playbackOf(trace,'beastmaster','zh') as Playback;
@@ -31,6 +33,25 @@ const stops=coachStops(review,board), picks=programme(board,review,stops,0);
 afterEach(()=>{cleanup();vi.useRealTimers();vi.unstubAllGlobals();});
 
 describe('DSH recording and coach timeline',()=>{
+  it('keeps one visible chapter and the same chat when a submission and the opening stop share a number',()=>{
+    // A fresh panel starts with ticket 1. Here the coach leads with story[1].
+    expect(picks[0].index).toBe(1);
+    const Rail=()=> <input aria-label="question"/>;
+    const bookmark={};
+    const lesson={...review,verdict:'先看团战。',findings:[],highlights:[],blind_spots:[]};
+    const desk=()=> <ReplayDesk board={b} review={lesson} lang="zh" initialTime={null} bookmark={bookmark}
+      hasChat chatting={<Rail key={1}/>} chat={{current:null}} question="" onPlayer={()=>{}} team={null} won={false}
+      steam={{state:'missing',initial:false,retry:()=>{}}}/>;
+    const view=render(desk());
+    const chat=view.getByLabelText('question');
+    fireEvent.click(view.container.querySelector('[data-coach-reel]')!);
+    const chapter=view.container.querySelector('.rd-chapter');
+    expect(chapter?.querySelector('h1')?.textContent).toBe(story[1].title);
+    for (let i=0;i<4;i++) view.rerender(desk());
+    expect(view.container.querySelectorAll('.rd-chapter')).toHaveLength(1);
+    expect(view.container.querySelector('.rd-chapter')).toBe(chapter);
+    expect(view.getByLabelText('question')).toBe(chat);
+  });
   it('starts paused on the first verified coach choice, leaving both actual timestamps intact',()=>{
     const h=renderHook(()=>useReplay(board,stops,null,'',{},picks[0].index,undefined,picks));
     expect(h.result.current.shot).toMatchObject({mode:'video',overview:true,playing:false,time:1832.9,stop:1,film:null});
