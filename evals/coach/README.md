@@ -17,6 +17,8 @@ node scripts/eval-facts.mjs --traces packages/review-engine/test/fixtures
 node scripts/eval-pve.mjs
 ```
 
+第二行单独核对复盘工具的[事实覆盖](../../docs/QUALITY.md)。仓库已补齐 14 局轨迹，16 份量表共 201 条断言。它们与下面的录像教练题分开计数。
+
 第一行复算 27 题的证据值、视角和缺源变异，包括 D17 候选池集成测试。D01–13、D21–22、D27 看兽王局 9100904020，D23–26 看夜魔局 9080127650。完整 PvP 录像共 **两局**。D14 是首领快照，D15 是战报，D16 是合成录像数据。D17 用合成候选池检查只读、按需补片、重复请求、超出范围、不可用和单轮额度，确认取到的录像能在同一轮读取。它不评价模型选局。D18–20 从[旧复测笔记](../../docs/three-match-effectiveness-report.md)的真问题出发，2026-12-27 只读复核了 OpenDota 的[水人](https://api.opendota.com/api/matches/9080780642)、[小狗](https://api.opendota.com/api/matches/9079097889)和[谜团](https://api.opendota.com/api/matches/9077301945)战报。[本地副本](opendota/)只留比赛、阵容和被测英雄的白名单字段，其他九人只留槽位和英雄。前两局通过战报工具重算，第三局无解析，检查不能进入分时分析。这些结果不能当成模型分或真实玩家提升。现有 28 个 gold 文件只有战报。带同一录像的新编号、翻译、不同席位及重跑都只按一局分组。
 
 第二局保留本仓库提交 `7e224f44f182b06923971c24bba62211b985d6e0` 中的公开对局摘要与去身份化轨迹，按原字节保存。可用 `git hash-object` 复核。轨迹是已处理的输出，不代替原始解析器测试的输入。

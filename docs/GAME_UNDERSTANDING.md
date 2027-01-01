@@ -660,7 +660,7 @@ node scripts/eval-review.mjs runs/after --baseline before.json
 
 **省钱、省时间、少误判**（2026-11-29，潮汐打熊战士那局线上复盘写"普攻多先上护甲"，评测却判它通过之后）。由便宜到贵，前一关不过就不进下一关：
 
-1. **事实给到了没有**（免费，秒级）：`node scripts/eval-facts.mjs --traces <trace 目录>`。评分表的 `facts_exposed` 列出这局要看的工具答案里必须有的字段（`has`）和不该有的字段（`lacks`），路径里 `[键=值]` 选列表中的一项。改工具先过这一关：模型没看到的事实，评测再贵也测不出来。
+1. **事实给到了没有**（免费，秒级）：`node scripts/eval-facts.mjs --traces packages/review-engine/test/fixtures`。命令会检查每份量表，缺一局也会失败。[样本与覆盖范围](QUALITY.md) 按比赛号去重。评分表的 `facts_exposed` 列出这局要看的工具答案里必须有的字段（`has`）和不该有的字段（`lacks`），路径里 `[键=值]` 选列表中的一项。改工具先过这一关：模型没看到的事实，评测再贵也测不出来。
 2. **定向探测**（每题约 0.03 元、40 秒）：`node scripts/probe-chat.mjs <trace 目录> --lang zh --players 9091400302.tidehunter --kinds answer_to_top_killer --repeat 10`。`answer_to_top_killer` 问"对付杀我最多的那个英雄先出什么"，按 `item_analysis` 自己的分组判：回答里第一个提到的相关装备得是能让对方停手的（`stop_it`），"先上护甲"类说法判错；提没提 Eul 只记录（`tracked`）。它测的是聊天，不是复盘：2026-11-29 在 main 上 10 次里 9 次先推停手类（另 1 次模型把工具调用当文字吐出，记为无效、不计分），而同一局的线上复盘写的是"先上护甲"——复盘的上下文更长、要写一条通用改法，聊天测不出这层，所以它只用来便宜地确认事实能把模型引到对的地方，不代替第 3 关。
 3. **整份复盘**（每份约 0.3 元）：只跑改动相关的几局（`--games`），对照组按提示词版本共用：`node scripts/eval-baseline.mjs pull --out runs/before --version <main 的版本>`，没有就在 main 上跑一次再 `push`。同一批再多跑几次用 `--first-run 4` 接着编号，和前一批一起打分。
 
