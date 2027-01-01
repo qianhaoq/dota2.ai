@@ -29,7 +29,7 @@ permissions:
 
 jobs:
   dsh:
-    uses: qianhaoq/devflow-gates/.github/workflows/dsh-compat.yml@0cfbff500a21e474ffa1e662105e21dcfb33f32f # devflow-gates#36
+    uses: qianhaoq/devflow-gates/.github/workflows/dsh-compat.yml@b88d1199946371e989efc9e5234e710c9ec21fbf # devflow-gates#37
     with:
       target: ${{ inputs.target || 'latest' }}
       build_command: |
