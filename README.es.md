@@ -262,7 +262,7 @@ Canal dedicado de Grok Bot: al configurar `GROK_CHANNEL_SECRET` (cabecera `X-Dot
 
 ## Cómo se comprueban los hechos
 
-El agente de análisis (`v177`) empieza con `match_brief`, consulta la repetición y los datos del parche y elige las jugadas. La [verificación](lib/agent/review/verify.js) contrasta referencias, horas y cifras con las consultas de esa ejecución. Los datos sin respaldo pueden corregirse o descartarse. Las [pruebas](lib/agent/evidence.js) se recalculan a partir de la repetición. Los datos ausentes quedan como `null` o en `gaps`.
+El agente de análisis (`v178`) empieza con `match_brief`, consulta la repetición y los datos del parche y elige las jugadas. La [verificación](lib/agent/review/verify.js) contrasta referencias, horas y cifras con las consultas de esa ejecución. Los datos sin respaldo pueden corregirse o descartarse. Las [pruebas](lib/agent/evidence.js) se recalculan a partir de la repetición. Los datos ausentes quedan como `null` o en `gaps`.
 
 <details>
 <summary><b>Datos, versiones y verificación</b></summary>

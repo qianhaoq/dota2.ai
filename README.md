@@ -262,7 +262,7 @@ Dedicated Grok Bot channel: self-hosted/production deployments can set `GROK_CHA
 
 ## How the coach checks a claim
 
-The review agent (`v177`) starts with `match_brief`. It can query the match, compare it with patch data and decide which plays to explain. [Verification](lib/agent/review/verify.js) checks references, times and numbers against that run. Unsupported material can be repaired or removed. [Evidence](lib/agent/evidence.js) is recomputed from the replay. Missing data stays `null` or appears in `gaps`.
+The review agent (`v178`) starts with `match_brief`. It can query the match, compare it with patch data and decide which plays to explain. [Verification](lib/agent/review/verify.js) checks references, times and numbers against that run. Unsupported material can be repaired or removed. [Evidence](lib/agent/evidence.js) is recomputed from the replay. Missing data stays `null` or appears in `gaps`.
 
 <details>
 <summary><b>Replay data, patch references and verification</b></summary>

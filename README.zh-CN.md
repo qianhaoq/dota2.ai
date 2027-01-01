@@ -262,7 +262,7 @@ Grok Bot 专用渠道：部署时配置 `GROK_CHANNEL_SECRET`（通过请求头 
 
 ## 教练怎样核对一句话
 
-复盘模型（`v177`）先读 `match_brief`，再查录像和对应版本的资料，自行判断讲哪几波。[校验程序](lib/agent/review/verify.js)用本轮工具结果核对引用、时间和数字，没有依据的内容可修复或剔除。[证据卡](lib/agent/evidence.js)从录像重新计算。未知值保留为 `null` 或记入 `gaps`。
+复盘模型（`v178`）先读 `match_brief`，再查录像和对应版本的资料，自行判断讲哪几波。[校验程序](lib/agent/review/verify.js)用本轮工具结果核对引用、时间和数字，没有依据的内容可修复或剔除。[证据卡](lib/agent/evidence.js)从录像重新计算。未知值保留为 `null` 或记入 `gaps`。
 
 <details>
 <summary><b>录像轨迹、版本参考和核验流程</b></summary>

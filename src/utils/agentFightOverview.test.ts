@@ -37,6 +37,10 @@ describe('PR-25 (#537): fight_report progressive overview & replay_query mode: "
     expect(got.lost_fights_with_an_ally_alive_tp_ready_not_in_it).toEqual(full.lost_fights_with_an_ally_alive_tp_ready_not_in_it);
     expect(got.open_one_in_full).toMatch(/fight_report/);
     expect(got.open_one_in_full).toMatch(/replay_query/);
+    expect(got.child_ref_hint).toContain('fights:beastmaster:<n>');
+    expect(got.child_ref_hint).not.toMatch(/\d/);
+    expect(got.rule).toContain('clock–ended_at: first–last death');
+    expect(got.gaps.map((g: any) => g.topic)).toEqual(['vision', 'creeps', 'buyback']);
     // Never inject stray digits into collectFacts via open_one_in_full.
     expect(got.open_one_in_full).not.toMatch(/\d/);
 
@@ -49,6 +53,8 @@ describe('PR-25 (#537): fight_report progressive overview & replay_query mode: "
       expect(r.fight).toBe(f.fight);
       expect(r.clock).toBe(f.clock);
       expect(r.engaged_at).toBe(f.engaged_at);
+      expect(r.ended_at).toBe(f.ended_at);
+      expect(r.ended_at).toMatch(/^\d+:\d\d$/);
       expect(r.lost_fewer_heroes).toBe(f.lost_fewer_heroes);
       expect(r.more_heroes_took_part).toBe(f.more_heroes_took_part);
       expect(r.me).toBe(f.me);
