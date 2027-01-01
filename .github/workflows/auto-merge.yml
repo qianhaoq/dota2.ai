@@ -31,7 +31,7 @@ name: Auto Merge
 
 on:
   workflow_run:
-    workflows: ["CI", "E2E", "Codex Review Gate"]
+    workflows: ["CI", "E2E", "Codex Review Gate", "DSH compatibility", "AI Code Review"]
     types: [completed]
   pull_request_review:
     types: [submitted]
@@ -56,13 +56,45 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  owner-review:
+    # Trusted default-branch metadata only. Never run for pull_request_review
+    # or use the owner PAT. One trigger can select at most one PR.
+    if: >-
+      github.repository == 'qianhaoq/dota2.ai' && github.ref == 'refs/heads/main' &&
+      vars.AUTO_APPROVE_OWNER_PRS == 'true' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read
+      issues: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const approval = require(process.env.GITHUB_WORKSPACE + '/.github/scripts/owner-pr-approval.cjs');
+            await approval.run({ context, github, core });
+
   auto-merge:
+    needs: owner-review
     # Caller-level filter (saves Actions minutes): a submitted review can
     # only enable a merge when it is an approval (or Copilot's review).
     # Codex reviews re-evaluate via the Codex gate's workflow_run anyway.
     # A gate run whose jobs were all caller-skipped (irrelevant label) has
     # conclusion 'skipped' and changed nothing — don't start a sweep.
     if: >-
+      !cancelled() &&
+      (needs.owner-review.result == 'success' || needs.owner-review.result == 'skipped') &&
       (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'skipped') &&
       (github.event_name != 'pull_request_review' ||
       github.event.review.state == 'approved' ||
