@@ -11,6 +11,8 @@ A native [DSH](https://www.npmjs.com/package/@deepseek-ai/dsh) (DeepSeek Harness
 
 The panel's **PVE** tab covers Midway of Madness. Filter heroes by learning difficulty, plan Strange Exchange upgrades and compare skill and item orders from verified Puppet King (N5) wins. Step through eight boss attacks, mark local clears, ask your DSH model or review a four-player run by public ID or notes. Steam, YouTube and Midway Stats provide recent information. The optional souvenir lookup sends the match ID to Midway Stats only when requested. Broader searches require the web search setting below.
 
+**Switching DSH sessions?** Reopen **dota2.ai** in the sidebar to return to the match, hero and replay clock. The panel checks the existing review and keeps your draft in memory until the plugin reloads or you change accounts. Opening a tool card takes you to its own destination. If you leave while the coach is replying, the stream stops. The unanswered question returns as an editable draft unless you have already typed a new one.
+
 ## Install
 
 ### Desktop App (Recommended — no terminal needed)
@@ -158,6 +160,8 @@ DEEPSEEK_API_KEY=… node packages/dsh/scripts/live-review.mjs packages/dsh/dist
 - **左侧栏独立 `dota2.ai` 页面**：包含首页选局、玩家页（近期比赛、跨场习惯快照与本地练习成长日志）、版本顾问与完整复盘页（10 人记分板、分段分位体检、可展开录像原始证据卡、正文时间点一键跳转 10 英雄小地图回放、一键复制复盘战报、右侧流式追问栏、置顶练习课题跨场检验）。
 - **由你的 DSH 宿主模型驱动（`ctx.llm`）**：录像深度调查复盘（`runDeepReview` + `verifyReview` 事实核查）、录像查证追问（`runChat` + `verifyText`）与版本顾问均在本机调用你在 DSH 配置的模型——默认跟随 DSH 当前模型，同时保留页面内模型切换器，支持同一局用不同模型对比复盘。
 - **会话工具与卡片联动**：12 个 `dota2ai_*` 工具与独立页面共享本地 `$DSH_HOME/dota2ai` 缓存（覆盖深度复盘、追问、记分板、战绩、对位、百科、机制库、本地结构化历史、跨场习惯趋势、玩家维度跨场诊断、版本顾问与 PvE 复盘），聊天内的工具卡片可一键跳转到对应复盘页或玩家页。
+
+**切换 DSH 会话后**，从侧栏重新打开 **dota2.ai**，就能回到原来的比赛、英雄和录像时间点。面板会查询已有复盘的进度。草稿只保留在内存中，重载插件或切换账号后清空。点击聊天里的工具卡片会打开卡片指定的页面。 如果切走时教练正在回答，生成会中止。尚未回答的问题会回到输入框，已有的新草稿优先保留。
 
 **桌面客户端一键安装（推荐，免命令行）**：
 

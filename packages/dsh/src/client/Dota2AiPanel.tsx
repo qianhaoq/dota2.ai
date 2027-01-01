@@ -1,8 +1,10 @@
-import React, { Component, useEffect, useRef, type ReactNode } from 'react';
-import { MemoryRouter, parsePath, useNavigate } from 'react-router-dom';
+import React, { Component, useLayoutEffect, useState, type ReactNode } from 'react';
+import { MemoryRouter, parsePath } from 'react-router-dom';
 import { AppRoutes } from '../../../../src/App';
 import { useTheme } from '../../../../src/coach/themeStore';
-import { I18nProvider, useI18n } from '../../../../src/v2/i18n/I18nProvider';
+import { PanelVisitContext, type PanelVisit } from '../../../../src/coach/panelHistory';
+import { useUserState } from '../../../../src/user/userStore';
+import { I18nProvider } from '../../../../src/v2/i18n/I18nProvider';
 import type { LocaleKey } from './locales';
 
 export interface PanelNavigationState {
@@ -41,38 +43,47 @@ class PanelErrorBoundary extends Component<
   }
 }
 
-/** Sync external navigation requests (e.g. clicking a `ToolCard` in DSH chat) into `MemoryRouter`. */
-const NavigationBridge: React.FC<{ nav: PanelNavigationState; hostLang: 'en' | 'zh' | 'ru' | 'es' }> = ({ nav, hostLang }) => {
-  const navigate = useNavigate();
-  const { lang, setLang } = useI18n();
-  const lastRev = useRef(nav.revision);
-  const syncedInitialLang = useRef(false);
-
-  useEffect(() => {
-    if (!syncedInitialLang.current) {
-      syncedInitialLang.current = true;
-      if (lang !== hostLang && !nav.path.includes('lang=')) {
-        setLang(hostLang);
-      }
-    }
-  }, [hostLang, lang, nav.path, setLang]);
-
-  useEffect(() => {
-    if (nav.revision !== lastRev.current) {
-      lastRev.current = nav.revision;
-      navigate(nav.path, {state:nav.reviewTicket ? {reviewTicket:nav.reviewTicket} : null});
-    }
-  }, [nav.path, nav.revision, navigate]);
-
-  return null;
-};
+/** Owned by the plugin scope, which outlives the main slot. An explicit
+ * ToolCard navigation starts a fresh visit even if it opens the same URL. */
+export interface PanelResume {
+  current?: { revision: number; owner: string | null; visit: PanelVisit };
+}
 
 export interface Dota2AiPanelProps {
   t: (key: LocaleKey) => string;
   useNav: <T>(selector: (state: PanelNavigationState) => T) => T;
+  resume?: PanelResume;
 }
 
-export const Dota2AiPanel: React.FC<Dota2AiPanelProps> = ({ t, useNav }) => {
+function PanelRouter({ nav, owner, resume, hostLang }: {
+  nav: PanelNavigationState; owner: string | null; resume?: PanelResume; hostLang: string;
+}) {
+  const [visit] = useState<PanelVisit>(() => {
+    const last = resume?.current;
+    return last?.revision === nav.revision && last.owner === owner ? last.visit : {};
+  });
+  useLayoutEffect(() => {
+    if (resume) resume.current = { revision: nav.revision, owner, visit };
+  }, [resume, nav.revision, owner, visit]);
+
+  const last = resume?.current;
+  const changedOwner = last?.revision === nav.revision && last.owner !== owner;
+  const path = parsePath(changedOwner ? '/' : nav.path || '/');
+  const params = new URLSearchParams(path.search);
+  if (!params.has('lang')) params.set('lang', hostLang);
+  const entry = { ...path, search: '?' + params, state: !changedOwner && nav.reviewTicket ? { reviewTicket: nav.reviewTicket } : null };
+  return (
+    <PanelVisitContext.Provider value={visit}>
+      <MemoryRouter initialEntries={visit.history?.stack ?? [entry]} initialIndex={visit.history?.index}>
+        <I18nProvider>
+          <AppRoutes />
+        </I18nProvider>
+      </MemoryRouter>
+    </PanelVisitContext.Provider>
+  );
+}
+
+export const Dota2AiPanel: React.FC<Dota2AiPanelProps> = ({ t, useNav, resume }) => {
   const nav = useNav((s) => s);
   const theme = useTheme();
   const openLabel = t('open');
@@ -83,17 +94,13 @@ export const Dota2AiPanel: React.FC<Dota2AiPanelProps> = ({ t, useNav }) => {
       : openLabel.includes('Abrir')
         ? 'es'
         : 'en';
-  const initialPath = nav.path || `/?lang=${hostLang}`;
+  const owner = useUserState().primaryAccountId;
 
   return (
     <div className="dota2ai-dsh-host" data-theme={theme} data-testid="dota2ai-dsh-panel">
       <PanelErrorBoundary t={t}>
-        <MemoryRouter initialEntries={[nav.reviewTicket ? {...parsePath(initialPath),state:{reviewTicket:nav.reviewTicket}} : initialPath]}>
-          <I18nProvider>
-            <NavigationBridge nav={nav} hostLang={hostLang} />
-            <AppRoutes />
-          </I18nProvider>
-        </MemoryRouter>
+        <PanelRouter key={JSON.stringify([nav.revision, owner])}
+          nav={nav} owner={owner} resume={resume} hostLang={hostLang} />
       </PanelErrorBoundary>
     </div>
   );

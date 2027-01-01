@@ -142,6 +142,8 @@ Abre la [web](https://dota2.ai/?lang=es) o [conecta tu modelo](https://dota2.ai/
 
 [DeepSeek Harness](https://www.deepseek.com/harness/) incluye el entrenador, grabaciones de Steam y caché local en `$DSH_HOME/dota2ai`. No usa la cola ni el cupo diario del sitio. Se aplican las condiciones de tu proveedor.
 
+**Al cambiar de sesión en DSH**, vuelve a abrir **dota2.ai** en la barra lateral para recuperar la partida, el héroe y el instante de la repetición. El panel consulta el estado del análisis en curso. El borrador permanece en memoria hasta que recargues el complemento o cambies de cuenta. Las tarjetas del chat abren su propio destino.
+
 1. **Descarga y abre [DeepSeek Harness](https://www.deepseek.com/harness/)** (macOS / Windows) e inicia sesión o añade tu **DeepSeek API Key**.
 2. **Pega este mensaje** en cualquier chat (instala automáticamente `@qianhaoq/dsh-dota2ai` desde npm / npmmirror):
    ```text

@@ -142,6 +142,8 @@
 
 用 [DeepSeek Harness](https://www.deepseek.com/harness/) 在桌面端复盘、匹配 Steam 录屏并将缓存保存在 `$DSH_HOME/dota2ai`。不占站点队列或每日复盘额度，模型用量按你的服务商规则计算。
 
+**切换 DSH 会话后**，从侧栏重新打开 **dota2.ai**，就能回到原来的比赛、英雄和录像时间点。面板会查询已有复盘的进度。草稿只保留在内存中，重载插件或切换账号后清空。点击聊天里的工具卡片会打开卡片指定的页面。
+
 1. **下载并打开 [DeepSeek Harness](https://www.deepseek.com/harness/)**（macOS / Windows），登录或填入你的 **DeepSeek API Key**。
 2. **在聊天框发送下面这句话**（自动从 npm / 国内 npmmirror 安装 `@qianhaoq/dsh-dota2ai`）：
    ```text

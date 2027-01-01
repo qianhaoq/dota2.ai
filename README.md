@@ -142,6 +142,8 @@ Start in the [browser](https://dota2.ai/?lang=en) or [connect your model](https:
 
 Use [DeepSeek Harness](https://www.deepseek.com/harness/) for an embedded coach, Steam recordings and a local cache in `$DSH_HOME/dota2ai`. The site’s queue and daily review cap do not apply. Your provider’s terms still apply.
 
+**Switching DSH sessions?** Reopen **dota2.ai** in the sidebar to return to the match, hero and replay clock. The panel checks the existing review and keeps your draft in memory until the plugin reloads or you change accounts. Opening a tool card takes you to its own destination.
+
 1. **Download & open [DeepSeek Harness](https://www.deepseek.com/harness/)** (macOS / Windows) and sign in or add your **DeepSeek API Key**.
 2. **Paste this one message** into any chat (auto-installs `@qianhaoq/dsh-dota2ai` from npm / npmmirror):
    ```text

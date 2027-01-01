@@ -14,7 +14,7 @@
 //      authenticates via the startup URL (redacting tokens & cookies from logs), verifies
 //      the client bootstrap includes `@qianhaoq/dsh-dota2ai`, calls real authenticated
 //      HTTP RPCs (`dota2ai/getProfile`, `dota2ai/saveProfile`, `dota2ai/request` -> `/api/patch`),
-//      optionally opens the match and checks PA's stun at 27:27.4 in the panel (`--browser`), then verifies plugin
+//      optionally switches DSH sessions twice and checks PA's stun at 27:27.4 (`--browser`), then verifies plugin
 //      remove + re-add (`unmount/remount`) restores RPC capability cleanly.
 //
 // Usage:
@@ -591,6 +591,14 @@ try {
         const desk = panel.locator('.rd-desk');
         const perspective = desk.locator('.rd-perspective select');
         assert.equal(await perspective.inputValue({timeout:15000}), 'beastmaster');
+        const switchSessions = async () => {
+          await page.getByRole('button', { name: /^New Session$/i }).first().click({ timeout: 5_000 });
+          await panel.waitFor({ state: 'detached', timeout: 5_000 });
+          await navBtn.click();
+          await panel.waitFor({ state: 'visible', timeout: 10_000 });
+          assert.equal(await perspective.inputValue({timeout:15000}), 'beastmaster', 'return to the same match and seat');
+        };
+        await switchSessions(); // Bare match number, without a hero in the URL.
         await perspective.selectOption('axe');
         await desk.locator('.rd-perspective option[value="axe"]:checked').waitFor({state:'attached'});
         await desk.locator('.rd-perspective select').selectOption('beastmaster');
@@ -605,6 +613,10 @@ try {
         assert.match(await unit.innerText(), /27:27\.4 · Stun/i, 'PA is already stunned at the selected frame');
         assert.equal(await desk.getByRole('slider').inputValue(), '1647.4', 'inspecting a unit preserves the replay clock');
         assert.equal(await desk.locator('.rd-perspective select').inputValue(), 'beastmaster', 'viewpoint stays with Beastmaster');
+        await switchSessions(); // Manual perspective, playhead and inspected unit.
+        await unit.waitFor({ state: 'visible', timeout: 5_000 });
+        assert.match(await unit.innerText(), /27:27\.4 · Stun/i);
+        assert.equal(await desk.getByRole('slider').inputValue(), '1647.4');
         assert.deepEqual(pageErrors, [], `no browser pageerror:\n${pageErrors.join('\n')}`);
       } finally {
         await browser.close();
@@ -640,7 +652,7 @@ try {
   });
 
   console.log(
-    `DSH install, typert-loader manifest validation, ${names.length} tools, skill, real dsh web RPCs (getProfile/saveProfile/request), unmount+remount${live ? ', live calls' : ''}${browserCheck ? ', Playwright UI (Beastmaster, PA stun at 27:27.4)' : ''} passed`,
+    `DSH install, typert-loader manifest validation, ${names.length} tools, skill, real dsh web RPCs (getProfile/saveProfile/request), unmount+remount${live ? ', live calls' : ''}${browserCheck ? ', Playwright UI (two session switches, Beastmaster, PA stun at 27:27.4)' : ''} passed`,
   );
 } finally {
   await fiber?.dispose();

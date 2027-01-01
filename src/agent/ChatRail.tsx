@@ -168,8 +168,8 @@ interface Turn {
   about?: boolean;
 }
 
-/** Lives only inside the mounted match and the current hero/language/model.
- * Switching between the board and the evidence view is still the same visit. */
+/** One in-memory visit for this match, hero, language and model. The DSH
+ * panel can be temporarily unmounted while another host session is visible. */
 export type MatchConversation = { turns?:Turn[]; draft?:string };
 
 export interface Playhead {
@@ -243,12 +243,15 @@ export const ChatRail = forwardRef<ChatHandle, {
       return { key: sessionKey, items: next };
     });
   };
+  const runtime = useDota2AiRuntime();
   const [draft, setDraft] = useState(visit?.draft ?? '');
   useEffect(()=>{
     if (!visit || sessionTurns.key!==sessionKey) return;
     visit.turns=turns.filter(turn=>!turn.pending);
-    visit.draft=draft;
-  },[visit,sessionTurns,sessionKey,turns,draft]);
+    // An interrupted stream is cancelled on unmount. Keep the question for
+    // manual resubmission, never a partial answer or an automatic resend.
+    visit.draft=draft || (runtime.surface === 'dsh' ? turns.find(turn => turn.pending)?.q ?? '' : '');
+  },[visit,sessionTurns,sessionKey,turns,draft,runtime.surface]);
   const [context, setContext] = useState<ChatContext | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const abort = useRef<AbortController | null>(null);
@@ -263,7 +266,6 @@ export const ChatRail = forwardRef<ChatHandle, {
   const logRef = useRef<HTMLDivElement>(null);
   const t = (b: Record<Lang, string>) => b[lang];
   const busy = turns.some((x) => x.pending);
-  const runtime = useDota2AiRuntime();
   const { coachId } = useCoachPreferences('pvp');
   const activePersona = resolveCoachPersona(coachId, { matchHeroKey: hero, matchHeroName: heroName, lang, surface: 'pvp' });
 
