@@ -138,6 +138,25 @@ test('post one commit-pinned approval only after all reads, with no merge API', 
   }
 });
 
+test('unrelated comments cannot cancel a running PR check and late Antigravity success wakes Auto Merge', () => {
+  const workflow = readFileSync(join(__dirname, '../workflows/antigravity-review.yml'), 'utf8');
+  const listener = readFileSync(join(__dirname, '../workflows/auto-merge.yml'), 'utf8');
+  // Workflow-level cancellation ran even for a skipped @codex review comment on #879.
+  assert.doesNotMatch(workflow, /^concurrency:/m);
+  const job = workflow.split('\n  antigravity-review:\n')[1].split('\n    steps:')[0];
+  assert.match(job, /startsWith\(github\.event\.comment\.body, '\/agy-review'\)/);
+  assert.match(job, /^    concurrency:\n      group: .*github\.event\.pull_request\.number.*github\.event\.issue\.number.*inputs\.pr_number/m);
+  assert.match(job, /^      cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}$/m);
+  assert.match(listener, /^    workflows: .*"Antigravity Code Review"/m);
+
+  const review = { ...green[0], name: 'Antigravity Review (Optional)' };
+  for (const conclusion of ['failure', 'cancelled']) {
+    assert.equal(checksGreen(checks([...green, { ...review, conclusion }]), head), false);
+  }
+  assert.equal(checksGreen(checks([...green, { ...review, status: 'in_progress', conclusion: null }]), head), false);
+  assert.equal(checksGreen(checks([...green, review]), head), true);
+});
+
 test('owner review is opt-in on trusted main with narrow permissions; the original merge evaluator stays in place', () => {
   const text = readFileSync(join(__dirname, '../workflows/auto-merge.yml'), 'utf8');
   const gate = text.split('\n  owner-review:\n')[1].split('\n  auto-merge:\n')[0];

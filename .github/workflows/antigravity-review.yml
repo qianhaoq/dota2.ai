@@ -52,10 +52,6 @@ permissions:
   issues: write
   id-token: write
 
-concurrency:
-  group: antigravity-review-${{ github.event.pull_request.number || github.event.issue.number || inputs.pr_number || github.run_id }}
-  cancel-in-progress: true
-
 jobs:
   antigravity-review:
     name: Antigravity Review (Optional)
@@ -68,6 +64,12 @@ jobs:
         contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) &&
         startsWith(github.event.comment.body, '/agy-review')) ||
       github.event_name == 'workflow_dispatch'
+    # Only reviews that passed the job filter share a queue. A skipped
+    # comment (including @codex review) must never cancel the head check.
+    # An explicit review can wait. A new PR revision supersedes old work.
+    concurrency:
+      group: antigravity-review-pr-${{ github.event.pull_request.number || github.event.issue.number || inputs.pr_number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
 

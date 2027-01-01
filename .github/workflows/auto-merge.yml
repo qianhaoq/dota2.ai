@@ -31,7 +31,9 @@ name: Auto Merge
 
 on:
   workflow_run:
-    workflows: ["CI", "E2E", "Codex Review Gate", "DSH compatibility", "AI Code Review"]
+    # Owner review waits for all running checks, even when an optional
+    # reviewer is the last one to finish.
+    workflows: ["CI", "E2E", "Codex Review Gate", "DSH compatibility", "AI Code Review", "Antigravity Code Review"]
     types: [completed]
   pull_request_review:
     types: [submitted]
