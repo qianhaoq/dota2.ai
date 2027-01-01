@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { SHOWCASE_REVIEWS } from '../../lib/agent/showcase.js';
 import { CoachApiError, fetchScoreboard } from '../coach/api';
 import { sameReplaySeat } from '../coach/reviewIntent';
+import { PanelVisitContext, type PanelVisit } from '../coach/panelHistory';
 import { useSteamRecording } from '../studio/localRecording';
 import { limitText, modelLimit, type Limit } from '../coach/ModelLimit';
 import { normalizePublicAccountId } from '../user/userStore';
@@ -312,7 +313,8 @@ function limitFor(state:ReviewState|null) {
   if(state?.status==='failed') return modelLimit(state.reason);
 }
 
-export function useMatchReviewMachine(matchId: string, lang: Lang, submittedGame = false) {
+export function useMatchReviewMachine(matchId: string, lang: Lang, submittedGame = false, restored?: PanelVisit['match']) {
+  const panel = useContext(PanelVisitContext);
   const [search, setSearch] = useSearchParams();
   const user = useUserState();
   const runtime = useDota2AiRuntime();
@@ -514,7 +516,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang, submittedGame
     !avail.midway_match_id && !board?.match?.is_pve && (guidedEntry || explicitHero || autoHero)
     ? roster[0]?.hero : undefined, board?.match?.start_time ?? null);
   const openingHero = guidedEntry && avail?.trace && !steam?.initial && (!user.accounts.length || report)
-    ? roster.find(h=>h.hero===steam?.hero) ??
+    ? roster.find(h=>h.hero===restored?.seat) ?? roster.find(h=>h.hero===steam?.hero) ??
       roster.find(h => SHOWCASE_REVIEWS.some(s => s.matchId === matchId && s.hero === h.hero)) ?? roster[0]
     : null;
   const hero = explicitHero ?? autoHero ?? openingHero ?? null;
@@ -543,7 +545,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang, submittedGame
   const offered = avail?.models ?? [];
   const modelMeta = avail?.model_meta;
   const defaultModel = avail?.default_model ?? offered[0] ?? null;
-  const rawModel = search.get('model');
+  const rawModel = search.get('model') ?? restored?.model ?? null;
   const named = rawModel && offered.includes(rawModel) ? rawModel : modelId(rawModel);
   const model = named && named !== defaultModel && offered.includes(named) ? named : null;
   const labelForModel = (id: string) => modelMeta?.[id]?.label ?? modelLabel(id);
@@ -671,6 +673,12 @@ export function useMatchReviewMachine(matchId: string, lang: Lang, submittedGame
     const asked = `${matchId}|${heroKey}|${lang}|${model ?? ''}|${reviewSource}`;
     const baseSel = `${matchId}|${heroKey}|${model ?? ''}|${reviewSource}`;
     try {
+      // Switching away does not cancel DSH's POST. A fast return must not
+      // mistake the interval before its acknowledgement for an idle job.
+      if (panel?.starting?.selection === asked) {
+        await panel.starting.settled;
+        if (signal?.aborted) return;
+      }
       const next = await fetchReview(matchId, heroKey, lang, signal, model, freePreview);
       if(reviewSelected.current!==asked && limitFor(next)) cancelRequest(asked);
       if (reviewSelected.current === asked) {
@@ -697,7 +705,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang, submittedGame
     }
     if (reviewSelected.current === asked) setReviewTick((n) => n + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [matchId, heroKey, lang, model, reviewSource, inDsh, freePreview]);
+  }, [matchId, heroKey, lang, model, reviewSource, inDsh, freePreview, panel]);
 
   useEffect(() => {
     // Only abort an in-flight BYOK review if the user switched match/hero/source;
@@ -915,7 +923,16 @@ export function useMatchReviewMachine(matchId: string, lang: Lang, submittedGame
       if (!fallbackToSite) return;
     }
     try {
-      const next = await startReview(matchId, heroKey, lang, model, refresh);
+      const started = startReview(matchId, heroKey, lang, model, refresh);
+      if (panel) {
+        // A saved intent may carry a parse through to the first start. Once
+        // dispatched, only read status on return, even if that GET says none.
+        dropStoredIntent(matchId, heroKey, model);
+        const settled = started.then(() => {}, () => {});
+        panel.starting = { selection: askedReview, settled };
+        void settled.then(() => { if (panel.starting?.settled === settled) panel.starting = undefined; });
+      }
+      const next = await started;
       if(selected.current!==asked && limitFor(next)) cancelRequest(asked);
       if (reviewSelected.current === askedReview || selected.current === asked) {
         const nextBaseSel = `${askedBase}|${reviewSource}`;
@@ -938,7 +955,7 @@ export function useMatchReviewMachine(matchId: string, lang: Lang, submittedGame
       if (refresh) setRefreshingFor((cur) => (cur === asked ? null : cur));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [matchId, heroKey, lang, model, baseSelection, reviewSource, inDsh, avail?.byok_supported]);
+  }, [matchId, heroKey, lang, model, baseSelection, reviewSource, inDsh, avail?.byok_supported, panel]);
 
   const clearLocalByok = useCallback(() => {
     if (!heroKey) return;

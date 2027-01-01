@@ -1,6 +1,7 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useLocation, useParams } from 'react-router-dom';
 import { Shell } from '../coach/Shell';
+import { PanelVisitContext } from '../coach/panelHistory';
 import { User, Users } from '../coach/Icons';
 import { useLang } from '../coach/ui';
 import { ByokKeyBar, OwnModelCallout } from '../coach/OwnModel';
@@ -137,7 +138,17 @@ export const AgentMatchPage: React.FC = () => {
   const incoming = useReviewIntent('match',matchId);
   const gameOnly = !!incoming && !incoming.hero && !incoming.question && incoming.time == null && !incoming.eventRef;
   const submittedHere=gameOnly && location.state?.reviewTicket===incoming.ticket && !location.hash;
-  const machine = useMatchReviewMachine(matchId, lang, gameOnly);
+  // Only a remount of the current panel entry may recover its visit. A bare
+  // match number still needs its viewing angle, never its spent submit ticket.
+  const panel = useContext(PanelVisitContext);
+  const previousVisit = useRef(panel?.match);
+  const savedVisit = previousVisit.current;
+  const restored = !incoming && savedVisit?.key === location.key && savedVisit.lang === lang ? savedVisit : undefined;
+  useLayoutEffect(() => {
+    if (!restored) previousVisit.current = undefined;
+  }, [restored]);
+  const guided = gameOnly || Boolean(restored?.guided);
+  const machine = useMatchReviewMachine(matchId, lang, guided, restored);
   const {
     valid, search, setSearch, arrivedBy, avail, availError, report, scoreboardError, board, roster, hero, heroKey, autoSelectedMine,
     guidedEntry, spectator, steam, selectionLoaded,
@@ -169,7 +180,10 @@ export const AgentMatchPage: React.FC = () => {
   const routeModel=search.get('model');
   // The route already identifies the seat and model before the roster and
   // model list arrive. Keep a deferred draft only within that same visit.
-  const visit=useMemo<MatchConversation>(()=>({}),[matchId,seat,lang,routeModel,incoming?.ticket]);
+  const sameSeat = restored && restored.seat === seat ? restored : undefined;
+  const modelChanged = !!sameSeat?.model && !!avail && writtenBy !== sameSeat.model;
+  const visit=useMemo<MatchConversation>(()=>!modelChanged && sameSeat ? sameSeat.chat : {},
+    [matchId,seat,lang,routeModel,incoming?.ticket,modelChanged]);
   const deskKey=JSON.stringify([matchId,seat,lang,routeModel,incoming?.ticket,startAt,startEvent,initialCamera,initialRole]);
   // Replacing the language reloads the translated trace. New games, questions,
   // seats and explicit links start separately, including browser back/forward.
@@ -178,8 +192,12 @@ export const AgentMatchPage: React.FC = () => {
   const frame=frameKey(search);
   const bookmark=useMemo<ReplayBookmark>(()=>{
     const previous=handoff.returnTo;
-    return previous && (previous.frame===frame || previous.source===frame) ? previous.bookmark : {};
-  },[handoff,frame,reportMode]);
+    return previous && (previous.frame===frame || previous.source===frame) ? previous.bookmark : sameSeat?.bookmark ?? {};
+  },[handoff,frame,reportMode,sameSeat]);
+  useLayoutEffect(() => {
+    if (!panel || (restored?.seat && !seat)) return;
+    panel.match = { key: location.key, guided, seat, lang, model: writtenBy ?? restored?.model ?? null, chat: visit, bookmark };
+  }, [panel, location.key, guided, seat, lang, writtenBy, visit, bookmark, restored]);
   useEffect(()=>{
     if (!reportMode) handoff.returnTo=undefined;
   },[handoff,frame,reportMode]);
