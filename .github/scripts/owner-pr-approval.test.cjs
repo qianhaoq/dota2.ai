@@ -68,6 +68,26 @@ test('a successful Codex gate on a live PR can re-evaluate a released hold on th
   assert.match(gateIf, /github\.event\.workflow_run\.path == '\.github\/workflows\/codex-gate\.yml'/);
 });
 
+test('only the trusted Codex target run may report a base SHA and it always selects the associated PR head', () => {
+  const linked = { number: 11, head: { repo: { id: repository.id }, sha: head },
+    base: { repo: { id: repository.id }, ref: 'main', sha: base } };
+  const gate = { ...workflow, event: 'pull_request_target', name: 'Codex Review Gate',
+    path: '.github/workflows/codex-gate.yml', head_sha: base, pull_requests: [linked] };
+  const from = change => target({ ...event, payload: { repository, workflow_run: { ...gate, ...change } } });
+  assert.deepEqual(from({}), { number: 11, head });
+  assert.deepEqual(from({ head_sha: head }), { number: 11, head });
+  assert.equal(eligible({ ...pr, head: { ...pr.head, sha: moved } }, 11, from({}).head), false);
+  for (const change of [
+    { event: 'pull_request' }, { head_sha: moved }, { path: '.github/workflows/other.yml' },
+    { pull_requests: [{ ...linked, base: { ...linked.base, ref: 'release' } }] },
+    { pull_requests: [{ ...linked, base: { ...linked.base, sha: moved } }] },
+    { pull_requests: [{ ...linked, base: { ...linked.base, repo: { id: 1 } } }] },
+    { pull_requests: [{ ...linked, head: { ...linked.head, repo: { id: 1 } } }] },
+    { pull_requests: [{ ...linked, head: { ...linked.head, sha: 'invalid' } }] },
+    { pull_requests: [{ ...linked, head: null }] }, { pull_requests: [{ ...linked, base: null }] },
+  ]) assert.equal(from(change), undefined);
+});
+
 test('neither labels nor a matching login turn a fork, collaborator, automation or draft into an owner PR', () => {
   assert.ok(eligible(pr, 11, head));
   const invalid = [

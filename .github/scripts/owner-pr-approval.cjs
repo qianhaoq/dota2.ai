@@ -34,8 +34,14 @@ function target(context) {
       run.conclusion !== 'success' || !local(run.head_repository) || !sha(run.head_sha) ||
       run.pull_requests?.length !== 1) return;
   const pr = run.pull_requests[0];
-  if (pr.head?.sha !== run.head_sha || !Number.isSafeInteger(pr.number) || pr.number < 1) return;
-  return { number: pr.number, head: run.head_sha };
+  const head = pr?.head?.sha;
+  if (!sha(head) || !Number.isSafeInteger(pr.number) || pr.number < 1) return;
+  // A pull_request_target run can identify the trusted base revision.
+  // Always use the linked PR head for the live checks and the approval.
+  const onMain = codexGate && pr.base?.ref === 'main' && pr.base.repo?.id === REPO_ID &&
+    pr.head.repo?.id === REPO_ID && run.head_sha === pr.base.sha;
+  if (run.head_sha !== head && !onMain) return;
+  return { number: pr.number, head };
 }
 
 function eligible(pr, number, head) {
