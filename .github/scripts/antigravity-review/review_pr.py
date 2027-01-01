@@ -26,6 +26,7 @@ from formatting import (
 from github_api import GitHubApiError, GitHubClient, PullRequestFile, PullRequestInfo
 from review_agent import (
     AgentReviewOutput,
+    AntigravityPaymentRequired,
     AuthSpec,
     resolve_auth_spec,
     run_sdk_review,
@@ -161,16 +162,38 @@ async def execute_review(
     diff_maps = {f.filename: parse_diff_patch(f.patch) for f in files}
     effective_root = trusted_root or pathlib.Path(env.get("GITHUB_WORKSPACE") or ".").resolve()
 
-    agent_output = await agent_runner(
-        client=client,
-        pr=pr,
-        files=files,
-        diff_maps=diff_maps,
-        auth_spec=auth_spec,
-        model_override=model_override,
-        deep=deep,
-        trusted_root=effective_root,
-    )
+    try:
+        agent_output = await agent_runner(
+            client=client,
+            pr=pr,
+            files=files,
+            diff_maps=diff_maps,
+            auth_spec=auth_spec,
+            model_override=model_override,
+            deep=deep,
+            trusted_root=effective_root,
+        )
+    except AntigravityPaymentRequired:
+        # Match the owner approval scope against live GitHub metadata and
+        # this event's head. Never downgrade a required or manual review.
+        if not (
+            trigger_source == "pull_request" and not dry_run and not fail_on_blocking
+            and pr.number == pr_number and not pr.draft and pr.base_ref == "main"
+            and pr.author == "qianhaoq" and pr.author_id == 12046046 and pr.author_type == "User"
+            and repo == pr.head_repo == pr.base_repo == "qianhaoq/dota2.ai"
+            and pr.head_repo_id == pr.base_repo_id == 1146738854
+            and pr.head_ref and not pr.head_ref.startswith("automation/dsh-")
+            and pr.head_sha and pr.head_sha == env.get("PR_HEAD_SHA")
+        ):
+            raise
+        warning = (
+            "Optional Antigravity service unavailable (HTTP 402, payment required). "
+            "No review was produced. Required CI and independent Codex review still apply."
+        )
+        print(f"::warning title=Antigravity unavailable::{warning}")
+        notice = f"## Antigravity Code Review — Unavailable\n\nPR #{pr.number} · `{pr.head_sha[:10]}`\n\n{warning}"
+        _write_step_summary(step_summary_path, notice)
+        return RunOutcome(status="unavailable_402", summary_markdown=notice)
 
     findings = normalize_findings(agent_output.findings)
     existing_fingerprints: set[str] = set()

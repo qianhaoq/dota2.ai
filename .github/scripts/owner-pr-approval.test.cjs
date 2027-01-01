@@ -51,6 +51,43 @@ test('a main-branch trigger selects one specific PR only', () => {
     assert.equal(target({ ...event, payload: { repository, workflow_run: { ...workflow, ...change } } }), undefined);
 });
 
+test('a successful Codex gate on a live PR can re-evaluate a released hold on that head only', () => {
+  const gate = { ...workflow, event: 'pull_request_target', name: 'Codex Review Gate',
+    path: '.github/workflows/codex-gate.yml' };
+  const from = changes => target({ ...event, payload: { repository, workflow_run: { ...gate, ...changes } } });
+  assert.deepEqual(from({}), { number: 11, head });
+  for (const change of [
+    { name: 'Another workflow' }, { path: '.github/workflows/other.yml' }, { event: 'issue_comment' },
+    { conclusion: 'failure' }, { conclusion: 'cancelled' }, { conclusion: 'skipped' }, { head_sha: moved },
+    { head_repository: { ...repository, id: 4 } }, { pull_requests: [] },
+    { pull_requests: [...workflow.pull_requests, ...workflow.pull_requests] },
+  ]) assert.equal(from(change), undefined);
+  const listener = readFileSync(join(__dirname, '../workflows/auto-merge.yml'), 'utf8');
+  const gateIf = listener.split('\n  owner-review:\n')[1].split('\n    concurrency:')[0];
+  assert.match(gateIf, /github\.event\.workflow_run\.event == 'pull_request_target'/);
+  assert.match(gateIf, /github\.event\.workflow_run\.path == '\.github\/workflows\/codex-gate\.yml'/);
+});
+
+test('only the trusted Codex target run may report a base SHA and it always selects the associated PR head', () => {
+  const linked = { number: 11, head: { repo: { id: repository.id }, sha: head },
+    base: { repo: { id: repository.id }, ref: 'main', sha: base } };
+  const gate = { ...workflow, event: 'pull_request_target', name: 'Codex Review Gate',
+    path: '.github/workflows/codex-gate.yml', head_sha: base, pull_requests: [linked] };
+  const from = change => target({ ...event, payload: { repository, workflow_run: { ...gate, ...change } } });
+  assert.deepEqual(from({}), { number: 11, head });
+  assert.deepEqual(from({ head_sha: head }), { number: 11, head });
+  assert.equal(eligible({ ...pr, head: { ...pr.head, sha: moved } }, 11, from({}).head), false);
+  for (const change of [
+    { event: 'pull_request' }, { head_sha: moved }, { path: '.github/workflows/other.yml' },
+    { pull_requests: [{ ...linked, base: { ...linked.base, ref: 'release' } }] },
+    { pull_requests: [{ ...linked, base: { ...linked.base, sha: moved } }] },
+    { pull_requests: [{ ...linked, base: { ...linked.base, repo: { id: 1 } } }] },
+    { pull_requests: [{ ...linked, head: { ...linked.head, repo: { id: 1 } } }] },
+    { pull_requests: [{ ...linked, head: { ...linked.head, sha: 'invalid' } }] },
+    { pull_requests: [{ ...linked, head: null }] }, { pull_requests: [{ ...linked, base: null }] },
+  ]) assert.equal(from(change), undefined);
+});
+
 test('neither labels nor a matching login turn a fork, collaborator, automation or draft into an owner PR', () => {
   assert.ok(eligible(pr, 11, head));
   const invalid = [
@@ -136,6 +173,25 @@ test('post one commit-pinned approval only after all reads, with no merge API', 
     assert.notEqual(await evaluate(github, 11, head), 'approved');
     assert.equal(calls.length, 0);
   }
+});
+
+test('unrelated comments cannot cancel a running PR check and late Antigravity success wakes Auto Merge', () => {
+  const workflow = readFileSync(join(__dirname, '../workflows/antigravity-review.yml'), 'utf8');
+  const listener = readFileSync(join(__dirname, '../workflows/auto-merge.yml'), 'utf8');
+  // Workflow-level cancellation ran even for a skipped @codex review comment on #879.
+  assert.doesNotMatch(workflow, /^concurrency:/m);
+  const job = workflow.split('\n  antigravity-review:\n')[1].split('\n    steps:')[0];
+  assert.match(job, /startsWith\(github\.event\.comment\.body, '\/agy-review'\)/);
+  assert.match(job, /^    concurrency:\n      group: .*github\.event\.pull_request\.number.*github\.event\.issue\.number.*inputs\.pr_number/m);
+  assert.match(job, /^      cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}$/m);
+  assert.match(listener, /^    workflows: .*"Antigravity Code Review"/m);
+
+  const review = { ...green[0], name: 'Antigravity Review (Optional)' };
+  for (const conclusion of ['failure', 'cancelled']) {
+    assert.equal(checksGreen(checks([...green, { ...review, conclusion }]), head), false);
+  }
+  assert.equal(checksGreen(checks([...green, { ...review, status: 'in_progress', conclusion: null }]), head), false);
+  assert.equal(checksGreen(checks([...green, review]), head), true);
 });
 
 test('owner review is opt-in on trusted main with narrow permissions; the original merge evaluator stays in place', () => {

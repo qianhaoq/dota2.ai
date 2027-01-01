@@ -24,6 +24,7 @@ This page is the source of truth for merge policy.
 仓库变量 `AUTO_APPROVE_OWNER_PRS=true` 启用自动批准。设为 `false` 或删除变量即可停用后续批准。保留 GitHub 的 1 人批准要求和管理员保护。仓库须允许 GitHub Actions 创建和批准 PR，默认令牌权限保持只读。
 
 - Auto Merge 从默认分支读取脚本，只核验当前事件指向的一条 PR。作者须为 `qianhaoq` 本人，来源须为本仓库，目标须为 `main`。同时校验账号和仓库的数字 ID。草稿、机器人、fork、协作者、`automation/dsh-*`、`no-auto-merge` 和 `skip-codex-gate` 都会跳过。GitHub 只能识别实际提交 PR 的账号，使用所有者凭据创建的同仓 PR 也会被视为本人发起。
+- 本人审批只处理明确指定 PR 编号的手动触发，或指向本仓单条 PR 的成功检查。Codex 评审最后完成、移除暂停标签后，只有 `.github/workflows/codex-gate.yml` 的 `pull_request_target` 成功事件可以走这条补充路径。缺少 PR、关联多条 PR 或提交不匹配时保持等待。
 - `owner-review` 作业仅有读取仓库、检查、Issue 及写入 PR 的权限。验证当前提交的独立 Codex 评审、全部必需检查、外部贡献保护、进行中的检查和阻塞讨论。已有正式批准、分支落后、检查结果不完整或提交发生变化时不写入。只认 GitHub Actions 的必需检查和 Codex 集成的评审记录。
 - 符合条件时 `github-actions[bot]` 对具体提交留下可见的 `APPROVE`。原有合并流程随后独立检查并使用指定 head SHA 合入。此作业不访问所有者令牌，不执行 PR 代码，不解除标签或关闭评审讨论。需复查时在 `main` 上手动运行 Auto Merge，填入 PR 编号。
 - 回归测试使用 `node --test .github/scripts/owner-pr-approval.test.cjs`。
@@ -143,7 +144,7 @@ Codex 线程分级（共享实现）：显式 P0/P1 阻断；未标注线程一�
 7. Copilot review 不再是前置条件（`require_copilot: false`）；不自动邀请 Copilot
 8. GraphQL `reviewThreads`：**非 Codex** 未解决线程一律阻断；**Codex** 仅阻断未解决 **P0/P1（或未标注）**（纯 P2 可保持 open）。解析失败且仍有 review comments 时 fail-closed
 
-`workflow_run` 只从 **default branch** 上的工作流定义运行。本文件合入 `main` 之后，后续 PR 才吃到新门槛。触发源：CI 成功、`codex / Codex Review Gate` 成功后的 **`workflow_dispatch`**（dispatch 失败则 Gate 记 failure，不发绿勾）、`workflow_run`（Codex Gate / CI）、Copilot 提交 review、或手动 `workflow_dispatch`。没有 `check_run` 触发。`pulls.merge` 带已评估的 **head SHA**，head 变了就拒绝合入。
+`workflow_run` 只从 **default branch** 上的工作流定义运行。本文件合入 `main` 之后，后续 PR 才吃到新门槛。Auto Merge 监听 CI、E2E、Codex Gate、DSH 兼容性和并行评审的 `workflow_run`，也支持批准事件和手动 `workflow_dispatch`。没有 `check_run` 触发。`pulls.merge` 带已评估的 **head SHA**，head 变了就拒绝合入。
 
 线程被点 Resolve 后 GitHub **不会**再触发 auto-merge。到 Actions 对 **Auto Merge** 跑一次 `workflow_dispatch`。
 
@@ -155,7 +156,7 @@ Codex 线程分级（共享实现）：显式 P0/P1 阻断；未标注线程一�
 
 其他挡自动合入的方式：保持 **draft**，或把 base 改成非 `main`。
 
-去掉该 label 后需要一次新触发才会再评估（CI 重跑、Copilot 再次提交 review、或手动 `workflow_dispatch`）。
+移除标签会触发 Codex Gate 重新检查。通过后，Auto Merge 对关联的单条本人 PR 重新判断批准条件。若 GitHub 未返回对应 PR 或最新提交，可在 Actions 里用 PR 编号重新运行 Auto Merge。
 
 ---
 
@@ -200,6 +201,7 @@ GitHub branch protection **没有**严重度 / soft-path 过滤器：
 `.github/workflows/antigravity-review.yml` 使用 Google Antigravity Python SDK（`google-antigravity`）以**只读无 Shell 模式**与 `codex / Codex Review Gate` 并行互补（非必需 check，未配置凭据时优雅跳过）：
 
 - **触发规则**：同仓库非 draft PR 自动触发（跳过纯文档改动）；外部 Fork PR **仅**在维护者（`OWNER` / `MEMBER` / `COLLABORATOR`）评论 `/agy-review`（或 `/agy-review --deep`、`/agy-review --model <slug>`）时触发，且工作流只检出默认分支 `main` 的脚本与规则，从不检出或执行 Fork PR 代码。
+- 仅在仓库所有者本人从同仓库向 `main` 提交的非草稿 PR 上，可选的自动 Antigravity 评审遇到模型服务 HTTP 402 时会在 Actions 注解和作业摘要中明确告警，注明未产生评审。它不会发布评审或批准，恢复额度后可用 `/agy-review` 重试。机器人升级分支、手动触发和 `ANTIGRAVITY_FAIL_ON_BLOCKING=true` 不适用。其他错误、取消、必需检查未通过和阻塞讨论仍会阻止本人 PR 自动批准。
 - **双鉴权（按优先级）**：`secrets.GEMINI_API_KEY`（Google AI Studio）→ `secrets.VERTEX_API_KEY`（Express Mode）→ Google Cloud Vertex AI ADC（`GCP_WIF_PROVIDER` + `GCP_WIF_SERVICE_ACCOUNT` + `GCP_VERTEX_PROJECT`，或 `secrets.GCP_VERTEX_SA_KEY`）。
 - **评论分级**：默认将 `P0`/`P1` 发为 PR 行内线程，`P2` 放入 Summary 评论（避免触发 GitHub 原生 conversation resolution 误挡 auto-merge；可通过仓库变量 `ANTIGRAVITY_INLINE_SEVERITIES` 调整）。
 

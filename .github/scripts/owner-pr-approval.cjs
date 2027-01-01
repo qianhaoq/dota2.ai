@@ -26,12 +26,22 @@ function target(context) {
     return;
   }
   const run = e.workflow_run;
-  if (context.eventName !== 'workflow_run' || run?.event !== 'pull_request' ||
+  // Removing a hold can finish after every PR workflow. The trusted
+  // Codex gate evaluates that label event via pull_request_target.
+  const codexGate = run?.event === 'pull_request_target' && run.name === 'Codex Review Gate' &&
+    run.path === '.github/workflows/codex-gate.yml';
+  if (context.eventName !== 'workflow_run' || !(run?.event === 'pull_request' || codexGate) ||
       run.conclusion !== 'success' || !local(run.head_repository) || !sha(run.head_sha) ||
       run.pull_requests?.length !== 1) return;
   const pr = run.pull_requests[0];
-  if (pr.head?.sha !== run.head_sha || !Number.isSafeInteger(pr.number) || pr.number < 1) return;
-  return { number: pr.number, head: run.head_sha };
+  const head = pr?.head?.sha;
+  if (!sha(head) || !Number.isSafeInteger(pr.number) || pr.number < 1) return;
+  // A pull_request_target run can identify the trusted base revision.
+  // Always use the linked PR head for the live checks and the approval.
+  const onMain = codexGate && pr.base?.ref === 'main' && pr.base.repo?.id === REPO_ID &&
+    pr.head.repo?.id === REPO_ID && run.head_sha === pr.base.sha;
+  if (run.head_sha !== head && !onMain) return;
+  return { number: pr.number, head };
 }
 
 function eligible(pr, number, head) {
