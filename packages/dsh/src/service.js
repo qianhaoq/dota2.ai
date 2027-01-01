@@ -31,6 +31,7 @@ import { replayReview, resolveHero } from '../../../lib/agent/replayTool.js';
 import { buildScoreboard } from '../../../lib/agent/scoreboard.js';
 import { createWebSearch } from '../../../lib/agent/webSearch.js';
 import { createMidwayService } from '../../../lib/agent/midway/service.js';
+import { isMidwayMatch } from '../../../lib/agent/midway/identity.js';
 import { book } from '../../../lib/agent/midway/data.js';
 import { nameOf } from '../../../lib/agent/midway/guide.js';
 import { resolveMidwayHero } from '../../../lib/agent/midway/tools.js';
@@ -285,7 +286,10 @@ export function createDshService({
       if (res.ok) {
         const raw = await res.json();
         if (raw && Number(raw.match_id) === Number(id) && Array.isArray(raw.players) && raw.players.length > 0) {
-          if (raw.game_mode === 19 || Array.isArray(raw.players[0]?.gold_t)) await matchDocs.put(`${id}.raw.json`, raw);
+          // Other events share mode 19. Never make a partial player list permanent.
+          if (raw.game_mode === 19 ? isMidwayMatch(raw, id) : Array.isArray(raw.players[0]?.gold_t)) {
+            await matchDocs.put(`${id}.raw.json`, raw);
+          }
           memoPut(id, raw);
           return raw;
         }
@@ -1324,6 +1328,16 @@ export function createDshService({
       return signal ? AbortSignal.any([signal, t]) : t;
     };
 
+    const readHosted = async route => {
+      try {
+        const res = await siteFetch(apiBase + route, { signal: boundedSignal(), redirect: 'error' });
+        return res.ok ? await res.json() : null;
+      } catch {
+        signal?.throwIfAborted();
+        return null;
+      }
+    };
+
     try {
       const queryObj = () => Object.fromEntries(u.searchParams.entries());
       const reply = (r) => ({ status: r.status, body: r.body, ...(r.retryAfterSec ? { retryAfterSec: r.retryAfterSec } : {}) });
@@ -1407,13 +1421,20 @@ export function createDshService({
         const activeLocal = inFlightLocalImport.get(id);
         let availBody = availRes.body;
         if (availRes.status === 200 && availBody && typeof availBody === 'object') {
-          // PVE fix: when the local OpenDota lookup failed, ask the hosted availability for the PVE fields.
-          if (!availBody.trace && !availBody.midway_match_id && availBody.review_supported !== false) {
-            const res = await siteFetch(`${apiBase}/api/agent/${encodeURIComponent(id)}`, { signal: boundedSignal(apiTimeoutMs) }).catch(() => null);
-            const h = res?.ok ? await res.json().catch(() => null) : null;
-            if (h?.midway_match_id || h?.review_supported === false) {
-              delete h.models; delete h.default_model; delete h.model_configured;
-              availBody = { ...h, ...availBody, review_supported: false, can_parse: false };
+          // availability already looked up the match. Successful reads came from
+          // disk or populated matchMemo. A missing trace alone is normal in PvP.
+          if (!availBody.trace && availBody.review_supported !== false && !matchMemo.has(id)
+              && String((await matchDocs.get(`${id}.raw.json`))?.match_id) !== id) {
+            const h = await readHosted(`/api/agent/${id}`);
+            if (h?.midway_match_id === id && h.review_supported === false && h.match_type === 'pve') {
+              const players = Array.isArray(h.midway_players) ? h.midway_players
+                .filter(p => Number.isInteger(p?.slot) && typeof p.hero === 'string' && book.heroFor(p.hero))
+                .map(({ slot, hero }) => ({ slot, hero })) : [];
+              availBody = {
+                ...availBody, review_supported: false, can_parse: false, match_type: 'pve',
+                midway_match_id: id, unsupported_reason: 'pve_not_supported',
+                ...(players.length ? { midway_players: players } : {}),
+              };
             }
           }
           const patch = {
@@ -1495,9 +1516,13 @@ export function createDshService({
           signal, souvenirs: u.searchParams.get('souvenirs') === '1', hero: u.searchParams.get('hero'),
         });
         if (!result.error) return { status: 200, body: result.match };
-        if (result.error !== 'invalid_match' && result.error !== 'not_midway') {
-          const res = await siteFetch(`${apiBase}/api/pve/matches/${match[1]}${u.search}`, { signal: boundedSignal(apiTimeoutMs) }).catch(() => null);
-          if (res?.ok) return { status: 200, body: await res.json() };
+        if (result.error === 'match_unavailable') {
+          const params = new URLSearchParams({ lang: normalizeUiLang(u.searchParams.get('lang')) });
+          const hero = u.searchParams.get('hero');
+          if (hero && book.heroFor(hero)) params.set('hero', hero);
+          if (u.searchParams.get('souvenirs') === '1') params.set('souvenirs', '1');
+          const detail = await readHosted(`/api/pve/matches/${match[1]}?${params}`);
+          if (detail?.id === match[1] && Array.isArray(detail.players)) return { status: 200, body: detail };
         }
         const status = result.error === 'invalid_match' ? 400 : result.error === 'not_midway' ? 422 : 502;
         return { status, body: { code: result.error } };

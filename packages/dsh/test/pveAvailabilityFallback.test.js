@@ -85,6 +85,61 @@ function mockFetch({ openDotaFails = false } = {}) {
 }
 
 describe('DSH host PVE (Midway) match availability', () => {
+  const local = (fetchImpl) => createDshService({
+    ctx: {}, config: { homeDir: makeDir(), apiBase: 'https://dota2.ai' }, fetchImpl,
+  });
+  const open = (service) => service.handleRequest({ method: 'GET', url: `/api/agent/${MATCH_ID}` });
+
+  it('does not ask the site to classify an ordinary unparsed match', async () => {
+    const fetchImpl = mockFetch();
+    fetchImpl.mockImplementationOnce(async () =>
+      Response.json({ ...rawMidway, game_mode: 22, lobby_type: 7, human_players: 10 }));
+    const result = await open(local(fetchImpl));
+    expect(result.status).toBe(200);
+    expect(result.body.midway_match_id).toBeUndefined();
+    expect(fetchImpl.mock.calls.some(([url]) => String(url).endsWith('/api/agent/' + MATCH_ID))).toBe(false);
+  });
+
+  it('does not persist an incomplete event as the final match', async () => {
+    const dir = makeDir();
+    const fetchImpl = mockFetch();
+    fetchImpl.mockImplementationOnce(async () => Response.json({ ...rawMidway, players: rawMidway.players.slice(0, 1) }));
+    await open(createDshService({ ctx: {}, config: { homeDir: dir }, fetchImpl }));
+    expect(existsSync(join(dir, 'matches', MATCH_ID + '.raw.json'))).toBe(false);
+  });
+
+  it('only accepts the requested event and does not copy remote models, capabilities or account data', async () => {
+    const hosted = (body) => local(async url =>
+      String(url).endsWith('/api/agent/' + MATCH_ID) ? Response.json(body) : new Response(null, { status: 502 }));
+    const wrong = await open(hosted({ ...hostedAvailability, midway_match_id: '8888888888' }));
+    expect(wrong.body.midway_match_id).toBeUndefined();
+    expect(wrong.body.review_supported).not.toBe(false);
+    const ok = await open(hosted({
+      ...hostedAvailability, models: ['host-only'], model_meta: { 'host-only': {} }, can_upload_dem: true,
+      midway_players: [{ slot: 0, hero: 'snapfire', account_id: 123 }, null],
+    }));
+    expect(ok.body.midway_match_id).toBe(MATCH_ID);
+    expect(ok.body.midway_players).toEqual([{ slot: 0, hero: 'snapfire' }]);
+    expect(JSON.stringify(ok.body)).not.toContain('host-only');
+    expect(ok.body.can_upload_dem).not.toBe(true);
+  });
+
+  it('forwards only public match options and refuses a mismatched or malformed remote detail', async () => {
+    for (const reply of [() => Response.json({ ...hostedPveMatch, id: '8888888888' }), () => new Response('{')]) {
+      const fetchImpl = vi.fn(async url =>
+        String(url).includes('/api/pve/matches/') ? reply() : new Response(null, { status: 502 }));
+      const result = await local(fetchImpl).handleRequest({
+        method: 'GET', url: `/api/pve/matches/${MATCH_ID}?lang=es&hero=snapfire&souvenirs=1&local=private`,
+      });
+      const calls = fetchImpl.mock.calls.filter(([url]) => String(url).includes('/api/pve/matches/'));
+      expect(calls).toHaveLength(1);
+      expect(Object.fromEntries(new URL(calls[0][0]).searchParams)).toEqual({
+        lang: 'es', hero: 'snapfire', souvenirs: '1',
+      });
+      expect(result).toEqual({ status: 502, body: { code: 'match_unavailable' } });
+    }
+  });
+
   it('caches the raw 4-player PVE match and exposes midway_match_id', async () => {
     const dir = makeDir();
     const fetchImpl = mockFetch();
