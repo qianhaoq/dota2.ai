@@ -106,9 +106,9 @@ describe('post-publish DSH command sync', () => {
     expect(() => renderCommandPins('README.md', 'no spec', next)).toThrow(/Missing DSH command pin/);
   });
 
-  it('requires a bundled diff on pushes as well as workflow runs and writes via a gated PR only after publish', () => {
+  it('requires a bundled diff on all three automatic paths and writes via a gated PR only after publish', () => {
     const yaml = readFileSync('.github/workflows/dsh-release.yml', 'utf8');
-    expect(yaml).toContain('elif [ "${EVENT_NAME}" = "workflow_run" ] || [ "${EVENT_NAME}" = "push" ]; then\n            meta_args+=(--require-bundled-changes)');
+    expect(yaml).toContain('elif [ "${EVENT_NAME}" = "workflow_run" ] || [ "${EVENT_NAME}" = "push" ] || [ "${EVENT_NAME}" = "repository_dispatch" ]; then\n            meta_args+=(--require-bundled-changes)');
     expect(yaml).toContain("needs: release\n    if: needs.release.outputs.published == 'true'");
     expect(yaml).toContain('node packages/dsh/scripts/commandPins.mjs "$VERSION"');
     expect(yaml).toContain('gh pr create --base main --head "$BRANCH"');

@@ -328,10 +328,27 @@ describe('hasBundledChanges & workflow_run bundled-path gating', () => {
     expect(release).toContain("github.event.workflow_run.path == '.github/workflows/dsh-update.yml'");
     expect(release).toContain("github.event.workflow_run.head_branch == 'main'");
     expect(release).toContain('github.event.workflow_run.head_repository.full_name == github.repository');
-    expect(release).toContain("github.event.workflow_run.event == 'schedule'");
+    // A bot-owned schedule did not deliver a workflow_run on 2027-01-01.
+    // Its handoff is explicit. Manual apply still uses workflow_run, and dry runs must not publish.
+    const handoff = update.split(/^  release-check:$/m)[1] ?? '';
+    expect(handoff).toContain('needs: watch');
+    expect(handoff).toContain("needs.watch.result == 'success'");
+    expect(handoff).toContain("github.event_name == 'schedule'");
+    expect(handoff).toContain("github.ref == 'refs/heads/main'");
+    expect(handoff).toContain("vars.DSH_UPDATES_PAUSED != 'true'");
+    expect(handoff).toContain('github.token');
+    expect(handoff).not.toMatch(/checkout|PIPELINE_TOKEN|client_payload/);
+    const type = handoff.match(/-f event_type=([\w-]+)/)?.[1];
+    expect(type).toBe('dsh-scheduled-release-check');
+    expect(release).toContain(`repository_dispatch:\n    types: [${type}]`);
+    expect(release).toContain("github.actor == 'github-actions[bot]'");
+    expect(release).toContain("github.ref == 'refs/heads/main'");
+    expect(release).not.toContain("github.event.workflow_run.event == 'schedule'");
+    expect(release).toContain("github.event.workflow_run.event == 'workflow_dispatch'");
     expect(release).toContain("github.event.workflow_run.display_title == 'Apply DSH update'");
     expect(update).toContain("inputs.target == 'latest' && !inputs.dry_run && 'Apply DSH update'");
-    expect(release).toContain("github.event_name == 'workflow_run' && 'main'");
+    expect(release).toContain("(github.event_name == 'workflow_run' || github.event_name == 'repository_dispatch') && 'main'");
+    expect(release).toMatch(/\[ "\$\{EVENT_NAME\}" = "repository_dispatch" \]; then\s+would_publish="true"/);
     expect(release).toContain('meta_args+=(--require-bundled-changes)');
 
     const plan = (changedFilesSincePrevTag: string[]) => resolveReleasePlan({

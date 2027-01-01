@@ -49,3 +49,22 @@ jobs:
       verify_publisher: ${{ inputs.verify_publisher || false }}
       target: ${{ inputs.target || 'latest' }}
       dry_run: ${{ github.event_name != 'schedule' && inputs.dry_run }}
+
+  # A schedule owned by github-actions[bot] can finish without a downstream
+  # workflow_run. Send a typed event without a ref, package version or code.
+  # dsh-release always checks fresh main against the last tag before publishing.
+  release-check:
+    needs: watch
+    if: >-
+      !cancelled() && needs.watch.result == 'success' &&
+      github.event_name == 'schedule' && github.ref == 'refs/heads/main' &&
+      vars.DSH_UPDATES_PAUSED != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Request a bundled-change check on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/dispatches" -f event_type=dsh-scheduled-release-check
