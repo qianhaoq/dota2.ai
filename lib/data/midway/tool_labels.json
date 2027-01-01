@@ -1,4 +1,11 @@
 {
+  "topicLabels": {
+    "socket_tools": { "en": "Socket tools", "zh": "强化工具", "ru": "Инструменты гнёзд", "es": "Herramientas" },
+    "item_augments": { "en": "Item augments", "zh": "装备强化陷阱", "ru": "Усиления предметов", "es": "Mejoras de objeto" },
+    "quest_npcs": { "en": "Quest NPCs", "zh": "任务 NPC", "ru": "Квестовые NPC", "es": "NPC de misión" },
+    "backstage_npcs": { "en": "Backstage NPCs", "zh": "后台 NPC", "ru": "NPC за сценой", "es": "NPC tras bastidores" },
+    "anti_synergies": { "en": "Anti-synergies", "zh": "负协同避坑", "ru": "Анти-синергии", "es": "Antisinergias" }
+  },
   "unitLabels": {
     "npc_dota_boss_cogliacci": { "en": "Cogliacci", "zh": "科里奥克奇（木偶王）", "ru": "Кольяччи", "es": "Cogliacci" },
     "npc_dota_cogliacci_summon_box": { "en": "Cogliacci Rescue Box", "zh": "木偶王囚笼箱", "ru": "Коробка Кольяччи", "es": "Caja de Cogliacci" },

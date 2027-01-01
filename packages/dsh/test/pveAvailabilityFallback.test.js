@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createDshService } from '../src/service.js';
+import { UNPARSED_MATCH_CACHE_TTL_MS } from '../../review-engine/src/matchParse.js';
 
 // A synthetic 4-player Midway of Madness (game_mode 19, lobby_type 12) match id.
 const MATCH_ID = '7777777777';
@@ -106,6 +107,61 @@ describe('DSH host PVE (Midway) match availability', () => {
     fetchImpl.mockImplementationOnce(async () => Response.json({ ...rawMidway, players: rawMidway.players.slice(0, 1) }));
     await open(createDshService({ ctx: {}, config: { homeDir: dir }, fetchImpl }));
     expect(existsSync(join(dir, 'matches', MATCH_ID + '.raw.json'))).toBe(false);
+  });
+
+  it.each([false, true])('refreshes unparsed events after the short TTL, including on restart (%s)', async restart => {
+    const dir = makeDir();
+    let now = 1_798_200_000_000;
+    const fetchImpl = vi.fn()
+      .mockImplementationOnce(async () => Response.json({ ...rawMidway, od_data: { has_parsed: false } }))
+      .mockImplementationOnce(async () => Response.json({ ...rawMidway, od_data: { has_parsed: true } }));
+    const boot = () => createDshService({ ctx: {}, config: { homeDir: dir }, fetchImpl, now: () => now });
+    const detail = svc => svc.handleRequest({ method: 'GET', url: '/api/pve/matches/' + MATCH_ID });
+    const first = boot();
+    expect((await detail(first)).body.parsed).toBe(false);
+    now += UNPARSED_MATCH_CACHE_TTL_MS - 1;
+    const again = restart ? boot() : first;
+    expect((await detail(again)).body.parsed).toBe(false);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    now += 2;
+    expect((await detail(again)).body.parsed).toBe(true);
+    now += 24 * 60 * 60_000;
+    expect((await detail(boot())).body.parsed).toBe(true);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps hosted parse jobs, traces and upload controls out of the local replay, including on refresh', async () => {
+    const replay_trace = {
+      id: MATCH_ID, status: 'running', stage: 'extracting', can_parse: true, can_upload_dem: true,
+      trace: { data: 'host-only' }, by_hero: { snapfire: { data: 'host-only' } },
+    };
+    const service = local(async url => String(url).includes('/api/pve/matches/')
+      ? Response.json({ ...hostedPveMatch, replay_trace }) : new Response(null, { status: 502 }));
+    const url = '/api/pve/matches/' + MATCH_ID;
+    const detail = await service.handleRequest({ method: 'GET', url });
+    const refresh = await service.handleRequest({ method: 'GET', url: url + '/trace' });
+    expect(detail.status).toBe(200);
+    expect(detail.body.replay_trace).toMatchObject({
+      id: MATCH_ID, status: 'none', can_parse: false, can_upload_dem: false, trace: null,
+    });
+    expect(JSON.stringify(detail.body)).not.toContain('host-only');
+    expect(refresh.body).toEqual(detail.body.replay_trace);
+  });
+
+  it('uses local replay controls after OpenDota recovers and confirms this event', async () => {
+    let now = 1_798_200_000_000;
+    const fetchImpl = mockFetch();
+    fetchImpl.mockImplementationOnce(async () => new Response(null, { status: 502 }));
+    const svc = createDshService({ ctx: {}, config: { homeDir: makeDir() }, fetchImpl, now: () => now });
+    const detail = () => svc.handleRequest({ method: 'GET', url: '/api/pve/matches/' + MATCH_ID });
+    expect((await detail()).body.replay_trace.can_parse).toBe(false);
+    now += 60 * 60_000;
+    expect((await detail()).body.replay_trace.can_parse).toBe(true);
+    now += UNPARSED_MATCH_CACHE_TTL_MS + 1;
+    fetchImpl.mockImplementationOnce(async () => new Response(null, { status: 502 }));
+    expect((await open(svc)).body.midway_match_id).toBe(MATCH_ID);
+    expect((await detail()).body.replay_trace.can_parse).toBe(false);
+    expect(fetchImpl.mock.calls.filter(([u]) => u.endsWith('/api/agent/' + MATCH_ID))).toHaveLength(1);
   });
 
   it('only accepts the requested event and does not copy remote models, capabilities or account data', async () => {
