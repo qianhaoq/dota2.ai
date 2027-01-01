@@ -1,0 +1,74 @@
+{
+  "sections": {
+    "overview": {
+      "en": "Core Gameplan & Opening Souvenirs",
+      "zh": "核心定调与开局决策",
+      "ru": "Основа сборки и стартовые сувениры",
+      "es": "Plan principal y recuerdos iniciales"
+    },
+    "items_sockets": {
+      "en": "Endgame Build & Per-Item Socket / Augment Plan",
+      "zh": "终局出装与逐件词条强化思路",
+      "ru": "Итоговые предметы и план усилений по гнёздам",
+      "es": "Build final y mejoras por objeto y ranuras"
+    },
+    "progression": {
+      "en": "Early Buys, Skill Order & Core Augments",
+      "zh": "前期过渡、加点与核心强化抓位",
+      "ru": "Ранние покупки, прокачка и ключевые усиления",
+      "es": "Compras tempranas, habilidades y mejoras clave"
+    },
+    "finale": {
+      "en": "Strange Exchange & Cogliacci Finale / Encore Plan",
+      "zh": "局外点数与木偶王/安可通关剧本",
+      "ru": "Обмен диковин и план на Кольяччи / Бис",
+      "es": "Intercambio y plan contra Cogliacci / Bis"
+    }
+  },
+  "stuck": {
+    "rooms": {
+      "en": "Act I–II rooms",
+      "zh": "前两幕房间",
+      "ru": "комнаты I–II акта",
+      "es": "salas de Actos I–II"
+    },
+    "second": {
+      "en": "Act II bosses",
+      "zh": "二幕首领",
+      "ru": "боссы II акта",
+      "es": "jefes del Acto II"
+    },
+    "finale": {
+      "en": "Cogliacci Finale",
+      "zh": "木偶王终场",
+      "ru": "финал Кольяччи",
+      "es": "Final de Cogliacci"
+    },
+    "encore": {
+      "en": "Cogliacci Encore",
+      "zh": "木偶王安可",
+      "ru": "Бис Кольяччи",
+      "es": "Bis de Cogliacci"
+    },
+    "finale_encore": {
+      "en": "Cogliacci Finale & Encore",
+      "zh": "木偶王终场与安可",
+      "ru": "Кольяччи и Бис",
+      "es": "Cogliacci y Bis"
+    }
+  },
+  "queues": {
+    "solo": {
+      "en": "Solo",
+      "zh": "单排",
+      "ru": "соло",
+      "es": "en solitario"
+    },
+    "party": {
+      "en": "Party",
+      "zh": "组排",
+      "ru": "в группе",
+      "es": "en grupo"
+    }
+  }
+}
