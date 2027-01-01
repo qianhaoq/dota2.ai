@@ -372,6 +372,7 @@ async function run({ github, context, core }, cfg = DEFAULTS, { dryRun = false, 
       core.warning(`#${number}: ${e.message}`);
     }
   }
+  return prs;
 }
 
 module.exports = { pendingReopen, trustedLogins, DEFAULTS, plan, run, gather, apply, configure, recoverClosed, needsReopenRecovery, headTime, hasCodexReview, CODEX_REQUEST, marker, reopenMarker, reopenPendingMarker };
