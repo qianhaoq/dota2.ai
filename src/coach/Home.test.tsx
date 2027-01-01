@@ -7,6 +7,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter } from 'react-router-dom';
 import { AGENT_CLIENTS, CURSOR_INSTALL, DSH_DOWNLOAD_URL, DSH_HOST_VERSION, DSH_INSTALL, DSH_PACKAGE_NAME, DSH_PLUGIN_VERSION, DSH_RELEASE_URL, DSH_SETUP, DSH_TGZ_URL, MCP_TOOLS, MCP_URL, dshDesktopPrompt } from './accessSnippets';
 import dshPackage from '../../packages/dsh/package.json';
+import { checkHostCompatibility } from '../../packages/dsh/scripts/hostCompatibility.mjs';
 import { DSH_PLUGIN_VERSION as publishedVersion } from '../../lib/dshRelease.js';
 import { configureDota2AiRuntime } from '../runtime/dota2aiRuntime';
 
@@ -93,7 +94,10 @@ describe('developers (/developers): where to use it', () => {
     expect(DSH_PLUGIN_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
     expect(DSH_HOST_VERSION).toMatch(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/);
     expect(releaseWorkflow).toContain(`DSH_VERSION: ${DSH_HOST_VERSION}`);
-    expect(dshPackage.engines.dsh).toBe('>=0.2.1-rc.3 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0 || >=0.4.0-rc.1 <0.5.0-0');
+    const support = checkHostCompatibility({
+      engines: dshPackage.engines, peerDependencies: dshPackage['dota2ai:release'].peerDependencies,
+    });
+    expect(support.accepted.has(DSH_HOST_VERSION)).toBe(true);
     expect(releaseWorkflow).toContain('for version in 0.2.2-rc.5 0.3.0-rc.1 "$DSH_VERSION"');
     for (const readme of ['README.md', 'README.zh-CN.md', 'README.ru.md', 'README.es.md', 'packages/dsh/README.md']) {
       const instructions = readFileSync(path.join(process.cwd(), readme), 'utf8');

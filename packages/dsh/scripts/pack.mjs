@@ -10,6 +10,7 @@ import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildPlugin } from './build.mjs';
 import { renderCommandPins } from './commandPins.mjs';
+import { checkHostCompatibility } from './hostCompatibility.mjs';
 
 const pkgDir = fileURLToPath(new URL('..', import.meta.url));
 const repo = resolve(pkgDir, '../..');
@@ -31,6 +32,7 @@ export function releaseManifest(source, versionOverride = null) {
     assertValidVersionOverride(versionOverride);
   }
   const { devDependencies: _dev, scripts: _scripts, private: _private, 'dota2ai:release': release, ...rest } = source;
+  checkHostCompatibility({ engines: source.engines, peerDependencies: release.peerDependencies });
   return {
     ...rest,
     ...(versionOverride !== null && versionOverride !== undefined ? { version: versionOverride } : {}),
