@@ -136,6 +136,15 @@ function heatColor(ratio: number): { fill: string; opacity: number } {
 export type TrackMode = Mode;
 export type TrackPresetId = PresetId;
 
+/** Only the applied filters survive leaving the tab. Data, drafts and open moments stay local. */
+export interface HeroTrackView {
+  matchId: string;
+  viewer: string;
+  activeHero: string;
+  mode: Mode;
+  win: WindowSpec;
+}
+
 export interface HeroTrackMapHandle {
   /** Open the tactical map disclosure if collapsed. */
   openMap: () => void;
@@ -147,6 +156,8 @@ export interface HeroTrackMapHandle {
 
 export interface HeroTrackMapProps {
   matchId: string;
+  initialView?: HeroTrackView | null;
+  onViewChange?: (view: HeroTrackView) => void;
   /** Default hero (the reviewed player's hero). */
   hero: string;
   lang: Lang;
@@ -186,6 +197,8 @@ export const HeroTrackMap = forwardRef<HeroTrackMapHandle, HeroTrackMapProps>(({
   hero,
   lang,
   heroes: rosterHeroes,
+  initialView,
+  onViewChange,
   onPlayMoment,
   onAsk,
   collapsible = false,
@@ -196,9 +209,10 @@ export const HeroTrackMap = forwardRef<HeroTrackMapHandle, HeroTrackMapProps>(({
   const uid = useId();
   const rootRef = useRef<HTMLElement | null>(null);
   const [open, setOpen] = useState(!collapsible || defaultOpen);
-  const [activeHero, setActiveHero] = useState(hero);
-  const [mode, setMode] = useState<Mode>('path');
-  const [win, setWin] = useState<WindowSpec>({ preset: 'full', from: null, to: null });
+  const saved = initialView?.matchId === matchId && initialView.viewer === hero ? initialView : null;
+  const [activeHero, setActiveHero] = useState(saved?.activeHero ?? hero);
+  const [mode, setMode] = useState<Mode>(saved?.mode ?? 'path');
+  const [win, setWin] = useState<WindowSpec>(saved?.win ?? { preset: 'full', from: null, to: null });
   const [startMinInput, setStartMinInput] = useState('0');
   const [endMinInput, setEndMinInput] = useState('45');
   const [rangeError, setRangeError] = useState(false);
@@ -210,6 +224,10 @@ export const HeroTrackMap = forwardRef<HeroTrackMapHandle, HeroTrackMapProps>(({
   const [selectedMoment, setSelectedMoment] = useState<{ hero: string; t: number; clock: string } | null>(null);
 
   const mountedKeyRef = useRef(`${matchId}:${hero}`);
+
+  useEffect(() => {
+    if (mountedKeyRef.current === `${matchId}:${hero}`) onViewChange?.({ matchId, viewer: hero, activeHero, mode, win });
+  }, [matchId, hero, activeHero, mode, win, onViewChange]);
 
   // Sync when the reviewed match/hero changes after initial mount.
   // Skipping initial mount prevents wiping out a programmatic focusSecond/focusWindow

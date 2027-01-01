@@ -37,7 +37,7 @@ import {
   type ToolStep,
 } from './api';
 import { TeamAuditView } from './TeamAuditView';
-import { HeroTrackMap, type HeroTrackMapHandle } from './HeroTrackMap';
+import { HeroTrackMap, type HeroTrackMapHandle, type HeroTrackView } from './HeroTrackMap';
 import { MatchHeroBanner } from './MatchHeroBanner';
 import { usePosterHero } from './usePosterHero';
 import { PosterHeader } from './PosterHeader';
@@ -423,6 +423,7 @@ export const AgentMatchPage: React.FC = () => {
   const tacticalStageRef = useRef<TacticalStageHandle>(null);
   const pendingMapSecondRef = useRef<number | null>(null);
   const [deepTab, setDeepTab] = useState<DeepTabId | null>(null);
+  const [trackView, setTrackView] = useState<HeroTrackView | null>(null);
   const [isNarrow, setIsNarrow] = useState(() => (
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
       ? window.matchMedia('(max-width: 1120px)').matches
@@ -446,6 +447,7 @@ export const AgentMatchPage: React.FC = () => {
 
   useEffect(() => {
     setDeepTab(null);
+    setTrackView(null);
     pendingMapSecondRef.current = null;
   }, [matchId, heroKey]);
 
@@ -488,6 +490,8 @@ export const AgentMatchPage: React.FC = () => {
     if (desk.current) { desk.current.jump(sec); return; }
     if (state?.status === 'ready') {
       if (deepTab !== 'map') {
+        // A citation opens the reviewed hero at its own time, even after inspecting another hero.
+        setTrackView(null);
         pendingMapSecondRef.current = sec;
         setDeepTab('map');
         return;
@@ -1208,7 +1212,9 @@ export const AgentMatchPage: React.FC = () => {
           onAsk={ask}
           onJumpTime={showTraceVisuals ? jumpToMapSecond : undefined}
           goldCurve={turnGoldCurve}
-          trackMap={showTraceVisuals ? <HeroTrackMap key={`${matchId}:${hero.hero}`} ref={trackMapRef} anchorId="tactical-map" matchId={matchId} hero={hero.hero} lang={lang} heroes={roster} onAsk={ask} /> : null}
+          trackMap={showTraceVisuals ? <HeroTrackMap key={`${matchId}:${hero.hero}`} ref={trackMapRef} anchorId="tactical-map"
+            matchId={matchId} hero={hero.hero} lang={lang} heroes={roster} onAsk={ask}
+            initialView={trackView} onViewChange={setTrackView} /> : null}
           board={reviewScoreboard}
           share={state.byok ? null : <ShareBar matchId={matchId} hero={hero.hero} heroName={heroLabel(hero, lang)} lang={lang} model={writtenBy} review={state.review} won={shareWon} kda={shareKda} durationSec={shareDurationSec} />}
           metaExtra={reviewMetaExtra}

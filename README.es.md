@@ -65,7 +65,7 @@ Compara las dos composiciones. ¿Cómo puede ganar cada equipo? ¿Qué rival pue
 
 El mapa táctico y la reconstrucción 3D comparten el reloj. Las posiciones se registran cada segundo. Los lanzamientos y efectos siguen el registro de combate. La vista global no permite saber qué veías. La web solo genera clips del cliente si hay una grabación autorizada, anonimizada y sincronizada con la partida. En 3D, selecciona un lanzamiento para encuadrar al héroe y a su objetivo. Elige un héroe para seguirlo o probar un [GLB local autorizado](docs/REPLAY_DESK.md#local-models) en esta pestaña.
 
-La ruta y el mapa de calor terminan cuando cae el Ancestro. Si la grabación no recoge ese momento, ambos terminan en la última muestra.
+La ruta y el mapa de calor terminan cuando cae el Ancestro. Si la grabación no recoge ese momento, ambos terminan en la última muestra. Al cambiar de pestaña en el mismo análisis, el mapa conserva el héroe, el modo de vista y el intervalo de tiempo que aplicaste.
 
 Abre «Análisis y pruebas» para ver composiciones, gráfica de oro, peleas y marcador. El enlace guarda la partida, el héroe, el idioma, la hora y el evento elegido aunque haya dos lanzamientos simultáneos. Tu pregunta queda fuera del enlace. Cada visita empieza una conversación nueva.
 

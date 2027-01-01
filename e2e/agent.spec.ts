@@ -450,6 +450,31 @@ test('the waiting screen facts: fight strip and key items fit mobile and desktop
   expect(axe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
 });
 
+test('the tactical map keeps its hero, heatmap and applied window across report tabs', async ({ page }) => {
+  await review(page);
+  const tabs = page.locator('#review-deep');
+  const map = page.locator('#review-map');
+  const show = (name: string) => tabs.getByRole('tab', { name }).click();
+  const heat = map.getByRole('group', { name: '斧王 0:00 到 10:00 的活动热区' });
+  await show('全局轨迹图');
+  await map.getByRole('button', { name: '0–10 分' }).click();
+  await map.getByRole('button', { name: '活动热区' }).click();
+  await map.getByRole('button', { name: /^斧王 / }).click();
+  await expect(heat).toBeVisible();
+  const cells = await heat.locator('.ag-track-cell').count();
+  expect(cells).toBeGreaterThan(0);
+  await show('10 人装备与数据');
+  await expect(page.locator('#review-team .pz-pl')).toHaveCount(10);
+  await expect(map).toHaveCount(0);
+  await show('5v5 阵容与团战蓝图');
+  await show('全局轨迹图');
+  await expect(heat).toBeVisible();
+  await expect(heat.locator('.ag-track-cell')).toHaveCount(cells);
+  await expect(map.getByRole('button', { name: '0–10 分' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(map.getByRole('button', { name: '活动热区' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(map.getByRole('button', { name: /^斧王 / })).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('match page layout: hero poster, sticky sub-nav, desktop wide mode, and clock-to-map linkage', async ({ page }) => {
   await review(page);
   const poster = page.locator('.cx-main .pz-poster').first();
