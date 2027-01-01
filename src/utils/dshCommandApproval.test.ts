@@ -13,22 +13,26 @@ const { candidate, checksPassed, reviewReady, run } = require('../../.github/scr
 const guard = require('../../.github/scripts/external-pr-guard.cjs');
 const { DEFAULTS } = require('../../.github/scripts/pipeline-watchdog.cjs');
 const repo = { owner: 'qianhaoq', repo: 'dota2.ai' };
-const origin = { full_name: 'qianhaoq/dota2.ai' };
+const owner = { login: repo.owner, id: 12046046, type: 'User' };
+const origin = { full_name: 'qianhaoq/dota2.ai', id: 1146738854, owner };
 const sha = 'bc'.repeat(20);
 const pr = {
-  number: 7, user: { login: repo.owner }, draft: false, state: 'open', labels: [],
-  base: { ref: 'main', repo: origin, sha: '' }, head: { ref: 'chore/dsh-command-version', repo: origin, sha },
+  number: 7, user: owner, draft: false, state: 'open', labels: [],
+  base: { ref: 'main', repo: origin, sha: '' }, head: { ref: 'automation/dsh-command-version', repo: origin, sha },
 };
 const next = bumpPatch(DSH_PLUGIN_VERSION);
 const pageInfo = { hasNextPage: false };
-const review = { headRefOid: sha, reviewDecision: 'REVIEW_REQUIRED', reviewThreads: { pageInfo, nodes: [] } };
+const review = {
+  headRefOid: sha, reviewDecision: 'REVIEW_REQUIRED',
+  reviewThreads: { pageInfo, nodes: [] }, latestReviews: { pageInfo, nodes: [] },
+};
 const core = { info: vi.fn(), warning: vi.fn() };
 
 function setup() {
   const checks = DEFAULTS.required.map((name: string, id: number) => ({
-    name, id, head_sha: sha, app: { slug: 'github-actions' }, status: 'completed', conclusion: 'success',
+    name, id, head_sha: sha, app: { slug: 'github-actions', id: 15368 }, status: 'completed', conclusion: 'success',
   }));
-  const comments = [{ user: { login: DEFAULTS.codexLogin }, body: 'Codex Review: Reviewed commit ' + sha }];
+  const comments = [{ user: { login: DEFAULTS.codexLogin + '[bot]', id: 199175422, type: 'Bot' }, body: 'Codex Review: Reviewed commit ' + sha }];
   const pulls = {
     get: vi.fn().mockResolvedValue({ data: pr }),
     createReview: vi.fn().mockResolvedValue({ data: { id: 123 } }),
@@ -90,6 +94,8 @@ describe('DSH command PR approval', () => {
     expect(candidate(pr, repo)).toBe(true);
     for (const patch of [
       { draft: true }, { state: 'closed' }, { user: { login: 'other' } },
+      { user: { ...owner, id: 42 } }, { head: { ...pr.head, ref: 'chore/dsh-command-version' } },
+      { head: { ...pr.head, repo: { ...origin, id: 123 } } },
       { base: { ...pr.base, ref: 'other' } }, { head: { ...pr.head, ref: 'ordinary' } },
       { head: { ...pr.head, repo: { full_name: 'fork/dota2.ai' } } }, { head: { ...pr.head, repo: null } },
       { labels: [{ name: 'no-auto-merge' }] }, { labels: [{ name: 'skip-codex-gate' }] },
@@ -106,6 +112,9 @@ describe('DSH command PR approval', () => {
         checks.pop();
       }
     }
+    comments[0].user.id = 7;
+    expect(await check()).toBe(false);
+    comments[0].user.id = 199175422;
     comments[0].user.login = 'other';
     expect(await check()).toBe(false);
     comments[0].user.login = DEFAULTS.codexLogin;
@@ -119,6 +128,8 @@ describe('DSH command PR approval', () => {
   it('does not reapprove or override a requested change or a blocking thread', () => {
     for (const state of ['CHANGES_REQUESTED', 'APPROVED', null]) expect(reviewReady({ ...review, reviewDecision: state }, sha)).toBe(false);
     expect(reviewReady(review, 'old')).toBe(false);
+    const objection = { pageInfo, nodes: [{ state: 'CHANGES_REQUESTED' }] };
+    expect(reviewReady({ ...review, latestReviews: objection }, sha)).toBe(false);
     const thread = (body: string, login = DEFAULTS.codexLogin, more = false) => ({
       ...review, reviewThreads: { pageInfo, nodes: [{ isResolved: false,
         comments: { pageInfo: { hasNextPage: more }, nodes: [{ author: { login }, body }] } }] },
@@ -149,6 +160,17 @@ describe('DSH command PR approval', () => {
     await invoke(DSH_PLUGIN_VERSION);
     await invoke('0.0.0-stage.1');
     await invoke(bumpPatch(next));
+    expect(pulls.createReview).not.toHaveBeenCalled();
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it('rechecks the gates before approving if a check restarts during verification', async () => {
+    const { github, checks, pulls, invoke, dispatch } = setup();
+    github.graphql.mockImplementationOnce(async () => {
+      checks[0].status = 'in_progress';
+      return { repository: { pullRequest: review } };
+    });
+    await invoke();
     expect(pulls.createReview).not.toHaveBeenCalled();
     expect(dispatch).not.toHaveBeenCalled();
   });
@@ -188,6 +210,7 @@ describe('DSH command PR approval', () => {
   });
 
   it('keeps the publisher token out of the approval job and runs trusted main only', () => {
+    expect(readFileSync('.github/workflows/dsh-release.yml', 'utf8')).toContain('BRANCH: ' + pr.head.ref);
     const yaml = readFileSync('.github/workflows/pipeline-watchdog.yml', 'utf8').split('  approve-dsh-commands:')[1];
     expect(yaml).toContain("github.ref == 'refs/heads/main'");
     expect(yaml).toContain('ref: main');

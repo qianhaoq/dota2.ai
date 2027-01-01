@@ -281,7 +281,7 @@ jobs:
         if: steps.pins.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ secrets.PIPELINE_TOKEN }}
-          BRANCH: chore/dsh-command-version
+          BRANCH: automation/dsh-command-version
         run: |
           test -n "$GH_TOKEN" || { echo "::error::PIPELINE_TOKEN required for the DSH command PR"; exit 1; }
           gh auth setup-git

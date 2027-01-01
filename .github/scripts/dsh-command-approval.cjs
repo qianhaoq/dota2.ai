@@ -6,12 +6,14 @@ const { readFileSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { DEFAULTS, hasCodexReview } = require('./pipeline-watchdog.cjs');
 
-const BRANCH = 'chore/dsh-command-version';
+// Reserved for the release pipeline and excluded from generic owner approvals.
+const BRANCH = 'automation/dsh-command-version';
 const RECEIPT = '<!-- dsh-command-approval -->';
 
 function candidate(pr, { owner, repo }) {
   return pr.state === 'open' && pr.draft === false && pr.user?.login === owner &&
-    pr.base.ref === 'main' && pr.head.ref === BRANCH &&
+    pr.user.type === 'User' && pr.user.id === pr.base.repo?.owner?.id &&
+    pr.base.ref === 'main' && pr.head.ref === BRANCH && pr.head.repo?.id === pr.base.repo?.id &&
     [pr.base, pr.head].every(side => side.repo?.full_name === owner + '/' + repo) &&
     !pr.labels.some(l => [DEFAULTS.holdLabel, 'skip-codex-gate'].includes(l.name.toLowerCase()));
 }
@@ -21,13 +23,14 @@ async function checksPassed(github, repo, number, sha) {
     { ...repo, ref: sha, filter: 'all', per_page: 100 });
   if (!DEFAULTS.required.every(name => {
     const latest = runs.filter(r => r.name === name).sort((a, b) => b.id - a.id)[0];
-    return latest?.head_sha === sha && latest.app?.slug === 'github-actions' &&
+    return latest?.head_sha === sha && latest.app?.slug === 'github-actions' && latest.app.id === 15368 &&
       latest.status === 'completed' && latest.conclusion === 'success';
   })) return false;
 
   const comments = await github.paginate(github.rest.issues.listComments,
     { ...repo, issue_number: number, per_page: 100 });
-  return hasCodexReview(comments.map(c => ({ login: c.user?.login, body: c.body || '' })), sha, DEFAULTS);
+  const codex = comments.filter(c => c.user?.type === 'Bot' && c.user.id === 199175422);
+  return hasCodexReview(codex.map(c => ({ login: c.user.login, body: c.body || '' })), sha, DEFAULTS);
 }
 
 function git(cwd, ...args) {
@@ -64,7 +67,8 @@ async function dismissStale(github, repo, pr) {
 // only resolved threads or explicit Codex P2s. Never infer safety from a
 // partial thread list.
 function reviewReady(review, sha) {
-  const threads = review.reviewThreads;
+  const { latestReviews, reviewThreads: threads } = review;
+  if (latestReviews.pageInfo.hasNextPage || latestReviews.nodes.some(r => r.state === 'CHANGES_REQUESTED')) return false;
   if (review.headRefOid !== sha || review.reviewDecision !== 'REVIEW_REQUIRED' || threads.pageInfo.hasNextPage) return false;
   return threads.nodes.every(t => {
     if (t.isResolved) return true;
@@ -102,13 +106,14 @@ async function run({ github, context, core, number }, { cwd = process.cwd(), rea
   const { repository } = await github.graphql(`query($owner:String!, $repo:String!, $number:Int!) {
     repository(owner:$owner,name:$repo) { pullRequest(number:$number) {
       headRefOid reviewDecision
+      latestReviews(first:100) { pageInfo { hasNextPage } nodes { state } }
       reviewThreads(first:100) { pageInfo { hasNextPage } nodes {
         isResolved comments(first:100) { pageInfo { hasNextPage } nodes { author { login } body } }
       } }
     } }
   }`, { ...repo, number });
   const review = repository.pullRequest;
-  if (!reviewReady(review, sha) || !matches(await get())) {
+  if (!reviewReady(review, sha) || !await checksPassed(github, repo, number, sha) || !matches(await get())) {
     return core.info('PR changed, already approved, or review blocked');
   }
   const { data: approval } = await github.rest.pulls.createReview({

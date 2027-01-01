@@ -27,7 +27,7 @@ This page is the source of truth for merge policy.
 4. 上述五个检查全绿、阻塞讨论已解决且满足分支保护的批准要求 → `auto-merge.yml` squash 合入 main；
 5. main 上的 Cloud Build 触发器自动部署到 dota2.ai。
 
-**DSH 发版后的命令同步。** 发版流程用 `PIPELINE_TOKEN` 开启或刷新所有者在本仓库的 `chore/dsh-command-version → main` PR。Pipeline Watchdog 中独立的 `approve-dsh-commands` 作业只处理这个分支。它要求当前提交的五个检查全部通过、Codex 已完成该提交的评审，且没有阻塞讨论、请求修改、草稿或暂停标签。加 `no-auto-merge` 可暂停自动处理。
+**DSH 发版后的命令同步。** 发版流程用 `PIPELINE_TOKEN` 开启或刷新所有者在本仓库的 `automation/dsh-command-version → main` PR。Pipeline Watchdog 中独立的 `approve-dsh-commands` 作业只处理这个分支。它要求当前提交的五个检查全部通过、Codex 已完成该提交的评审，且没有阻塞讨论、请求修改、草稿或暂停标签。加 `no-auto-merge` 可暂停自动处理。
 
 作业只检出受保护的 `main`，确认 npm 最新稳定版和安装包可用、对应的 GitHub Release 已发布，再用同一个脚本重新生成官网兜底版本和五份 README。整棵 Git 文件树必须与 PR 提交完全相同，包括所有文件的内容和权限。作业用 `github-actions[bot]` 的 `GITHUB_TOKEN` 批准该提交，按 PR 号触发已有 Auto Merge 重新检查并合入。仓库需开启 **Allow GitHub Actions to create and approve pull requests**。全程保留 `main` 的批准人数要求。换提交时 External PR Guard 先撤销这个机器人的旧同步批准。纯版本同步不会再发布插件。
 
