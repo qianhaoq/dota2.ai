@@ -5,7 +5,7 @@
 //      validates the shipped `./typert` artifact with DSH's real `validateTypertManifest()`;
 //   2. the installed plugin, loaded in a Cordis context where @deepseek-ai/* come from
 //      the DSH installation and the Typert manifest is registered by the host harness
-//      (never manually by the plugin), registers its 11 tools, skill, and `Dota2AiRemote`
+//      (never manually by the plugin), registers its 12 tools, skill, and `Dota2AiRemote`
 //      service, executes end-to-end `dota2ai_replay_review` + `dota2ai_replay_ask` over a
 //      seeded fixture trace outside the repository cwd, streams against a mock host `ctx.llm`,
 //      refuses bad arguments, and survives `fiber.restart()`;
@@ -19,7 +19,7 @@
 //
 // Usage:
 //   node packages/dsh/scripts/installed-smoke.mjs <archive.tgz> --dsh <@deepseek-ai/dsh>/lib/bin.js [--live] [--browser]
-// Needs Node >= 24.9 and pnpm on PATH (DSH installs plugins with pnpm).
+// Needs the target DSH's Node version and pnpm on PATH (DSH installs plugins with pnpm).
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -226,6 +226,20 @@ try {
     },
   });
   const fromHost = async (id) => import(pathToFileURL(host.resolve(id)).href);
+  // DSH checks engines.dsh first and ignores peers when it is present. Test
+  // both policies independently on the installed archive (not the workspace).
+  const { evaluatePluginCompatibility } = await fromHost('@deepseek-ai/dsh-app-boot');
+  const manifest = profile('@qianhaoq/dsh-dota2ai/package.json');
+  const { engines, ...peersOnly } = manifest;
+  assert.ok(engines.dsh);
+  for (const pkg of [manifest, peersOnly]) {
+    for (const v of ['0.2.1-rc.3', '0.2.2-rc.5', '0.3.0-rc.1', '0.4.0-rc.1', '0.4.0-rc.2']) {
+      assert.equal(evaluatePluginCompatibility(pkg, {}, v), undefined, `compatible with DSH ${v}`);
+    }
+    for (const v of ['0.2.1-rc.2', '0.3.0-rc.0', '0.4.0-rc.0', '0.5.0-rc.1', '0.5.0']) {
+      assert.ok(evaluatePluginCompatibility(pkg, {}, v), `unsupported DSH ${v} rejected`);
+    }
+  }
   const { validateTypertManifest } = await fromHost('@deepseek-ai/dsh-typert-loader');
   const installedTypertMod = await import(pathToFileURL(installedTypert).href);
   const validatedManifest = validateTypertManifest('@qianhaoq/dsh-dota2ai', installedTypertMod.TYPERT);
@@ -328,8 +342,15 @@ try {
   }
 
   const ctx = new Context();
-  new SystemPrompt(ctx, {});
+  // DSH 0.4 reads volatile defaults (including toolOrder) from its resolved Config.
+  new SystemPrompt(ctx, SystemPrompt.Config({}));
   new Tools(ctx, {});
+  // Since 0.3 the host profile selects a root registry. Compose the same native
+  // registry here so get() checks the tools visible to a conversation.
+  if (typeof ctx.tools.setRoot === 'function') {
+    const registry = ctx.plugin(await fromHost('@deepseek-ai/dsh-tool-registry-native'), {});
+    await registry.inertia;
+  }
   ctx.plugin(Skills, {});
   if (Typert) {
     const typertFiber = ctx.plugin(Typert, {});

@@ -156,10 +156,10 @@ Abre la [web](https://dota2.ai/?lang=es) o [conecta tu modelo](https://dota2.ai/
 <details>
 <summary><b>Instalación en Linux y terminal</b></summary>
 
-Requiere **Node 24.9+** y DSH `0.2.x`:
+Los comandos siguientes requieren **Node 24.x a partir de 24.22.3 o Node ≥ 26.13.1**. El complemento admite DSH 0.2.x desde `0.2.1-rc.3`, 0.3.x desde `0.3.0-rc.1` y 0.4.x desde `0.4.0-rc.1`.
 
 ```sh
-npm install -g pnpm @deepseek-ai/dsh@0.2.2-rc.5
+npm install -g pnpm @deepseek-ai/dsh@0.4.0-rc.2
 dsh plugin --profile web add @qianhaoq/dsh-dota2ai
 dsh web
 ```

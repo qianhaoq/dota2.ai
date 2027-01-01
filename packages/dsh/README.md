@@ -37,16 +37,17 @@ Update my @qianhaoq/dsh-dota2ai plugin to the latest version and reload if neede
 - **CLI (`dsh web`)**:
 
 ```sh
-dsh plugin --profile web update @qianhaoq/dsh-dota2ai
+dsh plugin --profile web update @qianhaoq/dsh-dota2ai --latest
 ```
 
 ### CLI / Linux (`dsh web`)
 
-Needs Node 24.9 or newer and DSH **0.2.x (≥ 0.2.1-rc.3)**: verified on 0.2.1-rc.3 and 0.2.2-rc.5, which is
-npm's `latest`. DSH installs plugins with pnpm, so pnpm must be on your PATH.
+The plugin supports DSH 0.2.x from `0.2.1-rc.3`, 0.3.x from `0.3.0-rc.1` and 0.4.x from `0.4.0-rc.1`.
+DSH 0.3 and 0.4 require **Node 24.x ≥ 24.22.3 or Node ≥ 26.13.1**. Existing 0.2 users can stay on Node 24.9+.
+DSH installs plugins with pnpm, so pnpm must be on your PATH.
 
 ```sh
-npm install -g pnpm @deepseek-ai/dsh@0.2.2-rc.5
+npm install -g pnpm @deepseek-ai/dsh@0.4.0-rc.2
 dsh plugin --profile web add @qianhaoq/dsh-dota2ai
 DEEPSEEK_API_KEY=sk-... dsh web      # or start plain `dsh web` and enter the key in DSH's own API-key dialog
 ```
@@ -77,8 +78,9 @@ Only the local DSH owner panel reads the recording. It requests short, silent vi
 
 ### Troubleshooting
 
-- **`installation rejected … incompatible with dsh`**: your DSH is outside the range above. Install a
-  DSH from the range (`npm install -g @deepseek-ai/dsh@0.2.2-rc.5`) or a newer plugin release.
+- **`installation rejected … incompatible with dsh`**. Check `dsh --version`. Older plugin builds reject 0.3 and 0.4.
+  Update the plugin in the active profile, then reopen **dota2.ai** and enter a match ID to check the replay panel.
+  If installation never completed, use the add command above. For other host versions, use a supported DSH release.
 - **`pnpm` not found / plugin command failed**: `npm install -g pnpm`, then run `dsh plugin … add` again.
 - **The panel says no model / the tool answers `model_not_configured`**: DSH has no model with a key yet. Start
   `dsh web` with `DEEPSEEK_API_KEY` set, or enter the key in DSH's API-key dialog, and pick a model.
@@ -185,13 +187,16 @@ DEEPSEEK_API_KEY=… node packages/dsh/scripts/live-review.mjs packages/dsh/dist
 - **命令行（`dsh web`）**：
 
 ```sh
-dsh plugin --profile web update @qianhaoq/dsh-dota2ai
+dsh plugin --profile web update @qianhaoq/dsh-dota2ai --latest
 ```
 
-**命令行安装（Linux / `dsh web`）**（需要 Node ≥ 24.9，DSH **0.2.x (≥ 0.2.1-rc.3)**，npm 上的 `latest` 是 0.2.2-rc.5；DSH 用 pnpm 装插件）：
+**命令行安装（Linux / `dsh web`）**
+
+插件支持 DSH 0.2.x（从 `0.2.1-rc.3` 起）、0.3.x（从 `0.3.0-rc.1` 起）和 0.4.x（从 `0.4.0-rc.1` 起）。
+DSH 0.3 和 0.4 需要 **Node 24.x（≥ 24.22.3）或 Node ≥ 26.13.1**。继续使用 DSH 0.2 的用户可以保留 Node 24.9+。安装插件需要 pnpm。
 
 ```sh
-npm install -g pnpm @deepseek-ai/dsh@0.2.2-rc.5
+npm install -g pnpm @deepseek-ai/dsh@0.4.0-rc.2
 dsh plugin --profile web add @qianhaoq/dsh-dota2ai
 DEEPSEEK_API_KEY=sk-... dsh web      # 或者直接 dsh web，在 DSH 弹出的 API Key 窗口里填
 ```
@@ -200,7 +205,7 @@ DEEPSEEK_API_KEY=sk-... dsh web      # 或者直接 dsh web，在 DSH 弹出的 
 
 **常见问题**
 
-- **`installation rejected … incompatible with dsh`**：你的 DSH 版本不在上面的范围内。装范围内的版本（`npm install -g @deepseek-ai/dsh@0.2.2-rc.5`），或者换更新的插件版本。
+- **`installation rejected … incompatible with dsh`**。先用 `dsh --version` 查看宿主版本。旧版插件会拒绝 DSH 0.3 和 0.4。请按上文步骤更新当前 profile 的插件，重新打开 **dota2.ai** 并输入比赛号，确认能看到复盘面板。如果此前没有装成功，使用上面的 add 命令。超出支持范围时，请选用已支持的 DSH 版本。
 - **找不到 `pnpm` / plugin command failed**：先 `npm install -g pnpm`，再重新执行 `dsh plugin … add`。
 - **页面提示没有模型 / 工具返回 `model_not_configured`**：DSH 里还没有可用的模型。启动 `dsh web` 时带上 `DEEPSEEK_API_KEY`，或者在 DSH 的 API Key 窗口里填写，然后选一个模型。
 - **左侧栏没有 dota2.ai、会话里没有工具**：profile 的 `package.json` 需要同时在 `dependencies` 和 `dsh.profile.bundles` 里列出本插件，`dsh --profile web --dump-config` 里应能看到 `dota2ai`。
