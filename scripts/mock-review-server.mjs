@@ -21,6 +21,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { staticNotFound } from '../lib/staticNotFound.js';
+import { DSH_PLUGIN_VERSION } from '../lib/dshRelease.js';
 import { studyComplete } from './coach-study.mjs';
 import { createReplayClips } from '../lib/replayClips.js';
 import { createReplayFilms } from '../lib/replayFilms.js';
@@ -72,6 +73,8 @@ attachMcp(app, {
   replayForRequest: (req, res) => { const api = mockAgent.router.forRequest(req, res); return { review: (args) => replayReview(api, args) }; },
 });
 app.get('/llms.txt', (_req, res) => res.type('text/plain').send(LLMS_TXT));
+
+app.get('/api/dsh/version', (_req, res) => res.json({ version: DSH_PLUGIN_VERSION }));
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, mock: true });
