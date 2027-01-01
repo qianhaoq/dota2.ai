@@ -154,10 +154,10 @@
 <details>
 <summary><b>Установка в Linux и терминале</b></summary>
 
-Требуется **Node 24.9+** и DSH `0.2.x`:
+Для команд ниже требуется **Node 24.x от 24.22.3 или Node от 26.13.1**. Плагин поддерживает DSH 0.2.x с `0.2.1-rc.3`, 0.3.x с `0.3.0-rc.1` и 0.4.x с `0.4.0-rc.1`.
 
 ```sh
-npm install -g pnpm @deepseek-ai/dsh@0.2.2-rc.5
+npm install -g pnpm @deepseek-ai/dsh@0.4.0-rc.2
 dsh plugin --profile web add @qianhaoq/dsh-dota2ai
 dsh web
 ```

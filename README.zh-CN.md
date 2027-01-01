@@ -154,10 +154,10 @@
 <details>
 <summary><b>Linux 与终端安装</b></summary>
 
-需要 **Node 24.9+** 与 DSH `0.2.x`：
+以下命令需要 **Node 24.x（≥ 24.22.3）或 Node ≥ 26.13.1**。插件支持 DSH 0.2.x（从 `0.2.1-rc.3` 起）、0.3.x（从 `0.3.0-rc.1` 起）和 0.4.x（从 `0.4.0-rc.1` 起）。
 
 ```sh
-npm install -g pnpm @deepseek-ai/dsh@0.2.2-rc.5
+npm install -g pnpm @deepseek-ai/dsh@0.4.0-rc.2
 dsh plugin --profile web add @qianhaoq/dsh-dota2ai
 dsh web
 ```

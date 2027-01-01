@@ -31,7 +31,7 @@ export const DSH_PLUGIN_VERSION = '0.2.3';
 export const DSH_RELEASE_URL = 'https://github.com/qianhaoq/dota2.ai/releases';
 export const DSH_INSTALL = `dsh plugin --profile web add ${DSH_PACKAGE_NAME}`;
 /** Concrete DSH release verified by dsh-release.yml (must satisfy packages/dsh/package.json engines.dsh). */
-export const DSH_HOST_VERSION = '0.2.2-rc.5';
+export const DSH_HOST_VERSION = '0.4.0-rc.2';
 export const DSH_TGZ_URL = `https://github.com/qianhaoq/dota2.ai/releases/download/dsh-v${DSH_PLUGIN_VERSION}/qianhaoq-dsh-dota2ai-${DSH_PLUGIN_VERSION}.tgz`;
 /** From nothing to the dota2.ai page in DSH via CLI: the host and pnpm (DSH installs plugins with it), the plugin, the web UI. */
 export const DSH_SETUP = [
@@ -153,10 +153,10 @@ export function accessSnippets(matchId: string, hero = 'tidehunter', lang: Lang 
       label: { en: 'DeepSeek Harness', zh: 'DeepSeek Harness（推荐）', ru: 'DeepSeek Harness', es: 'DeepSeek Harness' },
       lines: DSH_SETUP,
       note: {
-        en: 'Recommended. Download the DeepSeek Harness desktop app at deepseek.com/harness/ and paste the one-sentence install message, or use the CLI commands above (Node 24.9+). Runs the full dota2.ai page and coach tools on your own DeepSeek key — no queue, no daily limit, reviews kept on your machine.',
-        zh: '推荐。前往 deepseek.com/harness/ 下载 DeepSeek Harness 桌面客户端，发一句话即可自动装好插件；也可用上方命令行安装（需 Node 24.9+）。用你自己的 DeepSeek Key 跑完整复盘页与教练工具：不排队、不限次，复盘保存在本地电脑。',
-        ru: 'Рекомендуем. Скачайте десктопное приложение DeepSeek Harness на deepseek.com/harness/ и отправьте одну фразу для установки, либо используйте команды CLI выше (Node 24.9+). Полная страница dota2.ai и инструменты тренера работают на вашем ключе DeepSeek — без очереди и лимита, разборы хранятся локально.',
-        es: 'Recomendado. Descarga la app de escritorio DeepSeek Harness en deepseek.com/harness/ y pega el mensaje de instalación en una frase, o usa los comandos CLI de arriba (Node 24.9+). Ejecuta la página completa de dota2.ai y las herramientas del entrenador (con lang: \'es\') con tu propia clave de DeepSeek: sin colas, sin límite diario y con los análisis guardados en tu equipo.',
+        en: 'Recommended. Download the DeepSeek Harness desktop app at deepseek.com/harness/ and paste the one-sentence install message, or use the CLI commands above (Node 24.x ≥ 24.22.3 or Node ≥ 26.13.1). Runs the full dota2.ai page and coach tools on your own DeepSeek key — no queue, no daily limit, reviews kept on your machine.',
+        zh: '推荐。前往 deepseek.com/harness/ 下载 DeepSeek Harness 桌面客户端，发一句话即可自动装好插件；也可用上方命令行安装（需 Node 24.x ≥ 24.22.3 或 Node ≥ 26.13.1）。用你自己的 DeepSeek Key 跑完整复盘页与教练工具：不排队、不限次，复盘保存在本地电脑。',
+        ru: 'Рекомендуем. Скачайте десктопное приложение DeepSeek Harness на deepseek.com/harness/ и отправьте одну фразу для установки, либо используйте команды CLI выше (Node 24.x от 24.22.3 или Node от 26.13.1). Полная страница dota2.ai и инструменты тренера работают на вашем ключе DeepSeek — без очереди и лимита, разборы хранятся локально.',
+        es: 'Recomendado. Descarga la app de escritorio DeepSeek Harness en deepseek.com/harness/ y pega el mensaje de instalación en una frase, o usa los comandos CLI de arriba (Node 24.x desde 24.22.3 o Node ≥ 26.13.1). Ejecuta la página completa de dota2.ai y las herramientas del entrenador (con lang: \'es\') con tu propia clave de DeepSeek: sin colas, sin límite diario y con los análisis guardados en tu equipo.',
       },
       links: [
         { href: DSH_DOWNLOAD_URL, label: 'deepseek.com/harness' },
