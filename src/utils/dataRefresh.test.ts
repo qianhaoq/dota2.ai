@@ -533,6 +533,56 @@ describe('data refresh: the wiki snapshot (#738)', () => {
     } finally { rmSync(root, { recursive: true, force: true }); }
   });
 
+  it('checks the actual wiki pages before updating the skill, even when the counts barely changed (#837)', () => {
+    const root = repo(committed);
+    const snapshot = 'lib/data/wiki/data';
+    const write = (name: string, data: unknown) =>
+      writeFileSync(join(root, snapshot, name + '.json'), JSON.stringify(data));
+    const check = steps('7.42').find((s: any) => s.cmd[0] === 'scripts/coach-wiki.mjs').after;
+    try {
+      const originalSkill = readFileSync(join(root, skillPath), 'utf8');
+      cpSync(snapshot, join(root, snapshot), { recursive: true });
+      const pages = JSON.parse(readFileSync(join(root, snapshot, 'mechanisms.json'), 'utf8'));
+      const meta = JSON.parse(readFileSync(join(root, metaPath), 'utf8'));
+      // Simulate a partial fetch. The old 10% volume threshold still passes.
+      const partial = { ...pages };
+      delete partial['移动速度'];
+      write('mechanisms', partial);
+      write('meta', { ...meta, counts: { ...meta.counts, mechanisms: Object.keys(partial).length } });
+      expect(check(root)).toMatch(/移动速度/);
+      expect(readFileSync(join(root, skillPath), 'utf8')).toBe(originalSkill);
+      write('mechanisms', pages);
+      write('meta', { ...meta, formula_image_drift: ['old-image'] });
+      expect(check(root)).toMatch(/formula/i);
+      write('meta', meta);
+      expect(check(root)).toBeNull();
+      expect(readFileSync(join(root, skillPath), 'utf8')).toBe(wikiSkillWithCounts(originalSkill, meta.counts));
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+
+  it('refuses dangling category, page and table references and unreadable files before compilation', () => {
+    const root = repo(committed);
+    const dir = join(root, 'lib/data/wiki/data');
+    const check = steps('7.42').find((s: any) => s.cmd[0] === 'scripts/coach-wiki.mjs').after;
+    try {
+      cpSync('lib/data/wiki/data', dir, { recursive: true });
+      const index = JSON.parse(readFileSync(join(dir, 'index.json'), 'utf8'));
+      const pages = JSON.parse(readFileSync(join(dir, 'mechanisms.json'), 'utf8'));
+      const write = (name: string, data: unknown) => writeFileSync(join(dir, name + '.json'), JSON.stringify(data));
+      const category = { items: [{ children: [{ target: 'missing-child' }] }] };
+      write('index', { ...index, categories: [...index.categories, category] });
+      expect(check(root)).toMatch(/missing-child/);
+      write('index', index);
+      const key = Object.keys(pages)[0];
+      write('mechanisms', { ...pages, [key]: { ...pages[key], links: ['missing-page'] } });
+      expect(check(root)).toMatch(/missing-page/);
+      write('mechanisms', { ...pages, [key]: { ...pages[key], tables: [{ id: 'missing-table' }] } });
+      expect(check(root)).toMatch(/missing-table/);
+      writeFileSync(join(dir, 'tables.json'), '{');
+      expect(check(root)).toMatch(/cannot be read/);
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+
   it('a step whose output is refused fails once, is not tried again, and leaves its files as they were', () => {
     const tree = new Set<string>(); const slept: number[] = []; const calls: string[] = [];
     const deps = {

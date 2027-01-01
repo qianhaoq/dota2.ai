@@ -29,16 +29,18 @@ const CHANNEL_COLOR: Record<UsageChannel, string> = {
 const T = {
   title: {
     en: 'Usage & Traffic Monitor',
-    zh: '全渠道使用与访问看板',
-    ru: 'Монитор использования и трафика',
-    es: 'Monitor de uso y tráfico',
+    zh: '使用统计',
+    ru: 'Активность',
+    es: 'Uso de dota2.ai',
   },
-  sub: {
-    en: 'Public real-time aggregated metrics across every way people use dota2.ai: Web, BYOK, DeepSeek Harness desktop plugin, Grok Bot, Remote & Local MCP, CLI, and HTTP API.',
-    zh: '公开展示 dota2.ai 各个使用方式的实时聚合数据：网页版、BYOK 自有 Key、DSH 桌面插件、Grok Bot、远程/本地 MCP、CLI 与 HTTP API 的访问量、使用次数、用户数与日活（DAU）。',
-    ru: 'Открытая агрегированная статистика по всем способам использования dota2.ai: Web, BYOK, DSH, Grok Bot, Remote и Local MCP, CLI и HTTP API.',
-    es: 'Métricas públicas agregadas en tiempo real para todas las formas de usar dota2.ai: Web, BYOK, DSH, Grok Bot, MCP remoto y local, CLI y API HTTP.',
-  },
+  retry: { en: 'Try again', zh: '重试', ru: 'Повторить', es: 'Reintentar' },
+  day: { en: 'Select day', zh: '选择日期', ru: 'Выбрать день', es: 'Seleccionar día' },
+  prev: { en: 'Previous day', zh: '前一天', ru: 'Предыдущий день', es: 'Día anterior' },
+  next: { en: 'Next day', zh: '后一天', ru: 'Следующий день', es: 'Día siguiente' },
+  window: { en: 'Date range', zh: '统计周期', ru: 'Период', es: 'Período' },
+  updated: { en: 'Updated', zh: '更新于', ru: 'Обновлено', es: 'Actualizado' },
+  noPages: { en: 'No page counts recorded for this period.', zh: '此周期内没有可用的页面访问记录。', ru: 'За этот период нет данных о посещениях страниц.', es: 'No se registraron visitas a páginas para este período.' },
+  noDays: { en: 'No daily records available.', zh: '暂无每日记录。', ru: 'Нет данных по дням.', es: 'No hay datos diarios.' },
   refresh: { en: 'Refresh', zh: '刷新', ru: 'Обновить', es: 'Actualizar' },
   loading: { en: 'Loading metrics…', zh: '正在加载监控数据…', ru: 'Загружаем статистику…', es: 'Cargando métricas…' },
   loadFailed: { en: 'Could not load dashboard metrics right now.', zh: '暂时无法获取监控数据，请稍后重试。', ru: 'Не удалось загрузить данные.', es: 'No se pudieron cargar las métricas.' },
@@ -162,7 +164,7 @@ const T = {
 
 const FUNNEL_STEPS: FunnelStep[] = ['match_opened', 'review_requested', 'review_refused', 'review_ready', 'chat_asked', 'report_shared', 'return_visit'];
 
-const fmtNum = (n: number) => (Number.isFinite(n) ? n.toLocaleString('en-US') : '0');
+const fmtNum = (n: number) => (Number.isFinite(n) ? n.toLocaleString('en-US') : '—');
 
 type TrendMetric = 'dau' | 'uses' | 'visits';
 
@@ -172,13 +174,27 @@ const TrendChart: React.FC<{
   L: (b: Bi) => string;
 }> = ({ daily, metric, L }) => {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
-  const activeIdx = hoverIdx != null && hoverIdx < daily.length ? hoverIdx : daily.length - 1;
+  const [picked, setPicked] = useState<number | null>(null);
+  const activeIdx = Math.min(hoverIdx ?? picked ?? daily.length - 1, daily.length - 1);
+  const selectDay = (index: number) => {
+    setHoverIdx(null);
+    setPicked(index);
+  };
   const activeDay = daily[activeIdx] ?? null;
 
-  const W = 760;
-  const H = 220;
-  const padL = 42;
-  const padR = 14;
+  const frame = React.useRef<HTMLDivElement>(null);
+  const [W, setWidth] = useState(760);
+  useEffect(() => {
+    if (!frame.current || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry.contentRect.width > 0) setWidth(Math.round(entry.contentRect.width));
+    });
+    observer.observe(frame.current);
+    return () => observer.disconnect();
+  }, []);
+  const H = W < 440 ? 176 : 222;
+  const padL = 48;
+  const padR = 20;
   const padT = 16;
   const padB = 28;
   const plotW = W - padL - padR;
@@ -188,41 +204,44 @@ const TrendChart: React.FC<{
     let m = 0;
     for (const d of daily) {
       const v = metric === 'dau' ? d.dau : metric === 'visits' ? d.visits : d.uses;
-      if (v > m) m = v;
+      if (Number.isFinite(v) && v > m) m = v;
     }
     return Math.max(4, Math.ceil(m * 1.15));
   }, [daily, metric]);
 
   const stepX = daily.length > 0 ? plotW / daily.length : plotW;
-  const barW = Math.max(4, Math.min(26, stepX * 0.68));
+  const barW = Math.min(40, stepX * 0.7);
   const yOf = (v: number) => padT + plotH - (v / maxVal) * plotH;
 
-  const linePath = useMemo(() => {
-    if (metric !== 'dau' || daily.length === 0) return '';
-    return daily
-      .map((d, i) => {
-        const x = padL + i * stepX + stepX / 2;
-        const y = yOf(d.dau);
-        return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`;
-      })
-      .join(' ');
-  }, [daily, metric, stepX, maxVal]);
+  // A missing day breaks the line and its fill. A measured zero still has a point.
+  const segments: { x: number; y: number }[][] = [];
+  if (metric === 'dau') {
+    daily.forEach((day, i) => {
+      if (!Number.isFinite(day.dau)) return;
+      if (!Number.isFinite(daily[i - 1]?.dau)) segments.push([]);
+      const x = padL + (i + 0.5) * stepX;
+      segments[segments.length - 1].push({ x, y: yOf(day.dau) });
+    });
+  }
+  const paths = segments.map(points => {
+    const line = 'M' + points.map(({ x, y }) => `${x},${y}`).join(' L');
+    const area = `${line} V${padT + plotH} H${points[0].x} Z`;
+    return { line, area };
+  });
 
-  const areaPath = useMemo(() => {
-    if (metric !== 'dau' || daily.length === 0) return '';
-    const firstX = padL + stepX / 2;
-    const lastX = padL + (daily.length - 1) * stepX + stepX / 2;
-    const baseY = padT + plotH;
-    return `${linePath} L${lastX.toFixed(1)},${baseY} L${firstX.toFixed(1)},${baseY} Z`;
-  }, [linePath, daily.length, metric, stepX]);
-
-  const tickEvery = daily.length <= 14 ? 2 : daily.length <= 30 ? 5 : 14;
+  const labels = Math.min(daily.length, Math.max(2, Math.floor(plotW / 58)));
+  const ticks = new Set(Array.from({ length: labels }, (_, i) => Math.round(i * (daily.length - 1) / Math.max(1, labels - 1))));
+  if (!daily.length) return <p className="st-empty">{L(T.noDays)}</p>;
 
   return (
     <>
       {activeDay && (
         <div className="st-chart-readout" aria-live="polite">
-          <strong>{activeDay.day}</strong>
+          <div className="st-chart-date">
+            <button type="button" onClick={() => selectDay(activeIdx - 1)} disabled={activeIdx === 0} aria-label={L(T.prev)}>‹</button>
+            <strong>{activeDay.day}</strong>
+            <button type="button" onClick={() => selectDay(activeIdx + 1)} disabled={activeIdx === daily.length - 1} aria-label={L(T.next)}>›</button>
+          </div>
           <span>{L(T.metricDau)}: <strong>{fmtNum(activeDay.dau)}</strong></span>
           <span>{L(T.metricVisits)}: <strong>{fmtNum(activeDay.visits)}</strong></span>
           <span>{L(T.kpiUses)}: <strong>{fmtNum(activeDay.uses)}</strong></span>
@@ -231,7 +250,7 @@ const TrendChart: React.FC<{
         </div>
       )}
 
-      <div className="st-chart-svg-wrap">
+      <div ref={frame} className="st-chart-svg-wrap">
         <svg
           className="st-chart-svg"
           viewBox={`0 0 ${W} ${H}`}
@@ -246,7 +265,7 @@ const TrendChart: React.FC<{
               return (
                 <g key={t}>
                   <line x1={padL} x2={W - padR} y1={y} y2={y} />
-                  <text className="st-chart-axis" x={padL - 6} y={y + 3} textAnchor="end">{val}</text>
+                  <text className="st-chart-axis" x={padL - 6} y={y + 3} textAnchor="end">{val > 99999 ? new Intl.NumberFormat('en', { notation: 'compact' }).format(val) : val}</text>
                 </g>
               );
             })}
@@ -254,9 +273,10 @@ const TrendChart: React.FC<{
 
           {metric === 'dau' && (
             <>
-              <path d={areaPath} fill="rgba(228, 181, 92, 0.16)" />
-              <path d={linePath} fill="none" stroke="#e4b55c" strokeWidth="2.2" strokeLinejoin="round" />
+              <path d={paths.map(p => p.area).join(' ')} fill="rgba(228, 181, 92, 0.16)" />
+              <path d={paths.map(p => p.line).join(' ')} fill="none" stroke="var(--gold)" strokeWidth="2.2" strokeLinejoin="round" />
               {daily.map((d, i) => {
+                if (!Number.isFinite(d.dau)) return null;
                 const cx = padL + i * stepX + stepX / 2;
                 const cy = yOf(d.dau);
                 return (
@@ -265,8 +285,8 @@ const TrendChart: React.FC<{
                     cx={cx}
                     cy={cy}
                     r={i === activeIdx ? 4.5 : 2.6}
-                    fill={i === activeIdx ? '#eef2f8' : '#e4b55c'}
-                    stroke="#0b0e14"
+                    fill={i === activeIdx ? 'var(--text)' : 'var(--gold)'}
+                    stroke="var(--panel)"
                     strokeWidth="1.2"
                   />
                 );
@@ -275,6 +295,7 @@ const TrendChart: React.FC<{
           )}
 
           {metric === 'visits' && daily.map((d, i) => {
+            if (!Number.isFinite(d.visits)) return null;
             const x = padL + i * stepX + (stepX - barW) / 2;
             const y = yOf(d.visits);
             const h = Math.max(0, padT + plotH - y);
@@ -286,7 +307,7 @@ const TrendChart: React.FC<{
                 width={barW}
                 height={h}
                 rx="3"
-                fill={i === activeIdx ? '#f5d084' : '#e4b55c'}
+                fill={i === activeIdx ? 'var(--brand-text)' : 'var(--gold)'}
                 opacity={i === activeIdx ? 1 : 0.85}
               />
             );
@@ -298,8 +319,8 @@ const TrendChart: React.FC<{
             return (
               <g key={d.day}>
                 {CHANNEL_ORDER.map((ch) => {
-                  const v = d.by_channel?.[ch]?.uses ?? 0;
-                  if (v <= 0) return null;
+                  const v = d.by_channel?.[ch]?.uses;
+                  if (!Number.isFinite(v) || v <= 0) return null;
                   const yTop = yOf(acc + v);
                   const yBot = yOf(acc);
                   acc += v;
@@ -320,7 +341,7 @@ const TrendChart: React.FC<{
           })}
 
           {daily.map((d, i) => {
-            const showLabel = i === 0 || i === daily.length - 1 || i % tickEvery === 0;
+            const showLabel = ticks.has(i);
             const x = padL + i * stepX;
             return (
               <g key={`hit-${d.day}`}>
@@ -329,19 +350,28 @@ const TrendChart: React.FC<{
                     {d.day.slice(5)}
                   </text>
                 )}
+                {i === activeIdx && (
+                  <rect x={x + (stepX - Math.min(56, stepX)) / 2} y={padT} width={Math.min(56, stepX)}
+                    height={plotH} fill="var(--brand-text)" opacity="0.07" />
+                )}
                 <rect
-                  className={`st-chart-hit${i === activeIdx ? ' is-active' : ''}`}
+                  className="st-chart-hit"
                   x={x}
                   y={padT}
                   width={stepX}
                   height={plotH}
                   onMouseEnter={() => setHoverIdx(i)}
-                  onClick={() => setHoverIdx(i)}
+                  onClick={() => selectDay(i)}
                 />
               </g>
             );
           })}
         </svg>
+        {daily.length > 1 && (
+          <input type="range" className="st-chart-range" min={0} max={daily.length - 1} step={1}
+            value={activeIdx} aria-valuetext={activeDay?.day} aria-label={L(T.day)}
+            onChange={event => selectDay(event.target.valueAsNumber)} />
+        )}
       </div>
 
       {metric === 'uses' && (
@@ -387,17 +417,16 @@ export const StatsPage: React.FC = () => {
   const sortedPages = useMemo(() => {
     if (!data) return [];
     // A page no day of the window counted (null) is left out: not known is not "no views".
-    const entries = Object.entries(data.pages)
-      .filter((e): e is [string, number] => typeof e[1] === 'number' && e[1] > 0)
+    const measured = Object.entries(data.pages)
+      .filter((e): e is [string, number] => typeof e[1] === 'number' && Number.isFinite(e[1]))
       .sort((a, b) => b[1] - a[1]);
-    return entries.length > 0
-      ? entries
-      : (['home', 'match', 'player', 'patch', 'developers', 'community', 'stats'] as const).map((k) => [k, 0] as [string, number]);
+    const visited = measured.filter(([, count]) => count > 0);
+    return visited.length ? visited : measured;
   }, [data]);
 
   const sortedSources = useMemo(() => {
     if (!data) return [];
-    return Object.entries(data.sources).sort((a, b) => b[1] - a[1]);
+    return Object.entries(data.sources).filter(([, n]) => Number.isFinite(n)).sort((a, b) => b[1] - a[1]);
   }, [data]);
 
   const maxPage = Math.max(1, ...sortedPages.map(([, v]) => v));
@@ -409,10 +438,12 @@ export const StatsPage: React.FC = () => {
         <header className="st-dash-head">
           <div className="st-dash-head-copy">
             <h1>{L(T.title)}</h1>
-            <p>{L(T.sub)}</p>
+            {data?.generated_at && Number.isFinite(Date.parse(data.generated_at)) && (
+              <time dateTime={data.generated_at}>{L(T.updated)} {new Date(data.generated_at).toISOString().slice(0, 16).replace('T', ' ')} UTC</time>
+            )}
           </div>
           <div className="st-dash-controls">
-            <div className="st-win-group" role="group" aria-label={L(T.trendTitle)}>
+            <div className="st-win-group" role="group" aria-label={L(T.window)}>
               {WINDOWS.map((w) => (
                 <button
                   key={w}
@@ -437,7 +468,14 @@ export const StatsPage: React.FC = () => {
         </header>
 
         {loading && !data && <div className="st-panel"><div className="st-empty" role="status">{L(T.loading)}</div></div>}
-        {error && !data && <div className="st-panel"><div className="st-empty" role="alert">{L(T.loadFailed)}</div></div>}
+        {error && !data && (
+          <div className="st-panel">
+            <div className="st-empty" role="alert">
+              <p>{L(T.loadFailed)}</p>
+              <button type="button" className="st-refresh-btn" onClick={() => setRefresh(n => n + 1)}>{L(T.retry)}</button>
+            </div>
+          </div>
+        )}
 
         {data && (
           <>
@@ -477,7 +515,7 @@ export const StatsPage: React.FC = () => {
             <section className="st-panel" aria-labelledby="st-trend-h">
               <div className="st-panel-head">
                 <h2 id="st-trend-h">{L(T.trendTitle)}</h2>
-                <div className="st-win-group" role="group">
+                <div className="st-win-group" role="group" aria-label={L(T.trendTitle)}>
                   {([
                     ['uses', T.metricUses],
                     ['dau', T.metricDau],
@@ -505,7 +543,7 @@ export const StatsPage: React.FC = () => {
                   {data.tracking_since ? L(T.trackingSince).replace('{day}', data.tracking_since) : `${data.window_days}d`}
                 </span>
               </div>
-              <div className="st-table-wrap">
+              <div className="st-table-wrap" role="region" aria-label={L(T.channelsTitle)} tabIndex={0}>
                 <table className="st-table">
                   <thead>
                     <tr>
@@ -541,18 +579,21 @@ export const StatsPage: React.FC = () => {
                           <td className="is-num"><strong>{fmtNum(row.window_uses)}</strong></td>
                           <td className="is-num">
                             <div className="st-share-cell">
-                              <div className="st-bar-track" aria-hidden="true">
-                                <div className="st-bar-fill" style={{ width: `${Math.min(100, row.share_pct)}%`, background: color }} />
-                              </div>
-                              <span>{row.share_pct.toFixed(1)}%</span>
+                              {Number.isFinite(row.share_pct) ? (
+                                <>
+                                  <div className="st-bar-track" aria-hidden="true">
+                                    <div className="st-bar-fill" style={{ width: `${Math.min(100, row.share_pct)}%`, background: color }} />
+                                  </div>
+                                  <span>{row.share_pct.toFixed(1)}%</span>
+                                </>
+                              ) : '—'}
                             </div>
                           </td>
                           <td>
                             <div className="st-actions-mini">
-                              <span title="Reviews">{fmtNum(row.actions.reviews)}</span>
-                              <span title="Chats">{fmtNum(row.actions.chats)}</span>
-                              <span title="Parses">{fmtNum(row.actions.parses)}</span>
-                              <span title="Lookups">{fmtNum(row.actions.lookups)}</span>
+                              {(['reviews', 'chats', 'parses', 'lookups'] as const).map((key, index) => (
+                                <span key={key} title={L(T.colActions).split(' / ')[index]}>{fmtNum(row.actions?.[key])}</span>
+                              ))}
                             </div>
                           </td>
                         </tr>
@@ -569,6 +610,7 @@ export const StatsPage: React.FC = () => {
                   <h2 id="st-pages-h">{L(T.pagesTitle)}</h2>
                 </div>
                 <div className="st-rank-list">
+                  {!sortedPages.length && <span className="st-panel-meta">{L(T.noPages)}</span>}
                   {sortedPages.map(([pageKey, count]) => (
                     <div key={pageKey} className="st-rank-row">
                       <span className="st-rank-label">{L(T.pages[pageKey] ?? T.pages.other)}</span>
@@ -617,7 +659,7 @@ export const StatsPage: React.FC = () => {
                       <div key={src} className="st-rank-row">
                         <span className="st-rank-label">{src}</span>
                         <div className="st-rank-track" aria-hidden="true">
-                          <div className="st-rank-fill" style={{ width: `${Math.max(4, (count / maxSource) * 100)}%` }} />
+                          <div className="st-rank-fill" style={{ width: `${count > 0 ? Math.max(4, (count / maxSource) * 100) : 0}%` }} />
                         </div>
                         <span className="st-rank-val">{fmtNum(count)}</span>
                       </div>

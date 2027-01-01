@@ -1,0 +1,48 @@
+/* Preserve the dimensions of the two fives, even with ten item builds visible. */
+.ink-pick .ag-pick-team {
+  --side: var(--radiant);
+  position: relative;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--paper) 75%, transparent);
+}
+.ink-pick .ag-pick-team.is-dire { --side: var(--dire); }
+.ink-pick .ag-pick-team::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: linear-gradient(92deg, var(--side), transparent 98%);
+  clip-path: polygon(0 16%, 36% 0, 100% 18%, 65% 90%, 71% 70%, 0 100%);
+  transform-origin: left;
+}
+.ink-pick .ag-pick-team > .ag-team {
+  background: linear-gradient(100deg, color-mix(in srgb, var(--side) 8%, transparent), transparent);
+  border-bottom: 1px solid var(--line);
+}
+.ink-pick .ag-pick-win {
+  border: 1px solid;
+  padding: 0 5px;
+  border-radius: 1px 4px 1px 3px;
+  transform: rotate(-3deg);
+  line-height: 1.38;
+}
+.ink-pick .ag-pick-row .ink-portrait {
+  object-fit: cover;
+  object-position: 50% 39%;
+  background: transparent;
+  mask-image: radial-gradient(ellipse, black 52%, transparent 77%);
+  transform: scale(1.17);
+}
+[data-theme='dark'] .ink-pick .ink-portrait { mix-blend-mode: normal; }
+.ink-pick .ag-pick-name { font-family: Georgia, 'Songti SC', STSong, 'Noto Serif CJK SC', serif; }
+.ink-pick .ag-pick-row button:is(:hover, :focus-visible) {
+  background: linear-gradient(95deg, color-mix(in srgb, var(--side) 10%, transparent), transparent);
+  box-shadow: inset 3px 0 var(--side);
+}
+.ink-pick .ag-pick-row button:is(:hover, :focus-visible) .ag-pick-open { color: var(--side); }
+@media (prefers-reduced-motion: no-preference) {
+  .ink-pick .ag-pick-team::before { animation: pick-brush .4s ease-out both; }
+  .ink-pick .ag-pick-row .ink-portrait { transition: transform .2s ease-out; }
+  .ink-pick button:is(:hover, :focus-visible) .ink-portrait { transform: scale(1.29); }
+  @keyframes pick-brush { from { transform: scaleX(0); } }
+}

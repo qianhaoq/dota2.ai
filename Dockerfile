@@ -22,6 +22,11 @@ RUN npm run build
 # Production stage
 FROM node:20-alpine AS production
 
+# Only clip-enabled installations need an encoder. Recordings are a read-only
+# external mount and must never be copied into the build context.
+ARG WITH_REPLAY_CLIPS=0
+RUN if [ "$WITH_REPLAY_CLIPS" = "1" ]; then apk add --no-cache ffmpeg && ffmpeg -hide_banner -encoders 2>&1 | grep -q libvpx-vp9; fi
+
 WORKDIR /app
 
 # Copy workspace manifests for production dependency install
@@ -38,6 +43,7 @@ RUN npm ci --omit=dev
 COPY --from=builder /app/dist ./dist
 COPY server.js ./
 COPY lib ./lib
+COPY lessons ./lessons
 COPY packages/review-engine/src ./packages/review-engine/src
 COPY packages/review-engine/data ./packages/review-engine/data
 COPY packages/cli/src ./packages/cli/src

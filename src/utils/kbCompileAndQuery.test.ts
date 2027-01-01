@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { checkKb } from '../../scripts/kb-compile.mjs';
+import { checkKb, detectWikiConflicts } from '../../scripts/kb-compile.mjs';
 import {
   KB_HIGH_SIGNAL_TOPICS,
   kbAbility,
@@ -55,11 +55,21 @@ describe('Phase 2.1: 2-Layer Structured KB compilation, conflict overrides & wik
   });
 
   it('conflict detector overrides pre-7.42 contradictions (22 HP/STR, 0.7 Universal, 0.1% INT MR, 20:00 Tormentor)', () => {
+    // Detector must catch all 4 pre-7.42 stale wiki claims regardless of when upstream wiki editors patch individual pages.
+    const synthetic = detectWikiConflicts({
+      全才: { updated: '2024-12-02', body: '每一点力量增加22点最大生命值，全才每点属性提供0.7点攻击力。' },
+      魔法抗性: { updated: '2026-07-06', body: '每点智力提供0.1%基础魔法抗性。' },
+      痛苦魔方: { updated: '2026-10-08', body: '痛苦魔方会在游戏20分钟时刷新。' },
+    }, '7.42a');
+    expect(synthetic.some((c: any) => c.mechanism === '全才' && /22 HP/.test(c.stale_claim) && /20 HP/.test(c.override_value))).toBe(true);
+    expect(synthetic.some((c: any) => c.mechanism === '全才' && /0\.7/.test(c.stale_claim) && /0\.45/.test(c.override_value))).toBe(true);
+    expect(synthetic.some((c: any) => c.mechanism === '魔法抗性' && /0\.1%/.test(c.stale_claim) && /0\.125%/.test(c.override_value))).toBe(true);
+    expect(synthetic.some((c: any) => c.mechanism === '痛苦魔方' && /20:00/.test(c.stale_claim) && /15:00/.test(c.override_value))).toBe(true);
+
+    // Live compiled snapshot still overrides whichever contradictions remain stale upstream and enforces 7.42a values.
     const meta = kbMeta();
     const overrides = meta.conflicts_overridden ?? [];
-    expect(overrides.some((c: any) => c.mechanism === '全才' && /22 HP/.test(c.stale_claim) && /20 HP/.test(c.override_value))).toBe(true);
     expect(overrides.some((c: any) => c.mechanism === '全才' && /0\.7/.test(c.stale_claim) && /0\.45/.test(c.override_value))).toBe(true);
-    expect(overrides.some((c: any) => c.mechanism === '魔法抗性' && /0\.1%/.test(c.stale_claim) && /0\.125%/.test(c.override_value))).toBe(true);
     expect(overrides.some((c: any) => c.mechanism === '痛苦魔方' && /20:00/.test(c.stale_claim) && /15:00/.test(c.override_value))).toBe(true);
 
     const attrRule = kbRule('attributes_scaling') as any;

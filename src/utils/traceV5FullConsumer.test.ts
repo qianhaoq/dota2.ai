@@ -336,8 +336,9 @@ describe('Phase 3.2: build.js Trace v5 full consumer & pre-v5 blanking', () => {
     expect(dr.me.charge_items_at_death).toEqual(d1.charge_items_at_death);
     expect(dr.me.defensive_modifiers).toEqual(['modifier_item_glimmer_cape_fade']);
     expect(dr.me.break_modifiers).toEqual(['modifier_silver_edge_debuff']);
-    const clog: any = combatLog(trace, { kind: 'effect', hero: 'axe', from: 1200, to: 1212 });
-    const kinds = new Set(clog.rows.map((r: any) => r.kind));
+    const clog: any = combatLog(trace, { kinds: ['effect'], hero: 'axe', from: 1200, to: 1212 });
+    expect(clog.rows.every((r: any) => r.kind === 'effect' && r.ref.startsWith('log:effect:'))).toBe(true);
+    const kinds = new Set(clog.rows.map((r: any) => r.effect_kind));
     expect(kinds.has('defensive')).toBe(true);
     expect(kinds.has('break')).toBe(true);
 

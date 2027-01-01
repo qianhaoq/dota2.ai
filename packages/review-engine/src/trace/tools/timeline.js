@@ -3,14 +3,34 @@
  * and 10-minute tempo stretches (`tempo_report`).
  */
 import { ENGAGE_LEAD, ENGAGE_RADIUS, classifyDeath, fightParticipation, realDeaths } from '../state.js';
+import { positionsAt, uniqueUnit } from './decisionSample.js';
 import {
-  abilityLevel, clock, dist, heroOfName, immunityIntervals, nameId, nameOf, ownerHeroOfName, region, seconds, stateAt, unit,
+  abilityLevel, clock, cooldownLeft, dist, heroOfName, immunityIntervals, nameId, ownerHeroOfName, region, seconds, stateAt, unit,
 } from '../query.js';
 import {
   TEAM, OBJECTIVE, NOISE_ITEMS, MAX_TIMELINE_ROWS, MAX_FIGHT_WINDOW, AUTO_TRIGGERED_ACTIVE_ABILITIES,
-  fail, gapsFor, where, viewer, sideOf, buildingTeam, gameEnd, needHero,
+  fail, gapsFor, where, viewer, sideOf, buildingTeam, gameEnd, needHero, recentHeroHits, combatantName,
   refresherTimes, cooldownActivations, fights, goldAdvantage,
 } from './shared.js';
+
+// A TP click isn't an arrival. Only join the channel from that exact command,
+// and never expose a conclusion beyond this timeline's right edge.
+function tpResult(trace, view, hero, item, start, end) {
+  if (!Array.isArray(trace.tp_events) || !uniqueUnit(trace, hero)) return null;
+  const key = trace.heroes[hero].key;
+  const hits = trace.tp_events.filter(e => e?.t === start && e.hero === key && e.item === item);
+  if (hits.length !== 1) return null;
+  const [e] = hits;
+  const landed = e.outcome === 'completed';
+  const t = landed ? e.completed_at : e.outcome === 'interrupted' ? e.interrupted_at : null;
+  if (!Number.isFinite(t) || t < start || t > end) return null;
+  const result = { outcome:e.outcome, t, clock:clock(t) };
+  if (landed && view && view.h !== hero) {
+    const sample = positionsAt(trace, view.h, t);
+    result.distance_from_me = sample ? { clock: sample.clock, distance: sample.distance[key] } : null;
+  }
+  return result;
+}
 
 export function fightTimeline(trace, args = {}, ctx = {}) {
   const view = viewer(trace, ctx);
@@ -23,13 +43,20 @@ export function fightTimeline(trace, args = {}, ctx = {}) {
   const inWindow = (t) => t >= from && t <= to;
   const positions = (t) => trace.heroes.map((h, i) => { const s = stateAt(trace, i, t); return { hero: h.key, ...(view ? sideOf(view, trace, i) : { team: TEAM[h.team] }), ...(s ? { alive: s.alive, hp: s.hp, max_hp: s.max_hp, ...where(s) } : { alive: null }) }; });
   const rows = [];
-  for (const d of trace.deaths) {
+  // Keep the available event streams usable on old and partial traces.
+  // An absent stream must not turn into a negative claim about this fight.
+  const missing = ['deaths', 'buildings', 'item_uses', 'casts'].filter(key => !Array.isArray(trace[key]));
+  for (const d of trace.deaths ?? []) {
     if (!inWindow(d[0])) continue;
     const c = classifyDeath(trace, d);
     if (c.by === 'clone') continue;
-    rows.push({ p: 0, t: d[0], kind: c.real ? 'death' : c.by, hero: nameOf(trace, d[1]), ...sideOf(view, trace, heroOfName(trace, d[1])), killer: nameOf(trace, d[2]), row: d[3] });
+    rows.push({
+      p: 0, t: d[0], kind: c.real ? 'death' : c.by, hero: combatantName(trace, d[1]),
+      ...sideOf(view, trace, heroOfName(trace, d[1])), killer: combatantName(trace, d[2]), row: d[3],
+      ...(c.real ? { recent_damage_buckets: recentHeroHits(trace, d) } : {}),
+    });
   }
-  for (const b of trace.buildings) if (inWindow(b[0])) {
+  for (const b of trace.buildings ?? []) if (inWindow(b[0])) {
     const owner = buildingTeam(trace.names[b[1]]);
     rows.push({ p: 0, t: b[0], kind: 'building', building: unit(trace.names[b[1]]), ...(view ? { lost_by: owner ? (owner === view.team ? 'my_team' : 'enemy') : null } : { taken_by: TEAM[b[2]] ?? null }), row: b[3] });
   }
@@ -38,7 +65,7 @@ export function fightTimeline(trace, args = {}, ctx = {}) {
     const h = heroOfName(trace, m[1]);
     const modifier = trace.names[m[2]].replace(/^modifier_/, '');
     loggedImm.push([h, m[0], modifier]);
-    rows.push({ p: 0, t: m[0], kind: 'spell_immune', hero: nameOf(trace, m[1]), ...sideOf(view, trace, h), modifier, ...(m[7] == null ? {} : { row: m[7] }) });
+    rows.push({ p: 0, t: m[0], kind: 'spell_immune', hero: combatantName(trace, m[1]), ...sideOf(view, trace, h), modifier, ...(m[7] == null ? {} : { row: m[7] }) });
   }
   for (const w of immunityIntervals(trace)) {
     if (!inWindow(w.from)) continue;
@@ -46,8 +73,30 @@ export function fightTimeline(trace, args = {}, ctx = {}) {
     if (loggedImm.some(([h, t, mod]) => h === w.hero && mod === modifier && Math.abs(t - w.from) <= 0.05)) continue;
     rows.push({ p: 0, t: w.from, kind: 'spell_immune', hero: trace.heroes[w.hero].key, ...sideOf(view, trace, w.hero), modifier });
   }
-  for (const u of trace.item_uses) if (inWindow(u[0]) && !NOISE_ITEMS.test(trace.names[u[2]])) rows.push({ p: 1, t: u[0], kind: 'item', hero: nameOf(trace, u[1]), item: trace.names[u[2]].replace(/^item_/, ''), row: u[3] });
-  for (const c of trace.casts) if (inWindow(c[0])) rows.push({ p: heroOfName(trace, c[3]) >= 0 ? 1 : 2, t: c[0], kind: 'cast', hero: nameOf(trace, c[1]), ability: trace.names[c[2]], ...(c[3] >= 0 ? { target: nameOf(trace, c[3]) } : {}), row: c[4] });
+  for (const [t, actor, id, row, target] of trace.item_uses ?? []) {
+    if (!Number.isFinite(t) || !inWindow(t)) continue;
+    const item = trace.names[id];
+    const tp = /^item_(tpscroll|travel_boots(?:_2)?)$/.test(item);
+    if (!item || (!tp && NOISE_ITEMS.test(item))) continue;
+    rows.push({
+      p: 1, t, kind: 'item', hero: combatantName(trace, actor), item: item.replace(/^item_/, ''), row,
+      // Newer extractors record a hero target. A blank target is unknown.
+      ...(target != null && target >= 0 ? { target: combatantName(trace, target) } : {}),
+      ...(tp ? { tp_result_in_window: tpResult(trace, view, heroOfName(trace,actor), item, t, to) } : {}),
+    });
+  }
+  for (const c of trace.casts ?? []) if (inWindow(c[0])) {
+    const ability = trace.names[c[2]];
+    const entry = trace.abilities?.[heroOfName(trace, c[1])]?.[ability];
+    const before = c[0] - 1;
+    rows.push({
+      p: heroOfName(trace, c[3]) >= 0 ? 1 : 2, t: c[0], kind: 'cast', hero: combatantName(trace, c[1]), ability,
+      ...(c[3] >= 0 ? { target: combatantName(trace, c[3]) } : {}), row: c[4],
+      // Cast time doesn't say when the cooldown ended or when control lifted.
+      // This is only the cooldown, not mana, range, charges or castability.
+      cooldown_left_one_second_before: abilityLevel(entry, before) > 0 ? cooldownLeft(entry, before) : null,
+    });
+  }
   let timelineAutoCooldownMissing = false;
   for (let i = 0; i < trace.heroes.length; i += 1) {
     const heroAbs = trace.abilities?.[i] ?? {};
@@ -75,31 +124,36 @@ export function fightTimeline(trace, args = {}, ctx = {}) {
   }
   if (kept.length > MAX_TIMELINE_ROWS) kept = kept.slice(0, MAX_TIMELINE_ROWS);
   const dealt = new Map(); const taken = new Map();
-  for (const [sec, a, target, , value] of trace.damage) {
+  const damage = Array.isArray(trace.damage) ? trace.damage : null;
+  for (const [sec, a, target, , value] of damage ?? []) {
     if (sec < Math.floor(from) || sec > to) continue;
     const v = heroOfName(trace, target);
     if (v < 0) continue;
-    const att = nameOf(trace, a);
+    const att = combatantName(trace, a);
     dealt.set(att, (dealt.get(att) ?? 0) + value);
     taken.set(trace.heroes[v].key, (taken.get(trace.heroes[v].key) ?? 0) + value);
   }
   const top = (m) => [...m].sort((x, y) => y[1] - x[1]).slice(0, 10).map(([k, v]) => ({ unit: k, value: v }));
   const real = realDeaths(trace);
+  // Synthesized cooldown transitions do not have a combat-log row.
+  const order = e => Number.isSafeInteger(e.row) ? e.row : 0;
   const firstDeath = real.filter((d) => inWindow(d[0])).sort((a, b) => a[0] - b[0])[0];
   // How many heroes each side lost in the window (real deaths, not Reincarnation or Aegis revivals).
   const lost = { 2: 0, 3: 0 };
   for (const d of real) { const v = heroOfName(trace, d[1]); if (inWindow(d[0]) && v >= 0 && d[1] === nameId(trace, trace.heroes[v].npc)) lost[trace.heroes[v].team] += 1; }
   return {
     ref: `timeline:${Math.round(from)}-${Math.round(to)}`, from, to, clock: `${clock(from)}–${clock(to)}`,
-    hero_deaths_in_window: view ? { my_team: lost[view.team], enemy: lost[view.team === 2 ? 3 : 2] } : { radiant: lost[2], dire: lost[3] },
+    hero_deaths_in_window: missing.includes('deaths') ? null : view ? { my_team: lost[view.team], enemy: lost[view.team === 2 ? 3 : 2] } : { radiant: lost[2], dire: lost[3] },
     positions_at_start: positions(from),
     ...(firstDeath ? { positions_at_first_death: { t: firstDeath[0], clock: clock(firstDeath[0]), heroes: positions(firstDeath[0]) } } : {}),
     // Times are rounded to 0.1 s: within one, the combat log's own order decides.
-    events: kept.sort((a, b) => a.t - b.t || (a.row ?? 0) - (b.row ?? 0)).map(({ p, ...r }) => ({ clock: clock(r.t), ...r })),
+    events: kept.sort((a, b) => a.t - b.t || order(a) - order(b)).map(({ p, ...r }) => ({ clock: clock(r.t), ...r })),
     ...(truncated ? { truncated: 'casts_without_a_hero_target_dropped_first' } : {}),
-    damage_to_heroes_by_unit: top(dealt),
-    damage_taken_by_hero: top(taken),
+    damage_to_heroes_by_unit: damage ? top(dealt) : null,
+    damage_taken_by_hero: damage ? top(taken) : null,
     gaps: [
+      ...missing.map(topic => ({ topic, reason: 'event_stream_missing' })),
+      ...(!damage ? [{ topic: 'damage', reason: 'no_damage_log' }] : []),
       ...gapsFor(trace, ['vision', 'ability_immunity']),
       ...(timelineAutoCooldownMissing ? [{ topic: 'ability_casts', reason: 'auto_triggered_cooldowns_missing_in_trace' }] : []),
     ],
@@ -497,6 +551,12 @@ const FOLLOW_UP_SECONDS = 120;
 /** "Near": the same distance death_context uses for allies and enemies around a hero. */
 const NEAR = 2200;
 
+/** Section builders also use these logs indirectly via the match overview. */
+export function missingTempoLog(trace, withTempo = true) {
+  const gaps = (withTempo ? ['buildings', 'damage'] : ['buildings']).filter(key => !Array.isArray(trace[key]));
+  return gaps.length ? fail('missing_tempo_log', { gaps: gaps.map(topic => ({ topic, reason: 'not_in_trace' })) }) : null;
+}
+
 /**
  * What a hero's team did with the game, stretch by stretch, and where the
  * hero was while it happened: buildings taken and lost, hero deaths, fights
@@ -512,6 +572,8 @@ const NEAR = 2200;
 export function tempoReport(trace, args = {}, ctx = {}) {
   const { h, err } = needHero(trace, args.hero);
   if (err) return err;
+  const missing = missingTempoLog(trace);
+  if (missing) return missing;
   const view = viewer(trace, ctx);
   const key = trace.heroes[h].key;
   const team = trace.heroes[h].team; const other = team === 2 ? 3 : 2;
@@ -523,7 +585,7 @@ export function tempoReport(trace, args = {}, ctx = {}) {
   const r2 = (n, d) => (d > 0 ? Math.round((n / d) * 100) / 100 : null);
 
   // A building its own side destroyed (a deny) is nobody's objective.
-  const objectives = trace.buildings.filter((b) => OBJECTIVE.test(trace.names[b[1]]) && b[0] <= end + 1)
+  const objectives = (trace.buildings ?? []).filter((b) => OBJECTIVE.test(trace.names[b[1]]) && b[0] <= end + 1)
     .map((b) => ({ t: b[0], id: b[1], name: unit(trace.names[b[1]]), owner: buildingTeam(trace.names[b[1]]), by: b[2] }))
     .filter((b) => b.owner && b.by !== b.owner);
   // Damage heroes (and deterministic hero-owned summons) dealt to the other side's buildings: [second, hero index, building name id, value].
@@ -580,7 +642,7 @@ export function tempoReport(trace, args = {}, ctx = {}) {
       }
     }
     const fewer = lost[team] === lost[other] ? 'even' : lost[team] < lost[other] ? 'team' : 'opponents';
-    const followed = (side) => objectives.some((b) => b.owner !== side && b.t >= f.from && b.t <= f.to + FOLLOW_UP_SECONDS);
+    const followed = (side) => trace.buildings.length ? objectives.some((b) => b.owner !== side && b.t >= f.from && b.t <= f.to + FOLLOW_UP_SECONDS) : null;
     return {
       ref: `fight:${fi + 1}`, from: f.from, to: f.to, clock: clock(f.from), fewer,
       team_deaths: lost[team], opponents_deaths: lost[other],
@@ -626,6 +688,13 @@ export function tempoReport(trace, args = {}, ctx = {}) {
     // (they may have been alive and elsewhere), or for who was near, another hero's — none is stated.
     const whole = (n, known = alive) => (unsampled === 0 && known === alive ? r2(n, alive) : null);
     const taken = objectives.filter((b) => inPhase(b.t)).map(buildingRow);
+    // An entire base can fall in this stretch. Only towers count as towers.
+    const breakdown = side => {
+      if (!trace.buildings?.length) return null;
+      const rows = taken.filter(b => b.taken_by === side);
+      const n = re => rows.filter(b => re.test(b.building)).length;
+      return { towers: n(/_tower\d/), barracks: n(/_rax/), ancients: n(/_fort$/) };
+    };
     const real = realDeaths(trace);
     const lost = { [team]: 0, [other]: 0 };
     for (const d of real) { const v = heroOfName(trace, d[1]); if (v >= 0 && inPhase(d[0])) lost[trace.heroes[v].team] += 1; }
@@ -635,9 +704,10 @@ export function tempoReport(trace, args = {}, ctx = {}) {
     for (const [sec, ah, , value] of hits) { if (!inPhase(sec) || trace.heroes[ah].team !== team) continue; dmg.team += value; if (ah === h) dmg.hero += value; }
     phases.push({
       ref: `phase:${key}:${n}`, from, to, clock: `${clock(from)}–${clock(to)}`,
-      buildings_team_took: taken.filter((b) => b.taken_by === 'team').length,
-      buildings_opponents_took: taken.filter((b) => b.taken_by === 'opponents').length,
-      buildings: taken,
+      buildings_team_took: trace.buildings?.length ? taken.filter((b) => b.taken_by === 'team').length : null,
+      buildings_opponents_took: trace.buildings?.length ? taken.filter((b) => b.taken_by === 'opponents').length : null,
+      team_took: breakdown('team'), opponents_took: breakdown('opponents'),
+      buildings: trace.buildings.length ? taken : null,
       team_hero_deaths: lost[team], opponents_hero_deaths: lost[other],
       hero_deaths: real.filter((d) => heroOfName(trace, d[1]) === h && inPhase(d[0])).length,
       // Not records of their own: whether this hero was there is part of this stretch (cite the stretch's ref).
@@ -666,7 +736,7 @@ export function tempoReport(trace, args = {}, ctx = {}) {
     told_from: { hero: key, note: 'team is this hero\'s team, opponents the other; "hero" is this hero' },
     duration: { t: end, clock: clock(end) },
     phases_total: phases.length,
-    buildings_total: { team_took: mine.length, opponents_took: theirs.length },
+    buildings_total: trace.buildings.length ? { team_took: mine.length, opponents_took: theirs.length } : null,
     first_building_taken: { by_team: mine[0] ? clock(mine[0].t) : null, by_opponents: theirs[0] ? clock(theirs[0].t) : null },
     // One map per count, keyed by the stretch of the game: the tool's own counts, which a sentence may quote.
     buildings_team_took_by_phase: label(phases, (p) => p.buildings_team_took),
@@ -677,16 +747,16 @@ export function tempoReport(trace, args = {}, ctx = {}) {
     // Fights by the game time they began, like death_context's deaths_where: a fight can be in several lists.
     fights_where: {
       team_lost_fewer_heroes: clocks(wonF),
-      team_lost_fewer_heroes_and_took_a_building_within_120s: clocks(wonF.filter((f) => f.team_took_a_building)),
+      team_lost_fewer_heroes_and_took_a_building_within_120s: trace.buildings.length ? clocks(wonF.filter((f) => f.team_took_a_building)) : null,
       opponents_lost_fewer_heroes: clocks(lostF),
-      opponents_lost_fewer_heroes_and_took_a_building_within_120s: clocks(lostF.filter((f) => f.opponents_took_a_building)),
+      opponents_lost_fewer_heroes_and_took_a_building_within_120s: trace.buildings.length ? clocks(lostF.filter((f) => f.opponents_took_a_building)) : null,
       hero_was_there: clocks(all.filter((f) => f.there === true)),
       hero_was_not_there: clocks(all.filter((f) => f.there === false)),
       // A position was not sampled at one of the fight's deaths, and nothing else places the hero there: in neither list above.
       hero_presence_not_known: clocks(all.filter((f) => f.there === null)),
     },
     fights_where_rule: `a fight is three or more hero deaths within 15 seconds of each other; "there" matches fight_report participation (died in it, traded hero/summon damage with fight participants within ${ENGAGE_RADIUS} units starting up to ${ENGAGE_LEAD}s before the first death, or cast abilities/combat items/controls on participants; null when position samples are missing in the fight window); a building counts when it fell during the fight or within 120 seconds after it`,
-    buildings_team_took_where: {
+    buildings_team_took_where: !trace.buildings.length ? null : {
       hero_damaged_it: mine.filter((b) => damagedBy(b)?.includes(h)).map((b) => clock(b.t)),
       hero_did_not_damage_it: mine.filter((b) => damagedBy(b)?.includes(h) === false).map((b) => clock(b.t)),
       // Two buildings share the name (the towers beside the Ancient): the log cannot say which one a hero hit.
@@ -697,6 +767,7 @@ export function tempoReport(trace, args = {}, ctx = {}) {
     note: 'Buildings are towers, barracks and the Ancient; hero building damage includes deterministic hero-owned summons (such as Lone Druid Spirit Bear) when attribution is unambiguous. Shares are of the seconds the hero was alive in that stretch; a share is null when it could not be told for all of them (hero_seconds_not_sampled counts the seconds with no sample of the hero). What happened before 0:00 is counted in the first stretch. Where a hero stood says nothing about creep waves: time in a lane is not time spent pushing it.',
     gaps: [
       ...gapsFor(trace, ['creeps', 'roshan', 'vision']),
+      ...(!trace.buildings.length ? [{ topic: 'buildings', reason: 'no_building_log' }] : []),
       { topic: 'building_damage_by_summoned_units_and_illusions', reason: 'only_damage_dealt_by_heroes_and_deterministic_hero_summons_is_counted' },
       ...(adv ? [] : [{ topic: 'gold_advantage', reason: 'not_in_trace' }]),
     ],

@@ -2,12 +2,14 @@
  * Bilateral death context tool (`death_context`) and death pattern summaries.
  */
 import { ANTI_HEAL_MODIFIER, BREAK_MODIFIER } from "../../build.js";
+import { decisionSample, sampledTimer } from "../decisionSample.js";
+import { afterLastCast, chargeCooldowns } from "./resources.js";
 import {
   heroStateAt, boughtBackAfter, classifyDeath, realDeaths, resurrections, reincarnationAtDeath, fightParticipation, sieges,
   VERIFIED_VISIBILITY_SOURCE, hasVerifiedEnemyVisibility, exposedToEnemyAt,
 } from "../../state.js";
 import {
-  abilityLevel, clock, cooldownLeft, dist, heldAt, heroOfName, manaCost, mostMana, nameId, nameOf, nearby, ownerHeroOfName, stateAt, unit,
+  abilityLevel, clock, cooldownLeft, dist, hasHealthSample, heldAt, heroOfName, manaCost, mostMana, nameId, nameOf, nearby, ownerHeroOfName, stateAt, unit,
 } from "../../query.js";
 import {
   TEAM, AUTO_TRIGGERED_ACTIVE_ABILITIES, GENERIC_MAP_ABILITIES, isNonCombatAbility, KEY_COMBAT_ITEMS, NOISE_ITEMS,
@@ -43,7 +45,8 @@ import {
   wardsAt,
 } from "./movement.js";
 
-const share = (me) => (me?.max_hp ? Math.round((me.hp / me.max_hp) * 100) / 100 : null);
+const share = (me) => (hasHealthSample(me) ? Math.round((me.hp / me.max_hp) * 100) / 100 : null);
+const belowHalf = (me) => (hasHealthSample(me) ? me.hp * 2 < me.max_hp : null);
 
 /** A death is traded when an enemy hero dies this close to it in time. */
 export const TRADE_SECONDS = 15;
@@ -166,6 +169,7 @@ export function deathContext(trace, args = {}, ctx = {}) {
   // Every death is worked out, also when one is asked for: the order below is over all of them.
   const pick = all.map((d, i) => [d, i + 1]);
   const can = castable(trace, h, npc);
+  const ultimates = typeof ctx.ultimatesOf === 'function' ? ctx.ultimatesOf(trace.heroes[h].key) : null;
   // Precompute cooldown-detected activations for auto-triggerable active abilities (e.g. Abaddon's Borrowed Time)
   // so auto-triggers inside a death window are recognized and never misreported under `ready_not_cast`.
   const autoByAbility = new Map();
@@ -185,12 +189,19 @@ export function deathContext(trace, args = {}, ctx = {}) {
   // fight went on elsewhere was not in it.
   const allFights = fights(trace);
   const fought = new Set(allFights.flatMap((f) => f.deaths));
-  const fightInfos = allFights.map((f, fi) => ({ ref: `fight:${fi + 1}`, f, part: fightParticipation(trace, f) }));
+  // Only nearby fights need participation. Compute it at most once per
+  // lookup, without sharing mutable results between heroes or traces.
+  const fightInfos = allFights.map((f, fi) => {
+    let part;
+    return { ref: `fight:${fi + 1}`, f, get part() { return part ??= fightParticipation(trace, f); } };
+  });
   const allSieges = Array.isArray(trace.damage) ? sieges(trace) : [];
   // Where the hero respawns: each snapshot says how far from it the hero stood, so the window shows whether they
   // were heading home or away from it. Null when the trace never sampled a respawn.
   const fountain = ownFountain(trace, h, npc);
   const hasDamageLog = Array.isArray(trace.damage);
+  // Keep the log's order (including ties), even on older unsorted traces.
+  const incoming = hasDamageLog ? trace.damage.filter(row => row[2] === npc) : [];
   const out = pick.map(([d, n]) => {
     const t = d[0]; const from = t - window;
     // Allies near are read here only to tell a fight from a pick-off (in_a_fight); they are not told (owner, 2026-11-27:
@@ -214,7 +225,7 @@ export function deathContext(trace, args = {}, ctx = {}) {
       .map(([k, e]) => ({
         ability: k,
         level: abilityLevel(e, from),
-        cooldown_left: AUTO_TRIGGERED_ACTIVE_ABILITIES.has(k) && !Array.isArray(e?.cd) ? null : cooldownLeft(e, from),
+        cooldown_left: sampledTimer(e, from),
         mana_cost: manaCost(e, from, t),
       }));
     // Ready is not castable: with less mana all window long than it costs, it was never an option.
@@ -223,14 +234,18 @@ export function deathContext(trace, args = {}, ctx = {}) {
     const hasItems = Array.isArray(trace.items) && trace.items[h] != null && typeof trace.items[h] === 'object' && !Array.isArray(trace.items[h]);
     const items = hasItems
       ? Object.entries(trace.items[h]).filter(([, e]) => heldAt(e, from))
-        .map(([k, e]) => ({ item: k.replace(/^item_/, ''), ...(e.cd.length ? { cooldown_left: cooldownLeft(e, from) } : {}) }))
+        .map(([k, e]) => ({ item: k.replace(/^item_/, ''), ...(e.cd?.length === 0 ? {} : { cooldown_left: cooldownLeft(e, from) }) }))
       : null;
     const dmg = new Map(); const sources = new Map(); let firstHero = null; const enemyDamageSecs = []; const attackers = new Set(); let otherUnitDamage = false; let unknownDamageSource = false; let neutralOrCreepDamage = false; let ownSideCreepDamage = false;
     const myCreepSide = trace.heroes[h].team === 2 ? /goodguys/ : /badguys/;
-    for (const [sec, a, target, infl, value] of trace.damage ?? []) {
-      if (target !== npc || sec < Math.floor(from) || sec > t) continue;
+    const buckets = new Map();
+    for (const [sec, a, , infl, value] of incoming) {
+      if (sec < Math.floor(from) || sec > t) continue;
       const key = `${a}|${infl}`;
       dmg.set(key, (dmg.get(key) ?? 0) + value);
+      if (!buckets.has(key)) buckets.set(key, new Map());
+      const bucket = buckets.get(key);
+      bucket.set(sec, (bucket.get(sec) ?? 0) + value);
       const src = `${nameOf(trace, a) ?? 'unknown'}: ${infl >= 0 ? 'abilities and items' : 'attacks'}`;
       sources.set(src, (sources.get(src) ?? 0) + value);
       const aOwn = ownerHeroOfName(trace, a);
@@ -421,16 +436,30 @@ export function deathContext(trace, args = {}, ctx = {}) {
     );
     const attackersItemUses = attackerItemRows ? attackerItemRows.map(({ _t, _hi, _hasTargetCol, _targetHi, ...rest }) => rest) : null;
     const gapClosers = initiationGapClosers(trace, h, npc, from, t, involvedEnemies, hasDamageLog, attackerItemRows, lastDeadSec, lastPriorDeathT);
-    const crossesPriorDeath = myRawDeaths.some((o) => o !== d && o[0] < t && (classifyDeath(trace, o).revived_at ?? o[0]) >= from);
+    const previous = myRawDeaths.filter((o) => o !== d && o[0] < t && (classifyDeath(trace, o).revived_at ?? o[0]) >= Math.floor(from));
+    const crossesPriorDeath = previous.length > 0;
+    const budget = crossesPriorDeath ? null : afterLastCast(trace, h, t, myCasts, abilities, triggeredNames);
+    const timers = crossesPriorDeath ? null : chargeCooldowns(trace, h, t, chargeItemsAtDeath, myItemUsesList, d[3]);
     const movementContext = deathMovementContext(trace, h, from, t, window, involvedEnemies, hasDamageLog, controlChain.spell_blocked_intervals, controlChain.first_spell_block_dt, crossesPriorDeath);
     const firstFountainDist = snapshots[0]?.me?.to_own_fountain;
     const lastFountainDist = snapshots.at(-1)?.me?.to_own_fountain;
+    // Combat-log totals are per source and per whole second, potentially
+    // including a clone with the same unit name. Never expose them as hits.
+    const top = [...dmg].sort((a, b) => b[1] - a[1]).slice(0, 10);
+    const damage = top.map(([key, value]) => {
+      const [a, i] = key.split('|').map(Number);
+      return { from: nameOf(trace, a), by: i >= 0 ? trace.names[i].replace(/^item_/, '') : 'attack', value };
+    });
     return {
       // The window is part of what the record says (its damage, its snapshots): a non-default one is in the ref.
       ref: `death:${trace.heroes[h].key}:${n}${window === 12 ? '' : `:w${window}`}`, n, t, clock: clock(t), killer: nameOf(trace, d[2]), killer_kind: kKind, row: d[3],
       at: where(atPos),
       level: atPos?.level ?? null,
       snapshots,
+      // Anchor a possible exit to the actual sampled second. The older
+      // snapshots can use nearby samples. A prior life is not this decision.
+      opening_sample: crossesPriorDeath ? null : decisionSample(trace, h, from, ultimates),
+      ...(crossesPriorDeath ? { window_includes_prior_deaths: previous.map(o => clock(o[0])) } : {}),
       at_window_start: { abilities, items },
       enemy_context_at_window_start: enemyCtx,
       attackers_arrived_after_window_start: attackersArrived,
@@ -450,7 +479,7 @@ export function deathContext(trace, args = {}, ctx = {}) {
       moved_toward_own_fountain: firstFountainDist != null && lastFountainDist != null && !crossesPriorDeath ? firstFountainDist - lastFountainDist : null,
       movement_context: movementContext,
       // From the health itself, not the rounded share: 495 of 1000 is below half.
-      below_half_health_at_window_start: snapshots[0]?.me?.max_hp ? snapshots[0].me.hp * 2 < snapshots[0].me.max_hp : null,
+      below_half_health_at_window_start: belowHalf(snapshots[0]?.me),
       // Null where the hero's position was not sampled: whether an ally was near is then unknown.
       in_a_fight: inAFight,
       // Fight within [-30 s before engaged_at, +15 s after end] and 3000 units: distinguishes pre-fight picks from isolated farm deaths.
@@ -482,9 +511,10 @@ export function deathContext(trace, args = {}, ctx = {}) {
       max_item_unblocked_gap_after_first_item_block: controlChain.max_item_unblocked_gap_after_first_item_block,
       lethal_drop: controlChain.lethal_drop,
       enemy_ultimates_absorbed: enemyUlts,
-      damage_taken: hasDamageLog
-        ? [...dmg].map(([k, v]) => { const [a, i] = k.split('|').map(Number); return { from: nameOf(trace, a), by: i >= 0 ? trace.names[i].replace(/^item_/, '') : 'attack', value: v }; }).sort((x, y) => y.value - x.value).slice(0, 10)
-        : null,
+      damage_taken: hasDamageLog ? damage : null,
+      damage_by_second: hasDamageLog ? top.map(([key], j) => ({
+        ...damage[j], buckets: [...buckets.get(key)].sort((a,b) => a[0]-b[0]).map(([sec, amount]) => ({ clock: clock(sec), amount })),
+      })) : null,
       controls_on_me: controlsOnMeRows
         .map((m) => ({ dt: dt(m[0]), modifier: trace.names[m[2]], from: nameOf(trace, m[3]), kind: { t: 'stun', r: 'root', s: 'silence' }[m[6]], ...(m[5] ? { duration: m[5] } : {}) })),
       ...(defensiveOnMeRows.length ? { defensive_modifiers_in_window: defensiveOnMeRows.map((m) => ({ dt: dt(m[0]), modifier: trace.names[m[2]], from: nameOf(trace, m[3]) })) } : {}),
@@ -492,6 +522,8 @@ export function deathContext(trace, args = {}, ctx = {}) {
       ...(antiHealOnMeRows.length ? { anti_heal_modifiers_in_window: antiHealOnMeRows.map((m) => ({ dt: dt(m[0]), modifier: trace.names[m[2]], from: nameOf(trace, m[3]) })) } : {}),
       ...(unitStatesRes.available ? { unit_states_in_window: unitStatesRes.value } : {}),
       ...(chargeItemsAtDeath?.length ? { charge_items_at_death: chargeItemsAtDeath } : {}),
+      ...(timers ? { charge_item_cooldowns: timers } : {}),
+      ...(budget ? { after_last_cast: budget } : {}),
       ...(backpackKeyItems?.length ? { backpack_key_items_at_death: backpackKeyItems } : {}),
       ...(verifiedVisibility ? { exposed_to_enemy: exposedToEnemy } : {}),
       my_casts: myCasts.map((c) => ({ dt: dt(c[0]), ability: trace.names[c[2]], target: nameOf(trace, c[3]), row: c[4] })),

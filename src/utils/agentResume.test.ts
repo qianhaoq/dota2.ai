@@ -161,6 +161,45 @@ describe('runDeepReview: continued from a checkpoint', () => {
     expect(r5.usage).toEqual(whole.usage);
   });
 
+  it('says how long each stage took, and does not for a stage that was taken up from a checkpoint', async () => {
+    // A clock only the model moves: every model turn takes 5 s, nothing else takes any. So a stage's time is its turns.
+    const timed = (script: { submit?: any; cutAt?: number } = {}) => {
+      const t = { ms: 0 }; const m = model(script);
+      return { now: () => t.ms, complete: async (o: any) => { t.ms += 5000; return m.complete(o); } };
+    };
+    const run = (script: { submit?: any; cutAt?: number }, extra: any = {}) => runDeepReview({ ...timed(script), trace: trace(), hero: 'beastmaster', lang: 'zh', ...extra }) as Promise<any>;
+    const whole = await run({ submit: bad });
+    expect(whole).toMatchObject({ status: 'ok', verification: { repaired: true } });
+    // Three turns to the first draft, two for the repair round.
+    expect(whole.stage_ms).toEqual({ first: 15_000, repair: 10_000 });
+    // The tokens are counted as before, and hold no time.
+    expect(Object.keys(whole.usage.stages.first)).not.toContain('ms');
+    // A first draft that passes: there is no repair stage to time.
+    expect((await run({})).stage_ms).toEqual({ first: 15_000 });
+    // Translated after the check: the translator's turns are timed as a stage of their own.
+    const tm = model(); const tt = { ms: 0 };
+    const translated: any = await runDeepReview({ complete: async (o: any) => { tt.ms += 5000; return tm.complete(o); }, now: () => tt.ms, trace: trace(), hero: 'beastmaster', lang: 'zh', translate: true });
+    expect(tm.translations).toBeGreaterThan(0);
+    expect(translated.stage_ms).toEqual({ first: 15_000, translate: tm.translations * 5000 });
+    // Without a clock handed in it is the machine's: a number, not negative.
+    const real: any = await runDeepReview({ complete: model().complete, trace: trace(), hero: 'beastmaster', lang: 'zh' });
+    expect(real.stage_ms.first).toBeGreaterThanOrEqual(0);
+
+    const cutAt = async (turn: number) => {
+      const points: any[] = [];
+      await expect(run({ submit: bad, cutAt: turn }, { onCheckpoint: (c: any) => points.push(stored(c)) })).rejects.toBe(CUT);
+      return points.at(-1);
+    };
+    // Cut off during the first draft: one turn of it ran here, two before — its time is unknown, not 5 s.
+    expect((await run({ submit: bad }, { checkpoint: await cutAt(3) })).stage_ms).toEqual({ first: null, repair: 10_000 });
+    // Cut off after the first draft was handed in: its time is unknown, the repair round ran whole here.
+    expect((await run({ submit: bad }, { checkpoint: await cutAt(4) })).stage_ms).toEqual({ first: null, repair: 10_000 });
+    // Cut off inside the repair round: neither is known.
+    expect((await run({ submit: bad }, { checkpoint: await cutAt(5) })).stage_ms).toEqual({ first: null, repair: null });
+    // A checkpoint that cannot be used is not a run taken up: the whole first draft was written here.
+    expect((await run({}, { checkpoint: { ...(await cutAt(3)), hero: 'lina' } })).stage_ms).toEqual({ first: 15_000 });
+  });
+
   it('a lookup asked for in the same turn as the review is handed in is not run, and does not unsettle a later checkpoint', async () => {
     // Turn 3 hands the (unsupported) review in together with one more lookup: the loop takes the review and runs nothing.
     const withExtra = (cutAt?: number) => {
@@ -249,6 +288,30 @@ describe('the service keeps a checkpoint while a review runs, and continues from
     expect(ready).toMatchObject({ status: 'ready', tool_calls: 2, review: { verdict: good.verdict } });
     // The review is in: nothing is left to continue from.
     expect(w.checkpoint()).toEqual({ v: 0 });
+  });
+
+  it('the stored review says how long its stages took, and not for the one that was taken up after a stop', async () => {
+    const reviewOf = (w: ReturnType<typeof world>) => w.blobs.get([...w.blobs.keys()].find((k) => k.endsWith('.review.json'))!);
+    // Written in one go, with a repair round: both stages are timed, and neither is longer than the whole wait.
+    const w1 = world();
+    const one: any = createAgentService({ traces: w1.traces, docs: w1.docs, complete: model({ submit: bad }).complete, model: 'm1', log: vi.fn() });
+    expect(await one.run(task)).toEqual({ status: 'ready' });
+    const whole = reviewOf(w1);
+    expect(whole.repair_rounds).toBe(1);
+    expect(Object.keys(whole.stage_ms)).toEqual(['first', 'repair']);
+    for (const ms of Object.values(whole.stage_ms) as number[]) { expect(Number.isInteger(ms)).toBe(true); expect(ms).toBeGreaterThanOrEqual(0); expect(ms).toBeLessThanOrEqual(whole.latency_ms); }
+
+    // Stopped during the first draft and continued by another instance: that draft's time is unknown.
+    const w2 = world();
+    const a: any = createAgentService({ traces: w2.traces, docs: w2.docs, complete: hanging().complete, model: 'm1', log: vi.fn() });
+    const running = a.run(task);
+    await vi.waitFor(() => expect(w2.checkpoint()?.run?.steps).toBe(2));
+    await a.shutdown();
+    expect(await running).toEqual({ status: 'interrupted' });
+    const b: any = createAgentService({ traces: w2.traces, docs: w2.docs, complete: model().complete, model: 'm1', log: vi.fn() });
+    expect(await b.run(task)).toEqual({ status: 'ready' });
+    expect(reviewOf(w2).stage_ms).toEqual({ first: null });
+    expect(reviewOf(w2).latency_ms).toBeGreaterThanOrEqual(0);
   });
 
   it('a checkpoint still being written when the instance is stopped is waited for', async () => {

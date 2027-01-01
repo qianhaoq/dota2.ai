@@ -4,7 +4,7 @@ import { MomentReplay } from './MomentReplay';
 import { trackEvent } from '../services/analytics';
 import { splitClockSegments } from './reviewShareCard';
 import {
-  buildingLabel, MiniMap, pickLang, pretty, T,
+  buildingLabel, MiniMap, pickLang, pretty, readerRecord, T,
   type EvidenceRenderCtx, type Lang, type Tri,
 } from './evidence/shared';
 import { renderCombatCard } from './evidence/CombatCards';
@@ -29,12 +29,31 @@ const CARD_RENDERERS = [
   renderReferenceCard,
 ];
 
-export function EvidenceRecordView({ data, lang }: { data: EvidenceRecord; lang: Lang }) {
+export function EvidenceRecordView({ data: source, lang, clockLink, viewer }: {
+  data: EvidenceRecord; lang: Lang; viewer?: string; clockLink?: EvidenceRenderCtx['clockLink'];
+}) {
+  // Historic cards lack side metadata. A cast ref can still establish
+  // identity, but never assume an unfamiliar caster was on our team.
+  const actor = source.ref?.split(':')[1];
+  let data = source;
+  if (source.kind === 'cast' && viewer && actor === viewer) data = { ...source, subject_side:'me' };
+  if (viewer && actor && actor !== viewer && source.subject_side === undefined &&
+      (source.kind === 'sieges' || source.kind === 'fights' || source.kind === 'state' ||
+        (source.kind === 'farm' && source.record?.building) ||
+        (source.kind === 'decision' && source.record?.kind === 'fight_after_a_big_item'))) {
+    data = { ...source, subject_side:null };
+  }
   const t = (b: Tri) => pickLang(b, lang);
-  const N = (key: string | null | undefined) => (key ? data.names[key] ?? data.names[key.replace(/^item_/, '')] ?? pretty(key) : '—');
+  const N = (key: string | null | undefined) => {
+    if (!key) return '—';
+    if (/^unit_undying_zombie(?:_torso)?$/.test(key)) return t(T.zombie);
+    const copy = /^illusion:(\w+)$/.exec(key)?.[1];
+    if (copy) return (data.names[copy] ?? pretty(copy)) + ' · ' + t(T.runeKind.illusion);
+    return data.names[key] ?? data.names[key.replace(/^item_/, '')] ?? pretty(key);
+  };
   // A hero not in a fight, or at a moment: what the replay shows them doing, and where (a dead hero has no place).
   const doingOf = (h: any) => [h.place ? N(h.place) : null, h.doing && T.doing[h.doing] ? t(T.doing[h.doing]) : null].filter(Boolean).join(' · ');
-  const ctx: EvidenceRenderCtx = { data, r: data.record, lang, t, N, doingOf };
+  const ctx: EvidenceRenderCtx = { data, r: readerRecord(data), lang, t, N, doingOf, clockLink };
   for (const render of CARD_RENDERERS) {
     const out = render(ctx);
     if (out) return out;
@@ -214,7 +233,7 @@ export const EvidenceCard: React.FC<{
       {!controlled && open && (
         <div className="ag-ev-records pz-ev-records">
           {!records && <p className="ag-none">{t(T.loading)}</p>}
-          {records?.map((rec, i) => (rec ? <Record key={item.refs[i]} data={rec} lang={lang} /> : <p key={item.refs[i]} className="ag-none">{t(T.failed)}</p>))}
+          {records?.map((rec, i) => (rec ? <Record key={item.refs[i]} data={rec} lang={lang} viewer={hero} /> : <p key={item.refs[i]} className="ag-none">{t(T.failed)}</p>))}
         </div>
       )}
     </li>

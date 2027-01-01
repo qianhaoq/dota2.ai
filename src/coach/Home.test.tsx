@@ -7,6 +7,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter } from 'react-router-dom';
 import { AGENT_CLIENTS, CURSOR_INSTALL, DSH_DOWNLOAD_URL, DSH_HOST_VERSION, DSH_INSTALL, DSH_PACKAGE_NAME, DSH_PLUGIN_VERSION, DSH_RELEASE_URL, DSH_SETUP, DSH_TGZ_URL, MCP_TOOLS, MCP_URL, dshDesktopPrompt } from './accessSnippets';
 import dshPackage from '../../packages/dsh/package.json';
+import { DSH_PLUGIN_VERSION as publishedVersion } from '../../lib/dshRelease.js';
 import { configureDota2AiRuntime } from '../runtime/dota2aiRuntime';
 
 vi.mock('../v2/i18n/I18nProvider', () => ({ useI18n: () => ({ lang: 'en', setLang: () => {} }) }));
@@ -83,22 +84,34 @@ describe('developers (/developers): where to use it', () => {
     expect(DSH_DOWNLOAD_URL).toBe('https://www.deepseek.com/harness/');
     expect(within(ways).getByRole('link', { name: /Download DeepSeek Harness/ }).getAttribute('href')).toBe(DSH_DOWNLOAD_URL);
     expect(ways.querySelector('.hm-dsh-steps pre')?.textContent).toBe(dshDesktopPrompt('en'));
-    for (const lang of ['en', 'zh', 'ru', 'es'] as const) expect(dshDesktopPrompt(lang)).toContain(DSH_PACKAGE_NAME);
+    for (const lang of ['en', 'zh', 'ru', 'es'] as const) expect(dshDesktopPrompt(lang)).toContain(`${DSH_PACKAGE_NAME}@${publishedVersion}`);
     expect(ways.querySelector('.hm-dsh-cli pre')?.textContent).toBe(DSH_SETUP.join('\n'));
-    // The page names the plugin release that is packed from packages/dsh, and a concrete verified DSH
-    // release (aligned with dsh-release.yml DSH_VERSION) inside packages/dsh/package.json engines.dsh:
+    // Publish uses pack --version. The source manifest is only the floor. The DSH host is pinned separately.
     const releaseWorkflow = readFileSync(path.join(process.cwd(), '.github/workflows/dsh-release.yml'), 'utf8');
     expect(DSH_PACKAGE_NAME).toBe(dshPackage.name);
-    expect(DSH_PLUGIN_VERSION).toBe(dshPackage.version);
+    expect(DSH_PLUGIN_VERSION).toBe(publishedVersion);
+    expect(DSH_PLUGIN_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
     expect(DSH_HOST_VERSION).toMatch(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/);
     expect(releaseWorkflow).toContain(`DSH_VERSION: ${DSH_HOST_VERSION}`);
-    expect(dshPackage.engines.dsh).toBe('>=0.2.1-rc.3 <0.3.0-0');
+    expect(dshPackage.engines.dsh).toBe('>=0.2.1-rc.3 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0 || >=0.4.0-rc.1 <0.5.0-0');
+    expect(releaseWorkflow).toContain('for version in 0.2.2-rc.5 0.3.0-rc.1 "$DSH_VERSION"');
+    for (const readme of ['README.md', 'README.zh-CN.md', 'README.ru.md', 'README.es.md', 'packages/dsh/README.md']) {
+      const instructions = readFileSync(path.join(process.cwd(), readme), 'utf8');
+      expect(instructions).toContain(DSH_SETUP[0]);
+      const commands = instructions.split('\n').filter(line => line.startsWith('dsh plugin '));
+      // The plugin guide has separate English and Chinese install + update blocks.
+      expect(commands, readme).toEqual(Array(readme.startsWith('packages/') ? 4 : 2).fill(DSH_INSTALL));
+      const prompts = [...instructions.matchAll(/```text\n([^\n]*@qianhaoq\/dsh-dota2ai[^\n]*)\n/g)];
+      expect(prompts, readme).toHaveLength(readme.startsWith('packages/') ? 5 : 1);
+      for (const [, prompt] of prompts) expect(prompt).toContain(`${DSH_PACKAGE_NAME}@${publishedVersion}`);
+      expect(instructions).toContain('0.3.0-rc.1');
+    }
     expect(DSH_SETUP).toEqual([
       `npm install -g pnpm @deepseek-ai/dsh@${DSH_HOST_VERSION}`,
-      `dsh plugin --profile web add ${DSH_PACKAGE_NAME}`,
+      `dsh plugin --profile web add ${DSH_PACKAGE_NAME}@${publishedVersion}`,
       'dsh web',
     ]);
-    expect(DSH_INSTALL).toBe(`dsh plugin --profile web add ${DSH_PACKAGE_NAME}`);
+    expect(DSH_INSTALL).toBe(`dsh plugin --profile web add ${DSH_PACKAGE_NAME}@${publishedVersion}`);
     expect(DSH_TGZ_URL).toContain(`qianhaoq-dsh-dota2ai-${DSH_PLUGIN_VERSION}.tgz`);
     expect(DSH_RELEASE_URL).toBe('https://github.com/qianhaoq/dota2.ai/releases');
     expect(within(ways).getByRole('link', { name: /GitHub Releases/ }).getAttribute('href')).toBe('https://github.com/qianhaoq/dota2.ai/releases');
@@ -180,12 +193,36 @@ describe('developers (/developers): where to use it', () => {
     expect(ways.textContent).not.toContain('Then just say');
   });
 
+  it('updates the visible instructions and clipboard together when the site build predates npm', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { clipboard: { writeText } });
+    const latest = '100.2.4';
+    const apiFetch = vi.fn(async () => Response.json({ version: latest }));
+    const restore = configureDota2AiRuntime({ surface: 'web', apiFetch });
+    try {
+      const { container } = devs();
+      const ways = container.querySelector('.hm-ways') as HTMLElement;
+      const command = `dsh plugin --profile web add ${DSH_PACKAGE_NAME}@${latest}`;
+      await waitFor(() => expect(ways.querySelector('.hm-dsh-steps pre')?.textContent).toBe(dshDesktopPrompt('en', latest)));
+      expect(apiFetch).toHaveBeenCalledWith('/api/dsh/version', expect.anything());
+      const cli = Array.from(ways.querySelectorAll('.hm-dsh-cli pre'), el => el.textContent);
+      expect(cli).toEqual([[DSH_SETUP[0], command, 'dsh web'].join('\n'), command]);
+      fireEvent.click(within(ways).getByRole('button', { name: 'Copy plugin update command' }));
+      await waitFor(() => expect(writeText).toHaveBeenLastCalledWith(command));
+      fireEvent.click(within(ways).getByRole('button', { name: 'Copy install message' }));
+      await waitFor(() => expect(writeText).toHaveBeenLastCalledWith(dshDesktopPrompt('en', latest)));
+    } finally {
+      cleanup();
+      restore();
+    }
+  });
+
   it('Copy puts the desktop install message, CLI commands, and generic agent prompt on the clipboard', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.assign(navigator, { clipboard: { writeText } });
     const { container } = devs();
     const ways = container.querySelector('.hm-ways') as HTMLElement;
-    const [copyDesktop, copyCli, copyPrompt] = within(ways).getAllByRole('button', { name: /^Copy/ });
+    const [copyDesktop, copyCli, copyUpdate, copyPrompt] = within(ways).getAllByRole('button', { name: /^Copy/ });
     fireEvent.click(copyDesktop);
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(dshDesktopPrompt('en')));
     expect(await within(ways).findByText('Copied')).toBeTruthy();
@@ -195,6 +232,8 @@ describe('developers (/developers): where to use it', () => {
     const copiedCli = writeText.mock.calls[1][0] as string;
     expect(copiedCli.split('\n')).toEqual(DSH_SETUP);
     expect(copiedCli).not.toContain('\\n');
+    fireEvent.click(copyUpdate);
+    await waitFor(() => expect(writeText).toHaveBeenLastCalledWith(DSH_INSTALL));
     fireEvent.click(copyPrompt);
     await waitFor(() => expect(writeText).toHaveBeenLastCalledWith(expect.stringContaining('https://dota2.ai/llms.txt')));
   });
@@ -304,6 +343,10 @@ describe('home: open-source repo, feedback, GitHub Issues, X, email & message bo
       expect(within(fb).getByRole('link', { name: /qianhao1229@gmail\.com/ }).getAttribute('href')).toBe('mailto:qianhao1229@gmail.com');
       // P2-A Decision 4: WatchSpectra outbound promo card is removed from the homepage.
       expect(container.querySelector('.hm-spectra')).toBeNull();
+      // Companion PvE encyclopedia recommendation strip for miluantujian.com sits cleanly below .hp-midway.
+      const codex = container.querySelector('.hp-midway-codex') as HTMLElement;
+      expect(codex).toBeTruthy();
+      expect(codex.querySelector('a[href="https://miluantujian.com/en/"]')).toBeTruthy();
       const foot = container.querySelector('footer.cx-foot') as HTMLElement;
       expect(within(foot).getByRole('link', { name: /GitHub repository/ }).getAttribute('href')).toBe('https://github.com/qianhaoq/dota2.ai');
 

@@ -2,7 +2,7 @@ import React from 'react';
 import { DotaAbilityIcon, DotaHeroMini, DotaItemIcon } from '../DotaAssetIcons';
 import { buildingLabel, pretty, runeLabel, sourceLabel, T, TOTALS, type EvidenceRenderCtx, type Tri } from './shared';
 
-export function renderReferenceCard({ data, r, lang, t, N }: EvidenceRenderCtx): React.ReactElement | null {
+export function renderReferenceCard({ data, r, lang, t, N, clockLink }: EvidenceRenderCtx): React.ReactElement | null {
   // Knowledge records (referenceTools.js): what an item is, a hero's base numbers, a matchup, patch notes.
   // One row of the replay's log, and one hero over a window (replayQuery.js).
   if (data.kind === 'log') {
@@ -36,7 +36,7 @@ export function renderReferenceCard({ data, r, lang, t, N }: EvidenceRenderCtx):
     ].filter((x): x is string => Boolean(x));
     return (
       <div className="ag-rec">
-        <p className="ag-rec-head">{r.clock && <b>{r.clock}</b>}{r.minute != null && <b>{r.minute}:00</b>} · {T.logKind[r.kind] ? t(T.logKind[r.kind]) : r.kind}</p>
+        <p className="ag-rec-head">{r.clock && <b>{clockLink ? clockLink(r.clock,r) : r.clock}</b>}{r.minute != null && <b>{r.minute}:00</b>} · {T.logKind[r.kind] ? t(T.logKind[r.kind]) : r.kind}</p>
         <p className="ag-rec-line">{chips.map((x: string, i: number) => <span key={i} className="ag-chip">{x}</span>)}{r.resurrected_by && T.resurrectionBy[r.resurrected_by] && <span className="ag-chip is-good">{t(T.resurrectionBy[r.resurrected_by])}</span>}{r.amount != null && <span className="ag-chip"><em>{r.amount}</em></span>}{r.gold != null && <span className="ag-chip"><em>{r.gold}</em></span>}{r.xp != null && <span className="ag-chip"><em>{r.xp} XP</em></span>}{r.until && <span className="ag-chip">→ {r.until}</span>}</p>
       </div>
     );

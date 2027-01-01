@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { configureDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { DEEP_REVIEW_PROMPT_VERSION } from '../../lib/agent/review/schema.js';
@@ -150,9 +150,122 @@ describe('byokStore browser-local storage & privacy boundaries', () => {
     deleteLocalByokReview({ matchId: '1025', hero: 'beastmaster', lang: 'en' });
     expect(loadLocalByokReview({ matchId: '1025', hero: 'beastmaster', lang: 'en' })).toBeNull();
   });
+
+  it('supports allowlisted multi-provider BYOK headers (OpenRouter / Zhipu) including startReviewByok while rejecting unsupported providers', async () => {
+    const { BYOK_KEY_HEADER, BYOK_MODEL_REQ_HEADER, BYOK_PROVIDER_REQ_HEADER, setByokConfig } = await import('./byokStore');
+    const { startReviewByok } = await import('./api');
+    const ZHIPU_KEY = ['1234567890abcdef', 'ZzYyXxWw1234'].join('.');
+    expect(setByokConfig({ provider: 'openai', key: VALID_KEY }, false)).toBe(false);
+    expect(setByokConfig({ provider: 'gemini', key: VALID_KEY }, false)).toBe(false);
+    expect(setByokConfig({ provider: 'zhipu', model: 'glm-4.5', key: ZHIPU_KEY }, false)).toBe(true);
+    expect(byokHeaders()).toEqual({
+      [BYOK_KEY_HEADER]: ZHIPU_KEY,
+      [BYOK_PROVIDER_REQ_HEADER]: 'zhipu',
+      [BYOK_MODEL_REQ_HEADER]: 'glm-4.5',
+    });
+
+    const seenHeaders: Array<Record<string, string>> = [];
+    vi.stubGlobal('fetch', vi.fn(async (_input: any, init?: RequestInit) => {
+      seenHeaders.push((init?.headers ?? {}) as Record<string, string>);
+      return sseResponse([sampleReady, { done: true }]);
+    }));
+    await startReviewByok(MATCH, { hero: 'beastmaster', lang: 'en' }, ZHIPU_KEY, {
+      onStep: () => {},
+      onReady: () => {},
+      onError: () => {},
+    });
+    expect(seenHeaders[0][BYOK_KEY_HEADER]).toBe(ZHIPU_KEY);
+    expect(seenHeaders[0][BYOK_PROVIDER_REQ_HEADER]).toBe('zhipu');
+    expect(seenHeaders[0][BYOK_MODEL_REQ_HEADER]).toBe('glm-4.5');
+
+    clearByokKey();
+    expect(byokHeaders()).toEqual({});
+  });
 });
 
 describe('AgentMatchPage caller_daily_cap + Web DeepSeek BYOK flow', () => {
+  const intent='dota2ai.review-intent.'+MATCH+'.beastmaster';
+  const blocked=()=>Response.json({status:'unavailable',reason:'model_out_of_credit',retry_in_sec:240},{status:503});
+  const bindTransport=(respond:()=>Promise<Response>|Response)=>{
+    const posts:string[]=[];
+    vi.stubGlobal('fetch',vi.fn(async(input:string,init?:RequestInit)=>{
+      const url=String(input);
+      if(url.includes('/api/events')) return new Response(null,{status:204});
+      if(url.includes('/review') && init?.method==='POST'){
+        posts.push(url.includes('/review/byok')?'own':'site');
+        return respond();
+      }
+      if(url.includes('/review?')) return Response.json({status:'none'});
+      if(url.includes('/api/agent/'+MATCH)) return Response.json({trace:true,model_configured:true,can_parse:false,byok_supported:true,heroes});
+      return Response.json({code:'not_found'},{status:404});
+    }));
+    return posts;
+  };
+
+  it('retires a blocked request before a language change or a key change can resubmit it',async()=>{
+    const posts=bindTransport(blocked);
+    renderPage('/r/'+MATCH+'?hero=beastmaster&lang=en');
+    fireEvent.click(await screen.findByRole('button',{name:'Review my game'}));
+    expect((await screen.findByRole('alert')).textContent).toContain("The site's model has insufficient credit.");
+    expect(sessionStorage.getItem(intent)).toBeNull();
+    act(()=>{setByokKey(VALID_KEY,false);});
+    cleanup();
+    renderPage('/r/'+MATCH+'?hero=beastmaster&lang=zh','zh');
+    expect(await screen.findByRole('button',{name:'开始复盘'})).toBeTruthy();
+    expect(posts).toEqual(['site']);
+  });
+
+  it('a late refusal clears only its original hero even after leaving the seat',async()=>{
+    let refuse!:(r:Response)=>void;
+    const posts=bindTransport(()=>new Promise(resolve=>{refuse=resolve;}));
+    renderPage('/r/'+MATCH+'?hero=beastmaster&lang=en');
+    fireEvent.click(await screen.findByRole('button',{name:'Review my game'}));
+    await waitFor(()=>expect(posts).toEqual(['site']));
+    fireEvent.click(screen.getByRole('button',{name:'Change hero'}));
+    await screen.findByRole('button',{name:/Phantom Assassin/});
+    const other='dota2ai.review-intent.'+MATCH+'.phantom_assassin';
+    sessionStorage.setItem(other,'1');
+    await act(async()=>{refuse(Response.json({code:'caller_daily_cap',retryAfterSec:3600},{status:429}));});
+    expect(sessionStorage.getItem(intent)).toBeNull();
+    expect(sessionStorage.getItem(other)).toBe('1');
+    act(()=>{setByokKey(VALID_KEY,false);});
+    fireEvent.click(screen.getByRole('button',{name:/Beastmaster/}));
+    await screen.findByRole('button',{name:'Review my game'});
+    expect(posts).toEqual(['site']);
+  });
+
+  it('never spends a newly configured key on a resumable site request',async()=>{
+    sessionStorage.setItem(intent,'1');
+    setByokKey(VALID_KEY,false);
+    const posts=bindTransport(()=>sseResponse([{error:'byok_insufficient_balance'},{done:true}]));
+    renderPage('/r/'+MATCH+'?hero=beastmaster&lang=en');
+    await screen.findByRole('button',{name:'Review my game'});
+    await waitFor(()=>expect(sessionStorage.getItem(intent)).toBeNull());
+    const submit=screen.getByRole('button',{name:'Review my game'});
+    expect(posts).toEqual([]);
+    expect(sessionStorage.getItem(intent)).toBeNull();
+    expect(submit.isConnected).toBe(true);
+    fireEvent.click(submit);
+    await waitFor(()=>expect(posts).toEqual(['own']));
+    expect((await screen.findByRole('alert')).textContent).toContain('Your model account is out of credit.');
+    expect(posts).toEqual(['own']);
+  });
+
+  it('shows a new rate limit after credit refusal and cannot switch the wait to a paid request',async()=>{
+    let tries=0;
+    const posts=bindTransport(()=>++tries===1 ? blocked() :
+      Response.json({code:'rate_limited',retryAfterSec:1},{status:429}));
+    renderPage('/r/'+MATCH+'?hero=beastmaster&lang=en');
+    fireEvent.click(await screen.findByRole('button',{name:'Review my game'}));
+    await screen.findByText("The site's model has insufficient credit.");
+    fireEvent.click(screen.getByRole('button',{name:'Try again'}));
+    await screen.findByText(/0:01/);
+    expect(screen.queryByText("The site's model has insufficient credit.")).toBeNull();
+    act(()=>{setByokKey(VALID_KEY,false);});
+    await waitFor(()=>expect(sessionStorage.getItem(intent)).toBeNull(),{timeout:3000});
+    expect(posts).toEqual(['site','site']);
+  });
+
   it('shows inline BYOK panel on caller_daily_cap, streams /review/byok with X-DeepSeek-Api-Key, saves locally, and reloads from browser storage', async () => {
     const byokRequests: { url: string; headers: HeadersInit | undefined }[] = [];
     vi.stubGlobal('fetch', vi.fn(async (input: any, init?: RequestInit) => {
@@ -190,9 +303,16 @@ describe('AgentMatchPage caller_daily_cap + Web DeepSeek BYOK flow', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Review my game' }));
 
     // 1. Caller daily cap message and OwnModelCallout with inline BYOK form + DSH + Grok Bot + CLI/MCP appear.
-    expect((await screen.findByRole('alert')).textContent).toContain("today's 2 free reviews");
+    const alert = await screen.findByRole('alert');
+    expect(alert.querySelector('strong')?.textContent).toBe("You've used today's free reviews.");
+    expect(alert.textContent).not.toContain('2 free');
+    expect(Math.abs(Date.parse(alert.querySelector('time')!.dateTime)-Date.now()-40_000_000)).toBeLessThan(5_000);
     const callout = document.querySelector('.om-callout') as HTMLElement;
     expect(callout).not.toBeNull();
+    expect(callout.querySelector('details')?.open).toBe(false);
+    fireEvent.click(within(callout).getByText('Other ways to continue'));
+    expect(callout.querySelector('details')?.open).toBe(true);
+    expect(within(callout).getByText('Your provider may charge for use.')).toBeTruthy();
     expect(within(callout).getByRole('link', { name: /Use Grok Bot/ }).getAttribute('href')).toBe(GROK_BOT_URL);
     expect(within(callout).getByRole('link', { name: /Set up DSH/ }).getAttribute('href')).toBe('/developers#ways-dsh');
     expect(within(callout).getByRole('link', { name: /CLI \/ MCP/ }).getAttribute('href')).toBe('/developers#ways');

@@ -15,12 +15,14 @@ import {
   formatGithubOutput,
   generateReleaseNotes,
   hasBundledChanges,
+  isNpmStagedConflict,
   matchesBundledPath,
   parseSemver,
   probeNpmVersionPublished,
   readChangedFilesSinceTag,
   resolveNextVersion,
   resolveReleasePlan,
+  resolveVerifyPublishedRetry,
   verifyNpmPublishIdempotency,
 } from '../../.github/scripts/dsh-release-meta.mjs';
 import { releaseManifest } from '../../packages/dsh/scripts/pack.mjs';
@@ -204,8 +206,9 @@ describe('generateReleaseNotes', () => {
     expect(notes).toContain('- feat: change #30');
     expect(notes).not.toContain('- feat: change #31');
     expect(notes).toContain('5 more commits');
-    expect(notes).toContain('dsh plugin --profile web update @qianhaoq/dsh-dota2ai');
-    expect(notes).toContain('dsh plugin --profile web add @qianhaoq/dsh-dota2ai');
+    expect(notes).toContain('dsh plugin --profile web add @qianhaoq/dsh-dota2ai@0.2.4\n');
+    expect(notes).not.toContain('dsh plugin --profile web update');
+    expect(notes.match(/@qianhaoq\/dsh-dota2ai@0\.2\.4/g)).toHaveLength(3);
     expect(notes).toContain('DeepSeek Harness Desktop');
     expect(notes).toContain('桌面客户端');
   });
@@ -316,6 +319,35 @@ describe('fetchNpmVersions & formatGithubOutput', () => {
 });
 
 describe('hasBundledChanges & workflow_run bundled-path gating', () => {
+  it('connects the host merger to the same main-only, change-gated release path as Auto Merge', () => {
+    const update = readFileSync(join(repoRoot, '.github/workflows/dsh-update.yml'), 'utf8');
+    const release = readFileSync(join(repoRoot, '.github/workflows/dsh-release.yml'), 'utf8');
+    const name = update.match(/^name: (.+)$/m)![1];
+    expect(release).toContain(`workflows: ["Auto Merge", "${name}"]`);
+    expect(release).toContain("github.event.workflow_run.conclusion == 'success'");
+    expect(release).toContain("github.event.workflow_run.path == '.github/workflows/dsh-update.yml'");
+    expect(release).toContain("github.event.workflow_run.head_branch == 'main'");
+    expect(release).toContain('github.event.workflow_run.head_repository.full_name == github.repository');
+    expect(release).toContain("github.event.workflow_run.event == 'schedule'");
+    expect(release).toContain("github.event.workflow_run.display_title == 'Apply DSH update'");
+    expect(update).toContain("inputs.target == 'latest' && !inputs.dry_run && 'Apply DSH update'");
+    expect(release).toContain("github.event_name == 'workflow_run' && 'main'");
+    expect(release).toContain('meta_args+=(--require-bundled-changes)');
+
+    const plan = (changedFilesSincePrevTag: string[]) => resolveReleasePlan({
+      pkgVersion: '0.2.3', tagVersions: ['dsh-v0.2.3'], npmVersions: ['0.2.3'],
+      headSha: 'host999', prevTagSha: 'rel111',
+      headIsAncestorOfPrevTag: false, prevTagIsAncestorOfHead: true,
+      requireBundledChanges: true, changedFilesSincePrevTag,
+    });
+    expect(plan(['packages/dsh/package.json', '.github/dsh-compat.json'])).toMatchObject({
+      bundledChanges: true, stale: false, version: '0.2.4',
+    });
+    for (const diff of [[], ['.github/dsh-compat.json'], ['README.md', 'README.zh-CN.md']]) {
+      expect(plan(diff)).toMatchObject({ stale: true, staleReason: 'no_bundled_changes_since_last_tag' });
+    }
+  });
+
   it('matches bundled directories, exact bundled files, and workflow files while ignoring unrelated files', () => {
     expect(hasBundledChanges(['docs/AGENT_PIPELINE.md', 'README.md', 'scripts/calibrate.mjs'])).toBe(false);
     expect(hasBundledChanges([])).toBe(false);
@@ -843,7 +875,35 @@ describe('verifyNpmPublishIdempotency & workflow duplicate-publish handling', ()
       rmSync(dir, { recursive: true, force: true });
     }
     const workflow = readFileSync(join(repoRoot, '.github/workflows/dsh-release.yml'), 'utf8');
-    expect(workflow).toContain('verify-published --version "${VERSION}" --tarball "${tarball_path}"');
+    expect(workflow).toContain('verify-published --version "${VERSION}" --tarball "${tarball_path}" --publish-log "${publish_log}"');
     expect(workflow).not.toContain('grep -Eq "E409|409 Conflict"');
+  });
+
+  it('detects npm E409 staged-publish conflicts and extends verify-published retry window up to 15 min without weakening shasum checks (#765)', () => {
+    const stagedLog = [
+      'npm error code E409',
+      'npm error 409 Conflict - PUT https://registry.npmjs.org/@qianhaoq%2fdsh-dota2ai - Cannot publish over previously staged version "0.2.222".',
+    ].join('\n');
+    expect(isNpmStagedConflict(stagedLog, '0.2.222')).toBe(true);
+    expect(isNpmStagedConflict(stagedLog, '0.2.223')).toBe(false);
+    expect(isNpmStagedConflict('npm error code E403\nForbidden', '0.2.222')).toBe(false);
+    expect(isNpmStagedConflict('npm error code E409\nCannot publish over previously published versions: 0.2.222.', '0.2.222')).toBe(false);
+    expect(isNpmStagedConflict('', '0.2.222')).toBe(false);
+
+    expect(resolveVerifyPublishedRetry({ publishLog: stagedLog, version: '0.2.222' })).toEqual({
+      stagedConflict: true,
+      maxAttempts: 60,
+      delayMs: 15_000,
+    });
+    expect(resolveVerifyPublishedRetry({ publishLog: 'npm error code E403', version: '0.2.222' })).toEqual({
+      stagedConflict: false,
+      maxAttempts: 4,
+      delayMs: 2_000,
+    });
+    expect(resolveVerifyPublishedRetry({ publishLog: stagedLog, version: '0.2.222', maxAttempts: 10, delayMs: 1_000 })).toEqual({
+      stagedConflict: true,
+      maxAttempts: 10,
+      delayMs: 1_000,
+    });
   });
 });

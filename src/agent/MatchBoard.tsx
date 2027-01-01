@@ -44,6 +44,10 @@ const T = {
 } satisfies Record<string, Bi>;
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+// Filtering a missing sample would shift every later point back one minute.
+function completeCurve(series: unknown): number[] {
+  return Array.isArray(series) && Array.from(series).every(num) ? series : [];
+}
 const clock = (s: number) => `${Math.floor(Math.abs(s) / 60)}:${String(Math.floor(Math.abs(s)) % 60).padStart(2, '0')}`;
 const thousands = (n: number) => n.toLocaleString('en-US');
 /** 18,681 → "18.7k"; under 1,000 as it is. */
@@ -217,7 +221,7 @@ const Row: React.FC<{ p: Player; me: boolean; spikes: Map<string, number>; lang:
       <span className="ag-kda" title={T.kda[lang]}>{kk ?? '–'} / {d ?? '–'} / {a ?? '–'}</span>
       <span className="ag-row-lh" title={T.lhdn[lang]}>{num(p.last_hits) ? `${p.last_hits} / ${num(p.denies) ? p.denies : '–'}` : ''}</span>
       <span className="ag-row-nw" title={T.worth[lang]}>{num(p.net_worth) ? k(p.net_worth) : ''}</span>
-      <span className="ag-row-gpm" title={num(p.xpm) ? `GPM ${p.gpm} · XPM ${p.xpm}` : T.gpm[lang]}>{num(p.gpm) ? p.gpm : ''}</span>
+      <span className="ag-row-gpm" title={num(p.xpm) && num(p.gpm) ? `GPM ${p.gpm} · XPM ${p.xpm}` : T.gpm[lang]}>{num(p.gpm) ? p.gpm : ''}</span>
       <span className="ag-row-dmg" title={T.dmg[lang]}>{num(p.hero_damage) ? k(p.hero_damage) : ''}</span>
       {hasSubstats && (
         <span className="ag-row-substats">
@@ -286,8 +290,8 @@ export const MatchGoldCurve: React.FC<{
 }> = ({ report, hero = null, lang, replayLead = null, replayLeadIs = 'net_worth', onJumpTime }) => {
   const players = Array.isArray(report?.players) ? report!.players : [];
   const me = hero ? players.find((p) => p.hero?.slug === hero) ?? null : null;
-  const recorded = Array.isArray(report?.timeline?.radiant_gold_adv) ? report!.timeline!.radiant_gold_adv.filter(num) : [];
-  const adv = recorded.length > 2 ? recorded : Array.isArray(replayLead) ? replayLead.filter(num) : [];
+  const recorded = completeCurve(report?.timeline?.radiant_gold_adv);
+  const adv = recorded.length > 2 ? recorded : completeCurve(replayLead);
   if (adv.length <= 2) return null;
   const fromReplay = recorded.length <= 2;
   return (
@@ -314,10 +318,10 @@ export const MatchBoard: React.FC<{ report: CoachReport; hero?: string | null; l
   const sides: boolean[] = me && !me.radiant ? [false, true] : [true, false];
   const m = report.match ?? ({} as CoachReport['match']);
   const winner = typeof m.radiant_win === 'boolean' ? m.radiant_win : null;
-  const score = Array.isArray(m.score) ? m.score : null;
-  const recorded = Array.isArray(report.timeline?.radiant_gold_adv) ? report.timeline!.radiant_gold_adv.filter(num) : [];
+  const score = Array.isArray(m.score) && m.score.length===2 && m.score.every(num) ? m.score : null;
+  const recorded = completeCurve(report.timeline?.radiant_gold_adv);
   // OpenDota's curve when the match record has it (what the review's tools were told); else the replay's own.
-  const adv = recorded.length > 2 ? recorded : Array.isArray(replayLead) ? replayLead.filter(num) : [];
+  const adv = recorded.length > 2 ? recorded : completeCurve(replayLead);
   const fromReplay = recorded.length <= 2 && adv.length > 2;
   const spikesBySlot = new Map<number, Map<string, number>>();
   for (const s of Array.isArray(report.spikes) ? report.spikes : []) {
@@ -354,12 +358,13 @@ export const MatchBoard: React.FC<{ report: CoachReport; hero?: string | null; l
       {sides.map((radiant) => {
         const team = teamOf(radiant);
         if (!team.length) return null;
-        const worth = team.reduce((s, p) => s + (num(p.net_worth) ? p.net_worth : 0), 0);
+        const totals = team.map(p=>p.net_worth);
+        const worth = totals.every(num) ? totals.reduce((s,n)=>s+n,0) : null;
         return (
           <div key={String(radiant)} className={`ag-side ${radiant ? 'is-radiant' : 'is-dire'}`}>
             <h3>
               <span className="ag-side-title"><FactionCrest side={radiant ? 'radiant' : 'dire'} size={13} />{radiant ? T.radiant[lang] : T.dire[lang]}{me && me.radiant === radiant ? ` · ${T.yourSide[lang]}` : ''}</span>
-              {worth > 0 && <span className="ag-side-worth">{T.teamWorth[lang]} {thousands(worth)}</span>}
+              {worth != null && worth > 0 && <span className="ag-side-worth">{T.teamWorth[lang]} {thousands(worth)}</span>}
             </h3>
             <ul className="pz-five">{team.map((p) => <Tile key={p.slot} p={p} me={p === me} spikes={spikesBySlot.get(p.slot) ?? new Map()} lang={lang} onAskHero={onAskHero} />)}</ul>
           </div>

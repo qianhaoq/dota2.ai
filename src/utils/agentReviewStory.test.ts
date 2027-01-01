@@ -38,6 +38,23 @@ const submit = (extra: any = {}) => ({
 });
 
 describe('chronological War Room tempo_check (v149)', () => {
+  it('carries only an ordered pair on opposing teams attached to surviving evidence, without accepting a model clock or URL', async () => {
+    const pick = {ref:'cast:beastmaster:primal_roar:6', ally:'beastmaster', enemy:'phantom_assassin'};
+    const reply = submit({watch:[
+      {...pick, ref:'death:beastmaster:777'},
+      {...pick, enemy:'sven'},
+      {...pick, clock:'42:30', url:'http://untrusted.invalid', reason:'unverified'},
+      pick,
+    ]});
+    const result:any = await runDeepReview({complete:scripted([investigate,reply,reply]).complete,trace,hero:'beastmaster',lang:'zh'});
+    expect(result.status).toBe('ok');
+    expect(result.review.watch).toEqual([pick]);
+    expect(result.review.team_lead_basis).toBeUndefined();
+    const submitWithBasis = submit({team_lead_basis:'net_worth'});
+    const withIncome:any = await runDeepReview({complete:scripted([investigate,submitWithBasis,submitWithBasis]).complete,
+      trace, hero:'beastmaster',lang:'zh',match:{radiant_gold_adv:[0,1,2]}});
+    expect(withIncome.review.team_lead_basis).toBe('earned');
+  });
   it('schema uses v154 adaptive structure (optional causal story beats, no chapters, no legacy fix, no teamfight_plan)', () => {
     const s: any = SUBMIT_REVIEW.input_schema;
     expect(s.required).toEqual(['verdict', 'highlights', 'findings', 'game_plan', 'blind_spots']);

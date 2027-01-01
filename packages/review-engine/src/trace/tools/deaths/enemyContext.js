@@ -3,6 +3,7 @@
  * active buffs/smokes/runes, unused defensive items, and attacker item uses.
  */
 import { heroByKey } from "../../../staticHeroes.js";
+import { ENGAGE_LEAD } from "../../state.js";
 import { abilityLevel, clock, cooldownLeft, dist, heldAt, heroIndex, heroOfName, manaCost, nameId, nameOf, region, stateAt, unit } from "../../query.js";
 import { GENERIC_MAP_ABILITIES, KEY_COMBAT_ITEMS, NOISE_ITEMS, OBJECTIVE, buildingTeam, castable, heroNearKnown } from "../shared.js";
 import {
@@ -196,7 +197,9 @@ export function nearbyFightFor(trace, h, d, t, atPos, fightInfos, inAFight, trac
     if (anyMissing) return null;
     // Far (>3000) from every other death in this temporal group: not near this fight.
   }
-  const candidates = fightInfos.filter((fi) => fi !== own && t >= fi.part.engaged_at - 30 && t <= fi.f.to + 15);
+  // No engagement can predate the first damage bucket fightParticipation reads.
+  const candidates = fightInfos.filter((fi) => fi !== own && t <= fi.f.to + 15
+    && t >= Math.floor(fi.f.from - ENGAGE_LEAD) - 30 && t >= fi.part.engaged_at - 30);
   if (!candidates.length) return traceEnd == null || t + 30 > traceEnd ? null : false;
   if (!atPos) return null;
   let anyMissing = false;
@@ -317,6 +320,7 @@ export function enemyContextAtWindowStart(trace, h, from, snap0) {
         if (abilityLevel(e, from) <= 0) continue;
         if (!Array.isArray(e?.cd)) { abilityDataIncomplete = true; break; }
         const cdLeft = cooldownLeft(e, from);
+        if (cdLeft == null) { abilityDataIncomplete = true; break; }
         if (cdLeft > 0) {
           onCooldownAbilities.push({ ability: k, cooldown_left: cdLeft });
         } else {
@@ -354,7 +358,7 @@ export function enemyContextAtWindowStart(trace, h, from, snap0) {
           continue;
         }
         const cdLeft = cooldownLeft(e, from);
-        keyItems.push({ item: short, ready: cdLeft === 0, ...(cdLeft > 0 ? { cooldown_left: cdLeft } : {}) });
+        keyItems.push({ item: short, ready: cdLeft == null ? null : cdLeft === 0, ...(cdLeft != null && cdLeft > 0 ? { cooldown_left: cdLeft } : {}) });
       }
       if (itemHeldIncomplete) keyItems = null;
     }
@@ -475,7 +479,7 @@ export function readyDefensiveItemsNotUsed(trace, h, from, hasItems, myItemUses,
     if (!DEFENSIVE_OR_MOBILITY_ITEMS.has(short)) continue;
     if (!Array.isArray(e?.held) || !Array.isArray(e?.cd)) return null;
     if (!heldAt(e, from)) continue;
-    if (cooldownLeft(e, from) > 0) continue;
+    if (cooldownLeft(e, from) !== 0) continue;
     if (used.has(short)) continue;
     out.push({
       item: short,

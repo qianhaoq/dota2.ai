@@ -129,7 +129,7 @@ describe('PlayerCoachPanel v2', () => {
     expect(screen.getByText(/已自动排除 3 场非常规\/范围外对局/)).toBeTruthy();
 
     // Click diagnosis CTA -> streams win_playbook & root_causes with clickable /r/:matchId link
-    fireEvent.click(screen.getByRole('button', { name: 'AI 诊断这波 7 连败怎么打才能赢' }));
+    fireEvent.click(screen.getByRole('button', { name: '看看这 7 局怎么输的' }));
     expect(await screen.findByText(/三号位 10 分钟补刀与中期黑皇杖节点偏晚/)).toBeTruthy();
     expect(screen.getByText('怎么打才能赢：局内执行打法')).toBeTruthy();
     expect(screen.getByText('黑皇杖成型前不强开正面先手')).toBeTruthy();
@@ -165,7 +165,28 @@ describe('PlayerCoachPanel v2', () => {
       expect(screen.queryByText(/三号位 10 分钟补刀与中期黑皇杖节点偏晚/)).toBeNull();
       expect(screen.queryByText(/把黑皇杖提前到第二件核心装/)).toBeNull();
     });
-    expect(screen.getByRole('button', { name: 'How to break this 7-loss streak' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Review these 7 losses' })).toBeTruthy();
+  });
+
+  it('keeps local match data and reports a personal limit from a streamed error exactly once',async()=>{
+    const fetchSpy=vi.fn(async(input:string,_init?:RequestInit)=>{
+      if(input.includes('/dossier')) return Response.json({},{status:404});
+      return new Response('data: {"error":"caller_daily_cap","retryAfterSec":300}\n\ndata: {"done":true}\n\n',{
+        headers:{'content-type':'text/event-stream'},
+      });
+    });
+    vi.stubGlobal('fetch',fetchSpy);
+    const matches=Array.from({length:3},(_,i)=>mkMatch(i,{match_id:9100000900-i}));
+    render(<MemoryRouter><PlayerCoachPanel accountId="86745912" recentMatches={matches}/></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button',{name:'看看这 3 局怎么输的'}));
+    const warning=await screen.findByRole('alert');
+    expect(warning.textContent).toContain('今天的免费玩家分析次数已用完');
+    expect(warning.querySelector('time')).toBeTruthy();
+    expect(screen.getByRole('button',{name:'重新诊断'})).toBeTruthy();
+    expect(fetchSpy.mock.calls.map(([url,init])=>[url.split('?')[0],init?.method??'GET'])).toEqual([
+      ['/api/agent/players/86745912/dossier','GET'],
+      ['/api/agent/players/86745912/coach','POST'],
+    ]);
   });
 
   it('shows live progress with elapsed timer and inline retry button on failure, then succeeds on retry', async () => {
@@ -234,7 +255,7 @@ describe('PlayerCoachPanel v2', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'AI 诊断这波 3 连败怎么打才能赢' }));
+    fireEvent.click(screen.getByRole('button', { name: '看看这 3 局怎么输的' }));
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(screen.getByText('本次跨场诊断未能完成，请重试。')).toBeTruthy();
 

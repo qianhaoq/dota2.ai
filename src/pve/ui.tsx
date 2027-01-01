@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { heroPortraitUrl } from '../agent/dotaAssets';
 import { useLang, SafeImg } from '../coach/ui';
+import { useTheme } from '../coach/themeStore';
 import { useDota2AiRuntime, shareOrigin } from '../runtime/dota2aiRuntime';
 import { posterVars } from '../agent/heroHue';
 import type { Hero } from './api';
@@ -69,11 +70,12 @@ export function Icon({ name, size = 18 }: { name: keyof typeof paths; size?: num
 
 export function Portrait({ hero, large = false }: { hero: Hero; large?: boolean }) {
   const dsh = useDota2AiRuntime().surface === 'dsh';
+  const theme = useTheme();
   const [failed, setFailed] = useState('');
   const src = (dsh ? shareOrigin() : '') + '/renders/' + hero.key + '.webp';
   const headshot = !large && failed !== hero.key && heroPortraitUrl(hero.key);
   return (
-    <span className="mw-portrait" style={posterVars(hero.key)}>
+    <span className="mw-portrait" style={posterVars(hero.key, theme)}>
       {headshot ? <img src={headshot} className="mw-headshot" alt="" loading="lazy" onError={() => setFailed(hero.key)} />
         : <SafeImg src={src} alt="" />}
     </span>
@@ -86,8 +88,8 @@ export function SourceLink({ href, children }: { href: string; children: React.R
 
 export const T = {
   reward: words('Clear N5 or higher on every hero for Baby Roshan', '全英雄通关 N5 或更高难度，领混乱寰宇肉山宝宝', 'Пройди N5 или выше каждым героем, чтобы получить Baby Roshan', 'Supera N5 o más con cada héroe para conseguir a Baby Roshan'),
-  points: words('How to play', '玩法加点', 'Механики', 'Cómo jugar'),
-  guide: words('Hero guide', '英雄攻略', 'Гайд', 'Guía'),
+  points: words('In-Run Hub', '局内速查', 'Справочник', 'En partida'),
+  guide: words('N5 Hero Data', 'N5 实测攻略', 'Данные N5', 'Datos N5'),
   ask: words('Ask', '问答', 'Вопросы', 'Preguntas'),
   review: words('Run review', '复盘', 'Разбор', 'Análisis'),
   updates: words('Updates', '攻略动态', 'Новости', 'Novedades'),

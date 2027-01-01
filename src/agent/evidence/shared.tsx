@@ -19,7 +19,7 @@ export const T = {
   me: { en: 'You', zh: '你', ru: 'Вы', es: 'Tú' },
   enemies: { en: 'Enemies within 2200', zh: '2200 码内敌人', ru: 'Враги в 2200', es: 'Enemigos en un radio de 2200' },
   nobody: { en: 'none', zh: '无', ru: 'нет', es: 'ninguno' },
-  readyUnused: { en: 'Ready, not used', zh: '就绪未用', ru: 'Готово, не нажато', es: 'Listo, sin usar' },
+  readyUnused: { en: 'Off cooldown at the start · no cast logged', zh: '起初冷却已好，未记录施放', ru: 'В начале без перезарядки, применения не зафиксированы', es: 'Sin recarga al inicio y sin lanzamientos registrados' },
   autoTriggered: { en: 'Auto-triggered', zh: '自动触发', ru: 'Автосрабатывание', es: 'Activación automática' },
   manualCast: { en: 'Manual cast', zh: '主动施放', ru: 'Ручное применение', es: 'Lanzamiento manual' },
   disables: { en: 'Disables that landed', zh: '吃到的控制', ru: 'Полученный контроль', es: 'Incapacitaciones recibidas' },
@@ -28,6 +28,8 @@ export const T = {
   attack: { en: 'attacks', zh: '普攻', ru: 'атаки', es: 'ataques' },
   target: { en: 'Target', zh: '目标', ru: 'Цель', es: 'Objetivo' },
   targetNwRank: { en: 'Enemy NW #{n}', zh: '敌方经济第 {n}', ru: 'Нетворс врага #{n}', es: 'Valor neto rival #{n}' },
+  ourNwRank: { en: 'Allied NW #{n}', zh: '我方经济第 {n}', ru: 'Нетворс союзника №{n}', es: 'Valor neto aliado #{n}' },
+  richerAlliesNear: { en: 'Richer allies within 1300', zh: '1300 码内经济更高的队友', ru: 'Более богатые союзники в 1300', es: 'Aliados con más oro en 1300' },
   richerEnemiesNear: { en: 'Richer enemies within 1300', zh: '1300 码内更高经济敌人', ru: 'Более богатые враги в 1300', es: 'Enemigos con más oro en 1300' },
   immune: { en: 'spell immune', zh: '技能免疫中', ru: 'невосприимчив к магии', es: 'inmune a hechizos' },
   notImmune: { en: 'not spell immune', zh: '未免疫', ru: 'уязвим к магии', es: 'sin inmunidad a hechizos' },
@@ -50,7 +52,7 @@ export const T = {
   fight: { en: 'Fight', zh: '团战', ru: 'Драка', es: 'Pelea' },
   lost: { en: 'heroes lost', zh: '阵亡', ru: 'потери героев', es: 'héroes caídos' },
   mine: { en: 'Your team', zh: '我方', ru: 'Ваша команда', es: 'Tu equipo' }, theirs: { en: 'Enemy', zh: '敌方', ru: 'Враги', es: 'Enemigo' },
-  gold: { en: 'Your team\'s gold lead', zh: '我方经济领先', ru: 'Перевес вашей команды по золоту', es: 'Ventaja de oro de tu equipo' },
+  firstCasualty: { en: 'First death', zh: '首个阵亡', ru: 'Первая смерть', es: 'Primera muerte' },
   goldAfter: { en: '2 min later', zh: '两分钟后', ru: 'через 2 мин', es: '2 min después' },
   firstDeath: { en: 'Positions at the first death', zh: '首个阵亡时的站位', ru: 'Позиции при первой смерти', es: 'Posiciones en la primera muerte' },
   start: { en: 'Positions at the start', zh: '开始时的站位', ru: 'Позиции в начале', es: 'Posiciones al inicio' },
@@ -215,8 +217,43 @@ export const T = {
   spikeUlt: { en: 'Ultimate cooldown by level', zh: '大招各级冷却', ru: 'Перезарядка ульта по уровням', es: 'Recarga de definitiva por nivel' },
   tempoCols: { en: ['Stretch', 'Buildings taken', 'Buildings lost', 'Team deaths', 'Enemy deaths'], zh: ['阶段', '拆掉建筑', '丢掉建筑', '己方阵亡', '对方阵亡'], ru: ['Отрезок', 'Снесено построек', 'Потеряно построек', 'Смерти команды', 'Смерти врага'], es: ['Tramo', 'Estructuras tiradas', 'Estructuras perdidas', 'Muertes aliadas', 'Muertes enemigas'] },
   tempoWon: { en: 'Fights with fewer heroes lost', zh: '少死人的团战', ru: 'Драки с меньшими потерями', es: 'Peleas con menos bajas' },
-  engaged: { en: 'first damage', zh: '开打', ru: 'первый урон', es: 'primer daño' },
+  engaged: { en: 'Fight positions', zh: '参团站位', ru: 'Позиции в бою', es: 'Posiciones en pelea' },
+  fightAt: { en: 'Engagement', zh: '开打', ru: 'Начало боя', es: 'Combate' },
   fightOpener: { en: 'First strike', zh: '先手接触', ru: 'Первый контакт', es: 'Primer golpe' },
+  firstImpact: { en: 'First hit or disable, including units', zh: '首次伤害或控制（含召唤物）', ru: 'Первый урон или контроль, включая юнитов', es: 'Primer daño o control, incluidas las unidades' },
+  fightContribution: { en: 'Contribution', zh: '参战数据', ru: 'Вклад в драку', es: 'Aporte' },
+  opposingCasualties: { en: 'Opponents damaged who died', zh: '伤害过且阵亡的对手', ru: 'Урон по погибшим соперникам', es: 'Rivales muertos que recibieron daño' },
+  deathOrder: { en: 'Death order', zh: '阵亡顺序', ru: 'Порядок смертей', es: 'Orden de muertes' },
+  orderUnknown: { en: 'Same-time order uncertain', zh: '同一时刻的记录无法确定先后', ru: 'Порядок одновременных событий неизвестен', es: 'Orden incierto al coincidir los tiempos' },
+  zombie: { en: 'Zombie', zh: '僵尸', ru: 'Зомби', es: 'Zombi' },
+  fromHero: { en: 'Distance from {hero}', zh: '距{hero}', ru: 'Расстояние от {hero}', es: 'Distancia de {hero}' },
+  positionSample: { en: 'Position sample', zh: '站位采样', ru: 'Замер позиций', es: 'Posición registrada' },
+  fromViewer: { en: 'Distance from you', zh: '距你', ru: 'Расстояние от вас', es: 'Distancia de ti' },
+  contact: { en: 'Contact', zh: '接战', ru: 'Начало', es: 'Inicio' },
+  firstLoss: { en: 'First death', zh: '首次阵亡', ru: 'Первая смерть', es: 'Primera muerte' },
+  fightCenter: { en: 'from the fight center', zh: '距团战中心', ru: 'от центра боя', es: 'del centro de la pelea' },
+  hittersCenter: { en: 'Distance to the attackers’ center', zh: '距推进人群中心', ru: 'Расстояние до центра атакующей группы', es: 'Distancia al centro de los atacantes' },
+  priorTowers: { en: 'Towers lost before contact', zh: '开打前已掉的塔', ru: 'Потерянные до боя башни', es: 'Torres perdidas antes de la pelea' },
+  tpLanded: { en: 'TP completed', zh: 'TP 落地', ru: 'Телепортация завершена', es: 'TP completado' },
+  tpStopped: { en: 'TP interrupted', zh: 'TP 中断', ru: 'Телепортация прервана', es: 'TP interrumpido' },
+  structureDuring: { en: 'During the fight', zh: '团战中', ru: 'В драке', es: 'Durante la pelea' },
+  structureAfter: { en: 'Within two minutes after', zh: '团战后两分钟内', ru: 'За две минуты после драки', es: 'En los dos minutos siguientes' },
+  structureLost: { en: 'First structures lost', zh: '双方先掉的建筑', ru: 'Первые потери строений', es: 'Primeras estructuras perdidas' },
+  structureDeny: { en: 'Denied', zh: '反补', ru: 'Денай', es: 'Denegada' },
+  preCastCooldown: { en: 'Cooldown remaining 1s before cast', zh: '施法前 1 秒的剩余冷却', ru: 'Оставшаяся перезарядка за 1 с до применения', es: 'Enfriamiento restante 1 s antes de lanzar' },
+  recentHits: { en: 'Damage taken', zh: '受到伤害', ru: 'Полученный урон', es: 'Daño recibido' },
+  stunEnd: { en: 'Stun ended', zh: '眩晕结束', ru: 'Конец оглушения', es: 'Fin del aturdimiento' },
+  hitSource: { en: 'Source', zh: '伤害来源', ru: 'Источник', es: 'Fuente' },
+  insideDamage: { en: 'During stun', zh: '晕中伤害', ru: 'Урон за стан', es: 'Daño durante' },
+  firstAfter: { en: 'First full second with damage after', zh: '醒后首个有伤害的完整秒', ru: 'Первая полная секунда с уроном после', es: 'Primer segundo completo con daño después' },
+  summonHits: { en: 'summons', zh: '召唤物', ru: 'призывы', es: 'invocaciones' },
+  castSample: { en: 'Distance to target in the cast second', zh: '施法那秒距目标', ru: 'До цели в секунду применения', es: 'Distancia al objetivo en el segundo del lanzamiento' },
+  boundaryHits: { en: 'Damage in partial seconds', zh: '跨过眩晕起止点的伤害', ru: 'Урон за неполные секунды', es: 'Daño en segundos parciales' },
+  wholeOnly: {
+    en: 'Only full seconds count. A dash means no confirmed value.',
+    zh: '只算完整的秒。横线表示无法确认。', ru: 'Только полные секунды. Прочерк — нет подтверждения.',
+    es: 'Solo segundos completos. El guion indica que faltan datos confirmados.',
+  },
   tookPart: { en: 'In the fight', zh: '参战', ru: 'В драке', es: 'En la pelea' },
   notInIt: { en: 'Not in it', zh: '没参战', ru: 'Вне драки', es: 'Ausente' },
   ultsReady: { en: 'Ultimates ready', zh: '大招就绪', ru: 'Ульты готовы', es: 'Definitivas listas' },
@@ -355,6 +392,7 @@ export const T = {
   pushedBy: { my_team: { en: 'Your team pushed', zh: '我方推', ru: 'Ваша команда пушила', es: 'Tu equipo empujó' }, enemy: { en: 'They pushed', zh: '对方推', ru: 'Враги пушили', es: 'El enemigo empujó' } } as Record<string, Tri>,
   tookIt: { en: 'fell', zh: '被拆', ru: 'пала', es: 'cayó' }, stood: { en: 'stood', zh: '没拆掉', ru: 'устояла', es: 'resistió' },
   hitting: { en: 'Hitting it', zh: '打建筑', ru: 'Били постройку', es: 'Golpeándola' }, ownersNear: { en: 'Owners near', zh: '守方在附近', ru: 'Защитники рядом', es: 'Defensores cerca' },
+  observedNear: { en: 'Seen nearby in the replay', zh: '录像确认在附近', ru: 'На повторе видны рядом', es: 'Cerca según la repetición' },
   pushOthers: { en: 'Rest of the pushing side, when it began', zh: '推塔方其余（推进开始时）', ru: 'Остальные пушащие (в начале пуша)', es: 'Resto del bando atacante al empezar' },
   ownersAway: { en: 'Owners not near, when it began', zh: '守方不在附近（推进开始时）', ru: 'Защитники вдалеке (в начале пуша)', es: 'Defensores lejos al empezar' },
   meWhenFell: { en: 'When it fell, you', zh: '被拆时你', ru: 'В момент падения вы', es: 'Al caer, tú' }, placeUnknown: { en: 'position not known', zh: '位置未知', ru: 'позиция неизвестна', es: 'posición desconocida' },
@@ -455,7 +493,9 @@ export const T = {
   fmMost: { en: 'Gained most', zh: '涨得最多', ru: 'Наибольший прирост', es: 'Mayor crecimiento' },
   fmGold: { en: 'gold earned', zh: '赚到的经济', ru: 'заработанное золото', es: 'oro ganado' }, fmNw: { en: 'net worth', zh: '总经济', ru: 'нетворс', es: 'valor neto' },
   fmAlive: { en: 'Enemy heroes alive', zh: '对方存活', ru: 'Живые враги', es: 'Héroes enemigos vivos' },
-  fmNear: { en: 'Near your team as it fell', zh: '倒下时在我方附近', ru: 'Рядом с вашей командой при падении', es: 'Cerca de tu equipo al caer' },
+  fmAllyAlive: { en: 'Allies alive', zh: '我方存活', ru: 'Живые союзники', es: 'Aliados vivos' },
+  fmNear: { en: 'Enemies near your team', zh: '靠近我方的敌人', ru: 'Враги рядом с союзниками', es: 'Enemigos cerca de tu equipo' },
+  fmNearEnemy: { en: 'Allies near enemies', zh: '靠近敌人的队友', ru: 'Союзники рядом с врагами', es: 'Aliados cerca del enemigo' },
   fmNobody: { en: 'nobody', zh: '没有人', ru: 'никого', es: 'nadie' },
   fmUnknown: { en: 'not known', zh: '不清楚', ru: 'неизвестно', es: 'sin datos' },
   fmIdleStretch: { en: 'Idle stretch (no farm/combat/warding)', zh: '无产出空窗（无补刀/交战/插眼）', ru: 'Простой (без фарма/боя/вардов)', es: 'Tramo inactivo (sin farmeo/combate/wards)' },
@@ -476,7 +516,7 @@ export const T = {
     bounty_runes: { en: 'Bounty runes', zh: '赏金符', ru: 'Руны богатства', es: 'Runas de recompensa' },
     other: { en: 'Other', zh: '其他', ru: 'Прочее', es: 'Otros' },
   } as Record<string, Tri>,
-  winLead: { en: 'Your team\'s gold lead', zh: '我方经济领先', ru: 'Перевес вашей команды по золоту', es: 'Ventaja de oro de tu equipo' },
+  winLead: { en: 'Team gold difference', zh: '我方经济差', ru: 'Разница по золоту', es: 'Diferencia de oro' },
   winHigh: { en: 'Highest', zh: '最高', ru: 'Максимум', es: 'Máximo' }, winLow: { en: 'Lowest', zh: '最低', ru: 'Минимум', es: 'Mínimo' },
   winList: { en: 'Windows', zh: '窗口期', ru: 'Окна', es: 'Ventanas' },
   winOurs: { en: 'your team ahead', zh: '我方领先', ru: 'ваша команда впереди', es: 'tu equipo por delante' }, winTheirs: { en: 'enemy ahead', zh: '对方领先', ru: 'враги впереди', es: 'enemigo por delante' },
@@ -839,6 +879,7 @@ export const Bar: React.FC<{ label: string; value: number; max: number; suffix?:
 );
 
 export interface EvidenceRenderCtx {
+  clockLink?: (clock: string, record?: { t?: number; row?: number; sample?: true }) => React.ReactNode;
   data: EvidenceRecord;
   r: any;
   lang: Lang;
@@ -862,4 +903,43 @@ export function playerGotLabel(x: any, purchased: string, never: string): string
   if (x?.consumed_on_pickup) return x.player_has_it_at_end === false ? never : null;
   if (x?.player_has_it_at_end === true) return null;
   return never;
+}
+
+// A cited fight is written from the hero in its ref. The two team columns,
+// the lead and the structure owners must still read from the viewer's side.
+// Never swap the individual actor, or mutate the cached replay record.
+export function readerRecord({ kind, record: row, subject_side: side }: EvidenceRecord) {
+  // Cast proximity is caster-relative. Deaths on the same card have already
+  // been normalized to the viewer by the tool and must not be flipped twice.
+  if (kind === 'cast' && side === 'enemy') return {
+    ...row, allies_within_1300: row.enemies_within_1300, enemies_within_1300: row.allies_within_1300,
+  };
+  const opposite = (s: unknown) => s === 'my_team' ? 'enemy' : s === 'enemy' ? 'my_team' : s;
+  // Hitting and defending heroes are absolute. Only the label for the
+  // pushing team is relative to the subject of the cited siege.
+  if (kind === 'sieges' && side === 'enemy' && row?.building) return {
+    ...row, pushed_by: opposite(row.pushed_by),
+  };
+  if (side !== 'enemy' || !row) return row;
+  const gold = {
+    my_team_gold_lead: typeof row.my_team_gold_lead === 'number' ? -row.my_team_gold_lead : row.my_team_gold_lead,
+    gold_sample: row.gold_sample ? { ...row.gold_sample, ahead: opposite(row.gold_sample.ahead) } : row.gold_sample,
+  };
+  if (kind === 'decision' && row.kind === 'fight_after_a_big_item') return {
+    ...row, ...gold, lost_fewer: opposite(row.lost_fewer), items_from: opposite(row.items_from),
+    items: row.items?.map((item: any) => ({ ...item, side: opposite(item.side) })),
+    deaths: row.deaths && { my_team: row.deaths.enemy, enemy: row.deaths.my_team },
+  };
+  if (kind === 'state') return { ...row, ...gold, my_team: row.enemy, enemy: row.my_team };
+  if (kind !== 'fights') return row;
+  return {
+    ...row, ...gold, my_team: row.enemy, enemy: row.my_team,
+    opener: row.opener ? { ...row.opener, side: opposite(row.opener.side) } : row.opener,
+    logged_lane_towers_lost_before_engagement: row.logged_lane_towers_lost_before_engagement && {
+      my_team: row.logged_lane_towers_lost_before_engagement.enemy,
+      enemy: row.logged_lane_towers_lost_before_engagement.my_team,
+    },
+    first_structure_losses: row.first_structure_losses?.map((loss: any) =>
+      ({ ...loss, lost_by: opposite(loss.lost_by) })),
+  };
 }

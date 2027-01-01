@@ -35,13 +35,15 @@ function header(board, lang) {
   const zh = lang === 'zh';
   const ru = lang === 'ru';
   const es = lang === 'es';
-  const winner = m.radiant_win
+  const winner = typeof m.radiant_win !== 'boolean' ? '' : m.radiant_win
     ? (zh ? '天辉胜利' : ru ? 'Победа Сил Света' : es ? 'Victoria de Radiant' : 'Radiant victory')
     : (zh ? '夜魇胜利' : ru ? 'Победа Сил Тьмы' : es ? 'Victoria de Dire' : 'Dire victory');
   const parsedLabel = m.parsed
     ? (zh ? '已解析' : ru ? 'разобран' : es ? 'analizada' : 'parsed')
     : (zh ? '未解析' : ru ? 'не разобран' : es ? 'sin analizar' : 'not parsed');
-  return `#${m.id} · ${winner} ${m.score[0]}–${m.score[1]} · ${clock(m.duration)}${m.patch ? ` · ${m.patch}` : ''} · ${parsedLabel}`;
+  const score = m.score?.length===2 && m.score.every(Number.isFinite) ? m.score.join('–') : '';
+  return ['#'+m.id, [winner,score].filter(Boolean).join(' '),
+    Number.isFinite(m.duration) ? clock(m.duration) : null, m.patch, parsedLabel].filter(Boolean).join(' · ');
 }
 
 export function renderScoreboard(board, slot, lang) {
@@ -51,10 +53,11 @@ export function renderScoreboard(board, slot, lang) {
   const es = lang === 'es';
   const langQuery = zh ? 'lang=zh' : ru ? 'lang=ru' : es ? 'lang=es' : '';
   const lines = [header(board, lang)];
+  const stat = n => Number.isFinite(n) ? String(n) : '—';
   if (slot == null) {
     lines.push('');
     for (const p of board.players) {
-      lines.push(`  ${p.radiant ? 'R' : 'D'}  ${p.hero.slug.padEnd(22)} ${L(p.hero).padEnd(16)} ${p.kda.join('/').padEnd(10)} NW ${p.net_worth}  GPM ${p.gpm}`);
+      lines.push(`  ${p.radiant ? 'R' : 'D'}  ${p.hero.slug.padEnd(22)} ${L(p.hero).padEnd(16)} ${p.kda.map(stat).join('/').padEnd(10)} NW ${stat(p.net_worth)}  GPM ${stat(p.gpm)}`);
     }
     lines.push('', `https://dota2.ai/r/${board.match.id}${langQuery ? `?${langQuery}` : ''}`);
     return lines.join('\n');
@@ -62,8 +65,8 @@ export function renderScoreboard(board, slot, lang) {
   const p = board.players[slot];
   const won = Boolean(p.radiant) === Boolean(board.match.radiant_win);
   const roleLabel = p.role?.label ? ` · ${L(p.role.label)}` : '';
-  lines.push(`${L(p.hero)}${roleLabel} · ${p.kda.join('/')} · ${won ? (zh ? '胜' : ru ? 'победа' : es ? 'victoria' : 'win') : (zh ? '负' : ru ? 'поражение' : es ? 'derrota' : 'loss')}`);
-  lines.push(`LH/DN: ${p.last_hits}/${p.denies} · NW: ${p.net_worth} · GPM/XPM: ${p.gpm}/${p.xpm} · Hero dmg: ${p.hero_damage} · Tower dmg: ${p.tower_damage}`);
+  lines.push(`${L(p.hero)}${roleLabel} · ${p.kda.map(stat).join('/')} · ${board.match.radiant_win == null ? '—' : won ? (zh ? '胜' : ru ? 'победа' : es ? 'victoria' : 'win') : (zh ? '负' : ru ? 'поражение' : es ? 'derrota' : 'loss')}`);
+  lines.push(`LH/DN: ${stat(p.last_hits)}/${stat(p.denies)} · NW: ${stat(p.net_worth)} · GPM/XPM: ${stat(p.gpm)}/${stat(p.xpm)} · Hero dmg: ${stat(p.hero_damage)} · Tower dmg: ${stat(p.tower_damage)}`);
   if (p.items?.length) {
     lines.push(`${zh ? '终局装备' : ru ? 'Итоговые предметы' : es ? 'Objetos finales' : 'Final items'}: ${p.items.map((it) => L(it)).join(zh ? '、' : ', ')}`);
   }

@@ -137,7 +137,7 @@ export function buildingsAt(falls, t) {
  * The state at a game second, from a per-minute gold lead and the buildings fallen. The lead is read between
  * its two minute points (a straight line: what was earned inside the minute is not known more finely).
  * Optional `xpLead` and `aliveDiff` are attached when valid (for v2 models) and omitted otherwise.
- * @param {{ lead: number[] | null, xpLead?: number[] | null, aliveDiff?: number | null, falls: [number, string][], t: number }} o
+ * @param {{ lead: (number|null)[] | null, xpLead?: number[] | null, aliveDiff?: number | null, falls: [number, string][], t: number }} o
  * @returns {{ minute: number, gold: number, towers: number, barracks: number, xp?: number, alive_diff?: number } | null}
  */
 export function stateAt({ lead, xpLead = null, aliveDiff = null, falls, t }) {
@@ -145,7 +145,7 @@ export function stateAt({ lead, xpLead = null, aliveDiff = null, falls, t }) {
   const m = t / 60; const lo = Math.floor(m);
   if (lo >= lead.length) return null;
   const a = lead[lo]; const b = lead[Math.min(lead.length - 1, lo + 1)];
-  if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
+  if (a == null || b == null || !Number.isFinite(a) || !Number.isFinite(b)) return null;
   let xp;
   if (Array.isArray(xpLead) && xpLead.length >= 2 && lo < xpLead.length) {
     const xa = xpLead[lo]; const xb = xpLead[Math.min(xpLead.length - 1, lo + 1)];

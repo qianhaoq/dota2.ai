@@ -24,10 +24,7 @@ describe('PR-25 (#537): fight_report progressive overview & replay_query mode: "
     const fullLen = JSON.stringify(full).length;
     const briefLen = JSON.stringify(got).length;
     expect(fullLen).toBeGreaterThan(30_000);
-    // 20 000 until #781: the rows stood at 19 996 and each of the 16 now also says when its fight ended (19 characters a
-    // row, 56 in the rule line). Nothing else in a row could go without losing a fact; the limit that cuts an answer is
-    // maxToolChars, below.
-    expect(briefLen).toBeLessThan(20_400);
+    expect(briefLen).toBeLessThan(20_000);
     expect(briefLen).toBeLessThan(AGENT_DEFAULTS.maxToolChars);
 
     // Level 0 summary counts are preserved whole.
@@ -40,6 +37,10 @@ describe('PR-25 (#537): fight_report progressive overview & replay_query mode: "
     expect(got.lost_fights_with_an_ally_alive_tp_ready_not_in_it).toEqual(full.lost_fights_with_an_ally_alive_tp_ready_not_in_it);
     expect(got.open_one_in_full).toMatch(/fight_report/);
     expect(got.open_one_in_full).toMatch(/replay_query/);
+    expect(got.child_ref_hint).toContain('fights:beastmaster:<n>');
+    expect(got.child_ref_hint).not.toMatch(/\d/);
+    expect(got.rule).toContain('clock–ended_at: first–last death');
+    expect(got.gaps.map((g: any) => g.topic)).toEqual(['vision', 'creeps', 'buyback']);
     // Never inject stray digits into collectFacts via open_one_in_full.
     expect(got.open_one_in_full).not.toMatch(/\d/);
 

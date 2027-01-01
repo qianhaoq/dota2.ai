@@ -1,0 +1,68 @@
+{
+  "match_id": "9100904020",
+  "notes": [
+    {
+      "at": 1505.9, "kind": "building", "key": "tower2", "actor": null, "target": null,
+      "cameras": ["beastmaster", "sven"],
+      "text": {
+        "zh": ["塔倒了，谁喊撤？", "斯温在下，天怒还没大。兽王带队拆完上二塔，这时就该喊「往回拉，我留吼保最后一个」。再过十几秒，尸王已经被集火，吼斧王有救人的理由。", "看小地图。上二塔刚倒，斯温还在下路。提前报一句「我在下，拿塔就走」，上面的人才好决定要不要回头接团。"],
+        "en": ["Who calls the retreat?", "Sven is bottom and Sky’s ult is down. As the top tier two falls, Beast can call “Back. I’ll cover the last one out.” By the time he Roars Axe, Undying is under fire. There’s a case for using it to peel.", "Check the minimap as the top tier two falls. Sven is still bottom. Saying “I’m bot, take the tower and leave” early lets the rest decide whether they can turn."],
+        "ru": ["Кто зовёт отходить?", "Свен внизу, у Ская нет ульта. Снося верхнюю Т2, Бист может сказать «Уходим, прикрою последнего рёвом». Когда он даёт рёв в Акса, уже бьют Зомби. Тут есть смысл прикрыть союзника.", "Посмотри на мини-карту. Верхняя Т2 упала, а Свен всё ещё внизу. Скажи заранее «Я на боте, забирайте вышку и назад». Так команде проще решить, стоит ли разворачиваться."],
+        "es": ["¿Quién pide la retirada?", "Sven está abajo y Sky sigue sin ulti. Al caer la segunda torre de arriba, Beast puede decir «Atrás, cubro al último». Cuando usa Rugido en Axe, ya están pegando a Undying. Tiene sentido intentar salvarlo.", "Mira el minimapa al caer la segunda torre de arriba. Sven sigue abajo. Avisar antes «Estoy abajo, tirad torre y salid» ayuda al resto a decidir si darse la vuelta."]
+      }
+    },
+    {
+      "at": 1647.4, "kind": "cast", "key": "beastmaster_primal_roar", "actor": "beastmaster", "target": "phantom_assassin",
+      "open_for": ["sven"],
+      "cameras": ["beastmaster", "sven"],
+      "text": {
+        "zh": ["吼中了，谁能跟？", "天怒先放大，幻刺开 BKB，兽王立刻吼住她。斯温 27:33 才跳，27:34 第一刀砍到幻刺时，天怒已经死了。开雾前先问斯温「落地能跳到吗？」", "TP 落地和能砍到人差了好几秒。看兽王的吼什么时候结束，再看斯温什么时候跳。提前报「我还够不着」，队友才能决定先拉还是接。"],
+        "en": ["Who can hit during Roar?", "Sky uses Flare, PA hits BKB and Beast Roars her. Sven Blinks at 27:33. Sky is dead by the time Sven hits PA at 27:34. Before smoking, ask Sven if he’ll be in Blink range when he lands.", "Landing the TP still leaves several seconds before Sven can swing. Compare the end of Roar with his Blink. An early “I can’t reach her yet” gives the team a chance to kite."],
+        "ru": ["Кто бьёт под рёв?", "Скай даёт ульт, Фантомка жмёт БКБ, Бист сразу даёт рёв. Свен прыгает в 27:33, а первый удар по Фантомке в 27:34. Скай уже мёртв. До смока спроси «Свен, после ТП достанешь с прыжка?»", "После телепорта Свену нужно ещё несколько секунд до первого удара. Сравни конец рёва с прыжком. Заранее скажи «Я пока не достаю», чтобы команда успела отойти."],
+        "es": ["¿Quién pega durante el Rugido?", "Sky usa la ulti, PA activa la BKB y Beast la atrapa con Rugido. Sven salta en 27:33. Cuando golpea a PA en 27:34, Sky ya ha muerto. Antes del humo pregúntale si llegará con Daga tras el TP.", "Desde que termina el TP hasta que Sven pega pasan varios segundos. Compara el fin del Rugido con el salto. Avisar «Aún no llego» permite al equipo ganar tiempo."]
+      }
+    },
+    {
+      "at": 1832.9, "kind": "cast", "key": "phantom_assassin_phantom_strike", "actor": "phantom_assassin", "target": "skywrath_mage",
+      "open_for": ["phantom_assassin", "beastmaster"],
+      "cameras": ["beastmaster", "phantom_assassin"],
+      "text": {
+        "zh": ["幻刺为什么先跳天怒？", "小仙女先恐惧死灵，斯温跟上，兽王接吼，死灵没开出幽魂护罩。接着斯温把锤给了剧毒，又被斧王吼住。这时该喊「幻刺还没跳，天怒往我这靠」。", "兽王交了吼，斯温交了锤。天怒还有大，身边却没人。幻刺先跳天怒，再回头切斯温。这波能拿五杀，关键在于等他们先交控制。"],
+        "en": ["Why did PA jump Sky first?", "Willow fears Necro, Sven hits him and Beast chains Roar. Necro never gets Shroud off. Then Sven uses Hammer on Veno and Axe catches him in Call. Say “PA hasn’t jumped. Sky, play by me.”", "Roar and Hammer are spent. Sky still has his ult and he’s alone. PA jumps him first, then turns on Sven. Waiting out the control gave her a better target."],
+        "ru": ["Почему Фантомка прыгнула в Ская?", "Фея даёт страх в Некра, Свен бьёт, Бист продолжает рёвом. Некр не успевает нажать форму. Свен кидает молот в Веника и попадает под агр Акса. Скажи «Фантомка ещё не прыгала. Скай, ближе ко мне».", "Рёв и молот уже потрачены. Скай стоит один с готовым ультом. Фантомка прыгает в него, потом возвращается к Свену. Переждав контроль, она нашла цель получше."],
+        "es": ["¿Por qué PA saltó primero sobre Sky?", "Willow asusta a Necro, Sven golpea y Beast encadena Rugido. Necro no logra usar el Velo. Sven lanza el martillo a Veno y Axe lo atrapa. Avisa «PA aún no ha saltado. Sky, acércate».", "Ya gastaron el Rugido y el martillo. Sky está solo y tiene ulti. PA salta sobre él y luego vuelve a por Sven. Esperar a que gastaran el control le dio un objetivo mejor."]
+      }
+    },
+    {
+      "at": 2007.4, "kind": "cast", "key": "beastmaster_primal_roar", "actor": "beastmaster", "target": "axe",
+      "open_for": ["skywrath_mage"],
+      "cameras": ["beastmaster", "skywrath_mage"],
+      "text": {
+        "zh": ["落后也能先秒斧王", "小仙女的王冠晕住三人，天怒能跟大。吼斧王能杀，但和王冠重了近两秒。下一次等王冠快结束再接，能多控一会儿。", "看天怒离斧王多近。王冠和吼把人留在原地，天怒的大能打满这一轮。再看 39:13，同样吼斧王，天怒还没到。"],
+        "en": ["Behind, but Axe can still die", "Willow’s Crown stuns three. Sky is close enough to ult. Roar secures Axe, but overlaps Crown by almost two seconds. Chain it near the end for longer control.", "Watch how close Sky is to Axe. Crown and Roar hold him for Mystic Flare. Compare 39:13. Same target, but Sky hasn’t arrived."],
+        "ru": ["Даже отставая, можно убить Акса", "Корона Феи оглушает троих. Скай достаёт ультом. Под рёв Акса убивают, но почти две секунды контроля наложились. Дай рёв к концу оглушения.", "Посмотри, как близко Скай к Аксу. Корона и рёв держат его под ультом Ская. Сравни с 39:13. Та же цель, а Скай ещё не пришёл."],
+        "es": ["Incluso por detrás, Axe puede caer", "La Corona de Willow aturde a tres. Sky llega con la ulti. El Rugido ayuda a matar a Axe, pero se solapa casi dos segundos con la Corona. Encadénalo al final.", "Mira lo cerca que está Sky de Axe. La Corona y el Rugido lo retienen bajo la ulti. Compara con 39:13. La misma víctima, pero Sky aún no ha llegado."]
+      }
+    },
+    {
+      "at": 2353.8, "kind": "cast", "key": "beastmaster_primal_roar", "actor": "beastmaster", "target": "axe",
+      "cameras": ["beastmaster", "sven"],
+      "text": {
+        "zh": ["同样吼斧王，这次谁来打？", "斯温已经在退，BKB 还没好，天怒下一秒才开始 TP。这时我会喊「锤完就走，幻刺跳进来我吼」。往回拉，等天怒落地再接。", "斯温的 BKB 还差约七秒。看兽王吼住斧王时，自己能不能安全回头砍。先把这几秒报出来，兽王才好留吼掩护。"],
+        "en": ["Roar on Axe again. Who follows?", "Sven is backing off without BKB. Sky only starts his TP a second later. Call “Hammer and leave, I’ll Roar PA if she jumps.” Pull back until Sky lands.", "BKB needs about seven more seconds. Could Sven turn safely when Beast Roars Axe? Call that cooldown so Beast can save Roar to cover the retreat."],
+        "ru": ["Снова рёв в Акса. А кто бьёт?", "Свен отходит без БКБ. Скай начнёт телепорт лишь через секунду. «Кидай молот и уходи. Если прыгнет Фантомка, дам рёв». Отходите до прилёта Ская.", "До БКБ около семи секунд. Может ли Свен безопасно развернуться под рёв? Назови откат, чтобы Бист мог оставить рёв на отход."],
+        "es": ["Otro Rugido en Axe. ¿Quién pega?", "Sven retrocede sin BKB. Sky empieza el TP un segundo después. «Martillo y atrás. Si salta PA, la paro». Retroceded hasta que llegue Sky.", "A la BKB le faltan unos siete segundos. ¿Puede Sven darse la vuelta sin peligro durante el Rugido? Avisa del enfriamiento para que Beast pueda cubrir la retirada."]
+      }
+    },
+    {
+      "at": 2515, "kind": "cast", "key": "phantom_assassin_phantom_strike", "actor": "phantom_assassin", "target": "beastmaster",
+      "cameras": ["beastmaster"],
+      "text": {
+        "zh": ["最后一波，来得及吼幻刺吗？", "兽王 41:55.9 已经抬手，41:56.3 被晕，第一次差约 0.1 秒。解晕后再抬手，人先死了。能提前改的是站位，留点距离，等幻刺先跳别人。"],
+        "en": ["Could Beast Roar PA in time?", "Beast starts casting at 41:55.9. A stun at 41:56.3 cuts him short by about a tenth. He dies during his second try. The earlier choice is spacing. Stand farther back and let PA jump someone else."],
+        "ru": ["Успевал ли Бист дать рёв?", "В 41:55.9 Бист уже начал каст. Стан в 41:56.3 прервал его примерно за десятую секунды до конца. На второй попытке Бист погиб. Заранее можно встать дальше и дождаться прыжка Фантомки в другого героя."],
+        "es": ["¿Llegaba a tiempo el Rugido?", "Beast empieza a lanzar en 41:55.9. El aturdimiento de 41:56.3 lo interrumpe a una décima del final. Muere en el segundo intento. Antes del salto podía dejar más distancia y esperar a que PA saltara sobre otro."]
+      }
+    }
+  ]
+}

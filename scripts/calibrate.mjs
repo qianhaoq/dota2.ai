@@ -274,12 +274,12 @@ const out = {
 };
 const share = (list) => ({ pushes: list.length, took_it: list.filter((p) => p.took).length, rate: list.length ? Math.round((list.filter((p) => p.took).length / list.length) * 100) : null });
 // In order, as a list: an object's number-like keys would be sorted ahead of the others.
-const bucket = (key, lo, hi) => Array.from({ length: hi - lo + 1 }, (_, i) => lo + i).map((v) => ({ value: v === lo ? (v === 0 ? '0' : `${v} or fewer`) : v === hi ? `${v} or more` : String(v), ...share(pushes.filter((p) => (v === lo ? key(p) <= v : v === hi ? key(p) >= v : key(p) === v))) }));
+const bucket = (key, lo, hi) => Array.from({ length: hi - lo + 1 }, (_, i) => lo + i).map((v) => ({ value: v === lo ? (v === 0 ? '0' : `${v} or fewer`) : v === hi ? `${v} or more` : String(v), ...share(pushes.filter((p) => Number.isFinite(key(p)) && (v === lo ? key(p) <= v : v === hi ? key(p) >= v : key(p) === v))) }));
 out.pushes = {
   total: share(pushes),
   by_heroes_hitting_minus_owners_near: bucket((p) => p.margin, -1, 3),
   two_or_more_hitting_than_near: share(pushes.filter((p) => p.margin >= 2)),
-  at_most_one_more_hitting_than_near: share(pushes.filter((p) => p.margin <= 1)),
+  at_most_one_more_hitting_than_near: share(pushes.filter((p) => Number.isFinite(p.margin) && p.margin <= 1)),
   by_owners_dead_when_it_began: bucket((p) => p.deadOwners, 0, 4),
 };
 const traded = (list) => ({ deaths: list.length, traded: list.filter((d) => d.traded).length, rate: list.length ? Math.round((list.filter((d) => d.traded).length / list.length) * 100) : null });

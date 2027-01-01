@@ -3,6 +3,7 @@ import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { leaveIntent } from '../coach/reviewIntent';
 import { AgentMatchPage } from './AgentMatchPage';
 import { DemUploadCard } from './DemUploadCard';
 import { EvidenceRecordView } from './EvidenceCard';
@@ -101,6 +102,53 @@ describe('AgentMatchPage Phase 1 expired replay & OpenDota degraded UI', () => {
     expect(screen.getByRole('button', { name: /Party Match Recap/i })).toBeTruthy();
   });
 
+  it('keeps a submitted question editable if only the match log survived, without sending it', async () => {
+    const question = 'Could I have reached the carry before the stun?';
+    const id = '9035042364';
+    const calls = mockFetch({
+      '/api/agent/9035042364/scoreboard': board,
+      '/review?': { status: 'none' },
+      '/api/agent/9035042364': {
+        trace: false, degraded_available: true, model_configured: true, heroes, can_parse: true,
+        parse: { status: 'failed', reason: 'replay_gone', final: true },
+      },
+    });
+    const state = leaveIntent({ kind: 'match', id, question, hero: 'beastmaster' });
+    render(<MemoryRouter initialEntries={[{ pathname: '/r/' + id, search: '?lang=en&hero=beastmaster', state }]}>
+      <Routes><Route path="/r/:matchId" element={<AgentMatchPage />} /></Routes>
+    </MemoryRouter>);
+    const box = await screen.findByDisplayValue(question) as HTMLTextAreaElement;
+    expect(box.closest('aside')?.textContent).toMatch(/where you stood/i);
+    expect(calls.filter(c=>c.init?.method==='POST')).toHaveLength(0);
+    fireEvent.change(box,{ target:{ value:'When did we lose the gold lead?' } });
+    expect(box.value).toBe('When did we lose the gold lead?');
+    expect(calls.filter(c=>c.init?.method==='POST')).toHaveLength(0);
+  });
+
+  it('shows only matching scoreboard data when the roster has missing hero IDs or a failed portrait', async () => {
+    const [axe, beast] = board.players;
+    mockFetch({
+      '/api/agent/9035042364/scoreboard': {
+        match: board.match,
+        players: [
+          { ...axe, hero: { id: null, slug: 'unknown' } },
+          { ...beast, hero: { ...beast.hero, id: null, img: '/broken.webp' } },
+        ],
+      },
+      '/api/agent/9035042364': {
+        trace: true, model_configured: true, can_parse: false,
+        heroes: heroes.map(h => ({ ...h, hero_id: null })), parse: { status: 'ready' },
+      },
+    });
+    openPage('/r/9035042364?lang=en');
+    const selected = await screen.findByRole('button', { name: /Beastmaster.*9 \/ 11 \/ 18/ });
+    expect(screen.getByRole('button', { name: 'Axe' }).textContent).not.toContain('4 / 12');
+    expect(screen.queryByText('Victory')).toBeNull();
+    const image = selected.querySelector('img')!;
+    fireEvent.error(image);
+    expect(selected.querySelector('img')?.getAttribute('src')).toBe('/renders/beastmaster.webp');
+  });
+
   it('renders ReviewDoc degraded banner and hides Tactical Map / Checkup / MomentReplay on degraded reviews', async () => {
     ui.lang = 'zh';
     mockFetch({
@@ -160,6 +208,7 @@ describe('AgentMatchPage Phase 1 expired replay & OpenDota degraded UI', () => {
     expect(screen.queryByRole('button', { name: /战术地图/ })).toBeNull();
     // Party Match Recap tab must NOT appear on degraded review
     expect(screen.queryByRole('tab', { name: /开黑复盘局/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /开黑复盘局/ })).toBeNull();
   });
 
   it('renders resolved degraded evidence records (od:fight, od:item, od:lane, od:overview) in EvidenceRecordView without throwing', () => {

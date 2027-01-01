@@ -18,7 +18,7 @@
  * near a fight is not thereby in it, and the heroes who died in a fight are
  * by definition near it, which biases any distance rule toward the losers).
  */
-import { abilityLevel, cooldownLeft, dist, heldAt, heroOfName, manaCost, ownerHeroOfName, region, stateAt } from './query.js';
+import { abilityLevel, cooldownLeft, dist, hasHealthSample, heldAt, heroOfName, manaCost, ownerHeroOfName, region, stateAt } from './query.js';
 
 /** Seconds around t in which damage counts as "now" for `doing`. */
 export const STATE_NEAR = 3;
@@ -272,14 +272,16 @@ function respawnIn(trace, h, t) {
  * cannot say (no cost known while the hero's mana is below the highest one) or the ability has no cooldown.
  */
 function abilityReady(entry, mana, t, { passive = false } = {}) {
-  if (!entry) return { ready: null, why: 'not_in_trace' };
+  if (!Array.isArray(entry?.levels)) return { ready: null, why: 'not_in_trace' };
   if (abilityLevel(entry, t) <= 0) return { ready: false, why: 'not_learned' };
   if (passive) return { ready: null, why: 'no_cooldown' };
   const left = cooldownLeft(entry, t);
-  if (left > 0) return { ready: false, why: 'cooldown', seconds_left: Math.round(left) };
+  if (left == null) return { ready: null, why: 'not_in_trace' };
+  if (left > 0) return { ready: false, why: 'cooldown', seconds_left: Math.max(1, Math.round(left)) };
   // A trace without the cost over time knows only the game's highest cost (`mana`): enough mana for that is enough.
   const cost = manaCost(entry, t) ?? (mana != null && typeof entry.mana === 'number' && mana >= entry.mana ? entry.mana : null);
   if (cost == null) return { ready: null, why: 'mana_cost_unknown' };
+  if (mana == null && cost > 0) return { ready: null, why: 'not_in_trace' };
   if (mana != null && mana < cost) return { ready: false, why: 'mana', mana: Math.round(mana), cost };
   return { ready: true };
 }
@@ -312,7 +314,8 @@ export function heroStateAt(trace, h, t, o = {}) {
   // teleport's. The boots' own cooldown is read only when no scroll is held.
   const scroll = heldAt(items.item_tpscroll, t);
   const tp = scroll ? ['item_tpscroll'] : TP_ITEMS.filter((k) => heldAt(items[k], t));
-  const bkb = items.item_black_king_bar && heldAt(items.item_black_king_bar, t) ? (cooldownLeft(items.item_black_king_bar, t) === 0) : null;
+  const timers = tp.map((k) => cooldownLeft(items[k], t));
+  const bkb = heldAt(items.item_black_king_bar, t) ? cooldownLeft(items.item_black_king_bar, t) : null;
   const ult = o.ultimate ? abilityReady(trace.abilities?.[h]?.[o.ultimate], s.mana, t, { passive: o.passiveUltimate }) : null;
   return {
     hero: hero.key,
@@ -323,12 +326,12 @@ export function heroStateAt(trace, h, t, o = {}) {
     doing,
     ...(o.from && s.alive ? { distance: dist(s, o.from) } : {}),
     level: s.level,
-    hp_pct: s.max_hp > 0 ? Math.round((s.hp / s.max_hp) * 100) : null,
+    hp_pct: hasHealthSample(s) ? Math.round((s.hp / s.max_hp) * 100) : null,
     mana: s.mana == null ? null : Math.round(s.mana),
     ...(ult ? { ultimate: { ability: o.ultimate, ...ult } } : {}),
-    // Null: not holding one. A TP's own cooldown counts; mana is not checked (it has no mana cost).
-    tp_ready: tp.length ? tp.some((k) => cooldownLeft(items[k], t) === 0) : null,
-    black_king_bar_ready: bkb,
+    // A missing timer is not an observed cooldown or a ready item.
+    tp_ready: timers.includes(0) ? true : !timers.length || timers.includes(null) ? null : false,
+    black_king_bar_ready: bkb == null ? null : bkb === 0,
     ...(s.alive && hasVerifiedEnemyVisibility(trace, h) ? { exposed_to_enemy: exposedToEnemyAt(trace, h, t) } : {}),
   };
 }
@@ -367,7 +370,9 @@ export function fightParticipation(trace, fight) {
   const edges = [];
   const optimisticEdges = [];
   let hasUncertainEdge = false;
-  for (let sec = Math.floor(fight.from - ENGAGE_LEAD); sec <= Math.ceil(fight.to); sec += 1) {
+  // Damage timestamps name the start of the recorded second. The bucket
+  // starting after a fractional last death is entirely outside this fight.
+  for (let sec = Math.floor(fight.from - ENGAGE_LEAD); sec <= fight.to; sec += 1) {
     for (const [a, b, aKind] of ix.heroes.get(sec) ?? []) {
       const kind = aKind === 'hero' ? 'damage' : 'summon_or_illusion';
       const exact = aKind === 'hero'
@@ -574,7 +579,8 @@ const OBJECTIVE = /_(tower\d|melee_rax|range_rax|fort)(_(top|mid|bot))?$/;
  * Every push on a building: enemy heroes damaging it, hits no more than SIEGE_GAP seconds apart, at least
  * SIEGE_MIN_HITS hero-seconds (a hero's attack and spell in one second are one). For each: { building (name id),
  * owner team, from, to, hitters (hero indexes), near (owners' heroes alive within SIEGE_NEAR of a hitter at a second
- * that hitter hit), spot (the middle of where the hitters stood), fell_at }.
+ * that hitter hit), unknown_near (not observed near and some hit seconds missing),
+ * spot (the middle of where the hitters stood), fell_at }.
  * `fell_at` is the building's death when it came during the push or within 15 s after; null when it stood.
  * Two towers beside each Ancient share one name: their damage cannot be told apart (`same_name`).
  */
@@ -593,7 +599,18 @@ export function sieges(trace, { includeUnplaced = false } = {}) {
     const prev = l.get(k);
     if (!prev || (isHeroHit && !prev[2])) l.set(k, [sec, ah, isHeroHit]);
   }
-  const hasStates = Array.isArray(trace.states);
+  const life = (i, sec) => trace.states?.[i]?.alive?.[sec - trace.t0];
+  // The ordinal in a stored sieges:<hero>:n reference was assigned when
+  // stateAt accepted any non-null X sample within two seconds. Preserve
+  // exactly that inclusion rule independently of today's position checks.
+  const indexed = ([sec, h]) => {
+    const x = trace.states?.[h]?.x;
+    const at = Math.round(sec) - trace.t0;
+    for (let i = Math.max(0, at - 2); i < trace.n && i <= at + 2; i++) {
+      if (x?.[i] != null) return true;
+    }
+    return false;
+  };
   const out = [];
   for (const [target, seen] of by) {
     const hits = [...seen.values()];
@@ -605,24 +622,33 @@ export function sieges(trace, { includeUnplaced = false } = {}) {
     for (const r of runs) {
       if (r.hits.length < SIEGE_MIN_HITS) continue;
       // Only direct hero hits provide reliable building-side coordinates; remote summons do not place the hero at the tower.
-      const placed = hasStates
-        ? r.hits.filter(([, , isHero]) => isHero).map(([sec, h]) => ({ sec, at: trace.states[h] ? stateAt(trace, h, sec) : null })).filter((x) => x.at)
-        : [];
-      if (!placed.length && !includeUnplaced) continue;
+      const heroHits = r.hits.filter(([, , isHero]) => isHero);
+      if (!includeUnplaced && !heroHits.some(indexed)) continue;
+      const direct = heroHits.map(([sec, h]) => ({ sec, at: stateAt(trace, h, sec) }));
+      const placed = direct.filter(x => x.at?.t === x.sec);
       // The middle of where the direct hero hitters stood: what the others' distances are measured from (null when unplaced / summon-only).
       const spot = placed.length
         ? { x: Math.round(placed.reduce((n, p) => n + (p.at ? p.at.x : 0), 0) / placed.length), y: Math.round(placed.reduce((n, p) => n + (p.at ? p.at.y : 0), 0) / placed.length) }
         : null;
       // An owner is near when alive within SIEGE_NEAR of a direct hero hitter, both at the second that hitter hit.
-      const near = new Set();
-      for (const { sec, at } of placed) {
-        trace.heroes.forEach((h, i) => { if (h.team !== owner || near.has(i)) return; const st = trace.states[i] ? stateAt(trace, i, sec) : null; if (st?.alive && dist(st, at) <= SIEGE_NEAR) near.add(i); });
+      const near = new Set(), unknown = new Set();
+      const owners = trace.heroes.flatMap((h, i) => h.team === owner ? [i] : []);
+      for (const { sec, at } of direct) {
+        for (const i of owners) {
+          if (near.has(i) || life(i, sec) === 0) continue;
+          const st = stateAt(trace, i, sec);
+          if (!at || !st || at.t !== sec || st.t !== sec) unknown.add(i);
+          else if (st.alive && dist(st, at) <= SIEGE_NEAR) {
+            near.add(i);
+            unknown.delete(i);
+          }
+        }
       }
       const fell = deaths.find((d) => d >= r.from - 1 && d <= r.to + 15);
-      // Dead when it began, whatever they did later (one who respawned and came near is also in `near`). Unknown position: not counted.
-      const deadAtStart = hasStates ? trace.heroes.filter((h, i) => h.team === owner && trace.states[i] && stateAt(trace, i, r.from)?.alive === false).length : 0;
+      const start = owners.map(i => life(i, r.from));
+      const deadAtStart = start.every(v => v === 0 || v === 1) ? start.filter(v => v === 0).length : null;
       // hits: every [second, hero] of it, for a caller that needs who hit within part of it.
-      out.push({ building: target, name, owner, from: r.from, to: r.to, hitters: [...new Set(r.hits.map((h) => h[1]))], hits: r.hits.map(([sec, h]) => [sec, h]), near: [...near], dead_owners_at_start: deadAtStart, spot, fell_at: fell ?? null, same_name: /_tower4$/.test(name) });
+      out.push({ building: target, name, owner, from: r.from, to: r.to, hitters: [...new Set(r.hits.map((h) => h[1]))], hits: r.hits.map(([sec, h]) => [sec, h]), near: [...near], unknown_near: direct.length ? [...unknown] : owners, dead_owners_at_start: deadAtStart, spot, fell_at: fell ?? null, same_name: /_tower4$/.test(name) });
     }
   }
   return out.sort((x, y) => x.from - y.from);

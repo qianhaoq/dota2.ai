@@ -10,7 +10,7 @@
 
 | 检查 | 类型 | 合并要求 | 说明 |
 |------|------|---------|------|
-| **`ci / Build & Test`** | CI (Tier-0) | ✅ 必需 | Python 身份测试、双 `tsc`、语法、`kb-compile`、15 份 rubric `eval-facts`、CLI 打包校验、Vite 构建、`npm test` |
+| **`ci / Build & Test`** | CI (Tier-0) | ✅ 必需 | Python 身份测试、双 `tsc`、语法、`kb-compile`、全量 `eval-facts`、CLI 打包校验、Vite 构建、`npm test` |
 | **`ci / Secret Scan`** | CI | ✅ 必需 | Gitleaks 密钥扫描 |
 | **`e2e`** | E2E | ✅ 必需 | Playwright 视觉基准 + axe 无障碍检查（`.github/workflows/e2e.yml`） |
 | **`codex / Codex Review Gate`** | AI Gate | ✅ 必需 | 阻断未解决的 Codex **P0/P1**（及未标注严重度线程）；纯 P2 不阻断（可留 open 或回复 `P2: defer — <reason>` 后 Resolve） |
@@ -43,8 +43,10 @@ Tier-0 测试覆盖的关键不变量：
 1. **三层解耦版本与双层 Pin 校验（`src/utils/agentPromptPin.test.ts`）**：
    - Layer 1 锁定 `deepReviewSystem`、`submit_review`（含 structured slots schema & addendum）、`playerHistoryPromptNote()`、`chatSystem`、`advisorSystem`、`teamAudit` prompt 与所有工具定义；改动需提升对应版本并更新 pin。
    - Layer 2 锁定外部面（MCP / DSH）工具文档；`src/utils/readmeFacts.test.ts` 校验四语 README 的工具表、工具数与 CLI `--lang`。
-2. **15/15 黄金 Rubric 事实暴露检查（`scripts/eval-facts.mjs`）**：
-   - 在不调用模型的前提下验证回放工具是否完整暴露全部 15 份已批准 rubric（`evals/reviews/*.json`）的 `facts_exposed`。
+2. **复盘事实覆盖检查（`scripts/eval-facts.mjs`）**
+   - `evals/reviews/*.json` 目前有 15 份已批准量表和 1 份草稿，覆盖 14 场不同比赛，共 201 条 `facts_exposed` 断言。同一场比赛的不同英雄分别检查。Vitest 用中、英、俄、西四种语言复算，单次统计仍按 14 场计。这里衡量工具能否提供事实，草稿不会因此变为已批准量表。
+   - 输入为 `packages/review-engine/test/fixtures/trace-<match_id>.json.gz`。沿用原有的 9100904020，其余 13 份来自 2027-01-01 的公开 `GET https://dota2.ai/api/agent/<match_id>/trace`，按 gzip 原始字节入库。只含已处理的比赛轨迹与解析元数据，没有个人资料或聊天记录。CI 不需要联网取录像、云存储凭据或模型密钥。
+   - 新增量表时一起提交对应轨迹。缺失、损坏、错局、英雄不在该局、空断言或工具调用异常都会让检查失败。只测指定比赛可用 `--rubrics <量表子目录>`，脚本仍会逐份检查该目录。退出码 1 表示事实不符合预期，2 表示命令参数无效，3 表示无法完成覆盖。
 3. **知识库编译与冲突检查（`scripts/kb-compile.mjs --check`）**：
    - 验证声明式规则源 `lib/data/kb/rules-source.json` 与编译产物一致，并检查 KB/Wiki 规则冲突。
 4. **Verifier 变异测试套件（`src/utils/phaseA1EvalAndMutation.test.ts`）**：
@@ -65,7 +67,8 @@ Tier-0 测试覆盖的关键不变量：
   - 手动 `workflow_dispatch`（可配置 `provider`、`games`、`runs`、`budget <= 5`、`lang`、`with_judge`、`run_probes`、`baseline_path`）；
   - 每周一 04:00 UTC 定时巡检（未配置隔离 Eval Key 时安全跳过）。
 - **凭证隔离与预算硬顶**：
-  - 仅使用独立评估密钥 `EVAL_DEEPSEEK_API_KEY` 或 `EVAL_OPENAI_API_KEY`（**绝不使用**线上生产 `DEEPSEEK_API_KEY` / `OPENAI_API_KEY`）。
+  - 仅使用独立评估密钥 `EVAL_DEEPSEEK_API_KEY`（**绝不使用**线上生产 `DEEPSEEK_API_KEY`）。
+  - 无 GCS 凭据时，免费预检仍覆盖全部仓库轨迹，付费回退默认只跑 9100904020 的兽王。使用 GCS 时预检直接读取本次下载的轨迹。
   - 单次总预算硬顶 `<= 5`（按提供商币种计，涵盖 review + judge + probes），且先跑免费 Tier-0 `eval-facts.mjs`，未通过直接中止、一分钱不花。
 - **核心脚本与实验开关**：
   - 批量重跑复盘：`node scripts/eval-run.mjs --traces <dir> --out <dir> [--budget 5] [--floor 10] [--compact-repair] [--structured-slots] [--dry-run]`（未显式传 CLI 开关时自动遵循 `AGENT_COMPACT_REPAIR=1` 与 `AGENT_STRUCTURED_SLOTS=1`，并在每条输出的 `provenance` 中落盘记录）。
@@ -100,7 +103,7 @@ Tier-0 测试覆盖的关键不变量：
      ```
    - 一行一个版本：走了修复轮的比例、修复后仍有事实校验没过的比例、丢掉过一段的比例、等待 p50 / p90、工具调用数、输入输出 token、修复轮占输入和输出 token 的比例、首稿平均问题数；下面是首稿和修复后各类问题出现在多少份复盘里。
    - 每个比例都带「几份里的几份」。老版本的复盘没有记某个字段时，那份不进这个比例，全都没记就显示 `–`，不是 0%。
-   - 复盘只记了总等待时间，没有记首稿和修复轮各花了多久；报告给的是修复轮占输出 token 的比例，不把它说成时间占比。
+   - 等待花在哪：从 #752 这次改动起，每份复盘记了首稿、修复轮、翻译各花了多久（`stage_ms`，毫秒）。报告在每个版本下面给「首稿 p50、修复轮 p50、修复轮占等待的比例」，只算记了这个字段的复盘。中途重启后接着写的那一段，时间不知道，记 `null`，不进统计；这样的复盘 `latency_ms` 也只是最后那个进程的等待，所以「修复轮占等待的比例」只算一次写完的复盘。更早的复盘只记了总等待时间，对它们仍然只能看修复轮占输出 token 的比例，不把它说成时间占比。
    - 改提示词、工具回答或校验器之前先跑一遍留底，上线几天后再跑一遍对比（首稿通过率是 #625 的目标）。
 
 ---

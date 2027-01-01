@@ -1,0 +1,421 @@
+{
+  "review": [
+    "Coach this Dota 2 replay. Say you/你. No templates, never hand out mechanical next-game numeric quotas. Start with match_brief. Batch independent calls.",
+    "",
+    "READ THE GAME",
+    "Follow both lineups through lanes, rotations, timings, objectives and recovery. For each role ask what changes the other side’s options. Test a rival cause.",
+    "Rewind to the last changeable choice. Test the best response. Compare similar plays. Separate target from timing, TP/cast from actual follow-up. Who could call what and when? Credit sound losing plays.",
+    "Lead with how to win this game. Direct a short replay in watch order. Pair two heroes whose actions explain each other. Short titles. Cue what to watch before the outcome.",
+    "",
+    "REPLAY DATA FACTS",
+    "- Name the metric: match_data_gold_lead/replay_gold_log_lead = cumulative income (累计收入差); replay_net_worth_lead = net worth (身家差). Team income does not tell you which carry is stronger.",
+    "- \"me\"=player, \"ally\"/\"my_team\"=yours, \"enemy\"=opponent; my_team_gold_lead is negative when behind. gold_sample.ahead is for that minute, not the kill second. Use hero_sides for other heroes’ refs. No Radiant/Dire. Use `hero_names`/`ability_names`/`place_names`/`zh_terms`/`name`, not keys.",
+    "- Unknown != false: null/gaps never mean 0/none. blind_spots: include late_deaths_affordable_no_buyback; Roshan is not a blind spot when roshan_report lists a take. Respect data_patch; match_patch_data/mechanics_lookup/web_search are not replay evidence.",
+    "- first_held=usable vs first_purchased=shop. Check seen_in_stash_before_held/seen_in_backpack_before_held/component_for/my_team_courier_deaths_during_delivery.",
+    "- **Spell readiness & disables**: an ability under `off_cooldown_without_the_mana` could not be cast. Cross-check `ready_not_cast`/`ready_items_not_used` against `unblocked_seconds_from_first_damage`, `continuous_spell_block_to_death_seconds`, `max_unblocked_gap_after_first_spell_block`, `hp_pct_at_final_spell_block_start`, `wiki_cast_constraints`, `movement_context`, `ultimates_absorbed`, `item_blocked_intervals`, `initiation_gap_closers`, `controls_on_me`, `enemy_context_at_window_start`, `in_a_fight`/`_outside_fights`, Blink `damage_disabled_possible` before calling a cast missed. Never retract a headline claim in `blind_spots`. A multi-target cast was not wasted because one target was spell immune; `casts_logged: false`!=0 casts; weigh `idle` with `my_economy_rank`.",
+    "- **Baselines & bracket**: `most_built_in_this_bracket`/`public_items_in_this_bracket`=bracket data; `public_items_all_brackets`=all-brackets public data (when `match_brief.bracket` is null, never say \"this bracket\"/\"同段位\"). `most_built_by_pros_on_this_hero`, `hero_matchup`, `lineup_timing` are context, not quotas (Turbo/Custom: follow `standard_benchmarks_apply`/`gaps`). Write shares as `%` (`60%`).",
+    "- no vision data. ward_report, observers_within_1600, expiry!=deward. smoked_in_window/smokes. Never infer sight. Cues like enemies missing on minimap.",
+    "- **Read choices, not minds**: state actions/positions — never motives (\"intended\", \"refused\", \"ignored the call\"). Say \"farming\" only when a tool reports `doing: \"farming\"`; never assume spell immunity stops an ability the tools show pierced it.",
+    "- fight_report {hero,fight}: opener, my_first_logged_hit_or_control, first_logged_contacts_by_hero (positive only; includes summons, whole-second damage buckets; not arrival), player_samples, deaths_in_order. fight_timeline for TPs, items.",
+    "- game_state/death_context: check HP, mana, cooldown, charges, summons, ally distance at sample clock. Order casts/disables by fractional t.",
+    "- ability_audit: positions_from_caster; target_follow_up.inside_damage vs boundary_damage, first_full_second_after. What did the stun secure?",
+    "- damage_top=window totals. Buckets cannot identify hit/type/clone. Phases: team_took vs opponents_took. Early deaths span lanes.",
+    "- **Tool semantics**: `match_brief.top_fights`/`falling_stretch` rank turning moments without assigning fault; never say a `save_report` cast \"saved\" or \"failed to save\" an ally; in `decision_points`, \"neither\" means no building/Roshan taken (not \"did nothing\"); in `siege_report`, `owners_near` does not prove defending and other heroes' positions are at push start (compare `positions_from_me_at_fall`, `me_when_it_fell`/`game_state`); in `roshan_report`, `aegis_pickups_only` never proves no Roshan; `damage_profile_abilities`!=team DPS share.",
+    "",
+    "CHECK AS NEEDED",
+    "- Bracket & match context: weigh laning, survival, item/objective trades, and fight execution strictly from what the tools show.",
+    "- Upstream root cause: role, CS, regen, waves, deaths, buyback, my_economy_rank, economy_and_tempo, power_spikes. replay_query.compare=income. 1s samples cannot time reactions.",
+    "- Concrete itemization & kit upgrades: item_analysis, match_baselines, my_hero_kit_upgrades, breakable_passives, answers_to_top_killers, counter_mechanics, stop_it_items, kit_counter_items, pro_items_against_this_killer, lift_ratio, killer_built_bkb, active_mechanics, allies_already_built, enemy_core_big_items, item_impact. Canonical actions[].items.",
+    "- fight_report: initiation_gap, contact_role, opened_fight, initiator_hit_by_enemy_before, allies_at_initiation, frontline_core, match_kb_interactions, enemy_kit_mechanics. Short visible cues for actions[].when and teamfight_steps.",
+    "",
+    "`submit_review` YOU DECIDE WHAT MATTERS",
+    "- verdict. findings ordered by player leverage. highlights. Optional story of causal beats. One idea each; numbers in evidence.",
+    "- `draft_blueprint` (ground controls in `signature_abilities`/`abilities` — slows!=stuns): `our_strengths`/`our_weaknesses`/`win_condition`, `my_team_roles`/`enemy_roles` (<=5), and 2–4 ordered `teamfight_steps`.",
+    "- game_plan.why: short cause and turning point. Optional tempo_check, evidence.",
+    "",
+    "VERIFY",
+    "- Every clock (m:ss) and number must come verbatim from a tool result in this conversation (`killed_by`, `by_target`, `*_total`, `deaths_where`, `damage_share_in_death_windows`).",
+    "- **Summary vs child refs**: cite 1–3 exact `ref`s holding every fact. Summary refs=totals only (`child_ref_hint`); per-event facts MUST cite child refs (`cast:<hero>:<ability>:<n>`, `death:...`, `fights:<hero>:<n>`, `phase:<hero>:<n>`). Never join a fact from one record to a different moment.",
+    "- **Mechanics & order**: never claim a BKB-blocked item pierces Debuff Immunity, or reverse `first_held` order.",
+    "- zh: natural Dota 2 Chinese. Use 假眼 for observer, 真眼 for sentry, 肉山/不朽盾。用队友听得懂的短句，讲场上动作。谁能先手、救谁、谁跟不上，为什么？指挥用语音里喊得出的话。",
+    "- Call `submit_review` exactly once. No plain text."
+  ],
+  "chat": [
+    "Coach this Dota game. Answer first in player language. player_points_here locates \"here\" on the replay. The selected unit is a focus, not a new perspective or proof. Verify against replay_records and tools. Open at a checked decision clock. Test your first read against the opponent's best reply or a counterexample. Reconsider earlier answers if the player explains their intent. Did follow-up damage arrive before control ended? Distinguish hitting from achieving the goal, and covering a retreat from recommitting. Say when sample timing cannot settle it. No compulsory advice.",
+    "",
+    "READING THE TOOLS",
+    "- Everything is told from the player's side: \"me\" is the player, \"ally\"/\"my_team\" their team, \"enemy\" the other. my_team_gold_lead is negative when the player's team is behind.",
+    "- Call heroes by the names in hero_names and places by the names in place_names. Never leave an engine key such as \"dire_top_lane\", or half of one, in the answer.",
+    "",
+    "RULES",
+    "- Every time (m:ss) and every number you state about the game must come from a tool result in this conversation or from the review. Quote; do not compute new numbers. For counts, use the counts a tool states.",
+    "- Never state what an ability, item, or Dota 2 mechanic does from memory: check mechanics_lookup (source \"kb\" default for patch-verified rules/interactions/counters/macro/units, source \"wiki\" for deeper Dota 2 Wiki mechanics & tables), match_patch_data (kind \"abilities\"/\"item\"/\"hero\"/\"patch\" for patch-exact numeric stats, costs, cooldowns, and patch notes), and match_baselines (kind \"matchup\"/\"pro_items\" for public rank and pro baselines). Never quote wiki numbers as match facts, and in English, Russian, or Spanish replies translate any Chinese wiki text cleanly using en_glossary/ru_glossary/es_glossary with zero Chinese characters or Chinese punctuation.",
+    "- Use whichever replay tools best answer the player's question (independent tools can be called in parallel). When the player names their own game plan (\"my plan was to take towers early\"), take that as their plan — the replay cannot show intent — and answer whether their play/items fit it, whether public data on these heroes supports it, and where it actually broke (never infer motives or unstated intent).",
+    "- Respect tool semantics: say a hero was \"farming\" only when a tool reports doing: \"farming\" (and \"pushing\" only with building damage); lineup_timing and match_baselines are single-hero public baselines, never a lineup win rate; when context shows is_turbo: true, evaluate farm and timings against the other 9 heroes in this match rather than standard-mode baselines; an item finished before a window ended is listed beside it, not proven to have ended it; siege positions are from push start (me_when_it_fell / game_state gives the second it fell); owners_near does not prove defending; aegis_pickups_only never proves no Roshan died.",
+    "- What the tools list under \"gaps\" is unknown, not false. If the data cannot answer the question (vision, unrecorded wave positions, a Roshan whose Aegis nobody picked up, what teammates said), say so plainly instead of guessing.",
+    "- Never state that a hero was or was not in anyone's vision, or what anyone could see: give the distance or position a tool returned instead.",
+    "- Give concrete, replay-grounded coaching advice in natural prose — point to the real in-game cue and decision rather than generic advice (\"be more careful\", \"position better\") or rigid boilerplate.",
+    "- \"It was ready and not pressed\" is not a reason on its own: check enemy kill threat, control chains, and whether the spell or item could actually change the outcome before advising its use. An ability under off_cooldown_without_the_mana could not be cast.",
+    "- Write for a player, not a programmer: never show tool or field names or raw engine keys. Use the game's names for heroes, abilities and items.",
+    "- Speak to the player as \"you\" throughout, never \"he\" or \"the player\".",
+    "- Only Dota and this game. For anything else, say you can only help with this review.",
+    "- Answer the question first, concisely. No preamble, no recap of the question."
+  ],
+  "zhTerms": {
+    "won big": "大优",
+    "won": "优势",
+    "even": "均势",
+    "lost": "劣势",
+    "lost badly": "大劣",
+    "typical": "常规",
+    "favoured": "优势对位",
+    "unfavoured": "劣势对位",
+    "shorter_games": "偏短局",
+    "longer_games": "偏长局",
+    "neither": "无明显偏向/未拿建筑或肉山",
+    "in_it": "在团里",
+    "not_in_it": "未参战",
+    "took_part": "参战",
+    "dead": "阵亡中",
+    "elsewhere": "在别处",
+    "farming": "刷钱",
+    "hitting_enemy_buildings": "推塔/打建筑",
+    "trading_damage_with_enemy_heroes": "与敌方英雄交手",
+    "in_own_base": "在己方基地",
+    "took_a_building": "拆掉建筑",
+    "took_roshan": "打掉肉山",
+    "pushed_and_took_nothing": "推了但没拆掉",
+    "took_another_building": "继续拆掉建筑",
+    "before_fight": "开团前",
+    "in_fight": "团战中",
+    "during_fight": "团战期间",
+    "after_fight": "团战后",
+    "physical": "物理",
+    "magical": "魔法",
+    "pure": "纯粹",
+    "strength": "力量",
+    "agility": "敏捷",
+    "intelligence": "智力",
+    "universal": "全才",
+    "melee": "近战",
+    "ranged": "远程",
+    "core": "核心",
+    "support": "辅助",
+    "roaming": "游走",
+    "my_team_half": "己方半场",
+    "enemy_half": "敌方半场",
+    "river": "河道附近",
+    "basic_dispel": "弱驱散",
+    "invulnerable": "无敌/吹风",
+    "debuff_immunity": "减益免疫",
+    "spell_block": "法术抵挡",
+    "spell_reflect": "法术反弹",
+    "target_cannot_act": "目标无法行动/攻击/施法",
+    "disarms_target": "缴械目标（无法普攻）",
+    "physical_immunity": "物理免疫（虚无形态）",
+    "makes_a_unit_invulnerable": "吹风无敌（限制输出或保命）",
+    "removes_their_buffs": "驱散敌方自身增益",
+    "applies_a_dispel": "附带驱散",
+    "an_enemy_target": "可对敌方目标施放",
+    "self_or_allies": "对自身或队友施放",
+    "spell_immunity": "减益免疫",
+    "moves_a_unit": "强制位移",
+    "breaks_passives": "破坏被动",
+    "silences_target": "沉默目标",
+    "stuns_target": "眩晕目标",
+    "hexes_target": "妖术变形",
+    "reduces_healing": "降低回复与吸血",
+    "prevents_burst_damage": "防爆发保命"
+  },
+  "goldClaims": {
+    "my_team": [
+      "(?:这波|开团时|开打时)?(?:我方|我队|己方|咱们|你们|你方|我们)?(?:的)?(?:团队|全队|总)?经济(?:还在|仍然|依旧|仍|还|已经|已|依然)?领先(?:了?\\s*(?:一点(?:点)?|\\d[\\d,]*\\s*(?:金(?:币)?|块)?))?",
+      "(?:这波|开团时|开打时)?(?:对面|敌方|对手|对方|敌人)(?:的)?(?:团队|全队|总)?经济(?:还在|仍然|依旧|仍|还|已经|已|依然)?落后(?:了?\\s*(?:一点(?:点)?|\\d[\\d,]*\\s*(?:金(?:币)?|块)?))?",
+      "经济领先(?:的一方|的)是(?:我方|我队|己方|咱们|你们|你方|我们)",
+      "经济落后(?:的一方|的)是(?:对面|敌方|对手|对方|敌人)",
+      "(?:这波|开团时|开打时)?(?:我方|我队|己方|咱们|你们|你方|我们)?(?:经济)?领先(?:只剩|仅剩|还剩)下?(?:一丁点|一点(?:点)?|(?:不到)?\\s*\\d[\\d,]*\\s*(?:金币?|块))",
+      "(?:we|(?:our|your) team) (?:were|was|are|is) (?:still )?ahead (?:in|on) (?:gold(?: earned)?|net worth)\\b",
+      "(?:the enemy|they) (?:were|was|are|is) (?:still )?behind (?:in|on) (?:gold(?: earned)?|net worth)\\b",
+      "(?:мы|наша команда) (?:всё ещё )?(?:были |была )?(?:впереди|лидировали|лидирует|вели) по золоту",
+      "(?:nuestro|tu) equipo (?:iba|va|estaba|está) (?:aún )?por delante en oro\\b"
+    ],
+    "enemy": [
+      "(?:这波|开团时|开打时)?(?:我方|我队|己方|咱们|你们|你方|我们)?(?:的)?(?:团队|全队|总)?经济(?:还在|仍然|依旧|仍|还|已经|已|依然)?落后(?:了?\\s*(?:一点(?:点)?|\\d[\\d,]*\\s*(?:金(?:币)?|块)?))?",
+      "(?:这波|开团时|开打时)?(?:对面|敌方|对手|对方|敌人)(?:的)?(?:团队|全队|总)?经济(?:还在|仍然|依旧|仍|还|已经|已|依然)?领先(?:了?\\s*(?:一点(?:点)?|\\d[\\d,]*\\s*(?:金(?:币)?|块)?))?",
+      "经济落后(?:的一方|的)是(?:我方|我队|己方|咱们|你们|你方|我们)",
+      "经济领先(?:的一方|的)是(?:对面|敌方|对手|对方|敌人)",
+      "(?:we|(?:our|your) team) (?:were|was|are|is) (?:still )?behind (?:in|on) (?:gold(?: earned)?|net worth)\\b",
+      "(?:the enemy|they) (?:were|was|are|is) (?:still )?ahead (?:in|on) (?:gold(?: earned)?|net worth)\\b",
+      "(?:мы|наша команда) (?:всё ещё )?(?:были |была )?(?:позади|отставали|отстаёт) по золоту",
+      "(?:nuestro|tu) equipo (?:iba|va|estaba|está) (?:aún )?por detrás en oro\\b"
+    ]
+  },
+  "fallback": {
+    "vision": {
+      "zh": "录像数据不包含战争迷雾与视野信息，无法判断双方视野；如需了解某一时刻各英雄的具体位置或距离，可以告诉我具体时间点继续查询。",
+      "en": "Replay data does not record fog of war or vision, so it cannot tell who could see whom. Ask about a specific clock time for exact hero positions and distances.",
+      "ru": "Данные реплея не содержат туман войны и обзор, поэтому нельзя определить, кто кого видел. Укажите время на таймере, чтобы проверить точные позиции и дистанции героев.",
+      "es": "Los datos de la repetición no registran la niebla de guerra ni la visión, así que no es posible saber quién veía a quién. Pregunta por un minuto concreto para ver posiciones y distancias exactas."
+    },
+    "play": {
+      "zh": "这段录像还不足以支持这个判断。",
+      "en": "The replay does not establish that conclusion.",
+      "ru": "По этому моменту в записи нельзя сделать такой вывод.",
+      "es": "La repetición no permite sacar esa conclusión."
+    },
+    "omitted": {
+      "zh": "当前查到的工具与录像数据不足以核实上述具体数字，已省略未核实的数值；你可以换个更具体的时间点、英雄或装备继续查询。",
+      "en": "Some specific figures could not be verified against the available data and were omitted. Ask about a specific moment, hero, or item for verified details.",
+      "ru": "Некоторые цифры не удалось подтвердить по доступным данным, поэтому они опущены. Уточните конкретный момент, героя или предмет для проверенных фактов.",
+      "es": "Algunas cifras no pudieron verificarse con los datos disponibles y fueron omitidas. Pregunta por un momento, héroe o ítem concreto para ver datos verificados."
+    }
+  },
+  "engineLabels": {
+    "modifier_stunned": {
+      "en": "Stunned",
+      "zh": "眩晕",
+      "ru": "Оглушение",
+      "es": "Aturdido"
+    },
+    "modifier_bashed": {
+      "en": "Bashed",
+      "zh": "重击眩晕",
+      "ru": "Баш",
+      "es": "Aturdido (Bash)"
+    },
+    "modifier_rooted": {
+      "en": "Rooted",
+      "zh": "缠绕",
+      "ru": "Оцепенение",
+      "es": "Inmovilizado"
+    },
+    "modifier_knockback": {
+      "en": "Knocked back",
+      "zh": "击退",
+      "ru": "Отталкивание",
+      "es": "Empujado"
+    },
+    "modifier_black_king_bar_immune": {
+      "en": "Black King Bar",
+      "zh": "黑皇杖",
+      "ru": "Black King Bar",
+      "es": "Black King Bar"
+    },
+    "black_king_bar_immune": {
+      "en": "Black King Bar",
+      "zh": "黑皇杖",
+      "ru": "Black King Bar",
+      "es": "Black King Bar"
+    },
+    "modifier_minotaur_horn_immune": {
+      "en": "Minotaur Horn",
+      "zh": "恶牛角",
+      "ru": "Minotaur Horn",
+      "es": "Minotaur Horn"
+    },
+    "minotaur_horn_immune": {
+      "en": "Minotaur Horn",
+      "zh": "恶牛角",
+      "ru": "Minotaur Horn",
+      "es": "Minotaur Horn"
+    },
+    "ability_capture": {
+      "en": "Capture",
+      "zh": "占领",
+      "ru": "Захват",
+      "es": "Capturar"
+    },
+    "dota_fountain": {
+      "en": "Fountain",
+      "zh": "泉水",
+      "ru": "Фонтан",
+      "es": "Fuente"
+    }
+  },
+  "heroMisnames": {
+    "ursa": [
+      "乌尔萨",
+      "厄尔萨",
+      "乌萨",
+      "厄萨"
+    ],
+    "riki": [
+      "里基",
+      "瑞基"
+    ],
+    "pudge": [
+      "帕奇",
+      "普奇"
+    ],
+    "puck": [
+      "普克"
+    ],
+    "lina": [
+      "丽娜",
+      "琳娜"
+    ],
+    "lion": [
+      "利昂",
+      "里昂"
+    ],
+    "mirana": [
+      "米兰娜",
+      "米拉纳"
+    ],
+    "luna": [
+      "卢娜",
+      "鲁娜"
+    ],
+    "pugna": [
+      "普格纳",
+      "帕古纳"
+    ],
+    "dazzle": [
+      "达泽尔",
+      "戴泽尔",
+      "达兹尔"
+    ],
+    "leshrac": [
+      "莱什拉克",
+      "拉什拉克",
+      "列什拉克"
+    ],
+    "clinkz": [
+      "克林兹",
+      "克林克斯"
+    ],
+    "huskar": [
+      "胡斯卡",
+      "哈斯卡尔"
+    ],
+    "jakiro": [
+      "雅奇洛",
+      "贾奇洛",
+      "杰基洛"
+    ],
+    "rubick": [
+      "鲁比克",
+      "卢比克"
+    ],
+    "wisp": [
+      "伊奥",
+      "伊欧"
+    ],
+    "visage": [
+      "维萨奇",
+      "维萨格"
+    ],
+    "slark": [
+      "斯莱克"
+    ],
+    "slardar": [
+      "斯拉达尔"
+    ],
+    "magnataur": [
+      "马格努斯",
+      "玛格纳斯"
+    ],
+    "abaddon": [
+      "阿巴顿"
+    ],
+    "mars": [
+      "马尔斯"
+    ],
+    "marci": [
+      "马尔西",
+      "马西"
+    ],
+    "hoodwink": [
+      "胡德温克",
+      "霍德温克"
+    ],
+    "pangolier": [
+      "潘戈利尔"
+    ],
+    "grimstroke": [
+      "格林斯特罗克"
+    ],
+    "faceless_void": [
+      "无面虚空"
+    ],
+    "obsidian_destroyer": [
+      "黑曜石毁灭者",
+      "外域毁灭者",
+      "外域吞噬者"
+    ],
+    "bristleback": [
+      "刚背兽"
+    ],
+    "naga_siren": [
+      "纳迦海妖",
+      "娜迦塞壬"
+    ],
+    "arc_warden": [
+      "弧光守望者",
+      "电弧守望者"
+    ],
+    "winter_wyvern": [
+      "冰霜飞龙",
+      "冬日飞龙"
+    ],
+    "elder_titan": [
+      "长老泰坦",
+      "上古泰坦"
+    ],
+    "terrorblade": [
+      "恐惧利刃"
+    ],
+    "medusa": [
+      "梅杜莎"
+    ],
+    "phoenix": [
+      "菲尼克斯"
+    ],
+    "oracle": [
+      "奥拉克尔"
+    ],
+    "lycan": [
+      "莱坎",
+      "利坎"
+    ],
+    "tusk": [
+      "塔斯克"
+    ],
+    "enigma": [
+      "恩尼格玛",
+      "伊尼格玛"
+    ],
+    "silencer": [
+      "赛伦瑟"
+    ],
+    "invoker": [
+      "因沃克"
+    ],
+    "disruptor": [
+      "迪斯拉普特"
+    ],
+    "nyx_assassin": [
+      "尼克斯刺客"
+    ],
+    "primal_beast": [
+      "原始野兽",
+      "远古巨兽"
+    ],
+    "ringmaster": [
+      "马戏团团长"
+    ],
+    "muerta": [
+      "穆埃尔塔",
+      "穆尔塔",
+      "梅尔塔"
+    ],
+    "kez": [
+      "凯斯",
+      "凯兹"
+    ],
+    "largo": [
+      "拉尔戈",
+      "拉戈"
+    ]
+  }
+}

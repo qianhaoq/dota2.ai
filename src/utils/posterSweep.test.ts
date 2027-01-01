@@ -1,15 +1,26 @@
 /**
- * Strict Obsidian Forge Dark Dota 2 CSS & WCAG AA guard.
+ * Dual-theme Daylight Paper (default) & Obsidian Forge (dark) CSS & WCAG AA guard.
  *
- * Ensures zero pastel-peach / white-card light-mode regressions leak back into stylesheets,
- * zero legacy `[data-dota2ai-look]` selectors remain, zero `transition: all`, zero `--hero-ink`
- * misused as a background fill (in dark mode `--hero-ink` is bright `#eef2f8` ink), and every
- * Obsidian Forge semantic token meets WCAG AA contrast (>= 4.5:1) on dark surfaces.
+ * Ensures zero pastel-peach legacy hex regressions leak back into stylesheets,
+ * zero legacy `[data-dota2ai-look]` selectors remain, zero `transition: all`,
+ * zero hardcoded stark white backgrounds in component sheets (always use semantic `--panel`
+ * so dark mode switches cleanly), zero `--hero-ink` or `--text` misused as a background fill,
+ * and every semantic token hits WCAG AA contrast (>= 4.5:1) in BOTH Daylight and Dark themes.
  */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { BRAND_HUE, OBSIDIAN_BG, OBSIDIAN_PANEL, OBSIDIAN_PANEL_2, contrast, posterPalette } from '../agent/heroHue';
+import {
+  BRAND_HUE,
+  DAYLIGHT_BG,
+  DAYLIGHT_PANEL,
+  DAYLIGHT_PANEL_2,
+  OBSIDIAN_BG,
+  OBSIDIAN_PANEL,
+  OBSIDIAN_PANEL_2,
+  contrast,
+  posterPalette,
+} from '../agent/heroHue';
 import hues from '../agent/heroHues.json';
 
 const read = (file: string) => readFileSync(resolve(process.cwd(), file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
@@ -49,20 +60,20 @@ const COMPONENT_SHEETS = [
 
 const ALL_SHEETS = ['src/styles/tokens.css', ...COMPONENT_SHEETS];
 
-describe('Obsidian Forge dark Dota 2 CSS invariants', () => {
+describe('Daylight Paper & Obsidian Forge CSS invariants', () => {
   it('contains zero legacy [data-dota2ai-look] attribute selectors anywhere', () => {
     for (const file of ALL_SHEETS) {
       expect(read(file), file).not.toContain('data-dota2ai-look');
     }
   });
 
-  it.each(ALL_SHEETS)('%s has zero pastel-peach light-theme hex leaks and zero transition: all', (file) => {
+  it.each(ALL_SHEETS)('%s has zero pastel-peach legacy hex leaks and zero transition: all', (file) => {
     const css = read(file);
     expect(css, file).not.toMatch(BANNED_LIGHT_HEX);
     expect(css, file).not.toMatch(/transition\s*:[^;]*\ball\b/i);
   });
 
-  it.each(COMPONENT_SHEETS)('%s has zero stark white page/card backgrounds and never uses --hero-ink or --text as a background', (file) => {
+  it.each(COMPONENT_SHEETS)('%s uses semantic tokens (no hardcoded stark white ground and never uses --hero-ink or --text as background)', (file) => {
     const rules = rulesOf(read(file));
     expect(rules.length).toBeGreaterThan(0);
     const whiteGrounds: string[] = [];
@@ -107,8 +118,8 @@ describe('Obsidian Forge dark Dota 2 CSS invariants', () => {
   });
 });
 
-describe('what the Obsidian Forge tokens stand on', () => {
-  it('ink, muted, gold, and signal tokens all hit WCAG AA (>= 4.5:1) on Obsidian Forge dark surfaces', () => {
+describe('what Daylight Paper & Obsidian Forge tokens stand on', () => {
+  it('ink, muted, gold, and signal tokens all hit WCAG AA (>= 4.5:1) in BOTH Daylight default and Obsidian Dark modes', () => {
     const tokens = read('src/styles/tokens.css');
     const block = (selectorPart: string) => {
       const at = tokens.indexOf(selectorPart);
@@ -126,17 +137,25 @@ describe('what the Obsidian Forge tokens stand on', () => {
           }),
       ) as Record<string, string>;
     };
-    const forge = block('.cx,');
+    const daylight = block('.cx,');
+    const obsidian = block(".cx[data-theme='dark'],");
     const ink = block('.cx .pz-ink');
-    const surfaces = [OBSIDIAN_BG, OBSIDIAN_PANEL, OBSIDIAN_PANEL_2];
+
+    const lightSurfaces = [DAYLIGHT_BG, DAYLIGHT_PANEL, DAYLIGHT_PANEL_2];
+    const darkSurfaces = [OBSIDIAN_BG, OBSIDIAN_PANEL, OBSIDIAN_PANEL_2];
     for (const name of ['--muted', '--text-3', '--gold', '--radiant', '--dire', '--good', '--bad', '--warn', '--fix', '--ally']) {
-      expect(forge[name], name).toMatch(/^#[0-9a-f]{6}$/i);
-      for (const bg of surfaces) {
-        expect(contrast(forge[name], bg), `${name} (${forge[name]}) on ${bg}`).toBeGreaterThanOrEqual(4.5);
+      expect(daylight[name], `daylight ${name}`).toMatch(/^#[0-9a-f]{6}$/i);
+      for (const bg of lightSurfaces) {
+        expect(contrast(daylight[name], bg), `daylight ${name} (${daylight[name]}) on ${bg}`).toBeGreaterThanOrEqual(4.5);
+      }
+      expect(obsidian[name], `dark ${name}`).toMatch(/^#[0-9a-f]{6}$/i);
+      for (const bg of darkSurfaces) {
+        expect(contrast(obsidian[name], bg), `dark ${name} (${obsidian[name]}) on ${bg}`).toBeGreaterThanOrEqual(4.5);
       }
     }
-    const palettes = [...new Set([BRAND_HUE, ...Object.values(hues as Record<string, number>)])].map((h) => posterPalette(h));
-    for (const name of ['--radiant', '--dire', '--good', '--bad', '--warn', '--fix', '--ally']) {
+
+    const palettes = [...new Set([BRAND_HUE, ...Object.values(hues as Record<string, number>)])].map((h) => posterPalette(h, 'dark'));
+    for (const name of ['--accent-text', '--gold', '--radiant', '--dire', '--good', '--bad', '--warn', '--fix', '--ally']) {
       expect(ink[name], `.pz-ink ${name}`).toMatch(/^#[0-9a-f]{6}$/i);
       for (const p of palettes) {
         expect(contrast(ink[name], p.heroDeep), `.pz-ink ${name} on ${p.heroDeep}`).toBeGreaterThanOrEqual(4.5);

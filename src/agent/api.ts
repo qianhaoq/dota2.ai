@@ -1,7 +1,7 @@
 /** Client for the review agent (lib/agent/router.js). */
 import { runtimeFetch } from '../runtime/dota2aiRuntime';
 import { anonHeaders, internalHeaders } from '../services/analytics';
-import { BYOK_HEADER, byokHeaders } from './byokStore';
+import { BYOK_HEADER, BYOK_KEY_HEADER, byokHeaders } from './byokStore';
 import type { Bi, MatchType } from '../coach/types';
 
 export interface AgentHero { hero: string; team: 'radiant' | 'dire'; hero_id: number | null; en: string; zh: string; ru?: string; es?: string }
@@ -37,6 +37,7 @@ export interface Availability {
   match_type_subtype?: string | null;
   match_type_label?: Bi | null;
   midway_match_id?: string;
+  midway_players?: { slot: number; hero: string }[];
 }
 
 export interface RenderedSlot {
@@ -205,6 +206,9 @@ export interface DeepReview {
   verdict: string;
   /** Optional chronological causal story beats telling how the match turned (v154+). */
   story?: ReviewStoryBeat[];
+  /** Viewing order only. Clocks and events are resolved against the playback. */
+  watch?: { ref: string; ally: string; enemy: string }[];
+  team_lead_basis?: 'earned' | 'net_worth';
   /** Up front — concrete, replay-backed positives from this match. */
   highlights: ReviewHighlight[];
   /** Up front — highest-leverage, player-controlled improvements. */
@@ -292,7 +296,7 @@ export type ReviewState =
   /** `retry_in_sec`: the model account refused a review a moment ago (out of credit, key refused) and none is started until then; it can be tried again. */
   | { status: 'unavailable'; reason?: string; retry_in_sec?: number };
 
-export interface EvidenceRecord { status: 'ok'; ref: string; kind: string; record: any; names: Record<string, string> }
+export interface EvidenceRecord { subject_side?: 'me' | 'ally' | 'enemy' | null; status: 'ok'; ref: string; kind: string; record: any; names: Record<string, string> }
 
 export class AgentApiError extends Error {
   constructor(public code: string, public status: number, public retryAfterSec?: number) { super(code); }
@@ -300,7 +304,7 @@ export class AgentApiError extends Error {
 
 async function json<T>(res: Response): Promise<T> {
   const body = await res.json().catch(() => ({}));
-  if (!res.ok && !body.status) throw new AgentApiError(body.code ?? 'failed', res.status, body.retryAfterSec);
+  if (!res.ok && !body.status) throw new AgentApiError(body.code ?? 'failed', res.status, body.retryAfterSec ?? body.retry_in_sec);
   return body as T;
 }
 const enc = encodeURIComponent;
@@ -414,8 +418,10 @@ export function putDemWithProgress(
 /**
  * `model`: the model the reader chose, when it is not the default — a review written by it is its own review too.
  */
-export const fetchReview = (matchId: string, hero: string, lang: string, signal?: AbortSignal, model?: string | null) =>
-  runtimeFetch(`/api/agent/${enc(matchId)}/review?hero=${enc(hero)}&lang=${lang}${model ? `&model=${enc(model)}` : ''}`, { signal }).then((r) => json<ReviewState>(r));
+export const fetchReview = (matchId: string, hero: string, lang: string, signal?: AbortSignal, model?: string | null, freePreview=false) =>
+  runtimeFetch(`/api/agent/${enc(matchId)}/review?hero=${enc(hero)}&lang=${lang}${model ? `&model=${enc(model)}` : ''}`, {
+    signal, ...(freePreview && {headers:{'X-Dota2ai-Free-Preview':'1'}}),
+  }).then((r) => json<ReviewState>(r));
 
 export const startReview = (
   matchId: string,
@@ -534,8 +540,9 @@ export async function runTeamAuditStream(
         finalResp = { status: msg.status };
       } else if (msg.error) {
         const errCode = String(msg.error);
-        if (errCode === 'caller_daily_cap' || errCode === 'rate_limited') {
-          throw new AgentApiError(errCode, 429, msg.retry_in_sec);
+        if (errCode === 'caller_daily_cap' || errCode === 'daily_cap' || errCode === 'rate_limited' || errCode === 'byok_insufficient_balance' || errCode === 'model_out_of_credit') {
+          const status = errCode==='daily_cap'||errCode==='model_out_of_credit' ? 503 : errCode==='byok_insufficient_balance' ? 402 : 429;
+          throw new AgentApiError(errCode,status,msg.retryAfterSec ?? msg.retry_in_sec);
         }
         if (errCode === 'winner_unknown' || errCode === 'no_trace') {
           finalResp = { status: errCode };
@@ -749,15 +756,22 @@ export interface ChatEvents {
   onText: (text: string, unverified: { kind: string; text: string }[]) => void;
   onDelta?: (delta: string) => void;
   onReplace?: (text: string, unverified: { kind: string; text: string }[]) => void;
+  onReplayTime?: (time: number) => void;
   onManifest?: (manifest: string) => void;
   onEvidence?: (rows: AdvisorEvidence[]) => void;
+  onGuideSpec?: (spec: any) => void;
+  onMeta?: (meta: { cached?: boolean; version?: number; generated_at?: string }) => void;
   onDone?: () => void;
-  onError: (code: string) => void;
+  onError: (code: string, retryAfterSec?: number) => void;
 }
 
 /** Read a chat answer sent as SSE: `{step}` frames while looking up, `{delta}` while streaming, `{text}` or `{replace_text}` (or `{error}`), then `{done}`. */
 export async function readChatStream(res: Response, ev: ChatEvents): Promise<void> {
-  if (!res.ok || !res.body) { const b = await res.json().catch(() => ({})); throw new AgentApiError(b.code ?? 'failed', res.status, b.retryAfterSec); }
+  if (!res.ok || !res.body) {
+    const b = await res.json().catch(() => ({}));
+    const code=b.code==='unavailable' && b.reason==='model_out_of_credit' ? b.reason : b.code;
+    throw new AgentApiError(code ?? 'failed', res.status, b.retryAfterSec ?? b.retry_in_sec);
+  }
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
@@ -773,8 +787,19 @@ export async function readChatStream(res: Response, ev: ChatEvents): Promise<voi
       if (!frame.startsWith('data: ')) continue;
       let msg: any;
       try { msg = JSON.parse(frame.slice(6)); } catch { continue; }
+      if (typeof msg.replay_time === 'number' && Number.isFinite(msg.replay_time)) ev.onReplayTime?.(msg.replay_time);
       if (typeof msg.turn_manifest === 'string' && msg.turn_manifest) {
         ev.onManifest?.(msg.turn_manifest);
+      }
+      if (msg.cached === true || typeof msg.version === 'number' || typeof msg.generated_at === 'string') {
+        ev.onMeta?.({
+          ...(msg.cached === true ? { cached: true } : {}),
+          ...(typeof msg.version === 'number' ? { version: msg.version } : {}),
+          ...(typeof msg.generated_at === 'string' ? { generated_at: msg.generated_at } : {}),
+        });
+      }
+      if (msg.guide_spec && typeof msg.guide_spec === 'object') {
+        ev.onGuideSpec?.(msg.guide_spec);
       }
       if (Array.isArray(msg.evidence)) ev.onEvidence?.(msg.evidence);
       if (msg.step) ev.onStep(msg.step);
@@ -789,7 +814,12 @@ export async function readChatStream(res: Response, ev: ChatEvents): Promise<voi
       } else if (typeof msg.text === 'string') {
         deliveredFinal = true;
         ev.onText(msg.text, msg.unverified ?? []);
-      } else if (msg.error) ev.onError(String(msg.error));
+      } else if (msg.error) {
+        const retry=msg.retryAfterSec ?? msg.retry_in_sec;
+        const code=msg.error==='unavailable' && msg.reason==='model_out_of_credit' ? msg.reason : String(msg.error);
+        if (Number.isFinite(retry)) ev.onError(code,retry);
+        else ev.onError(code);
+      }
       else if (msg.done) {
         if (!ev.onDelta && !deliveredFinal && streamed) {
           deliveredFinal = true;
@@ -809,7 +839,8 @@ export interface ByokReviewEvents {
 }
 
 /**
- * Run a stateless deep review over SSE using the user's own DeepSeek API key (`X-DeepSeek-Api-Key`).
+ * Run a stateless deep review over SSE using the user's own allowlisted BYOK API key
+ * (`X-Byok-Api-Key` + `X-Byok-Provider` + `X-Byok-Model`, or legacy `X-DeepSeek-Api-Key`).
  * The result stays strictly in the user's browser and is never written to server storage.
  */
 export async function startReviewByok(
@@ -819,9 +850,13 @@ export async function startReviewByok(
   ev: ByokReviewEvents,
   signal?: AbortSignal,
 ): Promise<void> {
+  const cfgHdrs = byokHeaders();
+  const authHdrs = Object.keys(cfgHdrs).length > 0 && (cfgHdrs[BYOK_HEADER] === apiKey || cfgHdrs[BYOK_KEY_HEADER] === apiKey)
+    ? cfgHdrs
+    : { [BYOK_HEADER]: apiKey };
   const res = await runtimeFetch(`/api/agent/${enc(matchId)}/review/byok`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...internalHeaders(), ...anonHeaders(), [BYOK_HEADER]: apiKey },
+    headers: { 'Content-Type': 'application/json', ...internalHeaders(), ...anonHeaders(), ...authHdrs },
     body: JSON.stringify({
       hero: body.hero,
       lang: body.lang,
@@ -860,8 +895,11 @@ export async function askAgent(
   body: {
     hero: string;
     lang: string;
+    coach?: string;
     question: string;
     history: ChatTurn[];
+    playhead?: { time: number; focus: string };
+    resolve_replay_time?: boolean;
     model?: string;
     byok_review?: DeepReview;
     byok_review_sig?: string;

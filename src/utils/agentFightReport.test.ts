@@ -9,11 +9,32 @@ import { resolveRef } from '../../lib/agent/evidence.js';
 import { KNOWLEDGE_TOOLS } from '../../lib/agent/knowledgeTools.js';
 import { reviewToolkit, deepReviewSystem, verifyReview, DEEP_REVIEW_PROMPT_VERSION } from '../../lib/agent/deepReview.js';
 import { chatSystem } from '../../lib/agent/chat.js';
-import { fightParticipation, heroStateAt, matchFights, matchOverview } from '../../packages/review-engine/src/trace/index.js';
+import { linkHeroNames, fightParticipation, heroStateAt, matchFights, matchOverview } from '../../packages/review-engine/src/trace/index.js';
 
 const FIXTURE = new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url);
 /** A real ranked game (9100904020): Beastmaster on Dire, lost in 42:31. */
-const trace = JSON.parse(gunzipSync(readFileSync(FIXTURE)).toString());
+const trace = linkHeroNames(JSON.parse(gunzipSync(readFileSync(FIXTURE)).toString()));
+
+describe('the two sides of a play', () => {
+  it('gives the coach separate contacts, including PA turning to the back line after Call', () => {
+    const contacts = (hero:string) => (fightReport(trace, {hero}) as any).fights[10].first_logged_contacts_by_hero;
+    expect(contacts('beastmaster')).toEqual(expect.arrayContaining([
+      expect.objectContaining({side:'my_team',hero:'beastmaster',target:'necrolyte',at:'30:25'}),
+      expect.objectContaining({side:'enemy',hero:'axe',target:'sven',at:'30:28'}),
+      expect.objectContaining({side:'enemy',hero:'phantom_assassin',target:'skywrath_mage',at:'30:33'}),
+    ]));
+    expect(contacts('phantom_assassin')).toContainEqual(expect.objectContaining({
+      side:'enemy',hero:'beastmaster',target:'necrolyte',at:'30:25',
+    }));
+  });
+  it('does not manufacture a row of misses when a source is absent', () => {
+    for (const key of ['damage', 'modifiers']) {
+      const missing = {...trace, [key]:undefined};
+      const report = fightReport(missing, {hero:'beastmaster'}) as any;
+      expect(report.fights[10].first_logged_contacts_by_hero).toBeNull();
+    }
+  });
+});
 
 /**
  * A small hand-made trace: heroes stand where `pos` says (else at their fountain side), `damage` rows are
@@ -43,6 +64,43 @@ function synth({ n = 200, heroes, damage = [], deaths = [], pos = {}, dead = {},
     gaps: [],
   };
 }
+
+describe('personal contact and the fight boundary', () => {
+  const fight = (damage: any[], withControl: boolean) => {
+    const heroes = [['bane', 2], ['sven', 2], ['axe', 3], ['antimage', 3], ['lion', 3]];
+    const t = synth({
+      heroes, damage, pos: Object.fromEntries(heroes.map(([hero]) => [hero, [80, 80]])),
+      deaths: [[100, 'axe'], [102, 'sven'], [105.2, 'lion']],
+    });
+    if (withControl) {
+      const modifier = t.names.push('modifier_bane_fiends_grip') - 1;
+      (t.modifiers as any[]).push([90, 2, modifier, 0, 1, 2, 't', 1]);
+    }
+    return (fightReport(t, { hero: 'bane' }) as any).fights[0];
+  };
+
+  it('keeps initiating control before damage, even outside the short spacing window', () => {
+    const row = fight([[95, 'sven', 'axe'], [97, 'bane', 'axe']], true);
+    expect(row.opener).toMatchObject({ at: '1:30', kind: 'control', hero: 'bane', target: 'axe' });
+    expect(row.my_first_logged_hit_or_control).toEqual(row.opener);
+  });
+
+  it('keeps the wide opener, a tied bucket and the last partial second on unsorted damage rows', () => {
+    const hits=[[105,'bane','axe'],[85,'sven','axe'],[75,'bane','axe'],[74,'antimage','sven'],[106,'bane','lion']];
+    const row = fight(hits,false);
+    expect(row.engaged_at).toBe('1:25');
+    expect(row.opener).toMatchObject({at:'1:15',hero:'bane',target:'axe'});
+    expect(row.me_in_fight.hero_damage_dealt).toBe(100);
+    const tied = fight([...hits,[75,'antimage','sven']],false);
+    expect(tied.opener).toMatchObject({at:'1:15',side:null,hero:null});
+  });
+
+  it('does not attribute damage in the next second to a finished fight', () => {
+    const row = fight([[95, 'sven', 'axe'], [101, 'antimage', 'sven'], [106, 'bane', 'antimage']], false);
+    expect(row).toMatchObject({ me: 'not_in_it', me_in_fight: null, my_first_logged_hit_or_control: null });
+    expect(row.my_team.took_part).not.toContain('bane');
+  });
+});
 
 describe('fight_report on a real game', () => {
   const r: any = fightReport(trace, { hero: 'beastmaster' });
@@ -113,6 +171,59 @@ describe('fight_report on a real game', () => {
     expect(moments(['fights:beastmaster:9'], 'The fight was over at 27:48.')).toEqual(['27:48 (not in fights:beastmaster:9)']);
     // And the summary does not carry one fight's end.
     expect(moments(['fights:beastmaster'], 'The fight was over at 25:30.')).not.toEqual([]);
+  });
+
+  it('keeps the fight-center reading at engagement separate from distance to the later caster', () => {
+    const hero='beastmaster', ref='fights:beastmaster:9';
+    const kit:any=reviewToolkit({trace,hero,lang:'zh'});
+    const cast:any=resolveRef(trace,'cast:beastmaster:primal_roar:5',{hero,lang:'zh'})?.record;
+    expect(cast.positions_from_caster).toMatchObject({clock:'25:19',distance:{sven:12484}});
+    const problems=(out:any,fact:string,detail='看站位。',extra:any[]=[])=>{
+      const story=[{clock:'25:19',title:'上路',detail,evidence:[{refs:[ref],fact}]}];
+      return verifyReview({story},[kit.context,out,...extra],[],{lang:'zh'}).problems
+        .filter((p:any)=>p.kind==='play' && p.text.includes('fight center'));
+    };
+    const fact='25:19你开团，斯温距14,151。';
+    for (const arg of [{},{fight:9}]) {
+      const out=kit.runTool('fight_report',{hero,...arg});
+      const found=problems(out,fact,'你吼斧王开团时斯温在14,151外，3打4丢2人。');
+      expect(found.map((p:any)=>p.where).sort()).toEqual(['story','story_evidence']);
+      expect(found[0].text).toContain('sven 14151 is distance to the fight center at 25:10');
+      for (const other of ['25:10斯温距14,151。','25:19你开团，斯温距12,484。','25:19你开团，天怒距14,151。',
+        '25:19斯温有14,151经济。','25:19斯温距141510。','25:19斯温距14,151吗？','25:19斯温距交战区14,151。',
+        '25:19你吼斧王。开战时，斯温在14,151码外（相对战斗中心）。','25:19斯温距14,151经济还有差距。']) {
+        expect(problems(out,other)).toEqual([]);
+      }
+      expect(problems(out,fact,'看站位。',[cast])).toHaveLength(1);
+      const follow='你吼斧王，斯温离你14,151，队友没法接。';
+      expect(problems(out,'25:19 你吼了斧王。',follow,[cast])).toHaveLength(1);
+      expect(problems(out,'25:19 '+follow,'你吼斧王。',[cast])).toHaveLength(1);
+      expect(problems(out,'25:05刚拆完塔，25:00领先3565，你25:19朝斧王先手时斯温在14,151外。')).toHaveLength(1);
+      const matches={...cast,positions_from_caster:{clock:'25:19',distance:{sven:14151}}};
+      expect(problems(out,fact,'看站位。',[matches])).toEqual([]);
+      for (const missing of ['engaged_at','initiation_gap','not_in_it','distance']) {
+        const partial=structuredClone(out);
+        const f=partial.fight ?? partial.fights[8];
+        if (missing==='engaged_at') delete f.engaged_at;
+        else if (missing==='distance') delete f.my_team.not_in_it[0].distance;
+        else delete f.my_team[missing];
+        expect(problems(partial,fact)).toEqual([]);
+      }
+    }
+  });
+
+  it.each([['en','At 25:19 Sven was 14,151 units away from you.'],['ru','В 25:19 Sven был в 14 151 единицах от тебя.'],
+    ['es','En 25:19 Sven estaba a 14.151 unidades de ti.']] as const)('checks a named distance in %s', (lang,fact)=>{
+    const hero='beastmaster',kit:any=reviewToolkit({trace,hero,lang});
+    const out=kit.runTool('fight_report',{hero,fight:9});
+    const check=(text:string)=>verifyReview({story:[{clock:'25:19',title:'Sven',detail:'Sven',
+      evidence:[{refs:['fights:beastmaster:9'],fact:text}]}]},[kit.context,out],[],{lang})
+      .problems.filter((p:any)=>p.kind==='play' && p.text.includes('fight center'));
+    expect(check(fact)).toHaveLength(1);
+    expect(check(fact.replace('Sven','AxSven'))).toEqual([]);
+    const earlier={en:'At the start of the fight Sven was 14,151 units away from the fight center.',
+      ru:'В начале боя Sven был в 14151 единицах от центра.',es:'Al inicio, Sven estaba a 14151 unidades del centro.'};
+    expect(check(earlier[lang])).toEqual([]);
   });
 
   it('a claim about one fight cannot be carried by the summary ref; it needs that fight\'s own (review of #296)', () => {
@@ -248,7 +359,7 @@ describe('the agent has the tools and is told how to read them', () => {
     const kit: any = reviewToolkit({ trace, hero: 'beastmaster', lang: 'zh' });
     expect(kit.tools.map((t: any) => t.name)).toEqual(expect.arrayContaining(['fight_report', 'game_state']));
     expect(kit.runTool('fight_report', { hero: 'beastmaster' }).fights_total).toBe(16);
-    expect(DEEP_REVIEW_PROMPT_VERSION).toBe(163);
+    expect(DEEP_REVIEW_PROMPT_VERSION).toBe(178);
     const review = deepReviewSystem('zh');
     expect(review).toContain('fight_report');
     // Still never a motive; "farming" only where the tool says so (#359: the replay's creep kills now show it).
@@ -314,13 +425,22 @@ describe('fight_report me_in_fight factual player contribution', () => {
 
     // Off-fight skirmish damage during [engaged_at, to] is excluded: in fight:6, Undying dealt 70 damage to
     // Phantom Assassin at 789s away from the fight while PA did not participate, so encounter damage is 448
-    // (256 direct hero + 192 Tombstone Zombies) and taken is 63 (12 hero + 51 Venomancer Plague Wards).
+    // (256 direct hero + 192 Tombstone Zombies) and the wider damage sample includes an entire second after the fight.
     const undy: any = fightReport(trace, { hero: 'undying' });
     const undyF6 = undy.fights.find((f: any) => f.fight === 'fight:6');
     expect(undyF6.me).toBe('took_part');
     expect(undyF6.enemy.took_part).not.toContain('phantom_assassin');
     expect(undyF6.me_in_fight.hero_damage_dealt).toBe(448);
-    expect(undyF6.me_in_fight.hero_damage_taken).toBe(63);
+    const end = matchFights(trace)[5].to;
+    expect(end).toBe(808.8);
+    // Raw enemy damage totals 63 across seconds 807–809. The entire 809 bucket is after the final death.
+    const hits = trace.damage.filter(([t, source, target]: number[]) =>
+      t >= 807 && t <= 809 && trace.names[target] === 'npc_dota_hero_undying' && trace.names[source].includes('venomancer'));
+    const sum = (rows: number[][]) => rows.reduce((total, row) => total + row[4], 0);
+    expect(sum(hits)).toBe(63);
+    expect(sum(hits.filter(([t]: number[]) => t > end))).toBe(23);
+    expect(undyF6.me_in_fight.hero_damage_taken).toBe(40);
+    expect(undyF6.me_in_fight.hero_damage_taken).toBe(sum(hits.filter(([t]: number[]) => t <= end)));
 
     // Initiating item use shortly before first damage exchange: in fight:7 Axe blinks at 1316.3 before first damage at 1317.
     const axe: any = fightReport(trace, { hero: 'axe' });

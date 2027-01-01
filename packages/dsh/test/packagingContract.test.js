@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { realpathSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -60,7 +60,10 @@ function collectDataLoaderReferences() {
 
 function isInsideDir(parentDir, candidatePath) {
   if (!candidatePath) return false;
-  const rel = relative(parentDir, candidatePath);
+  // Node resolves /var to /private/var on macOS when importing the staged
+  // loader. Compare canonical paths on both sides, including symlink targets.
+  if (!existsSync(candidatePath)) return false;
+  const rel = relative(realpathSync(parentDir), realpathSync(candidatePath));
   return Boolean(rel) && !rel.startsWith('..') && !isAbsolute(rel);
 }
 

@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { LLM_TIMEOUT_DEFAULTS, openAiCompatible } from '../../lib/agent/loop.js';
-import { completeFor, openAiResponses } from '../../lib/agent/openaiResponses.js';
 import { createFailover } from '../../lib/agent/failover.js';
 import { pruneHeroes, pruneItems } from '../../scripts/coach-patch-snapshots.mjs';
 import { linkHeroNames } from '../../packages/review-engine/src/trace/index.js';
@@ -167,59 +166,9 @@ describe('PR-A2: LLM first-byte & stream-stall timeouts + failover cooling', () 
     expect(caught.llmTimeout).toBeUndefined();
   });
 
-  it('openAiResponses & completeFor: enforce first_byte, resettable stall heartbeat, iter.return(), and non-streaming requestTimeoutMs', async () => {
-    // 1. Streaming first_byte timeout
-    const fbClient = { responses: { create: () => new Promise(() => {}) } };
-    const fbComplete = completeFor({ model: 'gpt-5', api: 'responses' }, { client: fbClient, firstByteMs: 30, stallMs: 40 });
-    await expect(fbComplete({
-      system: 'sys',
-      messages: [{ role: 'user', content: 'hi' }],
-      tools: [],
-      onDelta: () => {},
-    })).rejects.toMatchObject({
-      name: 'TimeoutError',
-      code: 'llm_first_byte_timeout',
-      llmTimeout: true,
-      phase: 'first_byte',
-    });
-
-    // 2. Streaming stall after initial delta calls iter.return()
-    const iterReturn = vi.fn(async () => ({ done: true, value: undefined }));
-    const stallClient = {
-      responses: {
-        create: async () => ({
-          [Symbol.asyncIterator]() {
-            let sent = false;
-            return {
-              next() {
-                if (!sent) {
-                  sent = true;
-                  return Promise.resolve({ done: false, value: { type: 'response.output_text.delta', delta: 'Hi' } });
-                }
-                return new Promise(() => {});
-              },
-              return: iterReturn,
-            };
-          },
-        }),
-      },
-    };
-    const stallComplete = openAiResponses({ client: stallClient, model: 'gpt-5', firstByteMs: 80, stallMs: 35 });
-    await expect(stallComplete({
-      system: 'sys',
-      messages: [{ role: 'user', content: 'hi' }],
-      tools: [],
-      onDelta: () => {},
-    })).rejects.toMatchObject({
-      name: 'TimeoutError',
-      code: 'llm_stream_stall',
-      llmTimeout: true,
-      phase: 'stall',
-    });
-    expect(iterReturn).toHaveBeenCalledTimes(1);
-
-    // 3. Non-streaming requestTimeoutMs
-    const reqComplete = openAiResponses({ client: fbClient, model: 'gpt-5', requestTimeoutMs: 30 });
+  it('openAiCompatible: enforces non-streaming requestTimeoutMs when streaming callback is omitted', async () => {
+    const fbClient = { chat: { completions: { create: () => new Promise(() => {}) } } };
+    const reqComplete = openAiCompatible({ client: fbClient, model: 'deepseek-flash', requestTimeoutMs: 30 });
     await expect(reqComplete({
       system: 'sys',
       messages: [{ role: 'user', content: 'hi' }],

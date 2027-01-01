@@ -193,7 +193,7 @@ describe('renderPosterCanvas & generatePosterPngBlob', () => {
   it('draws a 1200x900 poster using the hero palette, hero cutout, metadata, verdict, and at most 3 findings', async () => {
     const fakeImg = { naturalWidth: 600, naturalHeight: 600 } as unknown as CanvasImageSource;
     const loadImage = vi.fn(async () => fakeImg);
-    const palette = posterPalette(heroHue('beastmaster'));
+    const palette = posterPalette(heroHue('beastmaster'), 'dark');
 
     const canvas = await renderPosterCanvas({
       matchId: '9100904020',

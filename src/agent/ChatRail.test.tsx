@@ -25,6 +25,61 @@ afterEach(() => {
 });
 
 describe('ChatRail PR-E upgrades', () => {
+  it.each([
+    ['timeout', 'timed out'],
+    ['byok_rate_limited', 'your API key (429)'],
+    ['model_rate_limited', 'model provider is rate limiting'],
+    ['model_unavailable', 'model is unavailable'],
+    ['byok_invalid_key', 'your API key (401/403)'],
+    ['byok_insufficient_balance', 'Your model account is out of credit'],
+    ['model_out_of_credit', "The site's model has insufficient credit"],
+  ])('explains %s without attributing it to another account and retries once', async (code, reason) => {
+    const ask = vi.fn().mockImplementationOnce(() => sse([{ error: code }, { done: true }]))
+      .mockImplementation(() => sse([{ text: 'Recovered' }, { done: true }]));
+    stubChatFetch(ask);
+    render(<ChatRail matchId="9100904020" hero="beastmaster" lang="en" suggestions={[]} open />);
+    const box = screen.getByRole('textbox');
+    fireEvent.change(box, { target: { value: 'What changed?' } });
+    fireEvent.submit(box.closest('form')!);
+    expect((await screen.findByRole('alert')).textContent).toContain(reason);
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+    await screen.findByText('Recovered');
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+  it('stopping a quota retry restores the blocked question at its original playhead and preserves the next draft',async()=>{
+    const bodies:any[]=[];
+    stubChatFetch((_u,init)=>{
+      bodies.push(JSON.parse(String(init?.body)));
+      if(bodies.length===1) return sse([{error:'unavailable',reason:'model_out_of_credit',retry_in_sec:300},{done:true}]);
+      if(bodies.length===2) return new Promise((_resolve,reject)=>{
+        init?.signal?.addEventListener('abort',()=>reject(new DOMException('Stopped','AbortError')));
+      });
+      return sse([{text:'Check the stun.'},{done:true}]);
+    });
+    let cursor={time:1647.4,focus:'beastmaster'};
+    render(<ChatRail matchId="9100904020" hero="beastmaster" lang="en" suggestions={[]} open
+      replay={{cursor:()=>cursor,describe:c=>c.focus+' at '+c.time,revisit:vi.fn(),
+        onStart:vi.fn(),onAnswer:vi.fn(),onDismiss:vi.fn(),placeholder:'Ask here'}}/>);
+    const box=screen.getByPlaceholderText('Ask here') as HTMLTextAreaElement;
+    fireEvent.change(box,{target:{value:'Was that early?'}});
+    fireEvent.submit(box.closest('form')!);
+    const alert=await screen.findByRole('alert');
+    expect(alert.textContent).toContain("The site's model has insufficient credit.");
+    expect(alert.querySelector('time')).toBeTruthy();
+    cursor={time:2100.7,focus:'sven'};
+    fireEvent.change(box,{target:{value:'Next question'}});
+    fireEvent.click(screen.getByRole('button',{name:'Retry'}));
+    fireEvent.click(await screen.findByRole('button',{name:'Stop'}));
+    const retry=await screen.findByRole('button',{name:'Retry'});
+    expect(screen.getByText('beastmaster at 1647.4')).toBeTruthy();
+    expect(box.value).toBe('Next question');
+    fireEvent.click(retry);
+    await screen.findByText('Check the stun.');
+    expect(bodies.map(b=>b.playhead)).toEqual(Array(3).fill({time:1647.4,focus:'beastmaster'}));
+    expect(bodies.map(b=>b.question)).toEqual(Array(3).fill('Was that early?'));
+    expect(box.value).toBe('Next question');
+  });
   it('renders Markdown prose with clickable clock jumps calling onJumpTime', async () => {
     const jumps: number[] = [];
     stubChatFetch(() => sse([
@@ -120,6 +175,7 @@ describe('ChatRail PR-E upgrades', () => {
       const ref = useRef<ChatHandle>(null);
       handle = {
         ask: (l, r) => ref.current?.ask(l, r),
+        prefill: q => ref.current?.prefill(q),
         send: (q) => ref.current?.send(q) ?? false,
         focus: () => ref.current?.focus(),
       };
@@ -167,6 +223,7 @@ describe('ChatRail PR-E upgrades', () => {
       const ref = useRef<ChatHandle>(null);
       handle = {
         ask: (l, r) => ref.current?.ask(l, r),
+        prefill: q => ref.current?.prefill(q),
         send: (q) => ref.current?.send(q) ?? false,
         focus: () => ref.current?.focus(),
       };
@@ -204,6 +261,7 @@ describe('ChatRail PR-E upgrades', () => {
       const ref = useRef<ChatHandle>(null);
       handle = {
         ask: (l, r) => ref.current?.ask(l, r),
+        prefill: q => ref.current?.prefill(q),
         send: (q) => ref.current?.send(q) ?? false,
         focus: () => ref.current?.focus(),
       };
@@ -243,6 +301,7 @@ describe('ChatRail PR-E upgrades', () => {
       const ref = useRef<ChatHandle>(null);
       handle = {
         ask: (l, r) => ref.current?.ask(l, r),
+        prefill: q => ref.current?.prefill(q),
         send: (q) => ref.current?.send(q) ?? false,
         focus: () => ref.current?.focus(),
       };
@@ -274,6 +333,7 @@ describe('ChatRail PR-E upgrades', () => {
       const ref = useRef<ChatHandle>(null);
       handle = {
         ask: (l, r) => ref.current?.ask(l, r),
+        prefill: q => ref.current?.prefill(q),
         send: (q) => ref.current?.send(q) ?? false,
         focus: () => ref.current?.focus(),
       };
@@ -397,7 +457,7 @@ describe('ChatRail PR-E upgrades', () => {
     expect(screen.queryByRole('complementary', { name: 'Ask the coach' })).toBeNull();
   });
 
-  it('persists verified turns + server-signed turn_manifest in sessionStorage across remount and echoes them on follow-up', async () => {
+  it('keeps a signed follow-up in the current review only, with no disclosure on remount', async () => {
     const sentBodies: any[] = [];
     let call = 0;
     stubChatFetch((_url, init) => {
@@ -420,12 +480,7 @@ describe('ChatRail PR-E upgrades', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'How did I die?' }));
     await screen.findByText('At 36:05 you had 2915 HP.');
-    unmount();
-
-    // Remounting restores prior turn from sessionStorage and echoes turn_manifest on Turn 2
-    render(
-      <ChatRail matchId="9100904020" hero="beastmaster" lang="en" suggestions={['What was my HP?']} />,
-    );
+    expect(sessionStorage.getItem('dota2ai.chat.v1:9100904020|beastmaster|en|')).toBeNull();
     expect(screen.getByText('At 36:05 you had 2915 HP.')).toBeTruthy();
     const box = screen.getByRole('textbox', { name: 'Ask the coach' }) as HTMLTextAreaElement;
     fireEvent.change(box, { target: { value: 'Confirm my HP at 36:05?' } });
@@ -434,6 +489,13 @@ describe('ChatRail PR-E upgrades', () => {
     expect(sentBodies[1].history).toEqual([
       { q: 'How did I die?', a: 'At 36:05 you had 2915 HP.', clean: true, turn_manifest: 'v1.turn1.sig1' },
     ]);
+    unmount();
+    render(<ChatRail matchId="9100904020" hero="beastmaster" lang="en" suggestions={['New review']} />);
+    expect(screen.queryByText('At 36:05 you had 2915 HP.')).toBeNull();
+    expect(screen.queryByText('Yes, 2915 HP before Axe jumped.')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'New review' }));
+    await screen.findByText('Yes, 2915 HP before Axe jumped.');
+    expect(sentBodies[2].history).toEqual([]);
   });
 
   it('isolates sessionStorage when switching matchId without leaking match A turns into match B', async () => {
@@ -453,6 +515,6 @@ describe('ChatRail PR-E upgrades', () => {
     );
     expect(screen.queryByText('Match A answer.')).toBeNull();
     expect(sessionStorage.getItem('dota2ai.chat.v1:2222222222|beastmaster|en|')).toBeNull();
-    expect(sessionStorage.getItem('dota2ai.chat.v1:1111111111|beastmaster|en|')).toContain('v1.matchA.sigA');
+    expect(sessionStorage.getItem('dota2ai.chat.v1:1111111111|beastmaster|en|')).toBeNull();
   });
 });

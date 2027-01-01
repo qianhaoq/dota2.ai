@@ -1,6 +1,6 @@
 # Release the DSH plugin (packages/dsh) automatically on merges to `main` touching
 # plugin-bundled paths (both direct pushes via `push` and GITHUB_TOKEN squash-merges
-# via `workflow_run` on `Auto Merge`), or manually from a `dsh-v<version>` tag:
+# via `workflow_run` on `Auto Merge` or `DSH update`), or manually from a `dsh-v<version>` tag:
 # resolve version & bilingual release notes, test, pack one platform-independent
 # archive, install and smoke-test it in a clean DSH web profile with DSH's own CLI,
 # publish the archive and SHA256SUMS as a GitHub Release, and publish
@@ -23,6 +23,7 @@ on:
       - 'lib/patch/**'
       - 'lib/data/**'
       - 'lib/matchReview/**'
+      - 'lib/dshRelease.js'
       - 'lib/aiLanguage.js'
       - 'lib/analyticsEvents.js'
       - 'lib/llmErrors.js'
@@ -35,10 +36,10 @@ on:
       - '.github/workflows/dsh-release.yml'
       - '.github/scripts/dsh-release-meta.mjs'
     tags: ['dsh-v*']
-  # Auto Merge squash-merges PRs with GITHUB_TOKEN, which suppresses `on: push` workflows.
-  # Triggering on Auto Merge completion and checking out `main` covers those merges too.
+  # Both mergers use GITHUB_TOKEN, which suppresses push events. Recheck main
+  # against the last tag even when the watcher found no new host.
   workflow_run:
-    workflows: ["Auto Merge"]
+    workflows: ["Auto Merge", "DSH update"]
     types: [completed]
   workflow_dispatch:
     inputs:
@@ -56,13 +57,26 @@ permissions:
   contents: read
 
 env:
-  DSH_VERSION: 0.2.2-rc.5   # current npm `latest` DSH release verified by the smoke gate
+  DSH_VERSION: 0.4.0-rc.2   # pinned CLI recommendation, checked alongside earlier hosts
   PNPM_VERSION: 11.28.5     # DSH installs plugins with pnpm
 
 jobs:
   release:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       (github.event.workflow_run.name == 'Auto Merge' ||
+        (github.event.workflow_run.path == '.github/workflows/dsh-update.yml' &&
+         github.event.workflow_run.head_repository.full_name == github.repository &&
+         github.event.workflow_run.head_branch == 'main' &&
+         vars.DSH_UPDATES_PAUSED != 'true' &&
+         (github.event.workflow_run.event == 'schedule' ||
+          (github.event.workflow_run.event == 'workflow_dispatch' &&
+           github.event.workflow_run.display_title == 'Apply DSH update')))))
     runs-on: ubuntu-latest
+    outputs:
+      published: ${{ steps.meta.outputs.should_publish }}
+      version: ${{ steps.meta.outputs.version }}
     permissions:
       contents: write
       id-token: write
@@ -99,7 +113,7 @@ jobs:
           if [ "${EVENT_NAME}" = "push" ] && [ "${REF_TYPE}" = "tag" ]; then
             test -s ".github/release-notes/${GITHUB_REF_NAME}.md" || { echo "missing or empty .github/release-notes/${GITHUB_REF_NAME}.md"; exit 1; }
             meta_args+=(--tag "${GITHUB_REF_NAME}")
-          elif [ "${EVENT_NAME}" = "workflow_run" ]; then
+          elif [ "${EVENT_NAME}" = "workflow_run" ] || [ "${EVENT_NAME}" = "push" ]; then
             meta_args+=(--require-bundled-changes)
           elif [ "${would_publish}" != "true" ]; then
             meta_args+=(--allow-registry-fallback)
@@ -151,25 +165,24 @@ jobs:
         if: steps.meta.outputs.skip_build != 'true'
         run: node packages/dsh/scripts/pack.mjs --out dist-dsh --version "${{ steps.meta.outputs.version }}"
 
-      - name: Install into a clean DSH profile & verify real web RPCs
+      - name: Install the same archive in clean DSH 0.2, 0.3 and 0.4 profiles
         if: steps.meta.outputs.skip_build != 'true'
         run: |
           npm install --global "pnpm@${PNPM_VERSION}"
-          mkdir -p "$RUNNER_TEMP/dsh" && cd "$RUNNER_TEMP/dsh"
-          npm init -y > /dev/null
-          npm install --no-audit --no-fund "@deepseek-ai/dsh@${DSH_VERSION}"
-          node --input-type=module -e '
-            import { readFileSync } from "node:fs";
-            import { evaluatePluginCompatibility } from "@deepseek-ai/dsh-app-boot";
-            const pkg = JSON.parse(readFileSync(process.env.GITHUB_WORKSPACE + "/packages/dsh/package.json", "utf8"));
-            for (const v of ["0.2.1-rc.3", process.env.DSH_VERSION]) {
-              const issue = evaluatePluginCompatibility(pkg, {}, v);
-              if (issue) { console.error("Compatibility check failed for", v, issue); process.exit(1); }
-            }
-          '
-          ARCHIVE_PATH=$(ls "$GITHUB_WORKSPACE"/dist-dsh/*.tgz | head -n 1)
-          cd "$RUNNER_TEMP"
-          node "$GITHUB_WORKSPACE/packages/dsh/scripts/installed-smoke.mjs" "$ARCHIVE_PATH" --dsh "$RUNNER_TEMP/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js"
+          npx playwright install --with-deps --only-shell chromium
+          # Report upstream drift without running an untested latest in a publishing job.
+          if latest=$(npm view @deepseek-ai/dsh dist-tags.latest) && [ "$latest" != "$DSH_VERSION" ]; then
+            echo "::warning::DSH latest changed. Verify the new host and update DSH_VERSION and the CLI instructions."
+          fi
+          archives=("$GITHUB_WORKSPACE"/dist-dsh/*.tgz)
+          for version in 0.2.2-rc.5 0.3.0-rc.1 "$DSH_VERSION"; do
+            echo "::group::DSH $version"
+            host="$RUNNER_TEMP/dsh-$version"
+            mkdir -p "$host"
+            npm install --prefix "$host" --no-audit --no-fund "@deepseek-ai/dsh@$version"
+            node packages/dsh/scripts/installed-smoke.mjs "${archives[0]}" --dsh "$host/node_modules/@deepseek-ai/dsh/lib/bin.js" --browser
+            echo "::endgroup::"
+          done
 
       - name: Checksums
         if: steps.meta.outputs.skip_build != 'true'
@@ -217,7 +230,7 @@ jobs:
 
           if [ "${publish_rc}" -ne 0 ]; then
             tarball_path=$(ls ./dist-dsh/*.tgz | head -n 1)
-            if node .github/scripts/dsh-release-meta.mjs verify-published --version "${VERSION}" --tarball "${tarball_path}"; then
+            if node .github/scripts/dsh-release-meta.mjs verify-published --version "${VERSION}" --tarball "${tarball_path}" --publish-log "${publish_log}"; then
               echo "::notice::@qianhaoq/dsh-dota2ai@${VERSION} is already published on npm with matching dist.shasum; treating duplicate publish as idempotent success."
             else
               exit "${publish_rc}"
@@ -250,3 +263,64 @@ jobs:
         with:
           name: dsh-plugin
           path: dist-dsh/
+
+  # Work from a fresh protected main, never from a tag's checkout or build artifacts.
+  # PIPELINE_TOKEN is scoped to the PR step so the push triggers the usual checks.
+  sync-commands:
+    needs: release
+    if: needs.release.outputs.published == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check npm latest and the archive before updating commands
+        id: pins
+        run: |
+          node packages/dsh/scripts/commandPins.mjs "$VERSION"
+          git diff --check
+          if ! git diff --quiet; then echo "changed=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Open or refresh the DSH command PR
+        if: steps.pins.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.PIPELINE_TOKEN }}
+          BRANCH: automation/dsh-command-version
+        run: |
+          test -n "$GH_TOKEN" || { echo "::error::PIPELINE_TOKEN required for the DSH command PR"; exit 1; }
+          gh auth setup-git
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          title="docs(dsh): pin install and update commands to $VERSION"
+          git commit -am "$title"
+          old=$(git ls-remote origin "refs/heads/$BRANCH" | cut -f1)
+          git push --force-with-lease="refs/heads/$BRANCH:$old" origin "HEAD:refs/heads/$BRANCH"
+          cat > "$RUNNER_TEMP/body.md" <<EOF
+          ## 变更说明 | What Changed
+          Sync the site fallback and five READMEs to [dsh-v$VERSION](https://github.com/$GITHUB_REPOSITORY/releases/tag/dsh-v$VERSION).
+
+          ## 为什么 | Why
+          Exact versions prevent pnpm from silently choosing an older release.
+
+          ## 风险评估 | Risk Assessment
+          Only command versions change. No streaming, API, deploy or host version changes.
+
+          ## 测试情况 | How Tested
+          [Release run](https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) passed plugin tests and installed smoke checks.
+          \`node packages/dsh/scripts/commandPins.mjs $VERSION\` verified npm latest and archive availability. \`git diff --check\` passed.
+
+          ## AI 辅助 | Agent Note
+          Generated by the release workflow. After CI and Codex review, GitHub Actions verifies the entire tree against the published version before approving for Auto Merge.
+          EOF
+          pr=$(gh pr list --base main --head "$BRANCH" --state open --json number --jq '.[0].number')
+          if [ -n "$pr" ]; then
+            gh pr edit "$pr" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr create --base main --head "$BRANCH" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          fi

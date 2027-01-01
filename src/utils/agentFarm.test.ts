@@ -4,7 +4,13 @@ import { gunzipSync } from 'node:zlib';
 import { farmReport } from '../../lib/agent/farmReport.js';
 import { windowReport } from '../../lib/agent/windowReport.js';
 import { resolveRef } from '../../lib/agent/evidence.js';
-import { reviewToolkit, verifyReview } from '../../lib/agent/deepReview.js';
+import { linkHeroNames } from '../../packages/review-engine/src/trace/index.js';
+import { stateAt } from '../../packages/review-engine/src/trace/query.js';
+import { lostBeforeFall } from '../../packages/review-engine/src/trace/tools/decisionSample.js';
+import { playChecks } from '../../lib/agent/review/playChecks.js';
+import { truncateToolResult } from '../../lib/agent/loop.js';
+import { visibleResultsOf } from '../../lib/agent/verifiedRunner.js';
+import { reviewToolkit, verifyReview, verifyText } from '../../lib/agent/deepReview.js';
 
 const trace = JSON.parse(gunzipSync(readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url))).toString());
 const match = JSON.parse(readFileSync(new URL('../fixtures/agent/match9100904020.scoreboard.json', import.meta.url), 'utf8'));
@@ -19,6 +25,192 @@ const withGold = { ...match, players: match.players.map((p: any) => { const key 
 const withNetWorth = { ...trace, net_worth: trace.heroes.map((h: any) => series(h.key).map((g) => g + 600)) };
 
 describe('farm_report', () => {
+  it.each([
+    ['full', 88, .72, false], ['hp', null, null, null], ['max_hp', null, null, null], ['zero', 0, 0, true],
+  ] as const)('keeps health separate from positions even with %s samples', (key, pct, share, low) => {
+    const t = linkHeroNames(structuredClone(trace));
+    if (key === 'zero') t.states[6].hp.fill(0);
+    else if (key !== 'full') delete t.states[6][key];
+    delete t.states[6].mana;
+    delete t.states[6].level;
+    const read = (ref: string) => resolveRef(t, ref, { hero: 'beastmaster', lang: 'zh' })!.record as any;
+    const state = read('state:beastmaster:1505').my_team.heroes.find((h: any) => h.hero === 'beastmaster');
+    expect(state).toMatchObject({ hp_pct: pct, mana: null, level: null });
+    expect(read('death:beastmaster:1')).toMatchObject({
+      health_share_at_window_start: share, below_half_health_at_window_start: low,
+    });
+    expect(read('farm:beastmaster:b4').positions_from_me_at_fall.distance.sven).toBe(14579);
+  });
+
+  it('binds each distance to its own sentence and keeps truncated numbers out of unrelated claims', () => {
+    const hero = 'beastmaster', t = linkHeroNames(structuredClone(trace));
+    const k = reviewToolkit({ trace: t, hero, lang: 'zh' })!;
+    const src = [k.context, k.runTool('economy_and_tempo', { hero })];
+    const check = (fact: string) => verifyReview({ verdict: 'v', findings: [], story: [{
+      clock: '25:05', title: '拆塔', detail: fact, evidence: [{ refs: ['farm:beastmaster:b4', 'farm:beastmaster:b3'], fact }],
+    }] }, src).problems.filter((p: any) => !p.soft);
+    const fact = '25:05 天怒法师距你507码。19:46 斯温距你473码。';
+    expect(check(fact)).toEqual([]);
+    expect(check(fact.replace('473','14579'))).toContainEqual(expect.objectContaining({ where: 'story_evidence' }));
+    for (const maxToolChars of [2500, 5000]) {
+      const result = src[1], cut = truncateToolResult(result, maxToolChars);
+      expect(cut.text).toContain('14579');
+      expect(cut.value).toBeNull();
+      const old = JSON.stringify(result).slice(0, maxToolChars);
+      const evidence = visibleResultsOf([{ result, model_result: cut.value, truncated: true }, { result, model_result: old }]);
+      expect(evidence).toEqual([null, null]);
+      for (const bad of ['25:05 你拿到14579金币。', '25:05 斯温打出14579伤害。']) {
+        expect(verifyText(bad, src, [], { maxToolChars }).ok).toBe(false);
+        expect(verifyText(bad, [k.context, ...evidence], [], { maxToolChars }).ok).toBe(false);
+      }
+    }
+    expect(truncateToolResult('12345', 3).value).toBe('123');
+    expect(visibleResultsOf([{ result: '12345', model_result: '123' }])).toEqual(['123']);
+  });
+
+  it('ignores malformed death rows without hiding a valid same-second death', () => {
+    const t = { ...trace, deaths: {} as any };
+    expect(lostBeforeFall(t, 1505.9).size).toBe(0);
+    t.deaths = [null, {}, [null, 3], [1505.6, t.names.indexOf(t.heroes[0].npc)]];
+    expect([...lostBeforeFall(t, 1505.9)]).toEqual([0]);
+  });
+
+  it('shows who was next to the player at the fall, separately from enemies near any teammate',()=>{
+    const t=linkHeroNames(structuredClone(trace));
+    const hero='beastmaster',lang='zh',ref='farm:beastmaster:b4';
+    const tools=reviewToolkit({trace:t,hero,lang,match:withGold})!;
+    const overview=tools.runTool('economy_and_tempo',{hero}) as any;
+    const sample=overview.farm.buildings_your_team_took[3];
+    const row=tools.runTool('economy_and_tempo',{hero,ref}) as any;
+    expect(row).toMatchObject(sample);
+    expect(sample).toMatchObject({ref,hero,positions_from_me_at_fall:{
+      clock:'25:05',distance:{skywrath_mage:507,sven:14579,phantom_assassin:12177,mirana:null},
+    }});
+    const record=(id:string)=>resolveRef(t,id,{hero,lang,match:withGold})!.record as any;
+    expect(record(ref)).toEqual(sample);
+    expect(record('sieges:beastmaster:7').positions_from_me_at_fall).toEqual(sample.positions_from_me_at_fall);
+    expect(record('farm:sven:b4')).toMatchObject({hero:'sven',
+      enemy_heroes_near_your_team:sample.enemy_heroes_near_your_team,
+      positions_from_me_at_fall:{distance:{skywrath_mage:14864,beastmaster:14579}},
+    });
+    const checks=playChecks(hero,tools.context.hero_names);
+    checks.observe(sample);
+    expect(checks.revisit({story:[{evidence:[{refs:[ref]}]}]})).toMatchObject([{
+      ref,hero,fell_at:'25:05',positions_from_me_at_fall:sample.positions_from_me_at_fall,
+    }]);
+    expect(checks.revisit({story:[{evidence:[{refs:['farm:beastmaster:b3']}]}]})).toEqual([]);
+  });
+
+  it('never promotes a measured distance into gold, damage, another pair or another moment',()=>{
+    const hero='beastmaster',t=linkHeroNames(structuredClone(trace));
+    const tools=reviewToolkit({trace:t,hero,lang:'zh'})!;
+    const check=(ref:string,sources:any[],fact:string)=>{
+      const review={verdict:'v',story:[{clock:'25:05',title:'拆塔',detail:fact,evidence:[{refs:[ref],fact}]}],findings:[]};
+      return verifyReview(review,sources).problems.filter((p:any)=>!p.soft);
+    };
+    for (const ref of ['farm:beastmaster:b4','sieges:beastmaster:7']) {
+      const sources=ref.startsWith('farm:')
+        ? [tools.runTool('economy_and_tempo',{hero}),tools.runTool('economy_and_tempo',{hero,ref}),tools.runTool('farm_report',{hero})]
+        : [resolveRef(t,ref,{hero,lang:'zh'})!.record];
+      for (const source of sources) {
+        const seen=[tools.context,source];
+        expect(check(ref,seen,'25:05 斯温距你14579码，天怒法师离你507码。')).toEqual([]);
+        for (const bad of [
+          '25:05 斯温距你507码。','25:05 天怒法师距你14579码。','25:05 斯温打出14579伤害。',
+          '25:05 你拿到14579金币。','25:05 斯温距你14579码。你拿到14579金币。',
+          '25:05 斯温距你14579点伤害。','25:04 斯温距你14579码。',
+        ]) {
+          const problems=check(ref,seen,bad);
+          expect(problems,bad).toEqual(expect.arrayContaining([
+            expect.objectContaining({where:'story_evidence',kind:'moment'}),
+            expect.objectContaining({where:'story',kind:'number'}),
+          ]));
+          expect(verifyText(bad,seen).ok,bad).toBe(false);
+        }
+      }
+    }
+    const ref='farm:sven:b4', other=[tools.context,tools.runTool('economy_and_tempo',{hero:'sven',ref})];
+    expect(check(ref,other,'25:05 天怒法师距斯温14864码。')).toEqual([]);
+    expect(check(ref,other,'25:05 天怒法师距你14864码。')).toContainEqual(
+      expect.objectContaining({where:'story_evidence',kind:'moment'}));
+  });
+
+  it.each([
+    ['zh','25:05 斯温离你14579码。'],['en','At 25:05 Sven was 14,579 units away from you.'],
+    ['ru','В 25:05 Sven был в 14579 единицах от тебя.'],['es','A las 25:05 Sven estaba a 14579 unidades de ti.'],
+  ])('accepts only measured pairs in %s', (lang,text)=>{
+    const hero='beastmaster',ref='farm:beastmaster:b4';
+    const tools=reviewToolkit({trace:linkHeroNames(structuredClone(trace)),hero,lang})!;
+    const seen=[tools.context,tools.runTool('economy_and_tempo',{hero,ref})];
+    expect(verifyText(text,seen).ok).toBe(true);
+    expect(verifyText(text.replace(/斯温|Sven/,'Axe'),seen).ok).toBe(false);
+    expect(verifyText(text,[tools.context]).ok).toBe(false);
+  });
+
+  it.each([1505.2,1505.9,1505.95])('does not count an earlier or simultaneous death as present at the fall (%s)',(time)=>{
+    const t=linkHeroNames(structuredClone(trace));
+    const axe=t.heroes.findIndex((h:any)=>h.key==='axe');
+    t.deaths.push([time,t.names.indexOf(t.heroes[axe].npc),10,51155]);
+    t.deaths.sort((a:any,b:any)=>a[0]-b[0]);
+    t.states[axe].alive.fill(0,1506-t.t0,1530-t.t0);
+    const read=(ref:string)=>resolveRef(t,ref,{hero:'beastmaster',lang:'zh'})!.record as any;
+    const changed=time<=1505.9;
+    const b=read('farm:beastmaster:b4');
+    expect(b.sample_clock).toBe('25:05');
+    expect(b.enemy_heroes_alive).toBe(changed?null:4);
+    expect(b.enemy_heroes_near_your_team).toEqual(changed?null:['axe','necrolyte','venomancer']);
+    expect(b.positions_from_me_at_fall.distance.axe).toBe(changed?null:1959);
+    expect(b.positions_from_me_at_fall.distance.sven).toBe(14579);
+    expect(read('sieges:beastmaster:7').positions_from_me_at_fall).toEqual(b.positions_from_me_at_fall);
+    const axeAtFall = read('sieges:axe:7');
+    if (changed) {
+      expect(axeAtFall.me_when_it_fell).toEqual({ known: false });
+      expect(axeAtFall.positions_from_me_at_fall).toBeNull();
+    } else {
+      expect(axeAtFall.me_when_it_fell.distance).toBe(2202);
+      expect(axeAtFall.positions_from_me_at_fall.distance.beastmaster).toBe(1959);
+    }
+  });
+
+  it('never uses the following second even for a building that fell late in the second',()=>{
+    // 41:25.7. Dark Willow was still within 2200 of a member of Axe’s team
+    // at 41:25, and outside that radius at 41:26.
+    const rec=resolveRef(linkHeroNames(structuredClone(trace)),'farm:axe:b14',{hero:'axe',lang:'en'})!;
+    expect(rec.record).toMatchObject({clock:'41:25',enemy_heroes_near_your_team:['beastmaster','undying','dark_willow'],
+      positions_from_me_at_fall:{clock:'41:25',distance:{dark_willow:3862}}});
+  });
+
+  it.each(['x','y','alive'])('keeps a missing %s sample unknown instead of reporting a distant or dead player',field=>{
+    const read=(key:string)=>{
+      const t=linkHeroNames(structuredClone(trace));
+      t.states[t.heroes.findIndex((h:any)=>h.key===key)][field][1505-t.t0]=null;
+      return (farmReport(t,{hero:'beastmaster'},{match}) as any).buildings_your_team_took[3];
+    };
+    const enemy=read('axe');
+    expect(enemy).toMatchObject({enemy_heroes_alive:null,enemy_heroes_near_your_team:null,
+      positions_from_me_at_fall:{distance:{axe:null,sven:14579}}});
+    const ally=read('skywrath_mage');
+    expect(ally).toMatchObject({enemy_heroes_alive:4,enemy_heroes_near_your_team:null,
+      positions_from_me_at_fall:{distance:{skywrath_mage:null,axe:1959}}});
+    expect(read('beastmaster').positions_from_me_at_fall).toBeNull();
+    const sparse=linkHeroNames(structuredClone(trace));
+    delete sparse.states[0][field];
+    for(const ref of ['farm:beastmaster:b4','sieges:beastmaster:7']){
+      const row=resolveRef(sparse,ref,{hero:'beastmaster',lang:'zh'})!.record as any;
+      expect(row.positions_from_me_at_fall.distance.axe).toBeNull();
+    }
+  });
+
+  it('retains position without inventing unavailable hp, mana or level on an older replay',()=>{
+    const t=linkHeroNames(structuredClone(trace));
+    for (const key of ['hp','max_hp','mana','level']) delete t.states[0][key];
+    expect(stateAt(t,0,1505)).toMatchObject({hp:null,max_hp:null,mana:null,level:null,alive:true});
+    for (const ref of ['farm:beastmaster:b4','sieges:beastmaster:7']){
+      const row=resolveRef(t,ref,{hero:'beastmaster',lang:'zh'})!.record as any;
+      expect(row.positions_from_me_at_fall.distance.axe).toBe(1959);
+    }
+  });
+
   it('who on each side gained the most in each stretch and inside each window, from the match data\'s gold', () => {
     const r: any = farmReport(trace, { hero: 'beastmaster' }, { match: withGold });
     expect(r).toMatchObject({ ref: 'farm:beastmaster', ref_scope: 'summary', money: 'match_data_gold_earned' });

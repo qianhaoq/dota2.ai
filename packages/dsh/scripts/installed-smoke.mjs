@@ -5,7 +5,7 @@
 //      validates the shipped `./typert` artifact with DSH's real `validateTypertManifest()`;
 //   2. the installed plugin, loaded in a Cordis context where @deepseek-ai/* come from
 //      the DSH installation and the Typert manifest is registered by the host harness
-//      (never manually by the plugin), registers its 11 tools, skill, and `Dota2AiRemote`
+//      (never manually by the plugin), registers its 12 tools, skill, and `Dota2AiRemote`
 //      service, executes end-to-end `dota2ai_replay_review` + `dota2ai_replay_ask` over a
 //      seeded fixture trace outside the repository cwd, streams against a mock host `ctx.llm`,
 //      refuses bad arguments, and survives `fiber.restart()`;
@@ -14,18 +14,19 @@
 //      authenticates via the startup URL (redacting tokens & cookies from logs), verifies
 //      the client bootstrap includes `@qianhaoq/dsh-dota2ai`, calls real authenticated
 //      HTTP RPCs (`dota2ai/getProfile`, `dota2ai/saveProfile`, `dota2ai/request` -> `/api/patch`),
-//      optionally runs headless Playwright UI checks (`--browser`), and verifies plugin
+//      optionally switches DSH sessions twice and checks PA's stun at 27:27.4 (`--browser`), then verifies plugin
 //      remove + re-add (`unmount/remount`) restores RPC capability cleanly.
 //
 // Usage:
 //   node packages/dsh/scripts/installed-smoke.mjs <archive.tgz> --dsh <@deepseek-ai/dsh>/lib/bin.js [--live] [--browser]
-// Needs Node >= 24.9 and pnpm on PATH (DSH installs plugins with pnpm).
+// Needs the target DSH's Node version and pnpm on PATH (DSH installs plugins with pnpm).
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire, registerHooks } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { seedRecording, START } from '../test/recordingFixture.js';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   AGENT_MATCH,
@@ -178,7 +179,11 @@ async function withDshWeb({ env, label }, fn) {
 }
 
 const home = mkdtempSync(join(tmpdir(), 'dsh-dota2ai-smoke-'));
-const env = { ...process.env, DSH_HOME: home };
+const recordingsDir = join(home, 'gamerecordings');
+const env = { ...process.env, DSH_HOME: home, DOTA_RECORDINGS_DIR: recordingsDir, DOTA_STEAM_RECORDINGS: '1' };
+seedRecording(recordingsDir);
+// A replay submission in the temporary panel must never charge the developer's model.
+if (browserCheck) delete env.DEEPSEEK_API_KEY;
 // Step 2 loads the plugin into this process, and the plugin reads `process.env`. Without this line it
 // would use the real `~/.dsh` of whoever runs the smoke: empty on a CI runner, so the seeded trace was
 // never found and the replay came from the site; holding an earlier run's review on a developer's machine.
@@ -221,6 +226,20 @@ try {
     },
   });
   const fromHost = async (id) => import(pathToFileURL(host.resolve(id)).href);
+  // DSH checks engines.dsh first and ignores peers when it is present. Test
+  // both policies independently on the installed archive (not the workspace).
+  const { evaluatePluginCompatibility } = await fromHost('@deepseek-ai/dsh-app-boot');
+  const manifest = profile('@qianhaoq/dsh-dota2ai/package.json');
+  const { engines, ...peersOnly } = manifest;
+  assert.ok(engines.dsh);
+  for (const pkg of [manifest, peersOnly]) {
+    for (const v of ['0.2.1-rc.3', '0.2.2-rc.5', '0.3.0-rc.1', '0.4.0-rc.1', '0.4.0-rc.2']) {
+      assert.equal(evaluatePluginCompatibility(pkg, {}, v), undefined, `compatible with DSH ${v}`);
+    }
+    for (const v of ['0.2.1-rc.2', '0.3.0-rc.0', '0.4.0-rc.0', '0.5.0-rc.1', '0.5.0']) {
+      assert.ok(evaluatePluginCompatibility(pkg, {}, v), `unsupported DSH ${v} rejected`);
+    }
+  }
   const { validateTypertManifest } = await fromHost('@deepseek-ai/dsh-typert-loader');
   const installedTypertMod = await import(pathToFileURL(installedTypert).href);
   const validatedManifest = validateTypertManifest('@qianhaoq/dsh-dota2ai', installedTypertMod.TYPERT);
@@ -323,8 +342,15 @@ try {
   }
 
   const ctx = new Context();
-  new SystemPrompt(ctx, {});
+  // DSH 0.4 reads volatile defaults (including toolOrder) from its resolved Config.
+  new SystemPrompt(ctx, SystemPrompt.Config({}));
   new Tools(ctx, {});
+  // Since 0.3 the host profile selects a root registry. Compose the same native
+  // registry here so get() checks the tools visible to a conversation.
+  if (typeof ctx.tools.setRoot === 'function') {
+    const registry = ctx.plugin(await fromHost('@deepseek-ai/dsh-tool-registry-native'), {});
+    await registry.inertia;
+  }
   ctx.plugin(Skills, {});
   if (Typert) {
     const typertFiber = ctx.plugin(Typert, {});
@@ -365,6 +391,7 @@ try {
     'player_trends',
     'player_coach',
     'patch_advisor',
+    'pve_coach',
   ].map((n) => `dota2ai_${n}`);
   for (const n of names) assert.ok(ctx.tools.get(n), `${n} registered`);
   const call = async (name, a) => {
@@ -523,11 +550,28 @@ try {
     assert.equal(importRpc.ok, false, 'dota2ai/importLocalDem refuses cleanly without extractorBin');
     assert.equal(importRpc.reason, 'no_extractor', 'dota2ai/importLocalDem reports no_extractor when unconfigured');
 
+    // The actual packaged lazy host module, owner context, and per-match
+    // transport must survive installation. No Steam account or client needed.
+    const recordingCall = (body) => callWebRpc({
+      origin, cookieHeader, rpcId:'recording-'+body.op, method:'dota2ai/request',
+      rpcArgs:{req:{method:'POST',url:'/api/agent/9100904020/recording',body:JSON.stringify(body)}},
+    });
+    const scan = await recordingCall({op:'find',hero:'axe',startTime:START});
+    assert.equal(scan.body.state, 'matched');
+    assert.equal(scan.body.hero, 'beastmaster');
+    assert.deepEqual(scan.body.windows, [[1503,1521]]);
+    assert.ok(!JSON.stringify(scan).includes('private marker'));
+    assert.ok(!JSON.stringify(scan).includes('gamerecordings'));
+    const cut = await recordingCall({op:'cut',ticket:scan.body.ticket,from:1511,to:1520});
+    assert.equal(cut.body.lead, 2);
+    const block = await recordingCall({op:'part',key:cut.body.key,index:0});
+    assert.equal(Buffer.from(block.body.data,'base64').toString('ascii',4,8),'ftyp');
+
     if (browserCheck) {
       const { chromium } = await import('playwright');
       const browser = await chromium.launch({ headless: true });
       try {
-        const page = await browser.newPage();
+        const page = await browser.newPage({ locale: 'en-US' });
         const pageErrors = [];
         page.on('pageerror', (err) => pageErrors.push(err.message));
 
@@ -563,7 +607,37 @@ try {
         // Submit match ID 9100904020 in the embedded SPA to verify in-panel /r/:matchId routing without page errors.
         await searchInput.fill('9100904020');
         await searchInput.press('Enter');
-        await page.waitForTimeout(500);
+        // A bare ID now opens the matched seat without a hero-picker click.
+        // Then exercise manual switching before checking the exact replay row.
+        const desk = panel.locator('.rd-desk');
+        const perspective = desk.locator('.rd-perspective select');
+        assert.equal(await perspective.inputValue({timeout:15000}), 'beastmaster');
+        const switchSessions = async () => {
+          await page.getByRole('button', { name: /^New Session$/i }).first().click({ timeout: 5_000 });
+          await panel.waitFor({ state: 'detached', timeout: 5_000 });
+          await navBtn.click();
+          await panel.waitFor({ state: 'visible', timeout: 10_000 });
+          assert.equal(await perspective.inputValue({timeout:15000}), 'beastmaster', 'return to the same match and seat');
+        };
+        await switchSessions(); // Bare match number, without a hero in the URL.
+        await perspective.selectOption('axe');
+        await desk.locator('.rd-perspective option[value="axe"]:checked').waitFor({state:'attached'});
+        await desk.locator('.rd-perspective select').selectOption('beastmaster');
+        await desk.locator('.rd-perspective option[value="beastmaster"]:checked').waitFor({state:'attached'});
+        await desk.locator('.rd-clock').click({ timeout: 15_000 });
+        const editor = desk.locator('.rd-clock-edit input');
+        await editor.fill('27:27.4');
+        await editor.press('Enter');
+        await desk.getByRole('button', { name: /^Phantom Assassin ·/ }).click({ timeout: 5_000 });
+        const unit = desk.locator('.rd-unit-view');
+        await unit.waitFor({ state: 'visible', timeout: 5_000 });
+        assert.match(await unit.innerText(), /27:27\.4 · Stun/i, 'PA is already stunned at the selected frame');
+        assert.equal(await desk.getByRole('slider').inputValue(), '1647.4', 'inspecting a unit preserves the replay clock');
+        assert.equal(await desk.locator('.rd-perspective select').inputValue(), 'beastmaster', 'viewpoint stays with Beastmaster');
+        await switchSessions(); // Manual perspective, playhead and inspected unit.
+        await unit.waitFor({ state: 'visible', timeout: 5_000 });
+        assert.match(await unit.innerText(), /27:27\.4 · Stun/i);
+        assert.equal(await desk.getByRole('slider').inputValue(), '1647.4');
         assert.deepEqual(pageErrors, [], `no browser pageerror:\n${pageErrors.join('\n')}`);
       } finally {
         await browser.close();
@@ -599,7 +673,7 @@ try {
   });
 
   console.log(
-    `DSH install, typert-loader manifest validation, ${names.length} tools, skill, real dsh web RPCs (getProfile/saveProfile/request), unmount+remount${live ? ', live calls' : ''}${browserCheck ? ', Playwright UI' : ''} passed`,
+    `DSH install, typert-loader manifest validation, ${names.length} tools, skill, real dsh web RPCs (getProfile/saveProfile/request), unmount+remount${live ? ', live calls' : ''}${browserCheck ? ', Playwright UI (two session switches, Beastmaster, PA stun at 27:27.4)' : ''} passed`,
   );
 } finally {
   await fiber?.dispose();

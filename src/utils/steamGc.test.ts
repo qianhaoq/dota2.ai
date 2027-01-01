@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { buildValveReplayUrl, createSteamGcClient as create, mapGcHistory, mapGcMatch } from '../../lib/upstream/steamGc.js';
+import { buildValveReplayUrl, createSteamGcClient as create, mapGcHistory, mapGcMatch, mapGcReplayInfo } from '../../lib/upstream/steamGc.js';
 import { clusterReplayHost } from '../../lib/matchReview/replayIngest/discovery.js';
 import { buildScoreboard } from '../../lib/agent/scoreboard.js';
 import { shapeRecent } from '../../lib/agent/recent.js';
@@ -247,5 +247,68 @@ describe('createSteamGcClient', () => {
     const { c, seen } = mk(() => res(200, { matches: [{ match_id: 5, hero_id: 1, winner: true }] }));
     expect(await c.fetchRecent(7, { limit: 500 })).toEqual([expect.objectContaining({ match_id: 5, player_won: true })]);
     expect(seen[0].url).toBe('http://10.0.0.5:5700/history/7?limit=50');
+  });
+
+  it('fetchReplayInfo resolves 4-player Midway of Madness PvE replays without requiring a 10-player PvP scoreboard', async () => {
+    const pveRaw = {
+      match_id: '9163599161',
+      starttime: 1798032958,
+      duration: 469,
+      cluster: 144,
+      replay_salt: 123456789,
+      game_mode: 19,
+      lobby_type: 12,
+      replay_state: 0,
+      match_outcome: 0,
+      players: [
+        { player_slot: 0, hero_id: 35 },
+        { player_slot: 1, hero_id: 72 },
+        { player_slot: 2, hero_id: 98 },
+        { player_slot: 3, hero_id: 21 },
+      ],
+    };
+    const { c, seen } = mk(() => res(200, { match: pveRaw }));
+    // Strict PvP scoreboard mapping still rejects 4-player event matches.
+    await expect(c.fetchMatch(9163599161)).rejects.toMatchObject({ status: 502, code: 'gc_match_incomplete' });
+    // Replay metadata extraction succeeds and produces the official Valve CDN URL.
+    const info = await c.fetchReplayInfo(9163599161);
+    expect(seen[1].url).toBe('http://10.0.0.5:5700/match/9163599161');
+    expect(info).toEqual({
+      match_id: 9163599161,
+      cluster: 144,
+      replay_salt: 123456789,
+      replay_url: 'http://replay144.valve.net/570/9163599161_123456789.dem.bz2',
+      start_time: 1798032958,
+      duration: 469,
+      game_mode: 19,
+      lobby_type: 12,
+      gc_replay_state: 'available',
+    });
+
+    // Rejects mismatched match_id and missing match_id cleanly.
+    const { c: wrong } = mk(() => res(200, { match: { ...pveRaw, match_id: '999' } }));
+    await expect(wrong.fetchReplayInfo(9163599161)).rejects.toMatchObject({ status: 502, code: 'gc_wrong_match' });
+    expect(() => mapGcReplayInfo({})).toThrow(/match_id missing/);
+
+    // Missing salt / expired state stays null/expired (unknown is not false) and CN clusters map to dota2.com.cn.
+    expect(mapGcReplayInfo({ match_id: '9163599162', cluster: 225, replay_salt: 77, replay_state: 0 })).toMatchObject({
+      replay_url: 'http://replay225.dota2.com.cn/570/9163599162_77.dem.bz2',
+      start_time: null,
+      duration: null,
+      gc_replay_state: 'available',
+    });
+    expect(mapGcReplayInfo({ match_id: '9163599163', cluster: 144, replay_salt: 0, replay_state: 2 })).toMatchObject({
+      replay_url: null,
+      gc_replay_state: 'expired',
+    });
+  });
+
+  it('sets stable diagnostic error codes on HTTP, timeout, and network failures', async () => {
+    const { c: http503 } = mk(() => res(503, {}));
+    await expect(http503.fetchReplayInfo(1)).rejects.toMatchObject({ status: 503, code: 'gc_http_503' });
+    const { c: timedOut } = mk(() => Promise.reject(Object.assign(new Error('timed out'), { name: 'TimeoutError' })));
+    await expect(timedOut.fetchReplayInfo(1)).rejects.toMatchObject({ status: 503, code: 'gc_timeout' });
+    const { c: netErr } = mk(() => Promise.reject(new TypeError('fetch failed')));
+    await expect(netErr.fetchReplayInfo(1)).rejects.toMatchObject({ status: 503, code: 'gc_network' });
   });
 });

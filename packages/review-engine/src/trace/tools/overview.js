@@ -3,6 +3,7 @@
  * lanes-lost indicator, and objective buildings from the replay trace.
  */
 import { realDeaths, resurrections } from '../state.js';
+import { goldSample } from '../fightGold.js';
 import { clock, heroOfName, nameOf, stateAt, unit } from '../query.js';
 import { TURN_RULE, turnOf } from '../turningFight.js';
 import { LANES_END, LANES_RULE, lostFromTheLanes } from '../lanesLost.js';
@@ -15,7 +16,8 @@ export function matchOverview(trace, _args = {}, ctx = {}) {
   // The log names the unit that landed the last hit (a summon, a creep), which is not the scoreboard's kill credit.
   const died = trace.heroes.map(() => 0); const diedEarly = trace.heroes.map(() => 0);
   for (const d of realDeaths(trace)) { const v = heroOfName(trace, d[1]); if (v >= 0) { died[v] += 1; if (d[0] < LANES_END) diedEarly[v] += 1; } }
-  const view = viewer(trace, ctx);
+  const seat = viewer(trace, ctx);
+  const view = seat && (seat.team === 2 || seat.team === 3) ? seat : null;
   const gold = goldLead(trace, ctx);
   const adv = gold?.lead ?? null;
   const advAt = (t) => { const m = Math.max(0, Math.floor(t / 60)); return adv && Number.isFinite(adv[m]) ? adv[m] : null; };
@@ -47,13 +49,19 @@ export function matchOverview(trace, _args = {}, ctx = {}) {
       };
     }
     const my = lost[view.team]; const their = lost[view.team === 2 ? 3 : 2];
+    // This overview groups deaths. Its "before" point is at the first
+    // death, which may be in a different minute from the first contact.
+    const before = mine(advAt(f.from)), after = mine(advAt(f.to + 120));
     const fewer = my === their ? 'even' : my < their ? 'my_team' : 'enemy';
     tally[fewer === 'even' ? 'even' : fewer === 'my_team' ? 'my_team_lost_fewer' : 'enemy_lost_fewer'] += 1;
     return {
       ...base, my_team_deaths: my, enemy_deaths: their, lost_fewer_heroes: fewer,
       victims: f.deaths.map((d) => ({ hero: nameOf(trace, d[1]), ...sideOf(view, trace, heroOfName(trace, d[1])) })),
       ...(revivals.length ? { resurrections: revivals } : {}),
-      ...(adv ? { my_team_gold_lead_before: mine(advAt(f.from)), my_team_gold_lead_2min_after: mine(advAt(f.to + 120)) } : {}),
+      ...(adv ? {
+        my_team_gold_lead_before: before, gold_sample: goldSample(before, gold?.source, f.from),
+        my_team_gold_lead_2min_after: after, gold_sample_after: goldSample(after, gold?.source, f.to + 120),
+      } : {}),
     };
   });
   // The fight the game turned on, against the viewer's team: said only with a gold lead to read it from.

@@ -4,11 +4,16 @@
  * It stands where the match banner and the review's lead stood. It states only what the scoreboard holds: a
  * field the scoreboard lacks is left out, never filled in.
  */
+import { Check, Copy, Swap } from '../coach/Icons';
 import React, { useEffect, useState } from 'react';
 import type { CoachReport, Player } from '../coach/types';
+import { InkPortrait } from '../studio/InkPortrait';
+import { InkScene } from '../coach/InkScene';
+import { useTheme } from '../coach/themeStore';
 import type { AgentHero } from './api';
 import { shareOrigin, useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { DotaItemIcon } from './DotaAssetIcons';
+import { heroRenderPath } from './dotaAssets';
 import { posterVars } from './heroHue';
 import { clockOf, verdictLines } from './posterText';
 import { splitClockSegments } from './reviewShareCard';
@@ -75,6 +80,7 @@ export interface PosterHeaderProps {
   board: CoachReport | null;
   /** The review's verdict once it is written; until then the poster names the hero. */
   verdict?: string | null;
+  ink?: boolean;
   /** Choose another hero of this match. Without it the poster has no such button (a card on another page). */
   onPickHero?: (key: string | null) => void;
   /** The seat was found from the visitor's own account. */
@@ -97,12 +103,13 @@ export interface PosterHeaderProps {
 /** Where a hero's render is served: the site's own static files (the public site when hosted elsewhere). */
 export function renderUrl(hero: string, surface: string): string {
   const base = surface === 'dsh' ? shareOrigin() : '';
-  return `${base}/renders/${encodeURIComponent(hero)}.webp`;
+  return base + heroRenderPath(hero);
 }
 
-export const PosterHeader: React.FC<PosterHeaderProps> = ({ matchId, lang, hero, board, verdict = null, onPickHero, autoSelectedMine = false, extra = null, onJumpTime, card }) => {
+export const PosterHeader: React.FC<PosterHeaderProps> = ({ matchId, lang, hero, board, ink = false, verdict = null, onPickHero, autoSelectedMine = false, extra = null, onJumpTime, card }) => {
   const t = (b: Record<Lang, string>) => b[lang] ?? b.en;
   const surface = useDota2AiRuntime().surface;
+  const theme = useTheme();
   const m = board?.match;
   const players = Array.isArray(board?.players) ? board!.players : [];
   const seat: Player | null = players.find((p) => (hero.hero_id != null && p.hero?.id === hero.hero_id) || p.hero?.slug === hero.hero) ?? null;
@@ -186,13 +193,14 @@ export const PosterHeader: React.FC<PosterHeaderProps> = ({ matchId, lang, hero,
   return (
     <Root
       id={card ? undefined : 'review-lead'}
-      className={`pz-poster${card ? ' is-card pz-own-hero' : ''}${lines.length ? ' has-verdict' : ''}${isLongVerdict ? ' has-long-verdict' : ''}`}
-      style={card ? (posterVars(hero.hero) as React.CSSProperties) : undefined}
+      className={`pz-poster pz-match${card ? ' is-card pz-own-hero' : ''}${lines.length ? ' has-verdict' : ''}${isLongVerdict ? ' has-long-verdict' : ''}`}
+      style={card ? (posterVars(hero.hero, theme) as React.CSSProperties) : undefined}
       data-hero={hero.hero}
       data-lang={lang}
     >
-      <div className="pz-glow" aria-hidden="true" />
-      {!renderGone && (
+      <InkScene subject="rift" className="pz-landscape" />
+      {!renderGone && (ink ?
+        <InkPortrait hero={hero.hero} className="pz-render" loading="eager" onError={() => setRenderGone(true)}/> :
         <img className="pz-render" src={renderUrl(hero.hero, surface)} alt="" decoding="async" onError={() => setRenderGone(true)} />
       )}
       <div className="pz-text">
@@ -284,11 +292,12 @@ export const PosterHeader: React.FC<PosterHeaderProps> = ({ matchId, lang, hero,
           {card ? card.action : (
             <>
               {verdict && (
-                <button type="button" className="pz-btn" onClick={copyVerdict}>
+                <button type="button" className="pz-utility" onClick={copyVerdict}>
+                  {copied ? <Check size={16} /> : <Copy size={16} />}
                   <span aria-live="polite">{t(copied ? T.copied : T.copy)}</span>
                 </button>
               )}
-              {onPickHero && <button type="button" className="pz-btn is-light" onClick={() => onPickHero(null)}>{t(T.change)}</button>}
+              {onPickHero && <button type="button" className="pz-utility" onClick={() => onPickHero(null)}><Swap size={17} />{t(T.change)}</button>}
               {extra}
             </>
           )}

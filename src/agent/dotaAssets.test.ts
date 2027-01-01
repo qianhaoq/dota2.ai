@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react';
+import { readdirSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
@@ -10,6 +11,7 @@ import {
   heroMiniIconUrl,
   heroPortraitUrl,
   heroSlugForAssets,
+  heroRenderPath,
   itemIconUrl,
   spellOrItemIconUrl,
 } from './dotaAssets';
@@ -22,6 +24,18 @@ const constantsHeroes: Record<string, { id: number; name: string; localized_name
 afterEach(cleanup);
 
 describe('dotaAssets URL resolvers', () => {
+  it('maps replay names to the portraits shipped with the replay desk and picker', () => {
+    const files = new Set(readdirSync(resolve(process.cwd(), 'public/renders')));
+    for (const h of Object.values(constantsHeroes)) {
+      const filename = heroRenderPath(h.name).slice('/renders/'.length);
+      expect(files.has(filename), h.name).toBe(true);
+    }
+    expect(heroRenderPath('vengeful_spirit')).toBe('/renders/vengefulspirit.webp');
+    expect(heroRenderPath('queen_of_pain')).toBe('/renders/queenofpain.webp');
+    expect(heroRenderPath('anti_mage')).toBe('/renders/antimage.webp');
+    expect(heroSlugForAssets('constructor')).toBeNull();
+  });
+
   it('resolves all 127 Dota 2 heroes to exact Valve CDN portrait and minimap icon URLs', () => {
     const allHeroes = Object.values(constantsHeroes);
     expect(allHeroes.length).toBeGreaterThanOrEqual(127);

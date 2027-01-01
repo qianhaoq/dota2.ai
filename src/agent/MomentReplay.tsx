@@ -1,3 +1,4 @@
+import { CoachChatIcon } from './DotaIcons';
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { MAP_BOUNDS, MAP_LANDMARK_TOWERS as LANDMARK_TOWERS, ROSHAN_PITS, clusterHeroOffsets } from '../studio/TacticalMapEngine';
 import { fetchMoment, type Moment } from './api';
@@ -73,7 +74,7 @@ const T = {
 
 const S = 320;
 /** How long each second of the game stays on screen at 1x speed. */
-export const STEP_MS = 350;
+export const STEP_MS = 1000;
 const TRAIL = 4;
 const clockOf = (t: number) => `${t < 0 ? '-' : ''}${Math.floor(Math.abs(t) / 60)}:${String(Math.abs(t) % 60).padStart(2, '0')}`;
 /** The minimap icon of a hero, by the game's own name for it. */
@@ -476,10 +477,11 @@ export const MomentReplay: React.FC<{ matchId: string; hero: string; lang: Lang;
                       <button
                         type="button"
                         className="ag-replay-event-ask"
+                        title={say(T.askMoment)}
                         aria-label={say(T.askHeroAt).replace('{h}', N(e.hero)).replace('{t}', clockOf(targetSec))}
                         onClick={() => onAsk(`${N(e.hero)} · ${clockOf(targetSec)}`, [`state:${targetSec}`, `track:${e.hero}:${Math.max(0, targetSec - 5)}:${targetSec + 5}`])}
                       >
-                        {say(T.askMoment)}
+                        <CoachChatIcon size={16} />
                       </button>
                     )}
                   </li>

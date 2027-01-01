@@ -120,6 +120,7 @@ describe('Phase C / PR-C2: zero-PII multi-turn chat deterministic replay verific
       question: '那波 36:05 我血量多少？',
       history: [{ q: '36 分钟那次我怎么死的？', a: turn1.text, clean: true, turn_manifest: turn1.turn_manifest }],
     });
+    if (parsed.error || !parsed.history) throw new Error(parsed.error ?? 'missing turn history');
     expect(parsed.history[0].clean).toBe(false);
     expect(parsed.history[0].turn_manifest).toBe(turn1.turn_manifest);
 

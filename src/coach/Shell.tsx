@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { Activity, ArrowUpRight, ChevronDown, CodeXml, Globe, Menu, Moon, Sun, X } from './Icons';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { AUTHOR_EMAIL, AUTHOR_X_URL, GITHUB_ISSUES_URL, GITHUB_REPO_URL } from './HomeFeedback';
+import { HomeFeedback, AUTHOR_EMAIL, AUTHOR_X_URL, GITHUB_ISSUES_URL, GITHUB_REPO_URL } from './HomeFeedback';
 import { QuickJump } from './QuickJump';
 import { useCanGoBack } from './panelHistory';
 import { CURRENT_PATCH } from './patch';
@@ -9,6 +10,8 @@ import type { Bi, Finding } from './types';
 import { SafeImg, useLang, type Lang } from './ui';
 import { shareOrigin, useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { AccountMenu } from '../user/AccountMenu';
+import { ModelRuntimeControl } from './OwnModel';
+import { toggleTheme, useTheme } from './themeStore';
 import { useUserState } from '../user/userStore';
 import '../styles/tokens.css';
 import './coach.css';
@@ -18,6 +21,11 @@ export { SafeImg };
 
 const SHELL_UI = {
   brandHome: { en: 'dota2.ai home', zh: 'dota2.ai 首页', ru: 'dota2.ai главная', es: 'Inicio de dota2.ai' },
+  review: { en: 'Match review', zh: '比赛复盘', ru: 'Разбор матча', es: 'Analizar partida' },
+  cockpit: { en: 'My games', zh: '我的比赛', ru: 'Мои игры', es: 'Mis partidas' },
+  more: { en: 'More', zh: '更多', ru: 'Ещё', es: 'Más' },
+  skip: { en: 'Skip to content', zh: '跳至正文', ru: 'Перейти к содержанию', es: 'Saltar al contenido' },
+  advisor: { en: 'Patch advisor', zh: '版本顾问', ru: 'Советник по патчу', es: 'Asesor del parche' },
   navPatch: { en: 'Patch {v}', zh: '{v} 版本顾问', ru: 'Патч {v}', es: 'Parche {v}' },
   navDev: { en: 'MCP · CLI · DSH', zh: 'MCP · CLI · 桌面端', ru: 'MCP · CLI · DSH', es: 'MCP · CLI · DSH' },
   navCommunity: { en: 'Community', zh: '讨论区', ru: 'Форум', es: 'Comunidad' },
@@ -26,6 +34,8 @@ const SHELL_UI = {
   myGamesShort: { en: 'My games', zh: '我的比赛', ru: 'Мои игры', es: 'Mis partidas' },
   githubAria: { en: 'GitHub repository (open source)', zh: 'GitHub 开源仓库', ru: 'Репозиторий GitHub (открытый код)', es: 'Repositorio en GitHub (código abierto)' },
   langGroup: { en: 'Language', zh: '语言', ru: 'Язык', es: 'Idioma' },
+  themeToDark: { en: 'Switch to dark mode', zh: '切换深色模式', ru: 'Тёмная тема', es: 'Cambiar a modo oscuro' },
+  themeToLight: { en: 'Switch to light mode', zh: '切换浅色模式', ru: 'Светлая тема', es: 'Cambiar a modo claro' },
   footerLinks: { en: 'Links', zh: '链接', ru: 'Ссылки', es: 'Enlaces' },
   eventFooter: {
     en: 'Fan project unaffiliated with Valve. Event reviews use available match records and your notes.',
@@ -57,6 +67,82 @@ export function useRememberedAccount(): string | null {
   return useUserState().primaryAccountId;
 }
 
+const LANGUAGE_NAMES = { en: 'English', zh: '简体中文', ru: 'Русский', es: 'Español' };
+
+/** One set of destinations, with the same reading order at every panel width. */
+const PrimaryNavigation: React.FC = () => {
+  const { lang, L } = useLang();
+  const { pathname } = useLocation();
+  const inDsh = useDota2AiRuntime().surface === 'dsh';
+  const known = useRememberedAccount();
+  const [open, setOpen] = useState<'all' | 'more' | null>(null);
+  const nav = useRef<HTMLElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const more = useRef<HTMLButtonElement>(null);
+  const id = useId();
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: Event) => {
+      if (!nav.current?.contains(event.target as Node)) setOpen(null);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      (open === 'all' ? toggle : more).current?.focus();
+      setOpen(null);
+    };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('focusin', outside);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('focusin', outside);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [open]);
+
+  const destination = (path: string, label: React.ReactNode, active = pathname === path, cls = '') => (
+    <Link
+      className={`cx-top-nav-link ${cls}${active ? ' is-active' : ''}`}
+      to={`${path}?lang=${lang}`}
+      aria-current={active ? (pathname === path ? 'page' : 'location') : undefined}
+      onClick={() => setOpen(null)}
+    >{label}</Link>
+  );
+  return (
+    <nav className="cx-top-nav" aria-label={L(SHELL_UI.navMain)} ref={nav} data-open={open}>
+      <button ref={toggle} type="button" className="cx-menu-toggle" aria-label={L(SHELL_UI.navMain)}
+        aria-expanded={open === 'all'} aria-controls={id} onClick={() => setOpen(open === 'all' ? null : 'all')}>
+        {open === 'all' ? <X size={21} /> : <Menu size={21} />}
+      </button>
+      <div className="cx-menu-list" id={id}>
+        {destination('/', L(known ? SHELL_UI.cockpit : SHELL_UI.review), pathname === '/' || /^\/(p|r)\//.test(pathname))}
+        {destination('/patch', L(SHELL_UI.advisor))}
+        {destination('/pve', 'PVE', pathname === '/pve', 'is-pve')}
+        {!inDsh && (
+          <>
+            {destination('/community', L(SHELL_UI.navCommunity), pathname === '/community' || pathname.startsWith('/community/'))}
+            <div className="cx-more">
+              <button type="button" ref={more} className={`cx-top-nav-link${['/developers', '/stats'].includes(pathname) ? ' is-active' : ''}`}
+                aria-expanded={open === 'more'} aria-controls={`${id}-more`}
+                onClick={() => setOpen(open === 'more' ? null : 'more')}>
+                {L(SHELL_UI.more)} <ChevronDown size={14} />
+              </button>
+              <div className="cx-more-list" id={`${id}-more`}>
+                {destination('/developers', <><CodeXml size={17} />{L(SHELL_UI.navDev)}</>, pathname === '/developers', 'is-dev')}
+                {destination('/stats', <><Activity size={17} />{L(SHELL_UI.navStats)}</>)}
+                <a href={GITHUB_REPO_URL} target="_blank" rel="noopener noreferrer" className="cx-top-nav-link cx-top-gh"
+                  aria-label={L(SHELL_UI.githubAria)} onClick={() => setOpen(null)}>
+                  <ArrowUpRight size={17} />GitHub
+                </a>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+    </nav>
+  );
+};
+
 export const Shell: React.FC<{ children: React.ReactNode; wide?: boolean; isHome?: boolean; hideMyGames?: boolean }> = ({
   children,
   wide,
@@ -64,11 +150,13 @@ export const Shell: React.FC<{ children: React.ReactNode; wide?: boolean; isHome
   hideMyGames = false,
 }) => {
   const { lang, setLang, L } = useLang();
+  const theme = useTheme();
   const known = useRememberedAccount();
   const inDsh = useDota2AiRuntime().surface === 'dsh';
   const canGoBack = useCanGoBack();
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  const mainId = useId();
   const [markGone, setMarkGone] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
@@ -77,12 +165,24 @@ export const Shell: React.FC<{ children: React.ReactNode; wide?: boolean; isHome
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
+  useEffect(() => {
+    if (inDsh || typeof document === 'undefined') return;
+    if (theme === 'dark') {
+      document.documentElement.dataset.theme = 'dark';
+    } else {
+      delete document.documentElement.dataset.theme;
+    }
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (meta) meta.content = theme === 'dark' ? '#0b0e14' : '#f6f6f3';
+  }, [theme, inDsh]);
 
   const patchLabel = L(SHELL_UI.navPatch).replace('{v}', CURRENT_PATCH.version);
+  const themeLabel = L(theme === 'dark' ? SHELL_UI.themeToLight : SHELL_UI.themeToDark);
 
   return (
-    <div className="cx">
+    <div className="cx" data-theme={theme}>
       <header className={scrolled ? 'cx-top is-scrolled' : 'cx-top'}>
+        <a className="cx-skip" href={`#${mainId}`}>{L(SHELL_UI.skip)}</a>
         <div className="cx-top-left">
           {inDsh && canGoBack && (
             <button
@@ -108,77 +208,32 @@ export const Shell: React.FC<{ children: React.ReactNode; wide?: boolean; isHome
             )}
             <span className="cx-brand-word">dota2<span className="cx-dot">.ai</span></span>
           </Link>
-          <nav className="cx-top-nav" aria-label={L(SHELL_UI.navMain)}>
-            <Link
-              to={`/pve?lang=${lang}`}
-              className={`cx-top-nav-link is-pve${pathname === '/pve' ? ' is-active' : ''}`}
-              aria-current={pathname === '/pve' ? 'page' : undefined}
-              title={L(MIDWAY.title)}
-            >PVE</Link>
-            <Link
-              to={`/patch?lang=${lang}`}
-              className={`cx-top-nav-link${pathname === '/patch' ? ' is-active' : ''}`}
-            >
-              {patchLabel}
-            </Link>
-            {!inDsh && (
-              <>
-                <Link
-                  to={`/developers?lang=${lang}`}
-                  className={`cx-top-nav-link is-dev${pathname === '/developers' ? ' is-active' : ''}`}
-                >
-                  <svg className="cx-top-nav-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <polyline points="4 17 10 11 4 5" />
-                    <line x1="12" y1="19" x2="20" y2="19" />
-                  </svg>
-                  {L(SHELL_UI.navDev)}
-                </Link>
-                <Link
-                  to={`/community?lang=${lang}`}
-                  className={`cx-top-nav-link${pathname === '/community' || pathname.startsWith('/community/') ? ' is-active' : ''}`}
-                >
-                  {L(SHELL_UI.navCommunity)}
-                </Link>
-                <Link
-                  to={`/stats?lang=${lang}`}
-                  className={`cx-top-nav-link${pathname === '/stats' ? ' is-active' : ''}`}
-                >
-                  {L(SHELL_UI.navStats)}
-                </Link>
-              </>
-            )}
-          </nav>
+          <PrimaryNavigation />
         </div>
         <div className="cx-top-right">
           {!isHome && <QuickJump />}
-          {known && !hideMyGames && (
+          {known && !hideMyGames && !isHome && (
             <Link to={`/p/${known}?lang=${lang}`} className="cx-top-link">{L(SHELL_UI.myGamesShort)}</Link>
           )}
-          {!inDsh && (
-            <a
-              href={GITHUB_REPO_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="cx-top-gh"
-              aria-label={L(SHELL_UI.githubAria)}
-              title={L(SHELL_UI.githubAria)}
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M12 2C6.48 2 2 6.58 2 12.26c0 4.54 2.87 8.39 6.84 9.75.5.09.68-.22.68-.49 0-.24-.01-.88-.01-1.72-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.49-1.11-1.49-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.89 1.57 2.34 1.12 2.91.85.09-.66.35-1.12.63-1.38-2.22-.26-4.56-1.14-4.56-5.08 0-1.12.39-2.04 1.03-2.76-.1-.26-.45-1.31.1-2.73 0 0 .84-.28 2.75 1.05A9.36 9.36 0 0 1 12 6.84c.85 0 1.71.12 2.51.35 1.91-1.33 2.75-1.05 2.75-1.05.55 1.42.2 2.47.1 2.73.64.72 1.03 1.64 1.03 2.76 0 3.95-2.34 4.82-4.57 5.07.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.59.69.49A10.26 10.26 0 0 0 22 12.26C22 6.58 17.52 2 12 2Z" />
-              </svg>
-              <span className="cx-top-gh-label">GitHub</span>
-            </a>
-          )}
+          {!inDsh && <ModelRuntimeControl />}
+          <button type="button" className="cx-theme-btn" aria-label={themeLabel} title={themeLabel}
+            aria-pressed={theme === 'dark'} onClick={toggleTheme}>
+            {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+          </button>
+          <label className="cx-lang">
+            <Globe size={17} />
+            <span aria-hidden="true">{lang === 'zh' ? '中文' : lang.toUpperCase()}</span>
+            <ChevronDown size={13} />
+            <select aria-label={L(SHELL_UI.langGroup)} value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
+              {Object.entries(LANGUAGE_NAMES).map(([code, name]) => (
+                <option key={code} lang={code} value={code}>{name}</option>
+              ))}
+            </select>
+          </label>
           <AccountMenu />
-          <div className="cx-lang" role="group" aria-label={L(SHELL_UI.langGroup)}>
-            <button type="button" aria-pressed={lang === 'en'} onClick={() => setLang('en')}>EN</button>
-            <button type="button" aria-pressed={lang === 'zh'} onClick={() => setLang('zh')}>中文</button>
-            <button type="button" aria-pressed={lang === 'ru'} onClick={() => setLang('ru')}>RU</button>
-            <button type="button" aria-pressed={lang === 'es'} onClick={() => setLang('es')}>ES</button>
-          </div>
         </div>
       </header>
-      <main className={wide ? 'cx-main cx-main--wide' : 'cx-main'}>{children}</main>
+      <main id={mainId} tabIndex={-1} className={wide ? 'cx-main cx-main--wide' : 'cx-main'}>{children}</main>
       <footer className="cx-foot">
         <span className="cx-foot-note">{L(pathname === '/pve' ? SHELL_UI.eventFooter : SHELL_UI.footer)}</span>
         <nav className="cx-foot-links" aria-label={L(SHELL_UI.footerLinks)}>
@@ -187,11 +242,16 @@ export const Shell: React.FC<{ children: React.ReactNode; wide?: boolean; isHome
           {!inDsh && <Link to={`/developers?lang=${lang}`}>{L(SHELL_UI.navDev)}</Link>}
           {!inDsh && <Link to={`/community?lang=${lang}`}>{L(SHELL_UI.navCommunity)}</Link>}
           {!inDsh && <Link to={`/stats?lang=${lang}`}>{L(SHELL_UI.navStats)}</Link>}
-          <a href={GITHUB_REPO_URL} target="_blank" rel="noopener noreferrer" aria-label={L(SHELL_UI.githubAria)}>GitHub</a>
-          <a href={GITHUB_ISSUES_URL} target="_blank" rel="noopener noreferrer">GitHub Issues</a>
-          <a href={AUTHOR_X_URL} target="_blank" rel="noopener noreferrer">X (@kilocean)</a>
-          <a href={`mailto:${AUTHOR_EMAIL}`}>{AUTHOR_EMAIL}</a>
+          {(!isHome || inDsh) && (
+            <>
+              <a href={GITHUB_REPO_URL} target="_blank" rel="noopener noreferrer" aria-label={L(SHELL_UI.githubAria)}>GitHub</a>
+              <a href={GITHUB_ISSUES_URL} target="_blank" rel="noopener noreferrer">GitHub Issues</a>
+              <a href={AUTHOR_X_URL} target="_blank" rel="noopener noreferrer">X (@kilocean)</a>
+              <a href={`mailto:${AUTHOR_EMAIL}`}>{AUTHOR_EMAIL}</a>
+            </>
+          )}
         </nav>
+        {isHome && !inDsh && <HomeFeedback />}
       </footer>
     </div>
   );

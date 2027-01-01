@@ -88,9 +88,10 @@ export async function findLocalSteamReplay(matchId, {
 
 /**
  * Validate raw bytes (gzipped or proxy-decompressed JSON) as a
- * `dota2.ai/match-trace@1` for `matchId`, returning canonical gzipped bytes.
+ * `dota2.ai/match-trace@1` (or `dota2.ai/midway-trace@1` when `allowMidway` is true)
+ * for `matchId`, returning canonical gzipped bytes.
  */
-export function normalizeTraceGzip(bytes, matchId, { maxGzipBytes = MAX_TRACE_GZIP_BYTES, maxJsonBytes = MAX_TRACE_JSON_BYTES } = {}) {
+export function normalizeTraceGzip(bytes, matchId, { maxGzipBytes = MAX_TRACE_GZIP_BYTES, maxJsonBytes = MAX_TRACE_JSON_BYTES, allowMidway = false } = {}) {
   const buf = Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes);
   if (buf.length < 2) throw new Error('empty_trace');
   const isGzip = buf[0] === 0x1f && buf[1] === 0x8b;
@@ -99,7 +100,9 @@ export function normalizeTraceGzip(bytes, matchId, { maxGzipBytes = MAX_TRACE_GZ
   const rawJson = isGzip ? gunzipSync(buf, { maxOutputLength: maxJsonBytes }) : buf;
   const jsonText = rawJson.toString('utf8');
   const parsed = JSON.parse(jsonText);
-  if (parsed?.schema !== 'dota2.ai/match-trace@1' || String(parsed.match_id) !== String(matchId)) {
+  const validSchema = parsed?.schema === 'dota2.ai/match-trace@1'
+    || (allowMidway && parsed?.schema === 'dota2.ai/midway-trace@1');
+  if (!validSchema || String(parsed.match_id) !== String(matchId)) {
     throw new Error('invalid_trace');
   }
   return isGzip ? buf : gzipSync(Buffer.from(jsonText, 'utf8'));
@@ -252,7 +255,7 @@ export function createDshTracePipeline({
 
   const base = String(apiBase || 'https://dota2.ai').replace(/\/+$/, '');
 
-  async function downloadAndStore(id, onStage, signal) {
+  async function downloadAndStore(id, onStage, signal, { allowMidway = false } = {}) {
     onStage('storing');
     const res = await fetchImpl(`${base}/api/agent/${encodeURIComponent(id)}/trace`, { signal });
     if (!res.ok) {
@@ -264,7 +267,7 @@ export function createDshTracePipeline({
     }
     try {
       const raw = await readBoundedBuffer(res, MAX_TRACE_JSON_BYTES);
-      const gz = normalizeTraceGzip(raw, id);
+      const gz = normalizeTraceGzip(raw, id, { allowMidway });
       await traceStore.put(id, gz);
       return { ok: true, bytes: gz.length };
     } catch (error) {
@@ -272,14 +275,130 @@ export function createDshTracePipeline({
     }
   }
 
+  async function runHostedMidway(id, onStage, bounded, signal) {
+    onStage('locating');
+    const statusRes = await fetchImpl(`${base}/api/pve/matches/${encodeURIComponent(id)}/trace`, { signal: bounded });
+    if (!statusRes.ok) {
+      const body = await statusRes.json().catch(() => ({}));
+      const retryIn = retryAfterFrom(statusRes, body);
+      if (statusRes.status === 429) return failResult('rate_limited', retryIn);
+      if (statusRes.status === 503) {
+        return failResult(body?.status === 'unavailable' ? 'unavailable' : body?.code === 'busy' ? 'busy' : 'worker_failed', retryIn);
+      }
+      return failResult('worker_failed', retryIn);
+    }
+    const initial = await statusRes.json().catch(() => null);
+    if (!initial) return failResult('worker_failed');
+    if (initial.status === 'ready') {
+      return await downloadAndStore(id, onStage, bounded, { allowMidway: true });
+    }
+    if (!initial.can_parse) {
+      return failResult('unavailable');
+    }
+    if (initial.status === 'failed' && initial.final) {
+      return failResult(initial.reason || 'replay_gone');
+    }
+    if (initial.status === 'failed' && !initial.final && positiveSec(initial.retry_in_sec) != null) {
+      return failResult(initial.reason || 'extract_failed', positiveSec(initial.retry_in_sec));
+    }
+
+    if (initial.status !== 'running') {
+      const prepRes = await fetchImpl(`${base}/api/pve/matches/${encodeURIComponent(id)}/prepare`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+        signal: bounded,
+      });
+      const prep = await prepRes.json().catch(() => ({}));
+      const retryIn = retryAfterFrom(prepRes, prep);
+      if (!prepRes.ok) {
+        if (prepRes.status === 429) return failResult('rate_limited', retryIn);
+        if (prepRes.status === 422 && prep?.code === 'not_midway') return failResult('no_match');
+        if (prepRes.status === 503) {
+          return failResult(prep.status === 'unavailable' ? 'unavailable' : prep.code === 'busy' ? 'busy' : 'worker_failed', retryIn);
+        }
+        return failResult('worker_failed', retryIn);
+      }
+      if (prep.status === 'ready') {
+        return await downloadAndStore(id, onStage, bounded, { allowMidway: true });
+      }
+      if (prep.status === 'failed') {
+        return failResult(prep.reason || 'extract_failed', retryIn);
+      }
+      if (prep.status === 'unavailable') {
+        return failResult('unavailable');
+      }
+      if (prep.status !== 'running') {
+        return failResult('worker_failed');
+      }
+      if (prep.stage) onStage(prep.stage);
+    } else if (initial.stage) {
+      onStage(initial.stage);
+    }
+
+    let consecutiveErrors = 0;
+    let lastPollReason = 'worker_failed';
+    let lastRetryIn = null;
+    for (;;) {
+      await sleep(pollIntervalMs, bounded);
+      let pollRes;
+      try {
+        pollRes = await fetchImpl(`${base}/api/pve/matches/${encodeURIComponent(id)}/trace`, { signal: bounded });
+      } catch (error) {
+        if (bounded.aborted || signal?.aborted || error?.name === 'TimeoutError' || error?.name === 'AbortError') throw error;
+        consecutiveErrors += 1;
+        lastPollReason = 'worker_failed';
+        lastRetryIn = null;
+        if (consecutiveErrors >= maxConsecutivePollErrors) return failResult(lastPollReason, lastRetryIn);
+        continue;
+      }
+      if (!pollRes.ok) {
+        const errBody = await pollRes.json().catch(() => ({}));
+        consecutiveErrors += 1;
+        lastRetryIn = retryAfterFrom(pollRes, errBody);
+        lastPollReason = pollRes.status === 429
+          ? 'rate_limited'
+          : pollRes.status === 503 && errBody?.code === 'busy'
+            ? 'busy'
+            : 'worker_failed';
+        if (consecutiveErrors >= maxConsecutivePollErrors) return failResult(lastPollReason, lastRetryIn);
+        continue;
+      }
+      const state = await pollRes.json().catch(() => null);
+      if (!state) {
+        consecutiveErrors += 1;
+        lastPollReason = 'worker_failed';
+        lastRetryIn = null;
+        if (consecutiveErrors >= maxConsecutivePollErrors) return failResult(lastPollReason, lastRetryIn);
+        continue;
+      }
+      consecutiveErrors = 0;
+      if (state.status === 'ready') {
+        return await downloadAndStore(id, onStage, bounded, { allowMidway: true });
+      }
+      if (state.status === 'running') {
+        if (state.stage) onStage(state.stage);
+        continue;
+      }
+      if (state.status === 'failed' || state.status === 'none') {
+        return failResult(state.reason || 'extract_failed', positiveSec(state.retry_in_sec));
+      }
+      consecutiveErrors += 1;
+      if (consecutiveErrors >= maxConsecutivePollErrors) return failResult('worker_failed');
+    }
+  }
+
   return {
-    async run(matchId, { onStage = () => {}, signal } = {}) {
+    async run(matchId, { onStage = () => {}, signal, allowMidway = false } = {}) {
       const id = String(matchId);
       if (!/^[1-9]\d{0,12}$/.test(id)) return failResult('no_match');
       const deadline = AbortSignal.timeout(timeoutMs);
       const bounded = signal ? AbortSignal.any([signal, deadline]) : deadline;
 
       try {
+        if (allowMidway) {
+          return await runHostedMidway(id, onStage, bounded, signal);
+        }
         onStage('locating');
         const availRes = await fetchImpl(`${base}/api/agent/${encodeURIComponent(id)}`, { signal: bounded });
         if (!availRes.ok) {

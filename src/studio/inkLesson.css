@@ -1,0 +1,148 @@
+/* Decision reader. All clocks in this view are absolute replay times. */
+.il-invite,.il-invite>div,.il-invite button,.il-entry span,.il-book header>div,.il-pick,
+.il-seats,.il-seats>div,.il-seek,.il-stages,.il-health,.il-unit>div:first-child,.il-swing>div,.il-events>div:first-child {
+  display:flex;align-items:center
+}
+.il-invite {
+  gap:4px 16px;justify-content:space-between;flex-wrap:wrap;margin:2px 0 13px;
+  border-block:1px solid var(--rd-line);background:linear-gradient(96deg,color-mix(in srgb,var(--rd-ally) 9%,transparent),transparent)
+}
+.il-invite>div,.il-pick {overflow:auto;scrollbar-width:thin;max-width:100%}
+.il-invite button,.il-book button {
+  color:inherit;background:none;border:none;border-radius:0;padding:0;font:inherit;
+  cursor:pointer;text-align:left;min-height:36px
+}
+.il-invite .il-entry {gap:12px;padding:12px 14px;flex-wrap:wrap}
+.il-entry span {font:750 20px/1.4 var(--title-font,var(--heading));gap:8px}
+.il-entry small {font-size:14px;color:var(--rd-muted)}
+.il-invite>div button {font-size:14px;padding:0 9px;font-variant-numeric:tabular-nums}
+.il-invite>div button:before {content:"";width:5px;height:5px;transform:rotate(45deg);background:var(--rd-red);margin-right:7px}
+.il-invite button:hover,.il-book button:hover {color:var(--rd-red)}
+.il-invite button:focus-visible,.il-book :focus-visible {outline:2px solid var(--rd-red);outline-offset:-2px}
+.il-book {
+  box-sizing:border-box;max-width:none;max-height:94dvh;margin:auto;width:min(1080px,96vw);padding:0;
+  overscroll-behavior:contain;overflow:auto;background:var(--rd-paper);color:var(--rd-ink);
+  border:1px solid var(--rd-line);border-radius:10px;box-shadow:0 26px 100px #0004;
+  line-height:1.6;font-size:15px;overflow-wrap:anywhere;--il-wash:color-mix(in srgb,var(--rd-ally) 8%,transparent)
+}
+.il-book::backdrop {background:#0e1719a6;backdrop-filter:blur(5px)}
+.il-book :is(time,small) {font-size:13px;font-variant-numeric:tabular-nums;color:var(--rd-muted)}
+.il-book header {position:sticky;top:0;z-index:5;background:var(--rd-paper);padding:6px 22px 0;border-bottom:1px solid var(--rd-line)}
+.il-book header>div {gap:8px}
+.il-book header img {width:42px;height:42px;object-fit:contain}
+.il-book header b {margin-right:auto;font:700 19px/1.3 var(--title-font,var(--heading))}
+.il-book header>div button,.il-reveal,.il-seek button {display:inline-flex;align-items:center;justify-content:center;min-width:38px}
+.il-pick {gap:3px;padding:2px 0}
+.il-pick button,.il-stages button {text-align:center;flex:1;padding:5px 12px}
+.il-pick time,.il-stages time {font-weight:650}
+.il-book [aria-pressed=true] {background:var(--il-wash);box-shadow:inset 0 -2px var(--rd-ally)}
+.il-book [aria-pressed=true] time,.il-coach small,.il-events>div:first-child button {color:var(--rd-red)}
+.il-page {display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:22px;padding:14px 24px 26px}
+.il-left {scroll-margin-top:108px;grid-column:1;grid-row:1;min-width:0}
+.il-right,.il-question {grid-column:2;min-width:0}
+.il-question {align-self:center;padding:22px 12px}
+.il-book h3 {margin:5px 0 12px;font:700 clamp(21px,2.1vw,29px)/1.4 var(--title-font,var(--heading));text-wrap:balance}
+.il-book p {margin:6px 0 12px}
+.il-question p {color:var(--rd-muted)}
+.il-book .il-reveal {color:#fffaf1;background:#a52d1d;gap:14px;padding:11px 23px;font-weight:700;clip-path:var(--brush);margin-top:12px}
+.il-book .il-reveal:hover {background:#852215;color:white}
+.il-map {position:relative;background:radial-gradient(ellipse at 50% 60%,var(--il-wash),transparent 72%);height:clamp(295px,44vh,452px)}
+.il-map time {position:absolute;left:0;top:4px;font-weight:750;color:var(--rd-red);pointer-events:none}
+.il-seats,.il-seats>div {gap:4px}
+.il-seats {justify-content:space-between;gap:12px;margin-top:10px}
+.il-seats>div {flex:1;--il-color:var(--rd-ally)}
+.il-seats>div[data-team=enemy] {--il-color:var(--rd-red)}
+.il-seats button {position:relative;min-width:0;flex:1;border-bottom:2px solid var(--rd-line)}
+.il-seats button[aria-pressed=true] {background:color-mix(in srgb,var(--il-color) 12%,transparent);outline:2px solid var(--il-color)}
+.il-seats img {display:block;width:100%;aspect-ratio:1;object-fit:cover}
+.il-seats [data-dead] img {filter:grayscale(1);opacity:.45}
+.il-seats i {position:absolute;bottom:-2px;left:0;background:var(--il-color);height:3px}
+.il-health,.il-unit>div:first-child,.il-spells {display:flex;gap:2px 14px;flex-wrap:wrap;align-items:baseline}
+.il-spells>span {font-size:13px}
+.il-unit>div:first-child small {margin-left:auto}
+.il-unit,.il-recent {margin-top:10px;font-size:14px}
+.il-unit small {display:block}
+.il-unit strong,.il-spells [data-cooling=true] {color:var(--rd-red)}
+.il-health b,.il-spells b,.il-caption {color:var(--rd-ally)}
+.il-recent time,.il-actor-log time {padding-right:8px}
+.il-unit .il-actor-log button {display:block;min-height:30px}
+.il-seek,.il-stages {gap:8px}
+.il-stages button {padding:4px;font-size:13px}
+.il-seek input {min-width:0;flex:1;accent-color:var(--rd-red)}
+.il-seek button {font-size:13px;gap:4px}
+.il-caption {text-align:center;font-weight:600}
+.il-book summary {cursor:pointer;font-size:14px;font-weight:600;padding:8px 0}
+.il-coach details,.il-events {border-top:1px solid var(--rd-line)}
+.il-option {border-inline-start:3px solid var(--rd-ally);padding:11px 14px;margin:12px 0;background:var(--il-wash)}
+.il-option span {display:inline-block;color:var(--rd-ally);font-size:13px;margin-right:5px;font-weight:700}
+.il-option strong {display:block;margin:4px 0;font-size:17px}
+.il-option p {font-size:14px;margin-bottom:0}
+.il-swing {padding:12px 0}
+.il-swing>div,.il-events>div:first-child {justify-content:space-between;font-size:14px}
+.il-swing>div {gap:6px;font-variant-numeric:tabular-nums;flex-wrap:wrap}
+.il-swing>div b {min-width:118px;text-align:right}
+.il-swing time {margin-left:auto}
+.il-list {max-height:292px;overflow:auto}
+.il-list button {display:grid;width:100%;grid-template-columns:58px 32px 1fr;gap:8px;align-items:center;font-size:14px;padding:4px 6px}
+.il-list img {width:32px;height:32px;object-fit:contain}
+@media(prefers-reduced-motion:no-preference){
+  .il-page,.il-right {animation:il-appear .28s ease-out}
+  .il-seats img {transition:transform .2s}
+  .il-seats button:hover img {transform:translateY(-3px)}
+  @keyframes il-appear {from{opacity:.16;transform:translateY(6px)}}
+}
+@media(max-width:760px){
+  .il-invite>div {padding-left:6px}
+  .il-invite .il-entry {gap:3px 10px;padding-bottom:0}
+  .il-entry small {order:3;width:100%}
+  .il-book {width:100vw;max-height:100dvh;border-radius:0;border:0}
+  .il-page {display:flex;flex-direction:column;gap:10px;padding:10px 15px 24px}
+  .il-page>div {width:100%;box-sizing:border-box}
+  .il-question {padding:0}
+  .il-question p {margin-bottom:5px;font-size:13px}
+  .il-book .il-reveal {margin:4px 0;padding:8px 19px}
+  .il-book header {padding:4px 10px 0}
+  .il-book header>div {gap:1px;font-size:13px}
+  .il-book header b {font-size:16px}
+  .il-book header img {width:32px;height:32px}
+  .il-book .il-map {height:min(86vw,38dvh)}
+  .il-book h3 {font-size:20px;margin:2px 0 5px}
+  .il-page[data-shown=true] .il-left {display:block}
+  .il-page[data-shown=true] .il-scene {width:100%}
+  .il-page .il-stages {width:100%;scroll-margin-top:108px}
+  .il-page[data-shown=true] .il-actor-log {max-height:100px;overflow:auto}
+  .il-swing time {font-size:12px}
+}
+
+.il-book time,.il-invite time,.il-stages button {white-space:nowrap}
+.il-coach {scroll-margin-top:105px}
+.il-invite>div button,.il-pick button {flex-shrink:0;min-width:max-content}
+.il-targets {display:flex;gap:5px;margin-top:6px}
+.il-targets button {min-width:0;flex:1;display:flex;gap:3px 9px;align-items:baseline;flex-wrap:wrap;justify-content:center;font-size:13px;background:var(--il-wash);padding:7px 4px}
+.il-targets button+button {background:color-mix(in srgb,var(--rd-red) 6%,transparent)}
+.il-linked,.il-follow {display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap;font-size:13px}
+.il-follow {padding-bottom:8px}
+.il-follow small {width:100%}
+.il-follow button,.il-linked button {min-height:32px;padding:3px;color:var(--rd-ally)}
+.il-targets button[aria-pressed=true] {font-weight:700}
+@media(max-width:760px){
+  .il-targets button {line-height:1.25}
+  .il-targets span {width:100%;text-align:center}
+}
+
+.il-control {padding:8px 12px;margin-bottom:8px;background:color-mix(in srgb,var(--rd-red) 5%,transparent)}
+.il-control b,.il-control small,.il-linked button small {display:block}
+.il-control button {color:var(--rd-red);font-size:14px;display:block}
+.il-control time {margin-right:8px}
+.il-linked b {width:100%}
+.il-linked button {padding:6px 9px}
+.il-linked time {font-weight:650}
+.il-linked small {max-width:34em}
+.il-targets button,.il-seats button {transition:background-color .2s}
+.il-pick button {scroll-margin-inline:8px}
+.il-invite time {letter-spacing:-.02em}
+@media(min-width:761px){.il-left {position:sticky;top:104px}}
+@media(max-width:760px){
+  .il-book .il-pick button {font-size:12px;padding-inline:9px}
+  .il-invite>div button {padding-inline:6px}
+}

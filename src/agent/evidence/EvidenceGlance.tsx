@@ -1,7 +1,8 @@
 import React from 'react';
+import { teamGold } from './teamGold';
 import type { EvidenceItem, EvidenceRecord } from '../api';
 import { DotaAbilityIcon, DotaHeroMini, DotaItemIcon } from '../DotaAssetIcons';
-import { pickLang, playerGotLabel, pretty, T, type Lang, type Tri } from './shared';
+import { pickLang, playerGotLabel, pretty, readerRecord, T, type Lang, type Tri } from './shared';
 
 /**
  * Compact, zero-click inline typographic telemetry strip shown inside poster finding cards BEFORE
@@ -61,7 +62,7 @@ const G = {
   diedReady: { en: 'Died holding it', zh: '就绪未交阵亡', ru: 'Смертей с готовым', es: 'Murió sin lanzarla' },
   controlSec: { en: 'Controlled', zh: '吃控', ru: 'В контроле', es: 'Incapacitado' },
   killer: { en: 'Killed by', zh: '击杀者', ru: 'Убийца', es: 'Eliminado por' },
-  readyUnused: { en: 'Unused', zh: '就绪未用', ru: 'Не нажато', es: 'Sin usar' },
+  readyUnused: { en: 'No cast logged', zh: '未记录施放', ru: 'Нет применения в логе', es: 'Sin lanzamiento registrado' },
 } as const;
 
 const pct = (v: unknown): number | null => (
@@ -87,7 +88,7 @@ const GlanceLine: React.FC<{ parts: React.ReactNode[] }> = ({ parts }) => {
 
 export const EvidenceGlance: React.FC<{ data: EvidenceRecord; lang: Lang }> = ({ data, lang }) => {
   const t = (b: Tri) => pickLang(b, lang);
-  const r = data.record;
+  const r = readerRecord(data);
   if (!r || typeof r !== 'object') return null;
   const N = (key: string | null | undefined) => (
     key ? data.names[key] ?? data.names[key.replace(/^item_/, '')] ?? pretty(key) : '—'
@@ -277,6 +278,7 @@ export const EvidenceGlance: React.FC<{ data: EvidenceRecord; lang: Lang }> = ({
   }
 
   if (data.kind === 'fights' || data.kind === 'fight') {
+    if (data.subject_side === null) return null;
     const myDead = typeof r.my_team?.deaths === 'number' ? r.my_team.deaths : typeof r.my_team_deaths === 'number' ? r.my_team_deaths : null;
     const enDead = typeof r.enemy?.deaths === 'number' ? r.enemy.deaths : typeof r.enemy_deaths === 'number' ? r.enemy_deaths : null;
     const gold = typeof r.my_team_gold_lead === 'number'
@@ -299,7 +301,7 @@ export const EvidenceGlance: React.FC<{ data: EvidenceRecord; lang: Lang }> = ({
     if (gold != null) {
       parts.push(
         <span key="gold" className="pz-glance-seg">
-          {t(G.goldLead)} <em>{signed(gold)}</em>
+          {r.gold_sample ? teamGold(gold, lang, r.gold_sample) : <>{t(G.goldLead)} <em>{signed(gold)}</em></>}
         </span>,
       );
     }
@@ -356,7 +358,7 @@ export const EvidenceGlance: React.FC<{ data: EvidenceRecord; lang: Lang }> = ({
     if (r.lane) {
       parts.push(
         <span key="lane" className="pz-glance-seg">
-          <strong>{T.lane[r.lane] ? t(T.lane[r.lane]) : r.lane}</strong>
+          {r.hero && <>{N(r.hero)} · </>}<strong>{T.lane[r.lane] ? t(T.lane[r.lane]) : r.lane}</strong>
           {r.lane_result && T.laneResult[r.lane_result] && <> {t(T.laneResult[r.lane_result])}</>}
           {laneDiff != null && <> <em>{signed(laneDiff)}</em></>}
         </span>,

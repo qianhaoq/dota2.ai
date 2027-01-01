@@ -1,0 +1,319 @@
+[
+  {
+    "name": "draft_and_timing",
+    "description": "Draft roles, lanes, 10:00 lane gold (`od:draft:<hero>`) + public length curves (`lineup_timing`). [OpenDota parsed JSON only]",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "hero": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "hero"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "lane_report",
+    "description": "0–10m lane (`od:lane:<hero>`): 5:00/10:00 LH/DN/gold/XP, T1 towers, matchup & rank baselines. [OpenDota parsed JSON only]",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "hero": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "hero"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "economy_and_tempo",
+    "description": "10-minute gold/LH/XP phases, team gold lead & fight/building drill-down (`od:economy:<hero>`, `od:phase:<hero>:<n>`; pass `ref`: `od:fight:<n>` | `od:building:<n>` | `od:phase:<hero>:<n>` to open one in full). [OpenDota parsed JSON only]",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "hero": {
+          "type": "string"
+        },
+        "ref": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "hero"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "item_analysis",
+    "description": "Purchase timings & final inventory (`od:items:<hero>`, `od:item:<hero>:<key>`) + pro builds (`pro_items:<hero>`). [OpenDota parsed JSON only]",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "hero": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "hero"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "power_spikes",
+    "description": "Big item timings, minute-XP Lv 6/12/18 estimates, kills before/after first big item (`od:spikes:<hero>`). [OpenDota parsed JSON only]",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "hero": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "hero"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "ward_report",
+    "description": "Observer/sentry counts & placement timestamps (`od:wards:<hero>`, `od:ward:<hero>:<n>`). No vision data. [OpenDota parsed JSON only]",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "hero": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "hero"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "roshan_report",
+    "description": "Roshan kills, Aegis carriers, Tormentors & 300s buildings (`od:roshan:<hero>`, `od:rosh:<hero>:<n>`). [OpenDota parsed JSON only]",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "hero": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "hero"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "macro_report",
+    "description": "Buybacks (`od:bb:<hero>:<n>`), runes (`od:rune:<hero>:<n>`), smoke purchases (`od:macro:<hero>`). [OpenDota parsed JSON only]",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "hero": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "hero"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "skill_build",
+    "description": "Recorded upgrades & teamfight ability use counts (`od:skill_build:<hero>`). [OpenDota parsed JSON only]",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "hero": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "hero"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "match_patch_data",
+    "description": "Exact game-patch Valve data & patch notes: `abilities`, `item` (or `items[]`), `hero`, `patch`.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "hero": {
+          "type": "string"
+        },
+        "item": {
+          "type": "string"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "mechanics_lookup",
+    "description": "Dota 2 mechanics KB & Wiki (`source`: `\"kb\"` default or `\"wiki\"`): rules, formulas, interactions, counters, macro, units, tables.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "string",
+          "enum": [
+            "kb",
+            "wiki"
+          ]
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "rule",
+            "hero",
+            "item",
+            "interact",
+            "counters",
+            "macro",
+            "units",
+            "search",
+            "mechanic",
+            "table",
+            "list"
+          ]
+        },
+        "hero": {
+          "type": "string"
+        },
+        "heroes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ability": {
+          "type": "string"
+        },
+        "item": {
+          "type": "string"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "topics": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "query": {
+          "type": "string"
+        },
+        "section": {
+          "type": "string"
+        },
+        "table": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "all",
+            "mechanic",
+            "hero",
+            "item",
+            "table",
+            "formula"
+          ]
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "categories",
+            "mechanisms",
+            "heroes",
+            "items"
+          ]
+        },
+        "role": {
+          "type": "string"
+        },
+        "bracket": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string",
+          "enum": [
+            "brief",
+            "full"
+          ]
+        },
+        "tables": {
+          "type": "boolean"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60
+        },
+        "offset": {
+          "type": "integer"
+        },
+        "include_items": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "match_baselines",
+    "description": "Public rank matchup & pro item baselines (`kind`: `\"matchup\"` default or `\"pro_items\"`).",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "matchup",
+            "pro_items"
+          ]
+        },
+        "hero": {
+          "type": "string"
+        },
+        "against": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "hero"
+      ],
+      "additionalProperties": false
+    }
+  }
+]

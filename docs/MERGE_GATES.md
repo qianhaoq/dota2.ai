@@ -19,15 +19,39 @@ This page is the source of truth for merge policy.
 
 **非所有者本人的 PR 都必须由所有者审核（2026-11-20 起）：** 作者不是仓库所有者、或来自 fork 的 PR（含 Dependabot、Copilot 等机器人和协作者的同仓库分支），每次 opened / reopened / synchronize / ready_for_review / edited 都会由 `External PR Guard` 加上 `no-auto-merge`。Auto Merge 和 watchdog 都会跳过带这个标签的 PR；第一次还会留言说明原因。所有者批准的方式是手动合并，或移除标签，让 Auto Merge 接手；作者再推送新代码会重新加标签，所以批准只覆盖审过的代码。guard 先处理标签，再用 Checks API 在 **PR head 提交**上发布 `External PR Guard` check。`pull_request_target` job 自己的 check 落在 main 的提交上，不能当门槛。这个 head check 是 Auto Merge 和 watchdog 的必需 check：guard 在发布之前出错，就什么都不会合并（fail-closed）。真正拦住 PR 的是标签，不是这个 check。Dependabot 触发的运行只有只读 token，加标签会失败、check 也不会发布，PR 同样不会合并；watchdog 以所有者身份重开 PR 后，guard 会重新运行并补上标签。它跑在 `pull_request_target` 上，只 checkout main 的 `.github/scripts`，从不检出或执行 PR 代码。只有所有者本人从本仓库分支提的 PR 不受影响。
 
+### 仓库所有者本人发起的 PR
+
+仓库变量 `AUTO_APPROVE_OWNER_PRS=true` 启用自动批准。设为 `false` 或删除变量即可停用后续批准。保留 GitHub 的 1 人批准要求和管理员保护。仓库须允许 GitHub Actions 创建和批准 PR，默认令牌权限保持只读。
+
+- Auto Merge 从默认分支读取脚本，只核验当前事件指向的一条 PR。作者须为 `qianhaoq` 本人，来源须为本仓库，目标须为 `main`。同时校验账号和仓库的数字 ID。草稿、机器人、fork、协作者、`automation/dsh-*`、`no-auto-merge` 和 `skip-codex-gate` 都会跳过。GitHub 只能识别实际提交 PR 的账号，使用所有者凭据创建的同仓 PR 也会被视为本人发起。
+- 本人审批只处理明确指定 PR 编号的手动触发，或指向本仓单条 PR 的成功检查。Codex 评审最后完成、移除暂停标签后，只有 `.github/workflows/codex-gate.yml` 的 `pull_request_target` 成功事件可以走这条补充路径。缺少 PR、关联多条 PR 或提交不匹配时保持等待。
+- `owner-review` 作业仅有读取仓库、检查、Issue 及写入 PR 的权限。验证当前提交的独立 Codex 评审、全部必需检查、外部贡献保护、进行中的检查和阻塞讨论。已有正式批准、分支落后、检查结果不完整或提交发生变化时不写入。只认 GitHub Actions 的必需检查和 Codex 集成的评审记录。
+- 符合条件时 `github-actions[bot]` 对具体提交留下可见的 `APPROVE`。原有合并流程随后独立检查并使用指定 head SHA 合入。此作业不访问所有者令牌，不执行 PR 代码，不解除标签或关闭评审讨论。需复查时在 `main` 上手动运行 Auto Merge，填入 PR 编号。
+- 回归测试使用 `node --test .github/scripts/owner-pr-approval.test.cjs`。
+
+### DSH 宿主自动适配
+
+`DSH update` 每 6 小时检查 npm 的 `latest`。需要适配且候选验证通过时，仅在 `main` 的发布作业用已有 `PIPELINE_TOKEN` 发起 `automation/dsh-<版本>` PR。这个前缀不走本人自动批准规则。通用 Auto Merge 和巡检脚本也会跳过版本分支，避免改写已经测试的提交。安装命令同步分支 `automation/dsh-command-version` 仍由现有流程负责。
+
+专用作业使用独立的 GitHub Actions 身份。它复核原始发布记录、npm 摘要、主分支和提交，等待该提交的 DSH、全部 CI、外部贡献保护、补充评审和独立 Codex。自动适配 PR 仍会被 Antigravity 的 HTTP 402 阻断。无阻塞评审才批准，确认 GitHub 计入 1 票且再次复核通过后锁定提交 squash。失败候选保留草稿，检查失败或提交变化时暂停并在本仓创建去重 Issue 提醒 `@qianhaoq`。正常结果不主动通知。
+
+单条 PR 暂停用 `no-auto-merge`，全部暂停用仓库变量 `DSH_UPDATES_PAUSED=true`。手动试跑默认只读，`verify_publisher` 可核验开单身份。[共享实现和恢复步骤](https://github.com/qianhaoq/devflow-gates/blob/b88d1199946371e989efc9e5234e710c9ec21fbf/docs/DSH_UPDATE.md)
+
+### 常规 PR
+
 **全自动流水线（2026-11-18 起）：** 不再需要任何人工标签。
 
 1. 开 PR / 推送新 head → `codex-request.yml` 自动评论 `@codex review`；
 2. CI、e2e 跑在 GitHub 托管的 `ubuntu-latest`（仓库公开，免费；不再依赖自建 runner）；
 3. Codex 无 P0/P1（或未标注）发现 → `codex / Codex Review Gate` 变绿；
-4. 四个必需 check 全绿、会话已解决 → `auto-merge.yml` squash 合入 main；
+4. 上述五个检查全绿、阻塞讨论已解决且满足分支保护的批准要求 → `auto-merge.yml` squash 合入 main；
 5. main 上的 Cloud Build 触发器自动部署到 dota2.ai。
 
-**卡住时谁来管：`pipeline-watchdog.yml`。** CI / E2E / Codex Review Gate / Auto Merge 任一跑完即触发（事件驱动），每 10 分钟的 cron 只做兜底（GitHub 的定时任务尽力而为，新加后可能 1 小时都不触发）。 逻辑在 `.github/scripts/pipeline-watchdog.cjs`，测试在 `src/utils/pipelineWatchdog.test.ts`。它只重复流水线本来就会做的事，从不批准、打标签、解决线程或自己合入：
+**DSH 发版后的命令同步。** 发版流程用 `PIPELINE_TOKEN` 开启或刷新所有者在本仓库的 `automation/dsh-command-version → main` PR。Pipeline Watchdog 中独立的 `approve-dsh-commands` 作业只处理这个分支。它要求当前提交的五个检查全部通过、Codex 已完成该提交的评审，且没有阻塞讨论、请求修改、草稿或暂停标签。加 `no-auto-merge` 可暂停自动处理。
+
+作业只检出受保护的 `main`，确认 npm 最新稳定版和安装包可用、对应的 GitHub Release 已发布，再用同一个脚本重新生成官网兜底版本和五份 README。整棵 Git 文件树必须与 PR 提交完全相同，包括所有文件的内容和权限。作业用 `github-actions[bot]` 的 `GITHUB_TOKEN` 批准该提交，按 PR 号触发已有 Auto Merge 重新检查并合入。仓库需开启 **Allow GitHub Actions to create and approve pull requests**。全程保留 `main` 的批准人数要求。换提交时 External PR Guard 先撤销这个机器人的旧同步批准。纯版本同步不会再发布插件。
+
+**卡住时谁来管：`pipeline-watchdog.yml`。** CI / E2E / Codex Review Gate / Auto Merge 任一跑完即触发（事件驱动），每 10 分钟的 cron 只做兜底（GitHub 的定时任务尽力而为，新加后可能 1 小时都不触发）。 逻辑在 `.github/scripts/pipeline-watchdog.cjs`，测试在 `src/utils/pipelineWatchdog.test.ts`。通用的 `watchdog` 作业只重复流水线原有步骤，不批准、打标签、解决线程或自己合入。
 
 | 情况 | 动作 |
 |---|---|
@@ -130,7 +154,7 @@ Codex 线程分级（共享实现）：显式 P0/P1 阻断；未标注线程一�
 7. Copilot review 不再是前置条件（`require_copilot: false`）；不自动邀请 Copilot
 8. GraphQL `reviewThreads`：**非 Codex** 未解决线程一律阻断；**Codex** 仅阻断未解决 **P0/P1（或未标注）**（纯 P2 可保持 open）。解析失败且仍有 review comments 时 fail-closed
 
-`workflow_run` 只从 **default branch** 上的工作流定义运行。本文件合入 `main` 之后，后续 PR 才吃到新门槛。触发源：CI 成功、`codex / Codex Review Gate` 成功后的 **`workflow_dispatch`**（dispatch 失败则 Gate 记 failure，不发绿勾）、`workflow_run`（Codex Gate / CI）、Copilot 提交 review、或手动 `workflow_dispatch`。没有 `check_run` 触发。`pulls.merge` 带已评估的 **head SHA**，head 变了就拒绝合入。
+`workflow_run` 只从 **default branch** 上的工作流定义运行。本文件合入 `main` 之后，后续 PR 才吃到新门槛。Auto Merge 监听 CI、E2E、Codex Gate、DSH 兼容性和并行评审的 `workflow_run`，也支持批准事件和手动 `workflow_dispatch`。没有 `check_run` 触发。`pulls.merge` 带已评估的 **head SHA**，head 变了就拒绝合入。
 
 线程被点 Resolve 后 GitHub **不会**再触发 auto-merge。到 Actions 对 **Auto Merge** 跑一次 `workflow_dispatch`。
 
@@ -142,7 +166,7 @@ Codex 线程分级（共享实现）：显式 P0/P1 阻断；未标注线程一�
 
 其他挡自动合入的方式：保持 **draft**，或把 base 改成非 `main`。
 
-去掉该 label 后需要一次新触发才会再评估（CI 重跑、Copilot 再次提交 review、或手动 `workflow_dispatch`）。
+移除标签会触发 Codex Gate 重新检查。通过后，Auto Merge 对关联的单条本人 PR 重新判断批准条件。若 GitHub 未返回对应 PR 或最新提交，可在 Actions 里用 PR 编号重新运行 Auto Merge。
 
 ---
 
@@ -182,6 +206,15 @@ GitHub branch protection **没有**严重度 / soft-path 过滤器：
 
 审查评论应显式标注 **P0 / P1 / P2**，便于作者与 Gate 操作对齐。
 
+### Antigravity Code Review（可选并行审查）
+
+`.github/workflows/antigravity-review.yml` 使用 Google Antigravity Python SDK（`google-antigravity`）以**只读无 Shell 模式**与 `codex / Codex Review Gate` 并行互补（非必需 check，未配置凭据时优雅跳过）：
+
+- **触发规则**：同仓库非 draft PR 自动触发（跳过纯文档改动）；外部 Fork PR **仅**在维护者（`OWNER` / `MEMBER` / `COLLABORATOR`）评论 `/agy-review`（或 `/agy-review --deep`、`/agy-review --model <slug>`）时触发，且工作流只检出默认分支 `main` 的脚本与规则，从不检出或执行 Fork PR 代码。
+- 仅在仓库所有者本人从同仓库向 `main` 提交的非草稿 PR 上，可选的自动 Antigravity 评审遇到模型服务 HTTP 402 时会在 Actions 注解和作业摘要中明确告警，注明未产生评审。它不会发布评审或批准，恢复额度后可用 `/agy-review` 重试。机器人升级分支、手动触发和 `ANTIGRAVITY_FAIL_ON_BLOCKING=true` 不适用。其他错误、取消、必需检查未通过和阻塞讨论仍会阻止本人 PR 自动批准。
+- **双鉴权（按优先级）**：`secrets.GEMINI_API_KEY`（Google AI Studio）→ `secrets.VERTEX_API_KEY`（Express Mode）→ Google Cloud Vertex AI ADC（`GCP_WIF_PROVIDER` + `GCP_WIF_SERVICE_ACCOUNT` + `GCP_VERTEX_PROJECT`，或 `secrets.GCP_VERTEX_SA_KEY`）。
+- **评论分级**：默认将 `P0`/`P1` 发为 PR 行内线程，`P2` 放入 Summary 评论（避免触发 GitHub 原生 conversation resolution 误挡 auto-merge；可通过仓库变量 `ANTIGRAVITY_INLINE_SEVERITIES` 调整）。
+
 ## 相关文件
 
 | 文件 | 角色 |
@@ -189,6 +222,7 @@ GitHub branch protection **没有**严重度 / soft-path 过滤器：
 | `.github/workflows/auto-merge.yml` | 自动 squash 的判定逻辑 |
 | `.github/workflows/ci.yml` | `ci / Build & Test` |
 | `.github/workflows/codex-gate.yml` | `codex / Codex Review Gate`（把 Codex 评论变成 check） |
+| `.github/workflows/antigravity-review.yml` | Antigravity SDK 并行只读审查（同仓库自动 + 外部 Fork `/agy-review` 触发） |
 | `.github/workflows/ai-review.yml` | Copilot 请求 job 已禁用；Custom LLM 可选 |
 | `docs/COPILOT-WORKFLOW.md` | Copilot Pro 日常用法 |
 | `docs/QUALITY.md` | 本地/CI 质量检查 |

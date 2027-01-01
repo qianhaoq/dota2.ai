@@ -1,0 +1,870 @@
+{
+  "arc_warden": {
+    "role": "damage",
+    "aliases": "电狗 天穹 AW zet",
+    "tier": 3,
+    "core": "attack",
+    "drills": {
+      "en": {
+        "escape": "Give the hero a safe move order before switching. If both are threatened, move together before casting Field with the double.",
+        "aid": "Send the double to hit the box if in range. Switch back to dodge and add attacks from the other side. Check the box bar on the next switch.",
+        "thief": "Move the hero to safety, then order the double to attack the marked clown. Join on the same target once safe."
+      },
+      "zh": {
+        "escape": "本体先点安全地，再切分身。两人都在危险区就先一起移出，别切过去放磁场把本体留在原地。",
+        "aid": "分身在射程内就先让它点箱，切回本体躲招，再从另一侧补打。回切时看箱子血条确认指令生效。",
+        "thief": "先选本体往安全区走，再切分身右键被标记的小丑。本体安全后转火同一只，别让两个单位各追一个。"
+      },
+      "ru": {
+        "escape": "Сначала отправь героя в безопасное место. Если опасность грозит обоим, выведи их вместе, затем ставь поле двойником.",
+        "aid": "Если двойник достаёт, отправь его бить ящик. Переключись на героя, уклонись и бей с другой стороны. Проверь полоску ящика при следующем переключении.",
+        "thief": "Выведи героя в безопасное место и прикажи двойнику бить отмеченного клоуна. Потом бей того же."
+      },
+      "es": {
+        "escape": "Mueve al héroe a salvo antes de cambiar. Si ambos corren peligro, muévelos juntos antes de poner el campo con la copia.",
+        "aid": "Si la copia llega, mándala a atacar la caja. Vuelve al héroe para esquivar y golpea desde el otro lado. Comprueba la barra al volver a cambiar.",
+        "thief": "Pon al héroe a salvo y envía la copia contra el payaso marcado. Después céntrate en el mismo objetivo."
+      }
+    }
+  },
+  "axe": {
+    "role": "front",
+    "aliases": "斧子 斧头 斧哥 mogul",
+    "tier": 2,
+    "core": "spells",
+    "drills": {
+      "en": {
+        "escape": "Move on the ground cue. Armor from Call won’t dodge spells. Keep one side open and Call the adds after the dash or lash.",
+        "aid": "Call adds away from whoever is breaking the box. Stay on its outer side. No adds? Hit the box yourself instead of waiting for Helix.",
+        "thief": "Call out a locked Blink. If clowns crowd a teammate, approach from the flank for Call. Let distant ones come to you."
+      },
+      "zh": {
+        "escape": "碰到地面预警先走。吼加的护甲不能替你躲法术，留一侧空路，等车或鞭子过去再吼小怪。",
+        "aid": "在箱子外侧吼住靠近队友的杂兵，把正面让给拆箱的人。身边没怪就直接砍箱，别等反击螺旋。",
+        "thief": "没有跳刀先报位置。小丑挤到队友身边再从侧面靠近开吼，贴不到就留在安全侧等它绕回来。"
+      },
+      "ru": {
+        "escape": "При предупреждении на земле уходи. Броня от Call не спасает от заклинаний. Оставь свободный путь сбоку и зови мелких врагов после рывка или кнута.",
+        "aid": "С внешней стороны ящика стяни на себя врагов, мешающих спасателю. Если врагов нет, бей ящик сам, не жди Helix.",
+        "thief": "Предупреди, если Blink заблокирован. Подойди для Call сбоку, когда клоуны окружат союзника. За дальними не гонись."
+      },
+      "es": {
+        "escape": "Muévete al ver el aviso en el suelo. La armadura de Call no evita hechizos. Deja un lado libre y usa Call contra los esbirros tras la carga o el látigo.",
+        "aid": "Desde fuera atrae a los esbirros que rodean al rescatador. Si no hay enemigos, golpea la caja sin esperar a que se active Helix.",
+        "thief": "Avisa si se bloqueó Blink. Entra de lado con Call cuando rodeen a un aliado. Deja que se acerquen los lejanos."
+      }
+    }
+  },
+  "bex": {
+    "role": "clear",
+    "aliases": "小贝 贝格 波格 贝克斯 bogg",
+    "tier": 2,
+    "core": "spells",
+    "drills": {
+      "en": {
+        "escape": "Stick to short casts on the move. Wait until wheels pass to summon Cosmic Horror so the summon survives the entrance.",
+        "aid": "Use Grasp on the rescuer as clowns close in. Hit the box from their flank. With Curse Whistle, save the scream for them.",
+        "thief": "Cast Eldritch Grasp on the chased ally, drop Cosmic Horrors when clowns gather and attack from outside."
+      },
+      "zh": {
+        "escape": "赶路时先用短技能，别为了补召唤停步。飞轮过了再落寰宇魔物，避免刚叫出来就被滚掉。",
+        "aid": "把邪异之握给拆箱的队友，接住贴身小丑。自己站在他侧后方打箱，拿到诅咒口哨时把尖啸留给他。",
+        "thief": "把邪异之握给正在被追的人，等小丑挤到他身边再放寰宇魔物，自己沿外圈补普攻。"
+      },
+      "ru": {
+        "escape": "В движении используй быстрые заклинания. Призывай Cosmic Horror после колёс, чтобы призыв сразу не погиб.",
+        "aid": "Дай Grasp союзнику у ящика, когда подойдут клоуны. Бей ящик сбоку от него. С Curse Whistle оставь крик для союзника.",
+        "thief": "Дай Eldritch Grasp преследуемому союзнику, при скоплении клоунов примени Cosmic Horrors и бей с края."
+      },
+      "es": {
+        "escape": "Usa hechizos rápidos en movimiento. Espera a que pasen las ruedas para invocar Cosmic Horror y evitar perderlo al instante.",
+        "aid": "Usa Grasp en el rescatador al acercarse los payasos. Golpea la caja desde un lado. Con Curse Whistle guarda el grito para ese aliado.",
+        "thief": "Pon Eldritch Grasp al perseguido, lanza Cosmic Horrors cuando se junten y ataca desde fuera."
+      }
+    }
+  },
+  "crystal_maiden": {
+    "role": "support",
+    "aliases": "冰女 CM 丽莱 rylai цм",
+    "tier": 2,
+    "core": "spells",
+    "drills": {
+      "en": {
+        "escape": "Without Scepter, cancel the ultimate to move on a warning. With Scepter you can move but are slowed. Stop the spell if you fall behind.",
+        "aid": "With Frosty Locket center Nova on the rescuer and nearby clowns. Without it, clear clowns with Nova and help attack the box.",
+        "thief": "Cast Frostbite on the marked clown and Nova on the group. Hold your stationary ultimate if your escape item is locked."
+      },
+      "zh": {
+        "escape": "没神杖遇到预警就停大走。有神杖开大能走但仍减速，发现追不上就停，不要慢慢挪。",
+        "aid": "拿到霜冻吊坠，冰霜新星砸在拆箱人和小丑重叠处。没吊坠就用新星清小丑，自己补普攻。",
+        "thief": "先朝被标记的小丑放冰封禁制，再用冰霜新星扫它身边的怪。位移装备没回来前别站定开大。"
+      },
+      "ru": {
+        "escape": "Без скипетра прерывай ульт при угрозе. Со скипетром можно ходить медленнее обычного. Отстаёшь — прерви заклинание.",
+        "aid": "С Frosty Locket накрой Nova спасающего и клоунов рядом с ним. Без амулета зачисти клоунов Nova и помоги бить ящик.",
+        "thief": "Дай Frostbite в отмеченного клоуна и Nova по группе. Не стой под ультом без предмета для отхода."
+      },
+      "es": {
+        "escape": "Sin cetro, cancela la definitiva al ver el aviso. Con cetro puedes moverte, pero más despacio. Cancela si te quedas atrás.",
+        "aid": "Con Frosty Locket centra Nova en el rescatador y los payasos cercanos. Sin él, limpia los payasos con Nova y ayuda a golpear la caja.",
+        "thief": "Usa Frostbite contra el marcado y Nova contra el grupo. No te pares a canalizar sin tu objeto de escape."
+      }
+    }
+  },
+  "dark_seer": {
+    "role": "clear",
+    "aliases": "黑贤 兔子 DS 大屁股 ишкафел",
+    "tier": 2,
+    "core": "spells",
+    "drills": {
+      "en": {
+        "escape": "Check who is trailing and Surge them. If that’s you, self-cast and click through the crowd to open ground. Spend the speed on moving.",
+        "aid": "Put Ion Shell on the rescuer to catch close clowns. Save Surge for the next rescuer or the returning ally. Help attack the box.",
+        "thief": "Surge the ally missing their escape item back along your side. Add Ion Shell if clowns follow close."
+      },
+      "zh": {
+        "escape": "先看谁落在最后，把奔腾给他。自己才是最后一个就自套，点空地穿过人群，别浪费加速站着打。",
+        "aid": "同伴拆箱时给他离子外壳处理靠身的小丑。把奔腾留给接手者或回场的队友，普攻一起拆。",
+        "thief": "给没了位移道具的队友奔腾，让他沿同侧回队。小丑追在身边就给他套离子外壳，别让他跑向对面。"
+      },
+      "ru": {
+        "escape": "Дай Surge отстающему. Если отстаёшь сам, ускорь себя и нажми на свободное место за толпой. Не трать ускорение на атаки с места.",
+        "aid": "Повесь Ion Shell на спасающего против клоунов рядом. Оставь Surge сменщику или спасённому и бей ящик вместе с командой.",
+        "thief": "Дай Surge союзнику без предмета для отхода. Направь его по своей стороне и добавь Ion Shell, если клоуны близко."
+      },
+      "es": {
+        "escape": "Mira quién va último y dale Surge. Si eres tú, úsalo sobre ti y pulsa en terreno libre al otro lado del grupo. Aprovecha la velocidad para moverte.",
+        "aid": "Pon Ion Shell al rescatador contra los payasos cercanos. Guarda Surge para el relevo o para quien vuelva y ayuda a pegar a la caja.",
+        "thief": "Da Surge al aliado sin escape para que vuelva por tu lado. Añade Ion Shell si le siguen de cerca."
+      }
+    }
+  },
+  "dawnbreaker": {
+    "role": "front",
+    "aliases": "大锤 破晓 晨星 锤妹 DB",
+    "tier": 2,
+    "core": "attack",
+    "drills": {
+      "en": {
+        "escape": "Check the path to the hammer. If wheels cut it, step aside and let the hammer return. Avoid chasing into a warning with Starbreaker.",
+        "aid": "Aim Solar Guardian beside the ally hitting the box. Check your own channel spot first. Hold it if the rescuer has to leave.",
+        "thief": "From your exit side throw Hammer ahead of the marked clown. If your save is locked, let the hammer return instead of dashing in."
+      },
+      "zh": {
+        "escape": "收锤前看自己和锤之间的路径。中间有飞轮就先侧移，让锤回来。不要用星破天惊顶着预警追。",
+        "aid": "在能打箱的队友旁边选天光现世落点，先确认引导时自己脚下安全。队友已经要撤就留大。",
+        "thief": "站在撤退一侧朝小丑移动的前方扔锤。没了保命装就让锤自己回来，别跟着锤冲到另一边。"
+      },
+      "ru": {
+        "escape": "Проверь путь к молоту. Если его пересекли колёса, отойди вбок и дай молоту вернуться. Не гонись за врагом под предупреждение с помощью Starbreaker.",
+        "aid": "Выбери для Solar Guardian место рядом с тем, кто бьёт ящик. Сначала проверь, где стоишь сам. Если союзник отходит, прибереги ульт.",
+        "thief": "Со стороны выхода брось молот перед клоуном. Если защитный предмет заблокирован, дождись молота на месте."
+      },
+      "es": {
+        "escape": "Comprueba el camino al martillo. Si lo cruzan ruedas, da un paso lateral y deja que vuelva. Evita perseguir con Starbreaker hacia el peligro.",
+        "aid": "Apunta Solar Guardian junto al aliado que golpea la caja. Comprueba que puedas canalizar a salvo. Si el aliado ya se retira, guarda la definitiva.",
+        "thief": "Desde tu salida lanza el martillo por delante del payaso. Si perdiste tu defensa, espera a que vuelva."
+      }
+    }
+  },
+  "dazzle": {
+    "role": "support",
+    "aliases": "暗牧 牧师 小戴 SP",
+    "tier": 2,
+    "core": "spells",
+    "drills": {
+      "en": {
+        "escape": "Move along a clear edge within cast range of the trailing ally. Use Grave to buy time to leave. Call for them to move immediately.",
+        "aid": "Cast Shadow Wave on the rescuer in the crowd. If the returning ally is in danger, select the hero for Grave after they reappear. Avoid targeting the box.",
+        "thief": "Cast Poison Touch into the pack and Wave the ally in contact. Keep Grave for someone retreating without lifesteal."
+      },
+      "zh": {
+        "escape": "自己先沿安全边走，和落后的队友保持施法距离。薄葬帮他争取撤离时间，别让他站在原地把时间打光。",
+        "aid": "把暗影波给人群里的拆箱人。队友刚回来就面临危险时，先选中那名英雄再给薄葬，别对箱子施法。",
+        "thief": "朝小丑群先丢剧毒之触，暗影波给正被贴身的人。丢吸血的队友要撤时把薄葬留给他。"
+      },
+      "ru": {
+        "escape": "Иди по свободному краю в дальности заклинания от отстающего. Дай Grave, чтобы он успел уйти. Сразу попроси его двигаться.",
+        "aid": "Дай Shadow Wave союзнику у ящика. Если спасённому грозит опасность, после появления выбери самого героя для Grave. Не целься в ящик.",
+        "thief": "Дай Poison Touch в группу и Wave ближайшему к ней союзнику. Оставь Grave для отходящего без вампиризма."
+      },
+      "es": {
+        "escape": "Avanza por un borde libre al alcance del aliado rezagado. Dale Grave para ganar tiempo y pídele que salga ya.",
+        "aid": "Usa Shadow Wave sobre quien golpea la caja entre enemigos. Si el aliado rescatado está en peligro, espera a que aparezca y selecciónalo para Grave. Evita apuntar a la caja.",
+        "thief": "Lanza Poison Touch al grupo y Wave al aliado rodeado. Reserva Grave para quien se retira sin robo de vida."
+      }
+    }
+  },
+  "gyrocopter": {
+    "role": "damage",
+    "aliases": "飞机 直升机 矮人飞机 gyro",
+    "tier": 1,
+    "core": "attack",
+    "drills": {
+      "en": {
+        "escape": "Pick an exit before casting Barrage and run the outside lane. With Rocket Rig, put it on an ally who can safely stay close.",
+        "aid": "Start with an attack to confirm the target. Move alongside the box within Barrage range. Add Flak Cannon if clowns crowd in.",
+        "thief": "Target the marked clown, then Flak if others are near. Move in from the side for Barrage once the wheels pass."
+      },
+      "zh": {
+        "escape": "先选好出口再开弹幕，沿敌人外侧走。拿到火箭装置时把弹幕交给能安全贴近的队友。",
+        "aid": "先普攻确认目标，再靠到弹幕能覆盖箱子的侧面。小丑挤过来就开高射火炮一起清。",
+        "thief": "先点标记的小丑，周围还有别的就开高射。轮子刚过再从侧面靠近开弹幕，别让自动寻路切过车道。"
+      },
+      "ru": {
+        "escape": "До запуска ракет выбери путь отхода и двигайся по краю. С Rocket Rig дай ракеты союзнику, который может безопасно держаться вблизи.",
+        "aid": "Начни с атаки по ящику. Подойди сбоку на дальность ракет. Если собрались клоуны, включи Flak Cannon.",
+        "thief": "Выбери отмеченного клоуна, рядом с другими включи Flak. Подойди сбоку для Barrage после колёс."
+      },
+      "es": {
+        "escape": "Elige la salida antes de lanzar los cohetes y avanza por fuera. Con Rocket Rig aplícalos a un aliado que pueda quedarse cerca sin peligro.",
+        "aid": "Empieza con un ataque a la caja para confirmar el objetivo. Acércate por un lado a distancia de cohetes. Activa Flak Cannon si se juntan los payasos.",
+        "thief": "Elige al marcado y usa Flak si hay otros cerca. Tras las ruedas entra de lado con Barrage."
+      }
+    }
+  },
+  "hoodwink": {
+    "role": "damage",
+    "aliases": "松鼠 小松鼠 HW",
+    "tier": 2,
+    "core": "attack",
+    "drills": {
+      "en": {
+        "escape": "Save Scurry for a sidestep. Check behind before Sharpshooter. Change angle if recoil puts you in a lane, even if you lose a full charge.",
+        "aid": "With clowns nearby, start Acorn Shot on the box for bounces. On a lone box use attacks rather than standing still to charge.",
+        "thief": "Aim Acorn Shot at the marked clown. Reposition with Scurry if it runs into the dark. Save the long channel."
+      },
+      "zh": {
+        "escape": "密林奔走留着侧移。蓄一箭穿心前看背后，后退会进车道就换角度，宁可不蓄满。",
+        "aid": "箱子附近有小丑时，爆栗出击先点箱让松果弹。只有箱子就直接普攻，别在远处原地蓄力。",
+        "thief": "爆栗出击先点被标记的小丑。它往暗处跑就用密林奔走换角度，别为了蓄大停在原地。"
+      },
+      "ru": {
+        "escape": "Сохрани Scurry на шаг вбок. Перед Sharpshooter проверь спину. Если отдача отбросит под колёса, смени угол, даже потеряв полный заряд.",
+        "aid": "Если рядом клоуны, начни Acorn Shot с ящика ради отскоков. По одинокому ящику бей обычными атаками без долгого прицеливания.",
+        "thief": "Дай Acorn Shot в отмеченного клоуна. Если он ушёл в темноту, смени угол со Scurry и оставь долгую зарядку."
+      },
+      "es": {
+        "escape": "Guarda Scurry para esquivar de lado. Mira detrás antes de Sharpshooter. Si el retroceso te mete en una trayectoria, cambia de ángulo aunque no completes la carga.",
+        "aid": "Si hay payasos cerca, inicia Acorn Shot en la caja para aprovechar los rebotes. Si está sola, usa ataques básicos sin quedarte cargando.",
+        "thief": "Apunta Acorn Shot al marcado. Si se va a la oscuridad, cambia de ángulo con Scurry y guarda la canalización."
+      }
+    }
+  },
+  "invoker": {
+    "role": "clear",
+    "aliases": "卡尔 祈求 钢琴手 injoker",
+    "tier": 3,
+    "core": "spells",
+    "drills": {
+      "en": {
+        "escape": "Prepare before you have to move. Dodge first and invoke again from clear ground. Turning for another Meteor can cost the exit.",
+        "aid": "Give Alacrity to an ally in reach of the box. As clowns close, roll Meteor down their line. Add attacks instead of stopping for a full combo.",
+        "thief": "Give Alacrity to the ally already in range. Attack the pinged target with them before invoking another spell."
+      },
+      "zh": {
+        "escape": "逼你走位前把要用的技能切好。危险来了先走，站稳再补切技能。为了一颗陨石回头会丢掉撤退时间。",
+        "aid": "先给能打箱的队友灵动迅捷。小丑靠近箱子再沿它们来的方向放陨石，自己补普攻，别停手切一整套。",
+        "thief": "先把灵动迅捷给能原地打到小丑的人。队友已开始集火就跟着普攻，别为了切陨石停手看技能栏。"
+      },
+      "ru": {
+        "escape": "Приготовь заклинания до смены позиции. Сначала уклонись, потом снова используй Invoke. Лишний разворот для метеора может стоить выхода.",
+        "aid": "Дай Alacrity тому, кто достаёт до ящика. Когда подойдут клоуны, пусти метеор вдоль их ряда. Сам бей ящик без длинной комбинации.",
+        "thief": "Дай Alacrity уже достающему союзнику. Бей с ним отмеченную цель, потом собирай новое заклинание."
+      },
+      "es": {
+        "escape": "Prepara los hechizos antes de moverte. Esquiva primero y vuelve a usar Invoke en terreno seguro. Girar por otro meteoro puede costarte la salida.",
+        "aid": "Da Alacrity a quien llegue a la caja. Cuando se acerquen los payasos, lanza Meteor a lo largo de la fila. Añade ataques sin pararte a preparar un combo completo.",
+        "thief": "Da Alacrity al aliado que ya está a alcance. Ataca con él al marcado antes de preparar otro hechizo."
+      }
+    }
+  },
+  "keeper_of_the_light": {
+    "role": "support",
+    "aliases": "光法 老头 kotl ezalor котл",
+    "tier": 2,
+    "core": "spells",
+    "drills": {
+      "en": {
+        "escape": "Check for a side exit before charging. Release and move if danger closes, even at partial power.",
+        "aid": "With Sanctified Shroud, place Blinding Light on the rescuer for a barrier. Follow their main cast with Chakra Magic and help hit the box.",
+        "thief": "Line up Illuminate along the escape route and release early. Cover the retreat and give Chakra to the ally taking over."
+      },
+      "zh": {
+        "escape": "开始蓄力前先看看身侧有没有出口。危险逼近马上放波走人，别为了多蓄一点留在预警区。",
+        "aid": "有神圣法衣，把致盲之光放在拆箱人脚下给盾。等他用掉主要技能再补查克拉魔法，自己补普攻。",
+        "thief": "站到小丑逃跑路线的延长线上，冲击波提前放。被偷道具的人要撤就优先照顾他，留查克拉给接手输出的人。"
+      },
+      "ru": {
+        "escape": "До зарядки проверь выход сбоку. При угрозе выпусти волну и уходи, даже если заряд неполный.",
+        "aid": "С Sanctified Shroud дай Blinding Light под ноги спасающему для барьера. После его основного заклинания дай Chakra Magic и помоги бить ящик.",
+        "thief": "Выпусти Illuminate вдоль пути клоуна пораньше. Прикрой отход и дай Chakra сменившему союзнику."
+      },
+      "es": {
+        "escape": "Busca una salida lateral antes de cargar. Si se acerca el peligro, suelta la onda y muévete aunque falte carga.",
+        "aid": "Con Sanctified Shroud lanza Blinding Light sobre quien rompe la caja para darle barrera. Dale Chakra Magic tras su habilidad principal y ayuda a pegar.",
+        "thief": "Alinea Illuminate con la ruta de huida y suéltala pronto. Cubre la retirada y da Chakra al relevo."
+      }
+    }
+  },
+  "kez": {
+    "role": "damage",
+    "aliases": "鸟人 鸟武士 鸡哥 凯子",
+    "tier": 3,
+    "core": "attack",
+    "drills": {
+      "en": {
+        "escape": "Choose a landing before the Claw target. If the line crosses wheels, give up the entry and walk to a flank for the next window.",
+        "aid": "Walk to the side of the box and attack. Pass fleeing clowns to a teammate. Grappling after one can leave the box unattended.",
+        "thief": "Hold Grappling Claw if a clown enters fumes. Echo Slash the target on your side and regroup after a burst without lifesteal."
+      },
+      "zh": {
+        "escape": "先选落点，再选爪钩目标。连线穿过飞轮就取消进场计划，走到侧面等下一次机会。",
+        "aid": "先从侧面靠近箱子普攻。小丑往危险区跑时让队友接，别钩走追一个小丑，让箱子无人打。",
+        "thief": "小丑跑向云里就停钩。用回音重斩打同侧那只，丢了吸血装时打完一轮先回队伍。"
+      },
+      "ru": {
+        "escape": "Сперва выбери место приземления, затем цель для крюка. Если путь пересекли колёса, откажись от входа и сместись на фланг.",
+        "aid": "Подойди сбоку к ящику и бей. Отдай убегающего клоуна союзнику. Рывок за ним может оставить ящик без урона.",
+        "thief": "Не цепляйся за клоуна в облаке. Дай Echo Slash по ближайшей цели и без вампиризма отойди после серии."
+      },
+      "es": {
+        "escape": "Elige la caída antes que el objetivo del gancho. Si hay ruedas en la línea, renuncia a entrar y ve al flanco para la próxima ocasión.",
+        "aid": "Acércate por un lado y ataca la caja. Deja los payasos que huyen a un compañero. Perseguir a uno con el gancho puede dejar la caja sin daño.",
+        "thief": "No uses la garra hacia el humo. Golpea con Echo Slash al de tu lado y vuelve tras la tanda si te falta robo de vida."
+      }
+    }
+  },
+  "kunkka": {
+    "role": "clear",
+    "aliases": "船长 船 昆卡 COCO адмирал",
+    "tier": 3,
+    "core": "spells",
+    "drills": {
+      "en": {
+        "escape": "Check where X will return you for clouds or wheels. Follow moving light without tying yourself to a spot it’s leaving.",
+        "aid": "Torrent the clowns’ approach. Run Ghostship through the ally hitting the box and add attacks from the side.",
+        "thief": "Torrent the point where the clown approaches your teammate. Cleave from your side and skip X during light movement."
+      },
+      "zh": {
+        "escape": "标 X 之前看回程点会不会被云或飞轮覆盖。灯圈在移动就先走，别把自己绑回灯圈走过的位置。",
+        "aid": "洪流放在小丑靠近箱子的路上。让幽灵船经过拆箱人的位置，自己从侧面补普攻。",
+        "thief": "在小丑跑向队友的交汇点放洪流。走到同侧用潮汐使者打第一只，灯动时不用 X 追。"
+      },
+      "ru": {
+        "escape": "Перед X проверь, не накроют ли точку возврата облака или колёса. Двигайся за светом без привязки к месту, которое он покидает.",
+        "aid": "Примени Torrent на подходе клоунов. Направь Ghostship через бьющего ящик союзника и бей сбоку.",
+        "thief": "Дай Torrent в точку встречи клоуна с союзником. Ударь Tidebringer со своей стороны, без X на ходу."
+      },
+      "es": {
+        "escape": "Antes de X mira si habrá nubes o ruedas en el punto de retorno. Sigue la luz sin atarte a un lugar que está dejando atrás.",
+        "aid": "Usa Torrent en la ruta de los payasos. Pasa Ghostship por el aliado que golpea la caja y ataca desde el lado.",
+        "thief": "Lanza Torrent donde convergen el payaso y tu aliado. Ataca con Tidebringer desde tu lado sin usar X al moverte."
+      }
+    }
+  },
+  "largo": {
+    "role": "support",
+    "aliases": "青蛙 蛤蟆 蛙哥 拉戈",
+    "tier": 3,
+    "core": "spells",
+    "drills": {
+      "en": {
+        "escape": "Switch to speed a beat early and stay near the trailing players. Skip a beat if you have to dodge.",
+        "aid": "Switch to healing once rescuers settle. Catchy Lick pulls toward you. Stand on the safe side and confirm the ally wants out first.",
+        "thief": "Speed up the ally missing an item to get them back. Frogstomp nearby clowns and save Catchy Lick for a straggler."
+      },
+      "zh": {
+        "escape": "提前一拍换加速，贴着队伍靠后的人走。快被撞就先躲，错过一拍比停步挨打好。",
+        "aid": "拆箱人站稳后切治疗。动人之舐会把人往你这边拉，先站在安全侧，确认队友需要脱离再拉。",
+        "thief": "追小丑的人装备没回来时先弹加速让他回队。等小丑贴近再踩蛙力千钧，动人之舐留着拉落后的人。"
+      },
+      "ru": {
+        "escape": "Переходи на ускорение на такт раньше и держись возле отстающих. Лучше пропустить такт и уклониться.",
+        "aid": "Когда союзники у ящика встали на место, включи лечение. Catchy Lick тянет к тебе. Встань с безопасной стороны и убедись, что союзник хочет отойти.",
+        "thief": "Ускорь возвращение союзника без предмета. Дай Frogstomp по близким клоунам, Catchy Lick оставь отставшему."
+      },
+      "es": {
+        "escape": "Activa velocidad un pulso antes y quédate junto a los rezagados. Si debes esquivar, sáltate un pulso.",
+        "aid": "Pasa a curación cuando se coloquen los rescatadores. Catchy Lick atrae hacia ti. Ponte en el lado seguro y confirma que el aliado quiere salir antes de tirar.",
+        "thief": "Acelera al aliado sin objeto para que vuelva. Usa Frogstomp contra payasos cercanos y guarda Catchy Lick para el rezagado."
+      }
+    }
+  },
+  "legion_commander": {
+    "role": "front",
+    "aliases": "军团 LC 军团指挥官 легионка",
+    "tier": 1,
+    "core": "attack",
+    "drills": {
+      "en": {
+        "escape": "Save Press the Attack for whoever must cross danger. Leave your circle on a warning and wait for allies to settle before casting the next.",
+        "aid": "Give Press the Attack to the ally who can keep hitting the box. Aim Overwhelming Odds into packed clowns, then take over on the box.",
+        "thief": "Use Press the Attack on an ally in range. Use Gladiators, Unite! if clowns group and allies can stay. Otherwise use Overwhelming Odds."
+      },
+      "zh": {
+        "escape": "把强攻留给要穿过危险区的人。地上起预警就离开大招圈，等队友重新站稳再放下一圈。",
+        "aid": "能持续点箱的人优先吃强攻。附近有一群小丑时，压倒性优势对准最密处，随后接手打箱。",
+        "thief": "给能点到小丑的人强攻。多只小丑抱团、队友能停住时才开格斗士集结，目标散开就先用压倒性优势。"
+      },
+      "ru": {
+        "escape": "Сохрани Press the Attack для того, кому нужно пройти опасный участок. При угрозе выйди из круга. Следующий ставь, когда союзники займут позицию.",
+        "aid": "Дай Press the Attack тому, кто может непрерывно бить ящик. Если клоуны сгруппировались, дай по ним Overwhelming Odds и подключись к спасению.",
+        "thief": "Дай Press the Attack союзнику в радиусе. Если группа может стоять у клоунов, поставь арену. Иначе дай Overwhelming Odds."
+      },
+      "es": {
+        "escape": "Guarda Press the Attack para quien deba cruzar el peligro. Sal de tu círculo en cuanto veas un aviso. Coloca el siguiente cuando tus aliados se hayan situado.",
+        "aid": "Da Press the Attack a quien pueda seguir pegando a la caja. Lanza Overwhelming Odds al grupo de payasos y luego releva al rescatador.",
+        "thief": "Usa Press the Attack en un aliado a alcance. Pon la arena si se agrupan y podéis quedaros. Si no, usa Overwhelming Odds."
+      }
+    }
+  },
+  "lina": {
+    "role": "clear",
+    "aliases": "火女 秀逗魔导师 lina inverse",
+    "tier": 1,
+    "core": "spells",
+    "drills": {
+      "en": {
+        "escape": "Move to a clear angle before one Dragon Slave. Step out on a warning even if Fiery Soul stacks will expire.",
+        "aid": "Hit the box at range and line Dragon Slave up with the most clowns. Before spending Laguna Blade, confirm the clown you marked is the thief.",
+        "thief": "Aim Light Strike Array ahead of the clown and Dragon Slave down the row. Confirm the thief before using Laguna Blade."
+      },
+      "zh": {
+        "escape": "先走到安全角度再放一记龙破斩。脚边刚有预警就先走，别为了维持炽魂再补一次施法。",
+        "aid": "射程内直接点箱，龙破斩沿小丑最密的一排放。要用神灭斩拿回装备，先确认目标是那只带走装备的小丑。",
+        "thief": "光击阵瞄小丑要经过的地方，龙破斩沿那一排放。确定哪只在偷东西再决定是否交神灭斩。"
+      },
+      "ru": {
+        "escape": "Сначала найди безопасный угол для Dragon Slave. При предупреждении сразу уходи, даже если спадут заряды Fiery Soul.",
+        "aid": "Бей ящик с расстояния, а Dragon Slave дай вдоль ряда клоунов. До Laguna Blade проверь, что отмеченный клоун унёс предмет.",
+        "thief": "Положи Light Strike Array на ход клоуна и пусти Dragon Slave вдоль ряда. Проверь цель перед Laguna Blade."
+      },
+      "es": {
+        "escape": "Busca un ángulo libre antes de lanzar Dragon Slave. Sal al ver el aviso aunque pierdas las cargas de Fiery Soul.",
+        "aid": "Pega a la caja a distancia y alinea Dragon Slave con el mayor grupo de payasos. Antes de gastar Laguna Blade, confirma que el payaso marcado sea el ladrón.",
+        "thief": "Apunta Light Strike Array por delante y Dragon Slave a la fila. Confirma al ladrón antes de Laguna Blade."
+      }
+    }
+  },
+  "marci": {
+    "role": "damage",
+    "aliases": "玛琪 玛西 小姨 哑巴 马西",
+    "tier": 2,
+    "core": "attack",
+    "drills": {
+      "en": {
+        "escape": "Choose the launch unit, then check where you’ll land and leave. If they’re moving into danger, switch anchors. Drop an Unleash flurry to get out.",
+        "aid": "Give Bodyguard to whoever can keep attacking and help from the other side. Don’t throw a safe rescuer out of range.",
+        "thief": "Bodyguard the ally hitting from your side. Rebound only with a safe partner and a landing in the light."
+      },
+      "zh": {
+        "escape": "先选能借力的单位，再看落点和回程路线。若队友正向危险区移动，收手换人，怒拳破少打一轮也走。",
+        "aid": "先把护卫术给能连续攻击的队友，自己从另一侧接手。别把正在安全拆箱的队友扔离射程。",
+        "thief": "先给同侧能打到小丑的人护卫术。有队友能当跳板、落点还在亮区才用回身踢去追。"
+      },
+      "ru": {
+        "escape": "Выбери опору, проверь место посадки и путь назад. Если союзник уходит в опасность, выбери другого. Лучше пропустить серию Unleash и выйти.",
+        "aid": "Дай Bodyguard тому, кто может непрерывно бить, и помоги с другой стороны. Не бросай союзника от ящика, пока он в безопасности.",
+        "thief": "Дай Bodyguard союзнику со своей стороны. Прыгай через него с Rebound только при посадке на свету."
+      },
+      "es": {
+        "escape": "Elige el apoyo y comprueba la caída y la salida. Si tu aliado va hacia el peligro, cambia de apoyo. Renuncia a una ráfaga de Unleash para salir.",
+        "aid": "Da Bodyguard a quien pueda atacar sin parar y ayuda por el otro lado. Evita lanzar fuera de alcance a quien ya golpea la caja a salvo.",
+        "thief": "Pon Bodyguard al aliado que dispara desde tu lado. Usa Rebound solo con apoyo y aterrizaje en la luz."
+      }
+    }
+  },
+  "mars": {
+    "role": "front",
+    "aliases": "马尔斯 玛尔斯 战神",
+    "tier": 1,
+    "core": "spells",
+    "drills": {
+      "en": {
+        "escape": "Toggle Bulwark off before stepping sideways. Leave Arena to dodge wheels. Frontal attack reduction won’t stop pure wheel damage.",
+        "aid": "Active Bulwark prevents attacking. Get beside the box, lower the shield and hit. Save Arena for ground where rescuers can stand.",
+        "thief": "Lower Bulwark to hit the clown. Use God’s Rebuke from the flank if several close in, then check the item slot."
+      },
+      "zh": {
+        "escape": "先关主动举盾再横移。离开竞技场也要躲飞轮，别用正面减伤去扛纯粹伤害。",
+        "aid": "举盾时不能普攻。到箱子侧面先关盾再打，竞技场留给拆箱队友能停留的空地。",
+        "thief": "关举盾后再点小丑。近处好几只一起来就站在它们侧面用神之谴戒，打完确认装备格有没有亮。"
+      },
+      "ru": {
+        "escape": "Отключи Bulwark перед шагом вбок. Ради уклонения от колёс выйди из арены. Щит спереди не спасёт от чистого урона.",
+        "aid": "С активным Bulwark нельзя атаковать. Подойди сбоку, опусти щит и бей ящик. Ставь арену там, где задержатся спасающие.",
+        "thief": "Выключи Bulwark и ударь клоуна. По группе дай God’s Rebuke сбоку, затем проверь слот."
+      },
+      "es": {
+        "escape": "Desactiva Bulwark antes de moverte de lado. Sal de Arena para esquivar las ruedas. El bloqueo frontal no detiene el daño puro.",
+        "aid": "Bulwark activo impide atacar. Ponte al lado de la caja, baja el escudo y golpea. Reserva Arena para donde se puedan quedar los rescatadores.",
+        "thief": "Baja Bulwark para golpear al payaso. Si se acercan varios, usa God’s Rebuke de lado y revisa el objeto."
+      }
+    }
+  },
+  "mirana": {
+    "role": "damage",
+    "aliases": "白虎 pom 米拉娜 potm",
+    "tier": 1,
+    "core": "attack",
+    "drills": {
+      "en": {
+        "escape": "Turn with a ground click toward the landing before jumping. Without Moonstrider Saddle, take no immunity for granted. Check both ends.",
+        "aid": "Shoot the box first and save a Leap to change angles. With Sunburst Quiver and Solar Flare learned, wait for two allies to be ready to attack before casting.",
+        "thief": "Hold your last Leap if a mobility item is locked. Focus the same clown as your ally. Use Starstorm when clowns close in."
+      },
+      "zh": {
+        "escape": "先朝落点点地转身，再跳。没有月行者鞍座时，别把跳跃当成无敌，起点和落点都要看。",
+        "aid": "先从远处点箱，留一跳换打箱角度。拿旭日箭袋且会太阳金辉，等两人都能持续普攻再开大。",
+        "thief": "丢位移装备时保留最后一跳。先用普攻跟队友点同一只。小丑冲到身边再放群星风暴，别追到暗处。"
+      },
+      "ru": {
+        "escape": "Повернись к месту приземления кликом по земле и прыгай. Без Moonstrider Saddle не рассчитывай на неуязвимость. Проверь оба конца прыжка.",
+        "aid": "Бей ящик издалека и береги Leap для смены позиции. С Sunburst Quiver и изученной Solar Flare дождись, пока двое смогут бить без остановки, и дай ульт.",
+        "thief": "Без предмета для отхода оставь последний Leap. Бей цель союзника, при сближении клоунов дай Starstorm."
+      },
+      "es": {
+        "escape": "Gira hacia el destino con un clic en el suelo antes de saltar. Sin Moonstrider Saddle no cuentes con inmunidad. Comprueba el inicio y el final del salto.",
+        "aid": "Dispara a la caja y guarda un salto para cambiar de ángulo. Con Sunburst Quiver y Solar Flare aprendida, espera a que dos aliados puedan atacar antes de lanzarla.",
+        "thief": "Si te falta movilidad guarda el último Leap. Ataca al mismo payaso que tu aliado y usa Starstorm cuando se acerquen."
+      }
+    }
+  },
+  "muerta": {
+    "role": "damage",
+    "aliases": "奶绿 女枪 枪妈 琼英 亡灵枪手",
+    "tier": 2,
+    "core": "attack",
+    "drills": {
+      "en": {
+        "escape": "Use Pierce the Veil to navigate congestion. Still line up with gaps in the wheels. Physical immunity won’t block everything.",
+        "aid": "If clowns crowd the rescue box, target the box manually. Let Gunslinger add damage around it. Stay in range instead of chasing a clown.",
+        "thief": "Target the marked clown manually. Angle Dead Shot for a ricochet as a second arrives. Stay outside the pack."
+      },
+      "zh": {
+        "escape": "越界能帮你穿过拥堵处。看到飞轮仍要找缺口，别把免疫物理攻击当成免疫全部伤害。",
+        "aid": "箱子和小丑挤在一起时，先手动点救人箱，再利用神枪在手补周围的伤害。别为了追小丑离开射程。",
+        "thief": "先手动点被标记的小丑。第二只靠近时用弹无虚发找反弹角度，别为了触发神枪在手就自己走到怪群里。"
+      },
+      "ru": {
+        "escape": "Pierce the Veil помогает пройти сквозь толпу. Всё равно ищи просвет в колёсах. Защита от физического урона не спасёт от всего.",
+        "aid": "Когда вокруг ящика клоуны, вручную выбери ящик. Gunslinger добавит урон вокруг. Не уходи за клоуном за пределы дальности атаки.",
+        "thief": "Вручную выбери отмеченного клоуна. При появлении второго найди угол для рикошета Dead Shot. Оставайся снаружи."
+      },
+      "es": {
+        "escape": "Usa Pierce the Veil para cruzar una aglomeración. Busca el hueco entre las ruedas igualmente. La inmunidad física no bloquea todo el daño.",
+        "aid": "Con payasos alrededor, selecciona la caja manualmente y deja que Gunslinger haga daño adicional. Mantente a distancia de la caja sin perseguirlos.",
+        "thief": "Apunta al marcado. Al llegar otro, busca un rebote con Dead Shot desde fuera del grupo."
+      }
+    }
+  },
+  "oracle": {
+    "role": "support",
+    "aliases": "神谕 奶爸",
+    "tier": 3,
+    "core": "spells",
+    "drills": {
+      "en": {
+        "escape": "Reach a clear flank within cast range of a trailing ally. Give Edict to reduce incoming damage, then guide the ally back.",
+        "aid": "Protect the steady box attacker with Edict. Heal the revived hero once they appear. Split Edict and Promise between allies if both are in trouble.",
+        "thief": "Edict the ally missing a defensive item. Use Fortune’s End from safety. Heal them before chasing if their health is falling."
+      },
+      "zh": {
+        "escape": "自己先走到安全侧，保持能给落后队友施法的距离。他还没脱险时先给敕令减伤，再带他往回走。",
+        "aid": "能持续打箱的队友优先吃敕令。被救者出来再选中本人续治疗。两个人一起掉血时分开交敕令和大招。",
+        "thief": "给失去保命装备的队友敕令，自己站在安全侧放气运之末打小丑。队友还在掉血时先补治疗再追。"
+      },
+      "ru": {
+        "escape": "Выйди на безопасный фланг, оставаясь в дальности от отстающего. Снизь урон с помощью Edict и помоги ему вернуться.",
+        "aid": "Дай Edict тому, кто непрерывно бьёт ящик. Лечи спасённого после появления. Если обоим грозит опасность, раздели Edict и Promise между ними.",
+        "thief": "Дай Edict союзнику без защиты. Из безопасного места примени Fortune’s End. Если здоровье падает, сначала вылечи его."
+      },
+      "es": {
+        "escape": "Ve al flanco seguro al alcance del aliado rezagado. Dale Edict para reducir el daño y guíalo de vuelta.",
+        "aid": "Protege con Edict al atacante constante de la caja. Cura al aliado rescatado cuando aparezca. Si ambos peligran, reparte Edict y Promise entre ellos.",
+        "thief": "Da Edict al aliado sin defensa. Usa Fortune’s End desde un lugar seguro. Si sigue perdiendo vida, cura antes de perseguir."
+      }
+    }
+  },
+  "shredder": {
+    "role": "front",
+    "aliases": "伐木 机甲 timber timbersaw 伐木工",
+    "tier": 2,
+    "core": "spells",
+    "drills": {
+      "en": {
+        "escape": "Trace the line for a closer tree that would stop the chain. With Lifeline Chain, agree on a teammate in a safe position to chain to.",
+        "aid": "Place Chakram where the box and clowns overlap. Stay to the side and recall it when allies move out to leave mana for Chain.",
+        "thief": "Cast Chakram along the clown’s path. Recall it once the target leaves and save mana for Chain near trees."
+      },
+      "zh": {
+        "escape": "出链前沿直线看一遍，别让更近的树截住退路。有生命锯链时可以提前约好一名站在安全处的队友当落点。",
+        "aid": "把锯齿飞轮放到箱子和出箱小丑重叠处。自己站侧面，队友撤了先收轮，留蓝出链。",
+        "thief": "沿小丑的跑动方向放锯齿飞轮。目标跑出轮子就收，给锯链留蓝，不追到没树的空地。"
+      },
+      "ru": {
+        "escape": "Проверь линию цепи, ближнее дерево может перехватить её. С Lifeline Chain договорись с союзником, к которому можно притянуться в безопасное место.",
+        "aid": "Дай Chakram туда, где у ящика собрались клоуны. Встань сбоку. Когда союзники уходят, верни диск и сохрани ману на цепь.",
+        "thief": "Пусти Chakram по пути клоуна. Когда цель выйдет, верни диск и оставь ману для цепи рядом с деревьями."
+      },
+      "es": {
+        "escape": "Revisa la línea por si un árbol más cercano detiene la cadena. Con Lifeline Chain acuerda con un aliado que se coloque en una zona segura para engancharte a él.",
+        "aid": "Coloca Chakram donde coincidan la caja y los payasos. Quédate a un lado y recógelo al retirarse el equipo para guardar maná para la cadena.",
+        "thief": "Lanza Chakram por la ruta del payaso. Recógelo cuando salga y reserva maná para la cadena junto a árboles."
+      }
+    }
+  },
+  "snapfire": {
+    "role": "clear",
+    "aliases": "老奶奶 奶奶 电炎 火奶 snap",
+    "tier": 2,
+    "core": "attack",
+    "drills": {
+      "en": {
+        "escape": "Face open ground before using Cookie on yourself. Walk if the landing is unclear. Delay Mortimer Kisses until the sweep ends.",
+        "aid": "Use Lil’ Shredder if the box is in range. Before giving an ally Cookie to reposition, ask them to face open ground away from wheels.",
+        "thief": "Check Lil’ Shredder range on the marked clown, then fire. Break off at the unicycle trail and keep Cookie for a trapped ally."
+      },
+      "zh": {
+        "escape": "先转向空地再给自己喂饼干。看不清落点就步行。扫场没结束，先别开需要站定的蜥蜴绝吻。",
+        "aid": "能原地打到箱子就开霹雳铁手。队友需要换位才给饼干，先让他转向空地，避免把人送进轮子。",
+        "thief": "先确认霹雳铁手够得着被标记的小丑再开火。它跑过车道就原地停追，留饼干给被堵住的队友。"
+      },
+      "ru": {
+        "escape": "Повернись к свободному месту перед печеньем на себя. Если не видишь место посадки, иди пешком. Подожди конца атаки перед Mortimer Kisses.",
+        "aid": "Включай Lil’ Shredder, если достаёшь до ящика. Перед печеньем на союзника попроси его повернуться в безопасную сторону от колёс.",
+        "thief": "Проверь дальность Lil’ Shredder и открой огонь. У следа моноцикла остановись, оставь Cookie зажатому союзнику."
+      },
+      "es": {
+        "escape": "Gira hacia suelo libre antes de usar Cookie sobre ti. Camina si no ves dónde caerás. Guarda Mortimer Kisses hasta que termine el barrido.",
+        "aid": "Usa Lil’ Shredder si alcanzas la caja desde tu posición. Antes de dar Cookie a un aliado, pídele que mire hacia un espacio libre lejos de las ruedas.",
+        "thief": "Comprueba el alcance de Lil’ Shredder antes de disparar. Para ante el humo y guarda Cookie para un aliado atrapado."
+      }
+    }
+  },
+  "sniper": {
+    "role": "damage",
+    "aliases": "火枪 矮子 卡德尔 小炮 снайпер",
+    "tier": 2,
+    "core": "attack",
+    "drills": {
+      "en": {
+        "escape": "Keep Take Aim off before a dodge. With Concussive Grenade, check the right landing and throw left to retreat right. Without it, move early and hold Assassinate.",
+        "aid": "Shoot the box from range. If too far, move onto clear ground first so pathfinding won’t cross a cloud. Use Shrapnel on grouped clowns.",
+        "thief": "Without lifesteal, kite. Shrapnel the path ahead of the clown, then manually attack it. Save Take Aim until the chase stops."
+      },
+      "zh": {
+        "escape": "跑位前别开瞄准。已学震荡手雷，想向右撤就往左扔，先看右边落点。没手雷就提前走，别读暗杀。",
+        "aid": "先用射程点箱。超出射程就点最近的安全地再点箱，别让自动寻路带你穿云。出箱小丑扎堆时丢榴霰弹。",
+        "thief": "丢了吸血就别站着换血。先把榴霰弹铺在小丑要经过的地面，再手动点同一只。瞄准留到不用追的时候。"
+      },
+      "ru": {
+        "escape": "Перед манёвром не включай Take Aim. С Concussive Grenade для отхода вправо проверь место справа и брось влево. Без гранаты уходи заранее, отложи Assassinate.",
+        "aid": "Стреляй по ящику издалека. Если не достаёшь, сначала выйди на чистое место, иначе герой может пойти через облако. По группе клоунов дай Shrapnel.",
+        "thief": "Без вампиризма отходи. Дай Shrapnel на ход клоуна и выбери его вручную. Оставь Take Aim до конца погони."
+      },
+      "es": {
+        "escape": "Evita Take Aim antes de esquivar. Con Concussive Grenade, comprueba la caída a la derecha y lanza a la izquierda para retroceder a la derecha. Sin ella, muévete pronto y guarda Assassinate.",
+        "aid": "Dispara a la caja desde lejos. Si no llegas, ve antes a suelo despejado para evitar que el héroe cruce la nube. Usa Shrapnel contra payasos agrupados.",
+        "thief": "Sin robo de vida, mantén distancia. Usa Shrapnel por delante del payaso y atácalo manualmente. Guarda Take Aim hasta poder parar."
+      }
+    }
+  },
+  "spirit_breaker": {
+    "role": "front",
+    "aliases": "白牛 裂魂 巴拉森 bara SB баратрум",
+    "tier": 2,
+    "core": "spells",
+    "drills": {
+      "en": {
+        "escape": "Use Bulldoze to run sideways. Charge only toward a clear destination. Cancel and walk if the line becomes dangerous.",
+        "aid": "Approach from a flank and hit the box. Check the full path before charging a clown so Bash won’t take you away from the rescue.",
+        "thief": "Skip the cross-arena charge. Mark the closest clown on your side and charge only along a short clear line."
+      },
+      "zh": {
+        "escape": "先开威吓跑到侧边。暗影冲刺只点落点清楚的目标，中途看见危险就取消改走。",
+        "aid": "从侧面靠近，先打箱子。要冲小丑先看整段路径，别为了重击把自己带离救人位置。",
+        "thief": "别朝场地另一侧的小丑长冲。先在本侧标最近一只，人和目标之间没有旧云才用短冲贴上去。"
+      },
+      "ru": {
+        "escape": "С Bulldoze уйди в сторону. Разгоняйся только к безопасному месту. Если путь стал опасным, отмени разгон и иди пешком.",
+        "aid": "Подойди сбоку и бей ящик. Перед разгоном на клоуна проверь весь путь, чтобы ради Bash не уйти от ящика.",
+        "thief": "Не начинай разбег через арену. Отметь ближайшего клоуна на своей стороне и выбери короткий чистый путь."
+      },
+      "es": {
+        "escape": "Usa Bulldoze para correr de lado. Carga solo hacia un destino libre. Cancela y camina si la ruta se vuelve peligrosa.",
+        "aid": "Entra por el flanco y pega a la caja. Comprueba el recorrido antes de cargar contra un payaso para no alejarte del rescate por un Bash.",
+        "thief": "Evita cargar de punta a punta. Marca al payaso cercano de tu lado y carga por una línea corta y despejada."
+      }
+    }
+  },
+  "techies": {
+    "role": "clear",
+    "aliases": "炸弹人 炸弹 工程 炸弹哥 течис",
+    "tier": 2,
+    "core": "spells",
+    "drills": {
+      "en": {
+        "escape": "Land Blast Off! on clear ground beyond danger. Save it if you can walk out. Don’t jump into a warning just to hit the boss.",
+        "aid": "Throw Sticky Bomb where clowns converge on allies. Attack the box from range. Keep Blast Off! to switch sides rather than staying to plant more mines.",
+        "thief": "Throw Sticky Bomb ahead. Use Reactive Tazer if the clown closes in. Hold Blast Off as your escape if a mobility item is locked."
+      },
+      "zh": {
+        "escape": "爆破起飞落点选在危险带另一边的空地。能走出去就留着，别为炸首领先跳进预警。",
+        "aid": "小丑向队友靠拢时朝交汇点扔粘性炸弹。本人从远处点箱，留爆破起飞换边，别原地连续埋雷。",
+        "thief": "把粘性炸弹扔到小丑前方。它贴身时开活性电击，丢位移装就把爆破起飞留给自己撤退。"
+      },
+      "ru": {
+        "escape": "Для Blast Off! выбери чистое место за опасной полосой. Если можно выйти пешком, береги прыжок. Не прыгай в опасную зону ради урона.",
+        "aid": "Дай Sticky Bomb туда, где клоуны сходятся у союзников. Бей ящик издалека, береги прыжок на смену стороны. Не задерживайся ради лишних мин.",
+        "thief": "Брось Sticky Bomb на ход клоуна. Вблизи включи Reactive Tazer. Без предмета для отхода оставь Blast Off."
+      },
+      "es": {
+        "escape": "Apunta Blast Off! a suelo libre al otro lado del peligro. Si puedes salir andando, guárdalo. Evita saltar a un aviso solo para golpear al jefe.",
+        "aid": "Lanza Sticky Bomb donde se junten los payasos con tus aliados. Ataca la caja desde lejos y guarda el salto para cambiar de lado sin pararte a plantar más minas.",
+        "thief": "Lanza Sticky Bomb por delante. Si se acerca, usa Reactive Tazer. Sin objeto de movilidad, guarda Blast Off para huir."
+      }
+    }
+  },
+  "troll_warlord": {
+    "role": "damage",
+    "aliases": "巨魔 战将 TW тролль",
+    "tier": 2,
+    "core": "attack",
+    "drills": {
+      "en": {
+        "escape": "Switch to ranged and move on the first warning. Use Battle Trance after a pattern when only one safe target is in front of you.",
+        "aid": "Start on the box at range. With a clown beside the boss, choose the clown yourself. Check your target before chasing or using Trance.",
+        "thief": "Select the thief at range. Hold Battle Trance when it overlaps the boss. Consider melee only once the clown is isolated."
+      },
+      "zh": {
+        "escape": "看见预警切远程、点地走。战斗专注留给首领刚打完一轮、前面只有一个安全目标的时候。",
+        "aid": "先远程点救人箱。小丑和首领贴在一起时先手动点小丑，确认打对目标再追击，别让大招替你选。",
+        "thief": "切远程先点带走装备的小丑。它和首领重叠时别开战斗专注，等能单独打到那只再决定是否切近战。"
+      },
+      "ru": {
+        "escape": "При предупреждении переходи на дальний бой и нажимай на землю. Дай Battle Trance после серии, когда впереди одна безопасная цель.",
+        "aid": "Начни бить ящик издалека. Если клоун рядом с боссом, выбери клоуна вручную и проверь цель, прежде чем преследовать или включать ульт.",
+        "thief": "Выбери вора с дистанции. Не жми Battle Trance рядом с боссом. Переходи в ближний бой, только если цель отделилась."
+      },
+      "es": {
+        "escape": "Ante un aviso cambia a distancia y muévete. Usa Battle Trance tras una serie del jefe cuando delante solo haya un objetivo seguro.",
+        "aid": "Empieza a disparar a la caja desde lejos. Si un payaso está junto al jefe, selecciona al payaso a mano. Comprueba el objetivo antes de perseguirlo o activar la definitiva.",
+        "thief": "Elige al ladrón a distancia. Guarda Battle Trance si está junto al jefe. Considera el cuerpo a cuerpo cuando se separe."
+      }
+    }
+  },
+  "ursa": {
+    "role": "damage",
+    "aliases": "拍拍 拍拍熊 熊战 熊哥 урса",
+    "tier": 2,
+    "core": "attack",
+    "drills": {
+      "en": {
+        "escape": "Earthshock hops forward. Face open ground before using it. Save Enrage to disengage if cut off. Keep one of the two ready on entry.",
+        "aid": "Let ranged allies start. After the closest wheels pass, approach the side of the box and use Overpower. On a new warning withdraw and let them continue.",
+        "thief": "Without lifesteal wait for the clown near the light. Use Overpower in reach. Check the slot before returning to the boss."
+      },
+      "zh": {
+        "escape": "震撼大地会向前跳，先转向空地再用。被堵住再开激怒撤离，别在接近首领时把两个技能都交掉。",
+        "aid": "先让远程开箱，最近一排飞轮过去再贴边开超强力量。箱子没破又出预警，就撤出去让远程续打。",
+        "thief": "丢了吸血装先等小丑靠近亮区。贴到身边才开超强力量，击杀后先看装备格，再决定能不能回去贴首领。"
+      },
+      "ru": {
+        "escape": "Earthshock даёт прыжок вперёд. Сначала повернись к свободному месту. Если выход отрезан, уходи под Enrage. Не трать сразу оба умения на вход.",
+        "aid": "Пусть дальники начнут бить. Пропусти ближние колёса, зайди сбоку к ящику и включи Overpower. При угрозе отойди, дальники продолжат.",
+        "thief": "Без вампиризма дождись клоуна у света. Вблизи включи Overpower. Перед возвращением к боссу проверь слот."
+      },
+      "es": {
+        "escape": "Earthshock te hace saltar hacia delante. Gira hacia suelo libre antes de usarlo. Guarda Enrage para retirarte si te cierran el paso. Conserva una de las dos habilidades al entrar.",
+        "aid": "Deja empezar a los aliados a distancia. Cuando pasen las ruedas cercanas, acércate al lado de la caja y usa Overpower. Si ves otro aviso, retírate y cede el turno.",
+        "thief": "Sin robo de vida espera al payaso cerca de la luz. Usa Overpower a alcance. Revisa la ranura antes de volver al jefe."
+      }
+    }
+  },
+  "venomancer": {
+    "role": "clear",
+    "aliases": "剧毒 蛇棒 veno",
+    "tier": 1,
+    "core": "spells",
+    "drills": {
+      "en": {
+        "escape": "Plant one ward and step away. Place the next toward your exit. Leave old wards behind if the ground turns dangerous.",
+        "aid": "Right-click the rescue box yourself. Put wards to the side for clowns. Watch the box’s bar instead of assuming wards will target it.",
+        "thief": "Send Gale along the clown’s path and plant a ward on your safe edge. Snakekiss the ally attacking without lifesteal and focus their target."
+      },
+      "zh": {
+        "escape": "先放一根守卫再走。下一根放在撤退方向，旧守卫留在危险区也别回头补。",
+        "aid": "本人普攻救人箱，守卫补在侧边打小丑。确认箱子血条在掉，别假设守卫会自动选中箱子。",
+        "thief": "瘴气朝小丑的去路放，守卫补在己方安全边。丢吸血的队友还在攻击就给蛇吻，自己普攻同一个目标。"
+      },
+      "ru": {
+        "escape": "Поставь тотем и отходи. Следующий ставь на пути к выходу. Не возвращайся в опасную зону к старым тотемам.",
+        "aid": "Сам бей ящик атаками. Тотемы ставь сбоку против клоунов. Следи за здоровьем ящика, тотемы могут выбрать другую цель.",
+        "thief": "Пусти Gale на ход клоуна и поставь вард с безопасной стороны. Дай Snakekiss союзнику без вампиризма и бей его цель."
+      },
+      "es": {
+        "escape": "Coloca un guardián y sal. Planta el siguiente hacia la salida. Deja atrás los anteriores si la zona se vuelve peligrosa.",
+        "aid": "Ataca la caja personalmente. Coloca guardianes a un lado contra los payasos. Mira la vida de la caja sin dar por hecho que los guardianes la atacarán.",
+        "thief": "Lanza Gale por la ruta del payaso y planta un guardián en el borde seguro. Da Snakekiss al aliado sin robo de vida y ataca a su objetivo."
+      }
+    }
+  },
+  "void_spirit": {
+    "role": "clear",
+    "aliases": "紫猫 虚无 残影 虚空之灵",
+    "tier": 2,
+    "core": "spells",
+    "drills": {
+      "en": {
+        "escape": "During Dissimilate choose the exit near open ground. If all exits are covered, use the saved Astral Step as you emerge.",
+        "aid": "Enter beside the box, use Resonant Pulse and attack. If a clown runs, keep your second Step for the next row of wheels.",
+        "thief": "Place Remnant between the clown and your ally. Pulse as it approaches. Keep your last Astral Step if it crosses fumes."
+      },
+      "zh": {
+        "escape": "异化出来前看好哪个出口接近安全区。出口全被封，出来就用预留的太虚之径移到空地。",
+        "aid": "沿着箱子的侧面切入，先开共鸣脉冲再普攻。小丑远离箱子就别交第二段追，把位移留给下一排飞轮。",
+        "thief": "先在小丑向队友靠近的路线上摆残阴，到身边再用共鸣脉冲。小丑穿云时别用最后一段太虚之径追。"
+      },
+      "ru": {
+        "escape": "Под Dissimilate выбери выход возле свободного места. Если все выходы под ударом, используй сохранённый Astral Step сразу после появления.",
+        "aid": "Зайди сбоку к ящику, дай Resonant Pulse и бей. Если клоун уходит, сохрани второй рывок на следующий ряд колёс.",
+        "thief": "Поставь Remnant между клоуном и союзником. Вблизи дай Pulse. Не трать последний Astral Step на погоню через облака."
+      },
+      "es": {
+        "escape": "En Dissimilate elige la salida más cercana a suelo libre. Si todas están cubiertas, usa el Astral Step reservado al aparecer.",
+        "aid": "Entra por un lado de la caja, usa Resonant Pulse y ataca. Si huye un payaso, guarda el segundo salto para las siguientes ruedas.",
+        "thief": "Pon Remnant entre el payaso y tu aliado. Usa Pulse al acercarse. Guarda el último Astral Step si atraviesa el humo."
+      }
+    }
+  },
+  "windrunner": {
+    "role": "damage",
+    "aliases": "风行 风行者 WR windranger врка",
+    "tier": 1,
+    "core": "attack",
+    "drills": {
+      "en": {
+        "escape": "Use Windrun for speed to reach a flank. Attack evasion won’t move you out of a ground effect.",
+        "aid": "Check where the boss is. Even with Focus Fire locked on him, switch to the box manually. Verify its bar drops before moving on.",
+        "thief": "Windrun to a clear angle and select the clown. Use Powershot when it lines up with the boss. Release early to stay in the light."
+      },
+      "zh": {
+        "escape": "看见危险先开风行移到侧面，靠移速换位。闪避普攻不能替你躲场地伤害。",
+        "aid": "点箱前看首领在哪。集中火力还锁着首领也要手动转目标，等确定箱子掉血再边走边打。",
+        "thief": "风行换到能直接射击的角度，手动点小丑。它和首领站成一条线才补强力击，别为了蓄满打断追灯。"
+      },
+      "ru": {
+        "escape": "Ускорься с Windrun и уйди вбок. Уклонение от атак не защищает от урона по области.",
+        "aid": "Посмотри, где босс. Даже если Focus Fire направлен на него, переключись на ящик вручную. Проверь, что здоровье ящика убывает.",
+        "thief": "С Windrun займи чистый угол и выбери клоуна. Если он на линии с боссом, дай Powershot. Отпусти раньше, чтобы остаться на свету."
+      },
+      "es": {
+        "escape": "Usa la velocidad de Windrun para salir por un lado. La evasión de ataques no evita el daño de zona.",
+        "aid": "Comprueba dónde está el jefe. Aunque Focus Fire siga sobre él, cambia el objetivo a la caja a mano. Comprueba que baje su vida antes de moverte.",
+        "thief": "Con Windrun busca un ángulo claro y elige al payaso. Usa Powershot si se alinea con el jefe. Suelta pronto para seguir en la luz."
+      }
+    }
+  }
+}

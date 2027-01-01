@@ -185,6 +185,44 @@ describe('StatsPage (/stats)', () => {
     expect(container.querySelectorAll('.st-rank-list')[0].textContent).toContain('1,800');
   });
 
+  it('scrubs dates without a pointer, skips a missing value in the chart and distinguishes absent counts from zero', async () => {
+    const { daily } = MOCK_STATS;
+    const response = {
+      ...MOCK_STATS,
+      daily: [
+        { ...daily[0], day: '2026-12-08', dau: 0 },
+        { ...daily[0], dau: null },
+        daily[1],
+      ],
+      pages: { home: null, match: null },
+    };
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(Response.json(response))
+      .mockResolvedValueOnce(Response.json({ ...response, pages: { home: 0, match: null } })));
+    const { container } = render(<MemoryRouter initialEntries={['/stats?lang=en']}>
+      <I18nProvider><StatsPage /></I18nProvider>
+    </MemoryRouter>);
+    const slider = await screen.findByRole('slider');
+    expect(screen.getByText('No page counts recorded for this period.')).toBeTruthy();
+    expect(slider.getAttribute('aria-valuetext')).toBe('2026-12-10');
+    fireEvent.click(screen.getByRole('button', { name: 'DAU' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Previous day' }));
+    expect(slider.getAttribute('aria-valuetext')).toBe('2026-12-09');
+    const value = () => container.querySelector('.st-chart-readout > span:first-of-type strong')?.textContent;
+    expect(value()).toBe('—');
+    expect(container.querySelectorAll('svg.st-chart-svg circle')).toHaveLength(2);
+    const path = container.querySelector('svg.st-chart-svg path[fill="none"]')!.getAttribute('d')!;
+    expect(path.match(/M/g)).toHaveLength(2);
+    expect(path).not.toMatch(/NaN|L/);
+    fireEvent.change(slider, { target: { value: '0' } });
+    expect(value()).toBe('0');
+    expect((screen.getByRole('button', { name: 'Previous day' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: '7D' }));
+    await screen.findByText('512');
+    expect(container.querySelector('.st-rank-list .st-rank-val')?.textContent).toBe('0');
+    expect(screen.queryByText('No page counts recorded for this period.')).toBeNull();
+  });
+
   it('shows a failed window change instead of presenting the previous totals, and retries', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(Response.json(MOCK_STATS))

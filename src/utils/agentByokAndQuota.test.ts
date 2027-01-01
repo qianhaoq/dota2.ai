@@ -148,14 +148,16 @@ const ipOf = (req: any) => String(req.headers?.['x-test-ip'] ?? '10.0.0.1');
 
 describe('lib/agent/byok helpers', () => {
   it('parseByokHeader accepts only strict sk-... keys and rejects whitespace/CRLF/malformed inputs', () => {
-    expect(parseByokHeader({ headers: {} })).toEqual({ present: false, key: null, error: null });
-    expect(parseByokHeader({ headers: { [BYOK_HEADER]: '   ' } })).toEqual({ present: false, key: null, error: null });
+    expect(parseByokHeader({ headers: {} })).toEqual({ present: false, key: null, provider: null, model: null, error: null });
+    expect(parseByokHeader({ headers: { [BYOK_HEADER]: '   ' } })).toEqual({ present: false, key: null, provider: null, model: null, error: null });
     for (const bad of ['sk-short', `pk-${'0'.repeat(16)}`, `sk-has space ${'0'.repeat(6)}`, 'sk-line\r\nX-Inject: 1', [`sk-${'0'.repeat(16)}`]]) {
-      expect(parseByokHeader({ headers: { [BYOK_HEADER]: bad as any } })).toEqual({ present: true, key: null, error: 'byok_invalid_key' });
+      expect(parseByokHeader({ headers: { [BYOK_HEADER]: bad as any } })).toMatchObject({ present: true, key: null, error: 'byok_invalid_key' });
     }
     expect(parseByokHeader({ headers: { [BYOK_HEADER]: `  ${VALID_BYOK_KEY}  ` } })).toEqual({
       present: true,
       key: VALID_BYOK_KEY,
+      provider: 'deepseek',
+      model: null,
       error: null,
     });
   });
@@ -243,6 +245,68 @@ describe('dual-layer per-caller daily caps', () => {
     } finally {
       await s.close();
     }
+  });
+
+  it.each(['match', 'patch'])('reports safe %s chat failures, preserves key ownership and finishes each stream once', async surface => {
+    const cases = [
+      [{ status: 401 }, 'model_unavailable', 'byok_invalid_key'],
+      [{ status: 402 }, 'model_out_of_credit', 'byok_insufficient_balance'],
+      [{ status: 429 }, 'model_rate_limited', 'byok_rate_limited'],
+      [{ status: 429, code: 'insufficient_quota' }, 'model_out_of_credit', 'byok_insufficient_balance'],
+      [{ name: 'TimeoutError' }, 'timeout', 'timeout'],
+      [{}, 'failed', 'failed'],
+    ] as const;
+    const { service } = fakeQuickService();
+    const logs: string[] = [];
+    let failure: object | null = null;
+    const run = vi.fn(async () => {
+      if (failure) throw Object.assign(new Error('private provider details ' + VALID_BYOK_KEY), failure);
+      return { status: 'ok' as const, text: 'Recovered', unverified: [], tool_calls: [] };
+    });
+    const deps = {
+      resolveClientIp: ipOf, log: (msg: string) => logs.push(msg),
+      llm: { acquire: () => ({ ok: true }) }, byok: () => ({ complete: run }),
+    };
+    const match = surface === 'match';
+    const server = await serve(match
+      ? createAgentRouter({ ...deps, service: { ...service, chat: run } })
+      : createPatchRouter({ ...deps, complete: run, run }));
+    const route = match ? `/api/agent/${MATCH}/chat` : '/api/patch/chat';
+    const body = { question: 'What changed?', lang: 'en', ...(match ? { hero: 'beastmaster' } : {}) };
+    try {
+      for (const [cause, siteCode, byokCode] of cases) {
+        failure = cause;
+        for (const own of [false, true]) {
+          const r = await server.post(route, body, '10.9.0.1', own ? { [BYOK_HEADER]: VALID_BYOK_KEY } : {});
+          expect(r.status).toBe(200);
+          expect(parseSseFrames(r.text)).toEqual([{ error: own ? byokCode : siteCode }, { done: true }]);
+        }
+      }
+      failure = null;
+      const retry = await server.post(route, body, '10.9.0.1');
+      expect(parseSseFrames(retry.text)).toMatchObject([{ text: 'Recovered' }, { done: true }]);
+      expect(run).toHaveBeenCalledTimes(2 * cases.length + 1);
+      expect(logs.join(' ')).not.toContain(VALID_BYOK_KEY);
+      expect(logs.join(' ')).not.toContain('private provider details');
+    } finally {
+      await server.close();
+    }
+  });
+
+  it('reports only the public credit reason and retry time for a paused chat model, leaving a slot for the next question',async()=>{
+    const {service}=fakeQuickService();
+    const complete=service.chat;
+    service.chat=async()=>({status:'unavailable',reason:'model_out_of_credit',retry_in_sec:230,private_detail:'must stay private'});
+    const s=await serve(createAgentRouter({service,resolveClientIp:ipOf,llm:{acquire:()=>({ok:true})},chatCallerDailyMax:1}));
+    const ask=()=>s.post(`/api/agent/${MATCH}/chat`,{hero:'beastmaster',question:'Why?'},'10.2.0.1');
+    try {
+      const paused=await ask();
+      expect(parseSseFrames(paused.text)).toEqual([{error:'unavailable',reason:'model_out_of_credit',retry_in_sec:230},{done:true}]);
+      expect(paused.text).not.toContain('must stay private');
+      service.chat=complete;
+      const next=await ask();
+      expect(parseSseFrames(next.text)).toContainEqual(expect.objectContaining({text:'answer'}));
+    } finally {await s.close();}
   });
 
   it('chatCallerDailyMax refuses caller A on /chat with 429 caller_daily_cap while caller B succeeds', async () => {
@@ -423,6 +487,17 @@ describe('stateless Web DeepSeek BYOK review & chat', () => {
 });
 
 describe('lib/patch/router dual-layer caller daily cap & BYOK', () => {
+  it('preserves the credit reason for a blocked advisor without submitting anything',async()=>{
+    const complete=vi.fn();
+    const s=await serve(createPatchRouter({complete,resolveClientIp:ipOf,
+      balanceMonitor:{down:()=>({reason:'model_out_of_credit',retry_in_sec:164})}}));
+    try {
+      const blocked=await s.post('/api/patch/chat',{lang:'en',question:'What changed?'},'10.5.0.1');
+      expect(blocked.status).toBe(503);
+      expect(blocked.body).toMatchObject({code:'unavailable',reason:'model_out_of_credit',retry_in_sec:164});
+      expect(complete).not.toHaveBeenCalled();
+    } finally {await s.close();}
+  });
   it('enforces chatCallerDailyMax and allows X-DeepSeek-Api-Key bypass even when server complete is null (skipping chatLog)', async () => {
     const chatLog = vi.fn();
     const runSpy = vi.fn(async ({ complete }: any) => {

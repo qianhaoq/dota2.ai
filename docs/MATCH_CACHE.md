@@ -68,7 +68,18 @@ calls then fail fast with a retryable 503 so requests move to the next source
 instead of each waiting out its own timeouts. With the bucket configured the
 breaker is written to `ratelimit/opendota.json`, so every instance backs off.
 `/api/health/upstream` → `opendota.outageTrips`, `outageRejects`,
-`lastOutageAt`, `consecutiveOutages`.
+`lastOutageAt`, `consecutiveOutages`, `outageSameAccount`.
+
+One account whose record OpenDota cannot serve is not an outage (#813): on
+2026-12-19 one account's `/players/<id>/matches` answered 500 after 8–10 s
+(even with `limit=1`) while another account's answered in 0.09 s, and reading
+it twice opened the breaker for every request on every instance. A player
+lookup (`/players/<id>/...`) therefore counts once per account in a streak:
+however often that account fails it adds one, and never opens the breaker by
+itself (`outageSameAccount` counts the answers left out). Three accounts
+failing in a row still open it, every other request counts each time as
+before, and while the breaker is open player lookups fail fast like the rest.
+The accounts of a streak are held in memory only and are in no log line.
 
 Already-parsed matches in the bucket keep working through an outage. Other
 sources are tried in the order `sources.match` shows: `UPSTREAM_PRIMARY`

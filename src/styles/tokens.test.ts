@@ -14,6 +14,7 @@ const CSS_FILES = [
   'src/agent/poster.css',
   'src/patch/patch.css',
   'src/studio/studio.css',
+  'src/studio/desk.css',
   'packages/dsh/src/client/dsh-overrides.css',
 ];
 

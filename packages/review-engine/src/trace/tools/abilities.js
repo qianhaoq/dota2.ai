@@ -2,13 +2,14 @@
  * Ability cast auditing (`ability_audit`) and spell-immunity windows (`immunity_windows`).
  */
 import { realDeaths, resurrections } from '../state.js';
+import { positionsAt, uniqueUnit } from './decisionSample.js';
 import {
-  abilityLevel, clock, cooldownLeft, dist, heroIndex, heroOfName, immunityIntervals, manaCost, mostMana, nameId, nameOf, nearby, stateAt,
+  abilityLevel, clock, cooldownLeft, dist, heroIndex, heroOfName, immunityIntervals, mayCoverImmunity, manaCost, mostMana, nameId, nameOf, nearby, ownerHeroOfName, stateAt,
 } from '../query.js';
 import {
   TEAM, DEATH_TRIGGERED_ABILITIES, AUTO_TRIGGERED_ACTIVE_ABILITIES,
   fail, gapsFor, heroKeys, where, viewer, sideOf, gameEnd, needHero, isNonCastLogged, castable,
-  refresherTimes, cooldownActivations, deathRow, heroNearKnown, resolveAbility, netWorthGraph,
+  refresherTimes, cooldownActivations, combatantName, deathRow, heroNearKnown, resolveAbility, netWorthGraph,
 } from './shared.js';
 import { deathControlSummary } from './deaths.js';
 
@@ -27,7 +28,8 @@ const STUN_LANDS_WITHIN = 3;
  * ability if sooner): several abilities often land on one hero in the same
  * second, and another hero's stun must not be read as this ability working.
  * The length is the one measured from the state samples around the moment
- * the stun was applied (it can be cut short), else the duration the log gives.
+ * the stun was applied, clipped to this application. The logged duration
+ * and overlapping sampled timeline are separate from individual credit.
  */
 const MOD_CONTROL_MAP = { t: 'stunned', r: 'rooted', s: 'silenced' };
 /** Known Dota 2 engine modifier-name quirks where the modifier key differs from `modifier_<abilityKey>`. */
@@ -127,7 +129,8 @@ function controlledByCast(trace, h, casterNpc, targetNpc, t, until, abilityKey) 
   return null;
 }
 
-function stunnedByCast(trace, h, casterNpc, targetNpc, t, until, abilityKey) {
+function stunnedByCast(trace, h, cast, until, abilityKey) {
+  const [t, casterNpc, , targetNpc] = cast;
   const names = trace.names ?? [];
   const applied = (trace.modifiers ?? []).find((m) => {
     if (m[4] !== 1 || m[6] !== 't' || m[1] !== targetNpc || m[3] !== casterNpc) return false;
@@ -138,23 +141,107 @@ function stunnedByCast(trace, h, casterNpc, targetNpc, t, until, abilityKey) {
     // other abilities' modifiers are rejected.
     return modifierMatchesAbility(modName, abilityKey) || modName === 'modifier_stunned';
   });
-  if (!applied) return 0;
-  const iv = (trace.controls?.[h]?.stunned ?? []).find(([a]) => a >= applied[0] - 0.5 && a <= applied[0] + 0.5);
-  if (iv && iv[2] === 'unobserved_end') return applied[5] > 0 ? applied[5] : null;
-  return iv ? Math.round((iv[1] - iv[0]) * 10) / 10 : applied[5];
+  if (!applied) return { seconds: Array.isArray(trace.modifiers) ? 0 : null };
+  // A generic modifier identifies a caster and victim, not an ability.
+  // The same stun must not count for two different casts (e.g. a stolen
+  // spell immediately after Rubick's own targeted cast).
+  if (names[applied[2]] === 'modifier_stunned' && trace.casts.some(c =>
+    c !== cast && c[1] === casterNpc && c[3] === targetNpc
+    && c[0] - 0.2 <= applied[0] && applied[0] <= c[0] + STUN_LANDS_WITHIN)) return { seconds: null };
+  const iv = trace.controls?.[h]?.stunned?.find(([a, b]) =>
+    Number.isFinite(a) && Number.isFinite(b) && a <= applied[0] + 0.5 && b > applied[0]);
+  const nominal = applied[5] > 0 ? applied[5] : null;
+  // A duration in the modifier is not proof that the target stayed stunned for that long.
+  if (!iv || iv[2] === 'unobserved_end') {
+    return { seconds: null, bounds: null, observation: { applied_at: applied[0], logged_duration: nominal, sampled_seconds: null } };
+  }
+  // The target's continuous state can start under someone else's disable and/or
+  // outlast this modifier. Only the intersection is observable for this hit.
+  const start = Math.max(iv[0], applied[0]);
+  const end = Math.min(iv[1], nominal == null ? Infinity : applied[0] + nominal);
+  const overlap = iv[0] < applied[0] - 0.25 || (trace.modifiers ?? []).some(m =>
+    m !== applied && m[4] === 1 && m[6] === 't' && m[1] === targetNpc &&
+    m[0] >= iv[0] - 0.5 && m[0] < iv[1]);
+  const seconds = end > start ? Math.round((end - start) * 10) / 10 : null;
+  return {
+    seconds,
+    // Count inside only through the earlier end, after only from the later.
+    ...(!overlap && seconds != null && seconds > 0 ? { bounds: [start, end, iv[1]] } : {}),
+    ...(overlap ? { observation: {
+      applied_at: applied[0], logged_duration: nominal, sampled_seconds: seconds,
+      combined_from: iv[0], combined_to: iv[1], exclusive_seconds: null,
+    } } : {}),
+  };
+}
+
+// The combat log aggregates damage by whole second. A bucket straddling
+// application or removal cannot be assigned to either side. Only include
+// positive records against the very same victim during the same life.
+function stunFollowUp(trace, caster, target, victim, t, bounds) {
+  const [from, to, sampledEnd] = bounds;
+  const side = trace.heroes[caster].team;
+  const single = i => uniqueUnit(trace,i);
+  if (!single(caster) || !single(target) || ![2, 3].includes(side)
+    || trace.heroes[target].team !== 5 - side || !trace.damage?.length) return null;
+  let until = t + 12;
+  let since = -Infinity;
+  for (const [at, npc] of trace.deaths) {
+    if (npc !== victim) continue;
+    if (!Number.isFinite(at)) return null;
+    if (at < Math.min(t, from)) since = Math.max(since, Math.floor(at) + 1);
+    else if (at < sampledEnd) return null; // includes Aegis and Reincarnation
+    else until = Math.min(until, at);
+  }
+  // The exact sample for the cast second, never an interpolated or adjacent
+  // position. A distance does not imply that a hero was able to hit.
+  const pos = i => {
+    const s = trace.states?.[i];
+    const k = Math.floor(t) - trace.t0;
+    const x = s?.x?.[k], y = s?.y?.[k];
+    return s?.alive?.[k] === 1 && Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
+  };
+  const destination = pos(target);
+  const hits = new Map();
+  for (const [s, npc, unit, , amount] of trace.damage) {
+    if (unit !== victim || !Number.isInteger(s) || s < since || s + 1 <= from || s + 1 > until
+      || (s >= to && s < sampledEnd)
+      || !Number.isFinite(amount) || amount <= 0) continue;
+    const src = ownerHeroOfName(trace, npc);
+    if (!src || !single(src.hero) || trace.heroes[src.hero].team !== side) continue;
+    const id = src.kind + src.hero;
+    if (!hits.has(id)) {
+      const origin = src.kind === 'hero' && pos(src.hero);
+      hits.set(id, { hero: trace.heroes[src.hero].key, source: src.kind,
+        distance_at_cast_sample: origin && destination ? dist(origin, destination) : null });
+    }
+    const row = hits.get(id);
+    if (s >= to) row.after = Math.min(row.after ?? Infinity, s);
+    else {
+      const key = s >= from && s + 1 <= to ? 'inside_damage' : 'boundary_damage';
+      row[key] = (row[key] ?? 0) + amount;
+    }
+  }
+  if (!hits.size) return null;
+  return {
+    from, to, sampled_end: sampledEnd, end_clock: clock(sampledEnd),
+    hits: [...hits.values()].map(({ after, ...row }) => after == null ? row : { ...row, first_full_second_after: clock(after) }),
+  };
 }
 
 export function abilityAudit(trace, args = {}, ctx = {}) {
   const view = viewer(trace, ctx);
   const { h, npc, err } = needHero(trace, args.hero);
   if (err) return err;
+  for (const log of ['casts', 'deaths', 'damage']) {
+    if (!Array.isArray(trace[log])) return fail('missing_log', { gaps: [{ topic: log, reason: 'missing_from_trace' }] });
+  }
   const can = [...castable(trace, h, npc)].filter((k) => trace.abilities[h][k]);
   const key = resolveAbility(trace, h, args.ability);
   if (!key) return fail('unknown_ability', { abilities: can });
   const entry = trace.abilities[h][key];
   const abilityId = nameId(trace, key);
   const immune = immunityIntervals(trace);
-  const learned = entry.levels.find(([, lv]) => lv > 0)?.[0] ?? null;
+  const learned = entry.levels?.find(([, lv]) => lv > 0)?.[0] ?? null;
   const rows = abilityId >= 0 ? trace.casts.filter((c) => c[1] === npc && c[2] === abilityId).sort((a, b) => a[0] - b[0]) : [];
   const byTarget = {};
   const short = key.startsWith(`${trace.heroes[h].key}_`) ? key.slice(trace.heroes[h].key.length + 1) : key;
@@ -170,7 +257,7 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
   let targetNwUnknownCount = 0;
   let richerPosUnknownCount = 0;
   const richerEnemyInRange = [];
-  const enemyNetWorthContext = (targetIdx, atT, meState) => {
+  const enemyNetWorthContext = (targetIdx, atT, positions) => {
     const min = Math.floor(atT / 60);
     if (!nwGraph || min < 0 || enemyHeroIdxs.some((ei) => !Array.isArray(nwGraph[ei]) || min >= nwGraph[ei].length || !Number.isFinite(nwGraph[ei][min]))) {
       targetNwUnknownCount += 1;
@@ -182,16 +269,12 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
       .filter((ei) => ei !== targetIdx && nwGraph[ei][min] > targetNw)
       .sort((a, b) => nwGraph[b][min] - nwGraph[a][min]);
     if (richerIdxs.length === 0) return { rank, richer: [] };
-    const meKnown = Boolean(meState && meState.x != null && meState.y != null);
-    if (!meKnown || richerIdxs.some((ri) => !heroNearKnown(trace, ri, atT))) {
+    if (!positions || richerIdxs.some(ri => !knownAt(positions, ri, atT))) {
       richerPosUnknownCount += 1;
       return { rank, richer: null };
     }
     const inRange = richerIdxs
-      .filter((ri) => {
-        const s = stateAt(trace, ri, atT);
-        return Boolean(s?.alive && s.x != null && s.y != null && dist(meState, s) <= 1300);
-      })
+      .filter(ri => (positions.distance[trace.heroes[ri].key] ?? Infinity) <= 1300)
       .map((ri) => trace.heroes[ri].key);
     if (inRange.length > 0) richerEnemyInRange.push(clock(atT));
     return { rank, richer: inRange };
@@ -214,29 +297,51 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
     }
     return { to: end };
   };
+  let unknownImmunity = false;
+  // The roster, the alternative targets and the distances must describe
+  // the same second. stateAt may otherwise borrow a unit from after the cast.
+  const knownAt = (p, i, t) => trace.states?.[i]?.alive?.[Math.floor(t) - trace.t0] === 0
+    || p?.distance[trace.heroes[i].key] != null;
   const casts = rows.map((c, ci) => {
     const t = c[0]; const target = heroOfName(trace, c[3]);
     // Damage is kept per whole second: the second a recast falls in is counted to the recast, never to both casts.
     const hitUntil = Math.min(t + HIT_WITHIN, Math.floor(rows[ci + 1]?.[0] ?? Infinity) - 1);
     const hit = new Set();
     if (damaging) for (const r of trace.damage) { if (r[1] !== npc || r[3] !== abilityId || r[0] < Math.floor(t) || r[0] > hitUntil) continue; const th = heroOfName(trace, r[2]); if (th >= 0 && trace.heroes[th].team !== trace.heroes[h].team) hit.add(trace.heroes[th].key); }
-    const { me, allies, enemies } = nearby(trace, h, t, 1300);
-    const ts = target >= 0 ? stateAt(trace, target, t) : null;
-    const targetName = nameOf(trace, c[3]);
+    const positions = positionsAt(trace, h, t);
+    const sideNear = allies => {
+      if (!positions) return null;
+      const side = trace.heroes.flatMap((o,i) => i !== h && (o.team === trace.heroes[h].team) === allies ? [i] : []);
+      if (!side.length || !side.every(i => knownAt(positions, i, t))) return null;
+      return side.map(i => trace.heroes[i].key).filter(key => (positions.distance[key] ?? Infinity) <= 1300);
+    };
+    const allies = sideNear(true), enemies = sideNear(false);
+    const me = positions ? stateAt(trace, h, Math.floor(t)) : null;
+    const rawTarget = target >= 0 && uniqueUnit(trace,target) ? stateAt(trace, target, Math.floor(t)) : null;
+    const ts = rawTarget?.t === Math.floor(t) && rawTarget.alive ? rawTarget : null;
+    const targetName = combatantName(trace, c[3]);
     if (targetName) byTarget[targetName] = (byTarget[targetName] ?? 0) + 1;
     const during = target >= 0 ? immunityEndAt(target, t) : null;
-    const soonAfter = target >= 0 && !during ? immune.find((w) => w.hero === target && w.from > t && w.from <= t + 3) : null;
+    const rawImmune = trace.controls?.[target]?.debuff_immune;
+    // immunityIntervals skips open-ended or discontinuously sampled spans.
+    // A discarded positive observation must never become a negative claim.
+    const rejectedSpan = !during && Array.isArray(rawImmune) && rawImmune.some(
+      ([a,b]) => mayCoverImmunity(trace, target, a, b, t));
+    const hasImmunityData = !rejectedSpan && (Array.isArray(trace.modifiers) || Array.isArray(rawImmune));
+    if (target >= 0 && !hasImmunityData) unknownImmunity = true;
+    const soonAfter = target >= 0 && !during && hasImmunityData ? immune.find((w) => w.hero === target && w.from > t && w.from <= t + 3) : null;
     const ctrlUntil = Math.min(t + STUN_LANDS_WITHIN, (rows[ci + 1]?.[0] ?? Infinity) - 0.2);
-    const stunned = target >= 0 ? stunnedByCast(trace, target, npc, c[3], t, ctrlUntil, key) : null;
+    const stun = target >= 0 ? stunnedByCast(trace, target, c, ctrlUntil, key) : null;
+    const stunned = stun?.seconds ?? null;
     const controlled = target >= 0 ? controlledByCast(trace, target, npc, c[3], t, ctrlUntil, key) : null;
-    if (during && !(stunned > 0) && !controlled) intoImmunity.push(clock(t));
+    if (during && stunned === 0 && !controlled) intoImmunity.push(clock(t));
     // Aimed at an enemy hero (the hero itself, not an illusion of it) who did not die in the next 12 seconds.
     const isRealEnemyTarget = target >= 0 && trace.heroes[target].team !== trace.heroes[h].team && targetName === trace.heroes[target].key;
     if (isRealEnemyTarget && !real.some((d) => d[1] === c[3] && d[0] >= t && d[0] - t <= 12)) targetLived.push(clock(t));
     let nwCtx = null;
     if (isRealEnemyTarget) {
       realEnemyTargetedCasts += 1;
-      nwCtx = enemyNetWorthContext(target, t, me);
+      nwCtx = enemyNetWorthContext(target, t, positions);
     }
     // Not aimed at a hero, used where an enemy hero was, and it came to little: its damage reached one enemy hero
     // or none, and no hero it damaged died in the next 12 seconds. A cast with no enemy hero within 1300 that
@@ -247,21 +352,28 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
     // Whether an enemy hero was near is known when a sampled one is within 1300 or the cast damaged one. With
     // neither it is "no" only when the caster and every enemy hero have a position at that second; with a sample
     // missing it is not known, and the cast is counted apart instead of being read as travel or farming.
-    const near = enemies.length > 0 || hit.size > 0 ? true : me != null && trace.heroes.every((o, i) => o.team === trace.heroes[h].team || stateAt(trace, i, t) != null) ? false : null;
+    const seenNear = positions && trace.heroes.some(o => o.team !== trace.heroes[h].team
+      && (positions.distance[o.key] ?? Infinity) <= 1300);
+    const near = seenNear || hit.size ? true : enemies == null ? null : false;
     if (damaging && target < 0 && hit.size <= 1 && !diedOfIt) { if (near) cameToLittle.push(clock(t)); else if (near == null) nearNotKnown += 1; }
     return {
       ref: `cast:${trace.heroes[h].key}:${short}:${ci + 1}`, t, clock: clock(t), row: c[4], target: targetName,
       target_hp: ts ? { hp: ts.hp, max_hp: ts.max_hp } : null,
-      target_spell_immune: target >= 0 ? Boolean(during) : null,
+      target_spell_immune: target >= 0 && hasImmunityData ? Boolean(during) : null,
       ...(during && during.to != null ? { target_immunity_remaining_s: Math.round(Math.max(0, during.to - t) * 10) / 10 } : {}),
       // What the replay shows this cast did (a stun the log attributes to the caster), whatever the ability is supposed to do.
       target_stunned_seconds: stunned,
+      ...(isRealEnemyTarget && stunned !== 0 ? {
+        target_follow_up: stun?.bounds ? stunFollowUp(trace, h, target, c[3], t, stun.bounds) : null,
+        ...(stun?.bounds ? { positions_from_caster: positions } : {}),
+      } : {}),
+      ...(stun?.observation ? { stun_observation: stun.observation } : {}),
       ...(controlled ? { target_controlled: controlled } : {}),
       ...(damaging && target >= 0 ? { target_damaged_by_cast: hit.has(trace.heroes[target].key) } : {}),
       ...(soonAfter ? { target_became_immune_dt: Math.round((soonAfter.from - t) * 10) / 10 } : {}),
       me: me ? { hp: me.hp, max_hp: me.max_hp, ...where(me) } : null,
       ...(nwCtx ? { target_net_worth_rank_at_minute: nwCtx.rank, richer_enemies_within_1300: nwCtx.richer } : {}),
-      allies_within_1300: allies.map((a) => a.hero), enemies_within_1300: enemies.map((e) => e.hero),
+      allies_within_1300: allies, enemies_within_1300: enemies,
       ...(damaging ? { enemy_heroes_damaged_within_15s: [...hit] } : {}),
       deaths_within_12s: real.filter((d) => d[0] >= t && d[0] - t <= 12).map((d) => deathRow(trace, d, t, view)),
     };
@@ -355,6 +467,14 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
       ? [{ topic: 'richer_enemy_positions', reason: 'position_samples_missing_for_some_richer_enemies', count: richerPosUnknownCount }]
       : []),
   ];
+  const onImmune = casts.filter(c => c.target_spell_immune);
+  const immunityTotals = {
+    casts_on_spell_immune_target: unknownImmunity ? null : onImmune.length,
+    of_those_target_was_stunned: unknownImmunity || onImmune.some(c =>
+      c.target_stunned_seconds == null && !c.stun_observation) ? null
+      : onImmune.filter(c => c.target_stunned_seconds > 0 || c.stun_observation?.applied_at != null).length,
+  };
+  const unstunned = immunityTotals.of_those_target_was_stunned == null ? null : intoImmunity;
   const autoActive = AUTO_TRIGGERED_ACTIVE_ABILITIES.has(key);
   if (autoActive) {
     const autoInfo = cooldownActivations(entry, rows, refresherTimes(trace, npc));
@@ -367,11 +487,10 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
         manual_casts_total: casts.length,
         auto_triggered_total: null,
         by_target: byTarget,
-        casts_on_spell_immune_target: casts.filter((c) => c.target_spell_immune).length,
-        of_those_target_was_stunned: casts.filter((c) => c.target_spell_immune && c.target_stunned_seconds > 0).length,
+        ...immunityTotals,
         ...richerSummaryFields,
         casts_where: {
-          target_spell_immune_and_not_stunned: intoImmunity,
+          target_spell_immune_and_not_stunned: unstunned,
           enemy_hero_target_alive_12s_later: targetLived,
           ...richerWhereFields,
           ...(damaging ? { no_hero_target_near_enemies_at_most_one_damaged_and_none_died: cameToLittle } : {}),
@@ -419,11 +538,10 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
       manual_casts_total: casts.length,
       auto_triggered_total: autoRows.length,
       by_target: byTarget,
-      casts_on_spell_immune_target: casts.filter((c) => c.target_spell_immune).length,
-      of_those_target_was_stunned: casts.filter((c) => c.target_spell_immune && c.target_stunned_seconds > 0).length,
+      ...immunityTotals,
       ...richerSummaryFields,
       casts_where: {
-        target_spell_immune_and_not_stunned: intoImmunity,
+        target_spell_immune_and_not_stunned: unstunned,
         enemy_hero_target_alive_12s_later: targetLived,
         ...richerWhereFields,
         ...(damaging ? { no_hero_target_near_enemies_at_most_one_damaged_and_none_died: cameToLittle } : {}),
@@ -443,7 +561,8 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
     };
   }
 
-  const unused = passiveOnDeath ? [] : myDeaths.filter((d) => abilityLevel(entry, d[0]) > 0 && cooldownLeft(entry, d[0] - 0.5) === 0 && !rows.some((c) => d[0] - c[0] >= 0 && d[0] - c[0] <= 12)).filter(afford);
+  const readinessKnown = Array.isArray(entry.cd) && Array.isArray(entry.levels);
+  const unused = passiveOnDeath || !readinessKnown ? [] : myDeaths.filter((d) => abilityLevel(entry, d[0]) > 0 && cooldownLeft(entry, d[0] - 0.5) === 0 && !rows.some((c) => d[0] - c[0] >= 0 && d[0] - c[0] <= 12)).filter(afford);
   const unusedRows = unused.map(unusedDeathRow);
   return {
     ref: `audit:${trace.heroes[h].key}:${short}`, ref_scope: 'summary',
@@ -451,11 +570,10 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
     learned_at: learned == null ? null : { t: learned, clock: clock(learned) },
     casts_total: casts.length, by_target: byTarget,
     ...(triggered ? { triggered_on_death_total: triggered.length, triggered_on_death: triggered } : {}),
-    casts_on_spell_immune_target: casts.filter((c) => c.target_spell_immune).length,
-    of_those_target_was_stunned: casts.filter((c) => c.target_spell_immune && c.target_stunned_seconds > 0).length,
+    ...immunityTotals,
     ...richerSummaryFields,
     casts_where: {
-      target_spell_immune_and_not_stunned: intoImmunity,
+      target_spell_immune_and_not_stunned: unstunned,
       enemy_hero_target_alive_12s_later: targetLived,
       ...richerWhereFields,
       // Only for an ability that shows in the damage log at all: otherwise "damaged nobody" says nothing.
@@ -464,14 +582,16 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
     // Casts the list above could neither include nor rule out: no enemy hero damaged, and a position missing at
     // that second, so whether one was near is not known. The count is at least the list, at most the list plus these.
     ...(damaging ? { casts_not_known: { enemy_heroes_near: nearNotKnown } } : {}),
-    seconds_alive_since_learned: alive, seconds_alive_and_ready: idle,
-    deaths_with_it_ready_and_not_cast_total: unusedRows.length,
-    deaths_with_it_ready_and_not_cast: unusedRows,
+    seconds_alive_since_learned: Array.isArray(entry.levels) ? alive : null,
+    seconds_alive_and_ready: readinessKnown ? idle : null,
+    deaths_with_it_ready_and_not_cast_total: readinessKnown ? unusedRows.length : null,
+    deaths_with_it_ready_and_not_cast: readinessKnown ? unusedRows : null,
     casts,
     note: 'casts_where lists neutral outcome filters, not mistake counts: peeling, zoning, forcing BKB, or stopping TP do not require killing the target within 12 s, and richer_enemy_within_1300 reports who was within 1300 by minute net-worth rank (not reachability or target priority). deaths_with_it_ready_and_not_cast means off-cooldown and affordable, not guaranteed castable — read spell_blocked_seconds_in_window, continuous_spell_block_to_death_seconds, and unblocked_seconds_from_first_damage (e.g. stun chains or Legion Commander Duel).',
     gaps: [
       ...gapsFor(trace, ['ability_immunity', 'vision']),
       ...richerGaps,
+      ...(!readinessKnown ? [{ topic: 'ability_readiness', reason: 'level_or_cooldown_samples_missing' }] : []),
       ...(anyUnobservedControlEnd ? [{ topic: 'control_intervals', reason: 'unobserved_control_end_in_death_window' }] : []),
     ],
   };
@@ -520,8 +640,8 @@ export function immunityWindows(trace, args = {}, ctx = {}) {
     return {
       ...row,
       watched: {
-        state: abilityLevel(watch.entry, w.from) === 0 ? 'not_learned' : !s ? 'unknown' : !s.alive ? 'dead' : left > 0 ? 'on_cooldown' : 'ready',
-        ...(left > 0 ? { cooldown_left: left } : {}),
+        state: !Array.isArray(watch.entry?.levels) ? 'unknown' : abilityLevel(watch.entry, w.from) === 0 ? 'not_learned' : !s ? 'unknown' : !s.alive ? 'dead' : left == null ? 'unknown' : left > 0 ? 'on_cooldown' : 'ready',
+        ...(left != null && left > 0 ? { cooldown_left: left } : {}),
         ...(last ? { last_cast: { t: last[0], clock: clock(last[0]), target: nameOf(trace, last[3]), seconds_before: Math.round((w.from - last[0]) * 10) / 10 } } : {}),
         // During means during: a cast seconds before the window opened was spent before the immunity, not into it.
         cast_on_this_hero_during: trace.casts.filter((c) => c[1] === watch.npc && c[2] === watch.id && c[3] === target && during(c[0])).map((c) => ({ t: c[0], clock: clock(c[0]), row: c[4] })),

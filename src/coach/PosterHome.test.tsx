@@ -78,9 +78,10 @@ describe('the home page in the poster look: the first screen', () => {
     samplesReady();
     const { container } = home();
     const h1 = screen.getByRole('heading', { level: 1 });
-    expect([...h1.querySelectorAll('span')].map((s) => s.textContent)).toEqual(['How did that game', 'get away from you?']);
+    expect([...h1.querySelectorAll('span')].map((s) => s.textContent)).toEqual(['How do we', 'win this game?']);
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-    expect(container.querySelector('.hp-sub')!.textContent).toMatch(/^Paste a match\./);
+    expect(h1.textContent).toBe('How do we win this game?');
+    expect(container.querySelector('.hp-sub')!.textContent).toBe('Paste a match ID. Add a question if you have one.');
     // The box and what goes with it are the ones the page has always had.
     expect(screen.getByRole('radiogroup', { name: 'What are you pasting?' })).toBeTruthy();
     expect(container.querySelector('form.cx-search.hm-ford input')).toBeTruthy();
@@ -97,14 +98,20 @@ describe('the home page in the poster look: the first screen', () => {
     uiLang = 'zh';
     const zhView = home();
     const h1 = screen.getByRole('heading', { level: 1 });
-    expect([...h1.querySelectorAll('span')].map((s) => s.textContent)).toEqual(['这局怎么输的？', '一句话告诉你。']);
+    expect([...h1.querySelectorAll('span')].map((s) => s.textContent)).toEqual(['这盘，', '怎么赢？']);
     expect(h1.getAttribute('data-lang')).toBe('zh');
     zhView.unmount();
+
+    uiLang = 'ru';
+    const ruView = home();
+    const h1Ru = screen.getByRole('heading', { level: 1, name: 'Как выиграть этот матч?' });
+    expect([...h1Ru.querySelectorAll('span')].map((s) => s.textContent)).toEqual(['Как выиграть', 'этот матч?']);
+    ruView.unmount();
 
     uiLang = 'es';
     home();
     const h1Es = screen.getByRole('heading', { level: 1 });
-    expect([...h1Es.querySelectorAll('span')].map((s) => s.textContent)).toEqual(['¿Cómo se te escapó', 'esa partida?']);
+    expect([...h1Es.querySelectorAll('span')].map((s) => s.textContent)).toEqual(['¿Cómo ganar', 'esta partida?']);
     expect(h1Es.getAttribute('data-lang')).toBe('es');
   });
 
@@ -146,12 +153,33 @@ describe('the home page in the poster look: posters of real reviews', () => {
     expect(HOME_SAMPLES.map((s) => `${s.matchId}:${s.hero}`).sort()).toEqual([...kept].sort());
   });
 
+  it('links to the available local replays when a study server supplies its own list', async () => {
+    const meta = document.createElement('meta');
+    meta.name = 'dota2ai:showcase';
+    meta.content = '9100904020:beastmaster 9080127650:night_stalker';
+    document.head.append(meta);
+    try {
+      scoreboard.mockImplementation(async (matchId: string) => matchId === '9080127650'
+        ? { ...board(matchId, 'beastmaster'), players: [{ ...board(matchId, 'beastmaster').players[0], hero: { id: 60, slug: 'night_stalker', en: 'Night Stalker' } }] }
+        : board(matchId, 'beastmaster'));
+      review.mockImplementation(async () => ready('beastmaster'));
+      home();
+      const links = await screen.findAllByRole('link', { name: 'Open this review' });
+      expect(links.map((link) => link.getAttribute('href'))).toEqual([
+        '/r/9100904020?hero=beastmaster&lang=en', '/r/9080127650?hero=night_stalker&lang=en',
+      ]);
+      expect(scoreboard.mock.calls.map(([id]) => id)).toEqual(['9100904020', '9080127650']);
+    } finally {
+      meta.remove();
+    }
+  });
+
   it('each is the match\'s own poster: result, score, the verdict a sentence to a line, in the hero\'s colours, with one way in', async () => {
     samplesReady();
     home();
     const cards = await screen.findAllByRole('article');
     expect(cards).toHaveLength(HOME_SAMPLES.length);
-    expect(screen.getByRole('heading', { level: 2, name: 'What a review looks like' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'Match reviews' })).toBeTruthy();
 
     const bm = cards.find((c) => c.getAttribute('data-hero') === 'beastmaster')!;
     expect(bm.className).toContain('pz-poster');

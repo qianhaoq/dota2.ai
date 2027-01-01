@@ -157,7 +157,7 @@ export function createCoachApi({ env = process.env, fetchImpl = (...a) => global
     /**
      * Ask a replay-backed follow-up about one hero (`POST /api/agent/:id/chat` SSE).
      */
-    async ask(matchId, hero, question, { lang = 'en', history = [], onText = () => {}, onReplace = () => {} } = {}) {
+    async ask(matchId, hero, question, { lang = 'en', coach = undefined, history = [], onText = () => {}, onReplace = () => {} } = {}) {
       const id = parseMatchId(matchId);
       const heroKey = normalizeHeroKey(hero);
       const reqLang = lang === 'zh' ? 'zh' : lang === 'ru' ? 'ru' : lang === 'es' ? 'es' : 'en';
@@ -174,7 +174,13 @@ export function createCoachApi({ env = process.env, fetchImpl = (...a) => global
       const res = await request(`/api/agent/${id}/chat`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', Accept: 'text/event-stream' },
-        body: JSON.stringify({ hero: heroKey, question: String(question ?? ''), lang: reqLang, history: safeHistory }),
+        body: JSON.stringify({
+          hero: heroKey,
+          question: String(question ?? ''),
+          lang: reqLang,
+          ...(typeof coach === 'string' && coach.trim() ? { coach: coach.trim() } : {}),
+          history: safeHistory,
+        }),
       }, askTimeoutMs);
       if (!res.ok) {
         const body = await res.json().catch(() => null);

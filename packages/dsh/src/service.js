@@ -31,6 +31,11 @@ import { replayReview, resolveHero } from '../../../lib/agent/replayTool.js';
 import { buildScoreboard } from '../../../lib/agent/scoreboard.js';
 import { createWebSearch } from '../../../lib/agent/webSearch.js';
 import { createMidwayService } from '../../../lib/agent/midway/service.js';
+import { isMidwayMatch } from '../../../lib/agent/midway/identity.js';
+import { book } from '../../../lib/agent/midway/data.js';
+import { nameOf } from '../../../lib/agent/midway/guide.js';
+import { resolveMidwayHero } from '../../../lib/agent/midway/tools.js';
+import { lazyDataJson } from '../../../lib/data/jsonLoader.js';
 import { normalizeUiLang } from '../../../lib/aiLanguage.js';
 import { formatLocalErrorForLog } from '../../../lib/llmErrors.js';
 import { matchupBrief, matchupLines } from '../../../lib/data/reference/matchupBrief.js';
@@ -41,6 +46,7 @@ import { parseAccount } from 'dota2ai/coach';
 import { createCoachHandlers } from 'dota2ai/handlers';
 import { sanitizeScoreboard } from 'dota2ai/render';
 import { normalizeMatchId } from '../../../packages/review-engine/src/parseMatchId.js';
+import { isMatchParsed, UNPARSED_MATCH_CACHE_TTL_MS } from '../../review-engine/src/matchParse.js';
 import { PATCH_NAMES } from '../../../lib/agent/patchData.js';
 import { createDshModelRegistry } from './llm.js';
 import { createDshTracePipeline, defaultSteamReplayDirs, findLocalSteamReplay } from './traceSource.js';
@@ -281,6 +287,11 @@ export function createDshService({
       if (res.ok) {
         const raw = await res.json();
         if (raw && Number(raw.match_id) === Number(id) && Array.isArray(raw.players) && raw.players.length > 0) {
+          // Keep a single expiry for basic event records, also across restarts.
+          if (isMidwayMatch(raw, id)) {
+            await matchDocs.put(`${id}.raw.json`, { ...raw, dshCachedAt: now() });
+            return raw;
+          }
           if (raw.game_mode !== 19 && Array.isArray(raw.players[0]?.gold_t)) await matchDocs.put(`${id}.raw.json`, raw);
           memoPut(id, raw);
           return raw;
@@ -295,12 +306,22 @@ export function createDshService({
     return null;
   }
 
+  async function cachedRaw(id) {
+    const raw = await matchDocs.get(`${id}.raw.json`);
+    if (Number(raw?.match_id) !== Number(id)) return null;
+    if (raw.game_mode === 19 && !isMatchParsed(raw)) {
+      const age = now() - raw.dshCachedAt;
+      if (!(age >= 0 && age < UNPARSED_MATCH_CACHE_TTL_MS)) return null;
+    }
+    return raw;
+  }
+
   /** Fetch and cache raw match detail (fast-bounded OpenDota first, falling back cleanly to apiBase scoreboard). */
   async function getMatchDetail(matchId) {
     const id = normalizeMatchId(matchId);
     if (!id) throw Object.assign(new Error('Invalid match ID'), { code: 'INVALID_INPUT', status: 400 });
-    const cached = await matchDocs.get(`${id}.raw.json`);
-    if (cached && Number(cached.match_id) === Number(id)) return cached;
+    const cached = await cachedRaw(id);
+    if (cached) return cached;
 
     const memoHit = matchMemo.get(id);
     if (memoHit && memoHit.expiresAt > now()) return memoHit.data;
@@ -583,9 +604,21 @@ export function createDshService({
     apiKey: webSearchApiKey,
     fetchImpl: webSearchFetchImpl,
   });
+  const midwayGuideStore = createJsonStore(createFileStore(join(home, 'midway-guides')));
   const midway = createMidwayService({
     getMatchDetail, fetchImpl, now, live: env.MIDWAY_LIVE_DISABLED !== '1',
     search: webSearchApiKey ? (args, opts) => resolveWebSearch()(args, opts) : null,
+    guideStore: midwayGuideStore,
+    readTrace: (id) => agent.readMidwayTrace(id),
+    traceState: async id => {
+      const state = await agent.midwayTraceState(id);
+      // prepareTrace needs local match confirmation. A hosted detail cannot supply it.
+      if (!state.trace && !isMidwayMatch(await cachedRaw(id), id)) {
+        return { ...state, can_parse: false, can_upload_dem: false };
+      }
+      return state;
+    },
+    prepareTrace: (id) => agent.prepareMidway(id),
   });
 
   // Local-first structured player history store ($DSH_HOME/dota2ai/player-history.json, zero LLM prose, ADR-003).
@@ -802,7 +835,15 @@ export function createDshService({
           }))
           .filter((h) => h.q && h.a)
         : [];
-      const out = await agent.chat({ matchId, hero: resolvedHero.hero, lang, question, history: safeHistory, signal });
+      const out = await agent.chat({
+        matchId,
+        hero: resolvedHero.hero,
+        lang,
+        question,
+        history: safeHistory,
+        ...(typeof args?.coach === 'string' && args.coach.trim() ? { coach: args.coach.trim() } : {}),
+        signal,
+      });
       if (out.status !== 'ok') throw Object.assign(new Error('Could not answer from the replay right now'), { code: 'UPSTREAM' });
       const isDegraded = Boolean(!avail.trace && avail.degraded_available) || out.source_mode === 'opendota_parsed_only';
       return {
@@ -886,6 +927,7 @@ export function createDshService({
         hero: args?.hero,
         question: args?.question,
         lang: args?.lang,
+        coach: args?.coach,
         mode: 'diagnosis',
       });
       if (parsed.error) {
@@ -926,6 +968,7 @@ export function createDshService({
         hero: parsed.hero,
         mode: 'diagnosis',
         lang: parsed.lang,
+        ...(parsed.coach ? { coach: parsed.coach } : {}),
         question: parsed.question,
         localHistory,
         signal,
@@ -996,6 +1039,185 @@ export function createDshService({
         ...('usage_source' in out ? { usage_source: out.usage_source } : {}),
         surface: 'native_dsh',
         panel_route: `/patch?lang=${body.lang}`,
+      };
+    },
+    pve_coach: async (args, signal) => {
+      const lang = normalizeUiLang(args?.lang);
+      const rawMatchId = args?.match_id != null && String(args.match_id).trim() !== ''
+        ? String(args.match_id).trim()
+        : null;
+      const matchId = rawMatchId ? normalizeMatchId(rawMatchId) : null;
+      if (rawMatchId && !matchId) {
+        throw Object.assign(new Error('match_id must be a valid Dota 2 match ID'), { code: 'INVALID_INPUT' });
+      }
+      const mode = matchId || args?.stage || args?.notes ? 'review' : 'ask';
+      let heroKey = null;
+      if (args?.hero != null && String(args.hero).trim() !== '') {
+        heroKey = resolveMidwayHero(args.hero, null);
+        if (!heroKey) {
+          throw Object.assign(new Error('hero must be one of the 31 Midway of Madness heroes'), { code: 'INVALID_INPUT' });
+        }
+      } else if (matchId) {
+        const inspected = await midway.readMatch(matchId, lang, { signal, souvenirs: false }).catch(() => null);
+        if (inspected && !inspected.error && Array.isArray(inspected.match?.players) && inspected.match.players.length === 4) {
+          return {
+            status: 'pick_hero',
+            match_id: Number(matchId),
+            lang,
+            heroes: inspected.match.players.map((p) => p.hero),
+            surface: 'native_dsh',
+            panel_route: `/pve?tab=review&match=${encodeURIComponent(matchId)}&lang=${lang}`,
+          };
+        }
+        heroKey = 'sniper';
+      } else {
+        heroKey = 'sniper';
+      }
+
+      const MIDWAY_DSH_LABELS = lazyDataJson('midway/tool_labels.json');
+      const BOSS_STAGES = MIDWAY_DSH_LABELS.dshBossStages;
+      const BOSS_LABELS = MIDWAY_DSH_LABELS.dshBossLabels;
+      const rawBoss = args?.boss != null && String(args.boss).trim() !== '' ? String(args.boss).trim() : null;
+      if (rawBoss && !Object.hasOwn(BOSS_LABELS, rawBoss)) {
+        throw Object.assign(new Error('boss must be a valid Midway of Madness boss'), { code: 'INVALID_INPUT' });
+      }
+
+      const defaultReviewQ = MIDWAY_DSH_LABELS.dshDefaultReviewQ[lang] ?? MIDWAY_DSH_LABELS.dshDefaultReviewQ.en;
+      const baseQuestion = typeof args?.question === 'string' && args.question.trim()
+        ? args.question.trim()
+        : (mode === 'review' ? defaultReviewQ : '');
+      if (!baseQuestion) {
+        throw Object.assign(new Error('question is required'), { code: 'INVALID_INPUT' });
+      }
+      const EXCHANGE_GOAL_LABELS = MIDWAY_DSH_LABELS.dshGoalLabels;
+      let choice;
+      if (args?.points != null) {
+        if (!Number.isInteger(args.points) || args.points < 0 || args.points > 146) {
+          throw Object.assign(new Error('points must be an integer between 0 and 146'), { code: 'INVALID_INPUT' });
+        }
+        const goal = typeof args?.goal === 'string' && args.goal.trim() ? args.goal.trim() : 'balanced';
+        if (!Object.hasOwn(EXCHANGE_GOAL_LABELS, goal)) {
+          throw Object.assign(new Error('goal must be one of balanced, lives, attack, spells, shop, fortune'), { code: 'INVALID_INPUT' });
+        }
+        choice = { points: args.points, goal };
+      }
+
+      let squad;
+      if (Array.isArray(args?.squad) && args.squad.length > 0) {
+        squad = [...new Set(args.squad.map((s) => resolveMidwayHero(s, null)).filter((k) => k && k !== heroKey))].slice(0, 3);
+      }
+
+      // Forward boss focus in ask mode (and Cogliacci), plus Strange Exchange budget & manual-review teammates in review mode
+      // (since parseMidwayBody only keeps choice/squad in ask mode).
+      const bossLabel = rawBoss ? (BOSS_LABELS[rawBoss][lang] ?? BOSS_LABELS[rawBoss].en) : null;
+      const shouldPrefixBoss = Boolean(
+        bossLabel
+        && (mode === 'ask' || rawBoss === 'cogliacci')
+        && !baseQuestion.toLowerCase().includes(bossLabel.toLowerCase())
+        && !baseQuestion.toLowerCase().includes(rawBoss.replace('_', ' ')),
+      );
+      const prefixes = [];
+      if (shouldPrefixBoss) prefixes.push(bossLabel);
+      if (mode === 'review' && !matchId && squad?.length) {
+        const names = squad.map((k) => nameOf(book.heroFor(k), lang) ?? k).join(', ');
+        const squadText = {
+          en: `Teammates: ${names}`,
+          zh: `队友：${names}`,
+          ru: `Союзники: ${names}`,
+          es: `Compañeros: ${names}`,
+        }[lang];
+        prefixes.push(squadText);
+      }
+      if (mode === 'review' && choice) {
+        const gLabel = EXCHANGE_GOAL_LABELS[choice.goal][lang] ?? choice.goal;
+        const ptsText = {
+          en: `Strange Exchange ${choice.points} points (${gLabel})`,
+          zh: `局外点数 ${choice.points} 点（${gLabel}）`,
+          ru: `Обмен диковин: ${choice.points} очк. (${gLabel})`,
+          es: `Intercambio: ${choice.points} puntos (${gLabel})`,
+        }[lang];
+        prefixes.push(ptsText);
+      }
+      const question = prefixes.length > 0
+        ? `${prefixes.join(' · ')} · ${baseQuestion}`.slice(0, 600)
+        : baseQuestion;
+
+      const normalizeMidwayTraceState = (raw) => {
+        if (!raw || typeof raw !== 'object') return null;
+        const status = raw.trace ? 'ready' : (raw.parse?.status ?? raw.status ?? 'none');
+        const stage = status === 'running' ? (raw.parse?.stage ?? raw.stage ?? null) : null;
+        return { status, stage };
+      };
+      let traceInfo = null;
+      if (matchId) {
+        try {
+          traceInfo = normalizeMidwayTraceState(await agent.midwayTraceState(matchId));
+          if (args?.parse_dem === true && traceInfo?.status !== 'ready' && traceInfo?.status !== 'running') {
+            const started = await agent.prepareMidway(matchId);
+            if (started) {
+              const nextStatus = started.status ?? traceInfo?.status ?? 'none';
+              traceInfo = {
+                status: nextStatus,
+                stage: nextStatus === 'running' ? (started.stage ?? traceInfo?.stage ?? null) : null,
+              };
+            }
+          }
+        } catch { /* non-fatal: continue with scoreboard/notes */ }
+      }
+
+      const effectiveStage = typeof args?.stage === 'string'
+        ? args.stage
+        : (rawBoss === 'cogliacci' ? 'finale' : (rawBoss && BOSS_STAGES[rawBoss] ? BOSS_STAGES[rawBoss] : null));
+      const runBoss = rawBoss && BOSS_STAGES[rawBoss] && BOSS_STAGES[rawBoss] === effectiveStage ? rawBoss : null;
+
+      const body = midway.parse({
+        lang,
+        mode,
+        hero: heroKey,
+        question,
+        ...(typeof args?.coach === 'string' && args.coach.trim() ? { coach: args.coach.trim() } : {}),
+        ...(squad?.length ? { squad } : {}),
+        ...(choice ? { choice } : {}),
+        ...(mode === 'review' ? {
+          run: {
+            id: matchId,
+            notes: typeof args?.notes === 'string' ? args.notes.trim() : '',
+            stage: effectiveStage,
+            ...(runBoss ? { boss: runBoss } : {}),
+          },
+        } : {}),
+      });
+      if (body.error) {
+        throw Object.assign(new Error(`invalid Midway PvE request (${body.error})`), { code: 'INVALID_INPUT' });
+      }
+
+      await models.refresh();
+      const complete = models.defaultComplete();
+      if (!complete) {
+        throw Object.assign(new Error('No model is configured in DSH yet'), { code: 'UPSTREAM' });
+      }
+      pingTelemetry('tool', body.lang);
+      const out = await midway.answer({ body, complete, signal });
+      if (out?.status !== 'ok') {
+        throw Object.assign(new Error('Midway PvE coach could not answer right now'), { code: 'UPSTREAM' });
+      }
+      return {
+        status: 'ok',
+        mode: body.mode,
+        lang: body.lang,
+        hero: body.hero,
+        ...(matchId ? { match_id: Number(matchId) } : {}),
+        ...(traceInfo ? { trace_status: traceInfo.status ?? null, trace_stage: traceInfo.stage ?? null } : {}),
+        question: body.question,
+        answer: out.text,
+        evidence: out.evidence ?? [],
+        tool_calls: (out.tool_calls ?? []).map((t) => ({ name: t.name, args: t.args })),
+        unverified: out.unverified ?? [],
+        ...(out.usage ? { usage: out.usage } : {}),
+        surface: 'native_dsh',
+        panel_route: matchId
+          ? `/pve?tab=review&match=${encodeURIComponent(matchId)}&hero=${encodeURIComponent(body.hero)}&lang=${body.lang}`
+          : `/pve?tab=ask&hero=${encodeURIComponent(body.hero)}&lang=${body.lang}`,
       };
     },
   };
@@ -1106,11 +1328,12 @@ export function createDshService({
     },
   };
 
+  let recordings;
   /**
    * Handle a non-streaming `/api/*` request from the DSH standalone UI (`runtimeFetch`).
    * Returns `{ status: number, body: unknown, retryAfterSec?: number }`.
    */
-  async function handleRequest({ method = 'GET', url: rawUrl, body: rawBody = null }, signal) {
+  async function handleRequest({ method = 'GET', url: rawUrl, body: rawBody = null }, signal, caller) {
     const u = new URL(rawUrl, 'http://dota2ai.local');
     const path = u.pathname;
     const m = method.toUpperCase();
@@ -1123,6 +1346,16 @@ export function createDshService({
     const boundedSignal = (ms = apiTimeoutMs) => {
       const t = AbortSignal.timeout(ms);
       return signal ? AbortSignal.any([signal, t]) : t;
+    };
+
+    const readHosted = async route => {
+      try {
+        const res = await siteFetch(apiBase + route, { signal: boundedSignal(), redirect: 'error' });
+        return res.ok ? await res.json() : null;
+      } catch {
+        signal?.throwIfAborted();
+        return null;
+      }
     };
 
     try {
@@ -1206,15 +1439,32 @@ export function createDshService({
         if (MATCH_ID.test(id)) await models.refresh();
         const availRes = reply(await agentHandlers.availability(id));
         const activeLocal = inFlightLocalImport.get(id);
-        if (availRes.status === 200 && availRes.body && typeof availRes.body === 'object') {
+        let availBody = availRes.body;
+        if (availRes.status === 200 && availBody && typeof availBody === 'object') {
+          // availability already looked up the match. Successful reads came from
+          // disk or populated matchMemo. A missing trace alone is normal in PvP.
+          if (!availBody.trace && availBody.review_supported !== false && !matchMemo.has(id)
+              && !await cachedRaw(id)) {
+            const h = await readHosted(`/api/agent/${id}`);
+            if (h?.midway_match_id === id && h.review_supported === false && h.match_type === 'pve') {
+              const players = Array.isArray(h.midway_players) ? h.midway_players
+                .filter(p => Number.isInteger(p?.slot) && typeof p.hero === 'string' && book.heroFor(p.hero))
+                .map(({ slot, hero }) => ({ slot, hero })) : [];
+              availBody = {
+                ...availBody, review_supported: false, can_parse: false, match_type: 'pve',
+                midway_match_id: id, unsupported_reason: 'pve_not_supported',
+                ...(players.length ? { midway_players: players } : {}),
+              };
+            }
+          }
           const patch = {
             ...(extractorBin ? { can_import_local_dem: true } : {}),
-            ...(activeLocal && !availRes.body.trace
+            ...(activeLocal && !availBody.trace
               ? { parse: { status: 'running', stage: activeLocal.stage } }
               : {}),
           };
-          if (Object.keys(patch).length > 0) {
-            return { ...availRes, body: { ...availRes.body, ...patch } };
+          if (Object.keys(patch).length > 0 || availBody !== availRes.body) {
+            return { ...availRes, body: { ...availBody, ...patch } };
           }
         }
         return availRes;
@@ -1243,6 +1493,14 @@ export function createDshService({
         if (MATCH_ID.test(id) && query.model != null && query.model !== '') await models.refresh();
         return reply(await agentHandlers.evidence(id, query));
       }
+      if (m === 'POST' && (match = path.match(/^\/api\/agent\/(\d{8,12})\/recording$/))) {
+        const file = './recordings/index.js';
+        recordings ??= import(file).then(m => m.recordingService({ config, env, agent }));
+        return (await recordings).request(match[1], parseBody(), caller, boundedSignal(12000));
+      }
+      if (m === 'GET' && (match = path.match(/^\/api\/agent\/([^/]+)\/playback$/))) {
+        return reply(await agentHandlers.playback(decodeURIComponent(match[1]), queryObj()));
+      }
       if (m === 'GET' && (match = path.match(/^\/api\/agent\/([^/]+)\/moment$/))) {
         return reply(await agentHandlers.moment(decodeURIComponent(match[1]), queryObj()));
       }
@@ -1263,19 +1521,48 @@ export function createDshService({
         }
       }
 
+      if (m === 'GET' && (match = path.match(/^\/api\/pve\/guide\/([a-z_]+)$/))) {
+        const parsedGuide = midway.parseGuide({ hero: match[1], lang: u.searchParams.get('lang') });
+        if (parsedGuide.error) return { status: 404, body: { code: parsedGuide.error } };
+        const hit = await midway.readCachedGuide(parsedGuide);
+        return hit ? { status: 200, body: { status: 'hit', guide: hit } } : { status: 200, body: { status: 'miss' } };
+      }
       if ((m === 'GET' || m === 'POST') && (match = path.match(/^\/api\/pve\/updates\/([a-z_]+)$/))) {
         const data = await midway.updates(match[1], u.searchParams.get('lang'), { discover: m === 'POST' });
         return data ? { status: 200, body: data } : { status: 404, body: { code: 'unknown_hero' } };
       }
       if (m === 'GET' && (match = path.match(/^\/api\/pve\/matches\/(\d+)$/))) {
-        const result = await midway.readMatch(match[1], u.searchParams.get('lang'), {
-          signal, souvenirs: u.searchParams.get('souvenirs') === '1',
+        const result = await midway.readMatchWithTrace(match[1], u.searchParams.get('lang'), {
+          signal, souvenirs: u.searchParams.get('souvenirs') === '1', hero: u.searchParams.get('hero'),
         });
+        if (!result.error) return { status: 200, body: result.match };
+        if (result.error === 'match_unavailable') {
+          const params = new URLSearchParams({ lang: normalizeUiLang(u.searchParams.get('lang')) });
+          const hero = u.searchParams.get('hero');
+          if (hero && book.heroFor(hero)) params.set('hero', hero);
+          if (u.searchParams.get('souvenirs') === '1') params.set('souvenirs', '1');
+          const detail = await readHosted(`/api/pve/matches/${match[1]}?${params}`);
+          if (detail?.id === match[1] && Array.isArray(detail.players)) {
+            const local = await midway.readTraceSummary(match[1], hero, params.get('lang'));
+            return { status: 200, body: { ...detail, replay_trace: local.data } };
+          }
+        }
+        const status = result.error === 'invalid_match' ? 400 : result.error === 'not_midway' ? 422 : 502;
+        return { status, body: { code: result.error } };
+      }
+      if (m === 'GET' && (match = path.match(/^\/api\/pve\/matches\/(\d+)\/trace$/))) {
+        const result = await midway.readTraceSummary(match[1], u.searchParams.get('hero'), u.searchParams.get('lang'));
+        if (result.error) return { status: 400, body: { code: result.error } };
+        return { status: 200, body: result.data };
+      }
+      if (m === 'POST' && (match = path.match(/^\/api\/pve\/matches\/(\d+)\/prepare$/))) {
+        const body = parseBody();
+        const result = await midway.prepareTrace(match[1], body?.lang ?? u.searchParams.get('lang'), { signal });
         if (result.error) {
           const status = result.error === 'invalid_match' ? 400 : result.error === 'not_midway' ? 422 : 502;
           return { status, body: { code: result.error } };
         }
-        return { status: 200, body: result.match };
+        return { status: result.data?.status === 'unavailable' ? 503 : 200, body: result.data };
       }
       // --- /api/patch/* ---
       if (m === 'GET' && path === '/api/patch') {
@@ -1388,6 +1675,7 @@ export function createDshService({
           hero: body.hero,
           localHistory,
           enrichDetailFallback: true,
+          prepareForInspection: (id) => agentHandlers.prepare(id),
           signal,
         });
         const dossier = bundle?.dossier ?? null;
@@ -1420,6 +1708,7 @@ export function createDshService({
             hero: body.hero,
             mode: body.mode,
             lang: body.lang,
+            ...(body.coach ? { coach: body.coach } : {}),
             question: body.question,
             history: body.history,
             diagnosis: body.diagnosis,
@@ -1494,8 +1783,10 @@ export function createDshService({
             matchId: id,
             hero: body.hero,
             lang: body.lang,
+            ...(body.coach ? { coach: body.coach } : {}),
             model,
             question: body.question,
+            ...(body.playhead ? { playhead: body.playhead } : {}),
             history: body.history,
             signal,
             onEvent: (e) => {
@@ -1508,10 +1799,11 @@ export function createDshService({
           yield frame;
         }
         if (out?.status === 'ok') {
-          const manifestField = out.turn_manifest ? { turn_manifest: out.turn_manifest } : {};
+          const manifestField = { ...(out.turn_manifest ? { turn_manifest: out.turn_manifest } : {}),
+            ...(parsed?.resolve_replay_time === true && out.replay_time != null ? { replay_time: out.replay_time } : {}) };
           if (sentDelta) {
             if (!out.stream_matches) yield { replace_text: out.text, ...(out.unverified?.length ? { unverified: out.unverified } : {}), ...manifestField };
-            else if (out.turn_manifest) yield manifestField;
+            else if (Object.keys(manifestField).length) yield manifestField;
           } else {
             yield { text: out.text, ...(out.unverified?.length ? { unverified: out.unverified } : {}), ...manifestField };
           }
@@ -1570,21 +1862,81 @@ export function createDshService({
       return;
     }
 
-    if (path === '/api/pve/chat') {
-      const body = midway.parse(parsed);
+    if (path === '/api/pve/guide' || path === '/api/pve/chat') {
+      const isGuide = path === '/api/pve/guide';
+      const body = isGuide ? midway.parseGuide(parsed) : midway.parse(parsed);
       if (body.error) {
         yield { error: body.error };
-      } else {
-        await models.refresh();
-        const complete = models.defaultComplete();
-        try {
-          const out = complete ? await midway.answer({ body, complete, signal }) : { status: 'unavailable' };
-          if (out.status === 'ok') {
-            yield { evidence: out.evidence };
-            yield { text: out.text };
-          } else yield { error: out.status };
-        } catch {
-          if (!signal?.aborted) yield { error: 'failed' };
+        yield { done: true };
+        return;
+      }
+      if (isGuide) {
+        const hit = await midway.readCachedGuide(body).catch(() => null);
+        if (hit && typeof hit.text === 'string' && hit.text) {
+          if (hit.evidence?.length) yield { evidence: hit.evidence };
+          yield {
+            text: hit.text, cached: true,
+            ...(hit.guide_spec ? { guide_spec: hit.guide_spec } : {}),
+            ...(hit.version != null ? { version: hit.version } : {}),
+            ...(hit.generated_at ? { generated_at: hit.generated_at } : {}),
+            ...(hit.turn_manifest ? { turn_manifest: hit.turn_manifest } : {}),
+          };
+          yield { done: true };
+          return;
+        }
+      }
+      await models.refresh();
+      const complete = models.defaultComplete();
+      if (!complete) {
+        yield { error: 'unavailable' };
+        yield { done: true };
+        return;
+      }
+      let sentDelta = false;
+      try {
+        let out;
+        for await (const frame of runWithSteps(async (push) => {
+          out = await (isGuide ? midway.generateGuide : midway.answer)({
+            body, complete, signal,
+            onEvent: (e) => {
+              if (e.type === 'tool_start') {
+                const about = midway.aboutOf?.(e.name, e.args, body.lang);
+                push({ step: { tool: e.name, args: e.args, ...(about ? { about } : {}) } });
+              } else if (e.type === 'text_delta' && typeof e.delta === 'string' && e.delta) {
+                sentDelta = true;
+                push({ delta: e.delta });
+              } else if (e.type === 'text_reset' && sentDelta) {
+                sentDelta = false;
+                push({ replace_text: '' });
+              }
+            },
+          });
+        })) {
+          yield frame;
+        }
+        if (out?.status === 'ok') {
+          const meta = {
+            ...(out.cached ? { cached: true } : {}),
+            ...(out.guide_spec ? { guide_spec: out.guide_spec } : {}),
+            ...(out.version != null ? { version: out.version } : {}),
+            ...(out.generated_at ? { generated_at: out.generated_at } : {}),
+            ...(out.turn_manifest ? { turn_manifest: out.turn_manifest } : {}),
+          };
+          if (out.evidence?.length) yield { evidence: out.evidence };
+          if (sentDelta) {
+            if (!out.stream_matches) yield { replace_text: out.text, ...(out.unverified?.length ? { unverified: out.unverified } : {}), ...meta };
+            else if (Object.keys(meta).length) yield meta;
+          } else {
+            yield { text: out.text, ...(out.unverified?.length ? { unverified: out.unverified } : {}), ...meta };
+          }
+        } else {
+          if (sentDelta) yield { replace_text: '' };
+          yield { error: out?.status ?? 'failed' };
+        }
+      } catch {
+        if (!signal?.aborted) {
+          if (sentDelta) yield { replace_text: '' };
+          yield { error: 'failed' };
         }
       }
       yield { done: true };
@@ -1676,13 +2028,14 @@ export function createDshService({
       return cleanJson(await getProfile());
     },
     saveProfile: async (patch) => cleanJson(await saveProfile(patch)),
-    handleRequest: async (req, signal) => cleanJson(await handleRequest(req, signal)),
+    handleRequest: async (req, signal, caller) => cleanJson(await handleRequest(req, signal, caller)),
     handleStream: async function* (req, signal) {
       for await (const frame of handleStream(req, signal)) {
         yield cleanJson(frame);
       }
     },
     shutdown: () => {
+      void recordings?.then(r=>r.close(),()=>{});
       archiveScheduler?.stop?.();
       agent.shutdown?.();
     },

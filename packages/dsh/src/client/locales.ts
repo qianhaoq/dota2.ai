@@ -1,6 +1,7 @@
 export const zh = {
   title: 'dota2.ai',
   open: '在 dota2.ai 页面打开',
+  reviewRecording: '开始复盘并匹配本机录屏',
   openHome: '打开 dota2.ai 工作台',
   details: '工具原始返回',
   statusReady: '复盘已就绪',
@@ -43,6 +44,7 @@ export const zh = {
 export const en = {
   title: 'dota2.ai',
   open: 'Open in dota2.ai',
+  reviewRecording: 'Start review and find local recording',
   openHome: 'Open dota2.ai workbench',
   details: 'Raw tool output',
   statusReady: 'Review ready',
@@ -85,6 +87,7 @@ export const en = {
 export const ru = {
   title: 'dota2.ai',
   open: 'Открыть в dota2.ai',
+  reviewRecording: 'Начать разбор и найти запись на устройстве',
   openHome: 'Открыть кабинет dota2.ai',
   details: 'Исходный вывод инструмента',
   statusReady: 'Разбор готов',
@@ -127,6 +130,7 @@ export const ru = {
 export const es = {
   title: 'dota2.ai',
   open: 'Abrir en dota2.ai',
+  reviewRecording: 'Iniciar análisis y buscar grabación local',
   openHome: 'Abrir mesa de dota2.ai',
   details: 'Salida sin procesar',
   statusReady: 'Análisis listo',

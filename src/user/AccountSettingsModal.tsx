@@ -5,6 +5,7 @@ import { extractVanityName, parseAccountInput } from '../coach/accountInput';
 import { fetchPlayerProfile, resolveVanityAccount } from '../coach/api';
 import type { Bi } from '../coach/types';
 import { SafeImg, useLang } from '../coach/ui';
+import { useTheme } from '../coach/themeStore';
 import { useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { formatRankTier } from './rankTier';
 import { MAX_LINKED_ACCOUNTS, type LinkedAccount } from './types';
@@ -118,6 +119,7 @@ const FOCUSABLE_SELECTOR = [
 
 export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({ open, onClose, portalTarget }) => {
   const { lang, L } = useLang();
+  const theme = useTheme();
   const runtime = useDota2AiRuntime();
   const navigate = useNavigate();
   const user = useUserState();
@@ -359,7 +361,7 @@ export const AccountSettingsModal: React.FC<AccountSettingsModalProps> = ({ open
   if (!target) return null;
 
   return createPortal(
-    <div className="cx-modal-backdrop" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="cx-modal-backdrop" data-theme={theme} role="presentation" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div ref={modalRef} className="cx-modal ac-modal" role="dialog" aria-modal="true" aria-labelledby={titleId} onKeyDown={onModalKeyDown}>
         <div className="cx-modal-head">
           <h2 id={titleId}>{L(T.title)}</h2>

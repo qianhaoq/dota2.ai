@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { heroByKey } from '../../packages/review-engine/src/staticHeroes.js';
 import { SUPPORTED_LANGS } from '../../lib/aiLanguage.js';
 import { createAgentService } from '../../lib/agent/service.js';
-import { catalog, choicesFor, guideFor, heroes, plans, plays, recipesFor, references, rollFor, stages, tactics } from '../pve/guide';
+import { catalog, choicesFor, heroDrillsFor, heroes, n5Meta, n5MetaData, plays, recipesFor, references, rollFor, rosterMeta, stages, tactics } from '../pve/guide';
 import { EVENT_START, isMidwayMatch } from '../../lib/agent/midway/identity.js';
 import { createMatchReader, projectMatch } from '../../lib/agent/midway/match.js';
 import { clearsOf, createUpdates, publicJson, publicationUrl, sampleOf } from '../../lib/agent/midway/updates.js';
@@ -62,30 +62,38 @@ describe('Midway N5 editorial routes', () => {
     expect(rollFor('sniper', ['red_mist_war_drum', 'frosty_locket'])).toEqual([]);
     expect(choicesFor('__proto__', 'zh')).toEqual([]);
   });
-  it('covers every event hero, with legal opening choices and recipes for each hero', () => {
+  it('covers every event hero with measured N5 telemetry, legal pools, and recipes for each hero', () => {
     expect(heroes.map(h => h.id).sort((a, b) => a - b)).toEqual([
       2, 5, 9, 21, 23, 25, 35, 40, 50, 55, 70, 71, 72, 74, 90, 95, 98, 104, 105, 111, 113,
       123, 126, 128, 129, 135, 136, 138, 145, 150, 155,
     ]);
-    expect(Object.keys(plans).sort()).toEqual(Object.keys(catalog.roster).sort());
+    expect(Object.keys(rosterMeta).sort()).toEqual(Object.keys(catalog.roster).sort());
+    expect(Object.keys(n5MetaData.heroes).sort()).toEqual(Object.keys(catalog.roster).sort());
+    expect(n5MetaData.total_runs).toBeGreaterThan(20_000);
     for (const hero of heroes) {
-      const key = hero.key as keyof typeof plans;
-      const route = plans[key];
+      const key = hero.key as keyof typeof catalog.roster;
       const pool = catalog.roster[key];
-      expect(heroByKey(key)?.id).toBe(hero.id);
-      expect(new Set(route.souvenirs).size).toBe(2);
-      expect(pool.opening).toEqual(expect.arrayContaining(route.souvenirs));
-      expect(new Set(route.items).size).toBe(3);
-      expect(pool.store).toEqual(expect.arrayContaining(route.items.slice(0, 2)));
-      expect(pool.antiques).toContain(route.items[2]);
-      for (const name of route.souvenirs) expect(Object.hasOwn(catalog.souvenirs, name)).toBe(true);
+      const summary = n5Meta.heroSummary(hero.key, 'en')!;
+      expect(heroByKey(hero.key)?.id).toBe(hero.id);
+      expect(summary.runs).toBeGreaterThan(100);
+      expect(summary.opening_souvenirs.length).toBeGreaterThan(0);
+      expect(summary.final_items.length).toBeGreaterThan(0);
+      const allPoolItems = new Set([...pool.store, ...pool.antiques]);
+      for (const sv of summary.opening_souvenirs) {
+        expect(pool.opening).toContain(sv.key);
+        expect(Object.hasOwn(catalog.souvenirs, sv.key)).toBe(true);
+      }
+      for (const it of summary.final_items) {
+        expect(allPoolItems.has(it.key) || Object.hasOwn(catalog.parts, it.key)).toBe(true);
+      }
     }
-    expect(guideFor('lion', 'zh')).toBeNull();
-    expect(guideFor('constructor', 'en')).toBeNull();
+    expect(n5Meta.heroSummary('lion', 'zh')).toBeNull();
+    expect(n5Meta.heroSummary('constructor', 'en')).toBeNull();
+    expect(heroDrillsFor('lion', 'zh')).toBeNull();
   });
 
-  it.each(SUPPORTED_LANGS as (keyof typeof stages.first)[])('serves distinct plans and full names for every hero in %s', lang => {
-    const guides = heroes.map(h => guideFor(h.key, lang)!);
+  it.each(SUPPORTED_LANGS as (keyof typeof stages.first)[])('serves real N5 telemetry, recipes, and drills for every hero in %s', lang => {
+    const summaries = heroes.map(h => n5Meta.heroSummary(h.key, lang)!);
     const allAntiques = new Set<string>();
     for (const hero of heroes) {
       const recipes = recipesFor(hero.key, lang);
@@ -104,16 +112,12 @@ describe('Midway N5 editorial routes', () => {
       }
     }
     expect(allAntiques.size).toBe(25);
-    for (const field of ['opening', 'alternate', 'boss'] as const) {
-      expect(new Set(guides.map(g => g[field])).size).toBe(heroes.length);
-    }
-    for (const g of guides) {
-      expect(g.parts.length).toBeGreaterThan(0);
-      for (const s of [g.hero, g.role, g.primary, g.pivot, ...g.items, ...g.parts, g.opening, g.alternate, g.boss]) {
-        expect(typeof s).toBe('string');
-        expect(s.trim()).not.toBe('');
-        expect(s).not.toContain('undefined');
-      }
+    for (const s of summaries) {
+      expect(s.hero.trim()).not.toBe('');
+      expect(s.role.trim()).not.toBe('');
+      expect(s.opening_souvenirs.every(o => o.name && !o.name.includes('undefined'))).toBe(true);
+      expect(s.final_items.every(it => it.name && !it.name.includes('undefined'))).toBe(true);
+      expect(s.skills.levels.length).toBeGreaterThan(0);
     }
     expect(Object.keys(stages)).toEqual(Object.keys(tactics));
     for (const t of Object.values(tactics)) expect(t[lang as keyof typeof t].length).toBeGreaterThan(40);
@@ -142,9 +146,22 @@ describe('Midway record boundary', () => {
     } as any);
     expect(await svc.availability(ID)).toMatchObject({
       midway_match_id: ID, can_parse: false, review_supported: false, degraded_available: false,
+      midway_players: [
+        { slot: 0, hero: 'axe' },
+        { slot: 1, hero: 'techies' },
+        { slot: 2, hero: 'shredder' },
+        { slot: 3, hero: 'sniper' },
+      ],
     });
     expect(await svc.prepare(ID)).toMatchObject({ status: 'unsupported_mode', reason: 'pve_not_supported' });
     expect(run).not.toHaveBeenCalled();
+  });
+
+  it('localizes boss names into all four UI languages in projected boss combat logs', () => {
+    const ru = projectMatch(match(), ID, 'ru')!;
+    const es = projectMatch(match(), ID, 'es')!;
+    expect(ru.players[3].fights?.map((f: any) => f.boss)).toEqual(['Пугна', 'Кольяччи']);
+    expect(es.players[3].fights?.map((f: any) => f.boss)).toEqual(['Pugna', 'Cogliacci']);
   });
 
   it('keeps the scoreboard independent of boss log events, filters other units and maps event items and upgrades', () => {
@@ -153,6 +170,7 @@ describe('Midway record boundary', () => {
     expect(result.players[3]).toEqual({
       hero: 'sniper', level: 27, deaths: 8, spent: 40637, souvenirs: null, boxDamage: null, clownDamage: null,
       items: ['艾莫克之鞋', '撒旦之邪力', '代达罗斯之殇', '弩炮', '雷神之锤', '力量腰带'],
+      itemKeys: ['treads_of_ermacor', 'satanic', 'greater_crit', 'dc_ballista', 'mjollnir', 'belt_of_strength'],
       skills: ['榴霰弹', null, '爆头', '瞄准', '暗杀'],
       fights: [{ boss: '帕格纳', dealt: 3481, taken: null, deaths: null },
         { boss: '科里奥克奇', dealt: 63873, taken: 17559, deaths: [2117] }],
@@ -262,10 +280,12 @@ describe('Midway live sources', () => {
     const feed = await service.updates(hero.key, 'zh', {});
     expect(feed?.clears?.data).toEqual(expected);
     expect(getMatchDetail).not.toHaveBeenCalled();
-    expect(fetchImpl).toHaveBeenCalledTimes(4);
+    // Five upstream reads: the clears, the mixed sample, the N5-only sample (#797), Valve's news and the video feed.
+    expect(fetchImpl).toHaveBeenCalledTimes(5);
     expect(fetchImpl).toHaveBeenCalledWith('https://midwaystats.com/data/matches/35.json', expect.objectContaining({ redirect: 'error' }));
+    expect(fetchImpl).toHaveBeenCalledWith('https://midwaystats.com/data/levels/5/heroes/35.json', expect.objectContaining({ redirect: 'error' }));
     await service.updates(hero.key, 'zh', {});
-    expect(fetchImpl).toHaveBeenCalledTimes(4);
+    expect(fetchImpl).toHaveBeenCalledTimes(5);
   });
 
   it('flags a stale upstream sample even when the download succeeded', async () => {
@@ -301,25 +321,28 @@ describe('Midway live sources', () => {
     expect(fetchImpl).not.toHaveBeenCalled();
     const [a, b] = await Promise.all([updates.get('sniper', 'zh'), updates.get('sniper', 'zh')]);
     expect(a).toEqual(b);
-    expect(fetchImpl).toHaveBeenCalledTimes(3);
+    // One read more than before #797 at every step below: the N5-only sample is a source of its own. This
+    // fixture answers it with the mixed file, which is not an N5 file: read as "none", retried like a failure.
+    expect(a?.n5).toBeNull();
+    expect(fetchImpl).toHaveBeenCalledTimes(4);
     expect(a?.valve.data).toEqual([{ title: '更新', url: 'https://store.steampowered.com/news/app/570/view/689775938650508005?l=schinese', date: '2026-12-13' }]);
     expect(a?.videos.data).toEqual([{ title: 'Midway of Madness & N5', date: '2026-12-10', url: 'https://www.youtube.com/watch?v=IPYsch6cb00' }]);
     expect(a?.puppetVideos).toEqual(a?.videos);
     await updates.get('sniper', 'en');
-    expect(fetchImpl).toHaveBeenCalledTimes(4);
+    expect(fetchImpl).toHaveBeenCalledTimes(5);
     failed = true;
     now += 31 * 60_000;
     const partial = await updates.get('sniper', 'zh');
     expect(partial?.stats.stale).toBe(false);
     expect(partial?.valve).toEqual({ ...a?.valve, stale: true });
-    expect(fetchImpl).toHaveBeenCalledTimes(5);
+    expect(fetchImpl).toHaveBeenCalledTimes(7);
     now += 30 * 60_000;
     const stale = await updates.get('sniper', 'zh');
     expect(stale?.stats).toEqual({ ...a?.stats, stale: true });
     expect(stale?.videos).toEqual({ ...a?.videos, stale: true });
-    expect(fetchImpl).toHaveBeenCalledTimes(8);
+    expect(fetchImpl).toHaveBeenCalledTimes(11);
     await updates.get('sniper', 'zh');
-    expect(fetchImpl).toHaveBeenCalledTimes(8);
+    expect(fetchImpl).toHaveBeenCalledTimes(11);
     failed = false;
     now += 11 * 60_000;
     const fresh = await updates.get('sniper', 'zh');

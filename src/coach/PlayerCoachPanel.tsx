@@ -1,3 +1,4 @@
+import { LimitNotice, modelLimit, type Limit } from './ModelLimit';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { buildPlayerDossier } from '../../lib/agent/playerReview/dossier.js';
@@ -12,16 +13,16 @@ import {
 } from './api';
 import type { Bi, RecentMatch } from './types';
 import { CoachProse } from './CoachProse';
+import { HeroCoachStage } from './HeroCoachStage';
+import { useCoachPreferences } from './coachStore';
 import { useLang } from './ui';
 
 const T = {
-  title: { en: 'Player-Level Coach', zh: '玩家维度跨场复盘', ru: 'Разбор формы игрока', es: 'Análisis a nivel de jugador' },
-  subtitle: {
-    en: 'Diagnoses in-game root causes & how to win across up to 30 Standard PvP matches (excludes Turbo, Bot/PVE & Custom).',
-    zh: '基于最近最多 30 场标准 PvP 对局与已解析录像（自动排除加速、人机/PVE 与娱乐模式），定位局内根因并给出怎么打才能赢的方案。',
-    ru: 'Ищет внутриигровые причины и план побед по 30 стандартным PvP-матчам (без Турбо, ботов/PVE и кастомок).',
-    es: 'Diagnostica causas reales dentro de la partida y cómo ganar en hasta 30 partidas PvP estándar (excluye Turbo, bots/PVE y personalizadas).',
-  },
+  title: { en:'Review recent games', zh:'一起看最近几局', ru:'Разбор последних игр', es:'Revisar las últimas partidas' },
+  subtitle: { en:'The coach can fetch missing replays for this question.', zh:'教练会按问题选局，缺录像时自动补取。', ru:'Тренер выберет матчи и при необходимости загрузит повторы.', es:'El entrenador elige partidas y busca las repeticiones que falten.' },
+  stop: { en:'Stop', zh:'停止', ru:'Стоп', es:'Detener' },
+  prepare: { en:'Getting replay #{id}…', zh:'正在取 #{id} 的录像…', ru:'Получаю повтор #{id}…', es:'Buscando la repetición #{id}…' },
+  summary: { en:'Games included', zh:'查看选局范围', ru:'Список матчей', es:'Partidas incluidas' },
   scopeStandard: { en: 'Ranked + Unranked', zh: '天梯 + 普通匹配', ru: 'Рейтинг + Обычный', es: 'Clasificatoria + Normal' },
   scopeRanked: { en: 'Ranked only', zh: '仅看天梯', ru: 'Только рейтинг', es: 'Solo clasificatoria' },
   scopeGroup: { en: 'Player coach match scope', zh: '玩家复盘对局范围', ru: 'Выборка матчей', es: 'Alcance de partidas' },
@@ -48,8 +49,8 @@ const T = {
   chipConversion: { en: 'Post-fight obj {pct}%', zh: '赢团转化 {pct}%', ru: 'Конверсия драк {pct}%', es: 'Objetivos tras pelea {pct}%' },
   chipNoBb: { en: '30m+ no-BB deaths {v}/g', zh: '后期无买活阵亡 {v}次/局', ru: 'Смертей без байбека {v}/игру', es: 'Muertes sin buyback {v}/p' },
   chipDurationSplit: { en: '30–45m {mid}% · 45m+ {late}%', zh: '30–45m 胜率 {mid}% · 45m+ {late}%', ru: '30–45м {mid}% · 45м+ {late}%', es: '30–45m {mid}% · 45m+ {late}%' },
-  ctaDefault: { en: 'How do I win? Diagnose my games', zh: 'AI 诊断近期问题与赢法', ru: 'Как побеждать? Разобрать игры', es: '¿Cómo ganar? Diagnosticar partidas' },
-  ctaStreak: { en: 'How to break this {n}-loss streak', zh: 'AI 诊断这波 {n} 连败怎么打才能赢', ru: 'Как прервать серию из {n} поражений', es: 'Cómo romper esta racha de {n} derrotas' },
+  ctaDefault: { en:'Find a pattern', zh:'帮我挑局看', ru:'Сравнить матчи', es:'Comparar partidas' },
+  ctaStreak: { en:'Review these {n} losses', zh:'看看这 {n} 局怎么输的', ru:'Разобрать поражения ({n})', es:'Revisar las {n} derrotas' },
   ctaRerun: { en: 'Re-run diagnosis', zh: '重新诊断', ru: 'Повторить разбор', es: 'Volver a diagnosticar' },
   working: { en: 'Inspecting replays, benchmarks & Dota 2 mechanics…', zh: '正在查录像细节、英雄基准与 Dota 2 机制…', ru: 'Изучаем реплеи, метрики и механики Dota 2…', es: 'Analizando repeticiones, métricas y mecánicas de Dota 2…' },
   stepDossier: { en: 'Loaded {n} standard games ({r} replays)…', zh: '已载入 {n} 场标准对局（含 {r} 场录像）…', ru: 'Загружено {n} игр ({r} реплеев)…', es: 'Cargadas {n} partidas ({r} repeticiones)…' },
@@ -77,20 +78,11 @@ const T = {
   doLabel: { en: 'Do', zh: '怎么打', ru: 'Что делать', es: 'Qué hacer' },
   whyLabel: { en: 'Why', zh: '依据', ru: 'Почему', es: 'Por qué' },
   askTitle: { en: 'Ask how to win specific heroes, phases or matchups', zh: '继续追问具体英雄、阶段或打法怎么赢', ru: 'Спросить про героя, стадию или матчап', es: 'Pregunta cómo ganar con un héroe o fase concreta' },
-  askPlaceholder: {
-    en: 'e.g. How do I win as offlane Primal Beast here? Why do my 45m+ games slip away?',
-    zh: '例如：我玩獸三号位连输几把到底怎么打才能赢？45 分钟后老被翻盘怎么改？',
-    ru: 'Например: как мне побеждать на оффлейне? Почему проигрываю матчи дольше 45 минут?',
-    es: 'Ej.: ¿Cómo ganar de offlane aquí? ¿Por qué pierdo las partidas de más de 45 min?',
-  },
+  askPlaceholder: { en:'Am I starting fights too early?', zh:'我是不是总开得太早？', ru:'Я слишком рано начинаю драки?', es:'¿Estoy iniciando demasiado pronto?' },
+  askFirst: {en:'Ask',zh:'问教练',ru:'Спросить',es:'Preguntar'},
   askBtn: { en: 'Ask', zh: '追问', ru: 'Спросить', es: 'Preguntar' },
   asking: { en: 'Inspecting…', zh: '核查中…', ru: 'Проверяю…', es: 'Analizando…' },
-  statelessNote: {
-    en: 'Stateless on-demand analysis — never saved to dota2.ai server storage.',
-    zh: '无状态实时诊断——不在 dota2.ai 服务器持久化保存个人跨场复盘数据。',
-    ru: 'Анализ без сохранения на сервере dota2.ai.',
-    es: 'Análisis sin estado: nunca se guarda en los servidores de dota2.ai.',
-  },
+  statelessNote: {en:'This review stays in this session.',zh:'这次对话只在当前页面保留。',ru:'Этот разбор доступен в этой сессии.',es:'El análisis queda en esta sesión.'},
   errRate: { en: 'Too many requests right now. Please wait a minute and try again.', zh: '请求过于频繁，请稍候一分钟再试。', ru: 'Слишком много запросов. Повторите через минуту.', es: 'Demasiadas solicitudes ahora mismo. Inténtalo en un minuto.' },
   errDaily: { en: 'Today’s free AI diagnosis quota is used up. You can configure your own DeepSeek API key or try again tomorrow.', zh: '今日免费 AI 诊断额度已用完，可在复盘页配置自有 DeepSeek Key 或明天再来。', ru: 'Дневной бесплатный лимит исчерпан. Попробуйте завтра или используйте свой ключ DeepSeek.', es: 'Se agotó la cuota gratuita de hoy. Usa tu propia clave de DeepSeek o inténtalo mañana.' },
   errBusy: { en: 'Coach service is busy right now. Try again shortly.', zh: '教练服务当前较忙，请稍后重试。', ru: 'Сервис сейчас занят. Попробуйте чуть позже.', es: 'El servicio está ocupado ahora mismo. Inténtalo en breve.' },
@@ -115,6 +107,8 @@ interface AskTurn {
 
 export interface PlayerCoachPanelProps {
   accountId: string;
+  initialQuestion?: string;
+  questionChoice?: import('../agent/byokStore').ModelChoice;
   recentMatches: RecentMatch[];
   recentSource?: 'opendota' | 'steam_web_api';
 }
@@ -141,6 +135,7 @@ function formatStepMessage(step: { tool: string; args?: Record<string, unknown> 
       .replace('{n}', String(step.args?.analyzed_games ?? ''))
       .replace('{r}', String(step.args?.cached_replays ?? 0));
   }
+  if (step.tool === 'prepare_replay') return L(T.prepare).replace('{id}',String(step.args?.match_id));
   if (step.tool === 'inspect_match_replay' && step.args?.match_id) {
     return L(T.stepReplay).replace('{id}', String(step.args.match_id));
   }
@@ -171,8 +166,11 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
   accountId,
   recentMatches,
   recentSource = 'opendota',
+  initialQuestion = '',
+  questionChoice,
 }) => {
   const { lang, L } = useLang();
+  const { coachId } = useCoachPreferences('pvp');
   const [scope, setScope] = useState<PlayerCoachScope>('standard');
   const [remoteDossier, setRemoteDossier] = useState<PlayerDossier | null>(null);
   const [running, setRunning] = useState(false);
@@ -180,12 +178,13 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
   const [stepTrail, setStepTrail] = useState<string[]>([]);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [result, setResult] = useState<PlayerCoachReadyPayload | null>(null);
-  const [errMsg, setErrMsg] = useState<string | null>(null);
-  const [askInput, setAskInput] = useState('');
+  const [errMsg, setErrMsg] = useState<string | Limit | null>(null);
+  const [askInput, setAskInput] = useState(initialQuestion);
+  const submitted=useRef(false);
   const [asking, setAsking] = useState(false);
   const [askStepMsg, setAskStepMsg] = useState<string | null>(null);
   const [askTurns, setAskTurns] = useState<AskTurn[]>([]);
-  const [askErr, setAskErr] = useState<string | null>(null);
+  const [askErr, setAskErr] = useState<string | Limit | null>(null);
 
   const diagAbortRef = useRef<AbortController | null>(null);
   const askAbortRef = useRef<AbortController | null>(null);
@@ -269,7 +268,7 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
     try {
       await runPlayerCoachStream(
         accountId,
-        { scope, lang, mode: 'diagnosis' },
+        { scope, lang, mode: 'diagnosis', coach: coachId },
         {
           onStep: (step) => {
             if (ac.signal.aborted) return;
@@ -281,8 +280,8 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
             gotReady = true;
             setResult(payload);
           },
-          onError: (code) => {
-            setErrMsg(errorCopy(code, 0, L));
+          onError: (code,seconds) => {
+            if (!ac.signal.aborted) setErrMsg(modelLimit(code,seconds) ?? errorCopy(code, 0, L));
           },
         },
         ac.signal,
@@ -292,7 +291,7 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
       }
     } catch (e) {
       if ((e as Error)?.name === 'AbortError' || ac.signal.aborted) return;
-      if (e instanceof CoachApiError) setErrMsg(errorCopy(e.code, e.status, L));
+      if (e instanceof CoachApiError) setErrMsg(modelLimit(e.code,e.retryAfterSec) ?? errorCopy(e.code, e.status, L));
       else setErrMsg(L(T.errFailed));
     } finally {
       if (diagAbortRef.current === ac) {
@@ -303,9 +302,8 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
     }
   };
 
-  const handleAsk = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const q = askInput.trim();
+  const ask = async (value: string) => {
+    const q = value.trim();
     if (!q || asking || dossier.overview.analyzed_games === 0) return;
     askAbortRef.current?.abort();
     const ac = new AbortController();
@@ -321,6 +319,7 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
           scope,
           lang,
           mode: 'ask',
+          coach: coachId,
           question: q,
           history: askTurns.slice(-4),
           ...(result?.review ? { diagnosis: result.review } : {}),
@@ -330,6 +329,7 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
             if (!ac.signal.aborted) setAskStepMsg(formatStepMessage(step, L));
           },
           onAskText: (text, _unverified, meta) => {
+            if (ac.signal.aborted) return;
             answered = true;
             setAskTurns((prev) => [
               ...prev,
@@ -341,8 +341,8 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
             ]);
             setAskInput('');
           },
-          onError: (code) => {
-            setAskErr(errorCopy(code, 0, L));
+          onError: (code,seconds) => {
+            if (!ac.signal.aborted) setAskErr(modelLimit(code,seconds) ?? errorCopy(code, 0, L));
           },
         },
         ac.signal,
@@ -352,7 +352,7 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
       }
     } catch (e2) {
       if ((e2 as Error)?.name === 'AbortError' || ac.signal.aborted) return;
-      if (e2 instanceof CoachApiError) setAskErr(errorCopy(e2.code, e2.status, L));
+      if (e2 instanceof CoachApiError) setAskErr(modelLimit(e2.code,e2.retryAfterSec) ?? errorCopy(e2.code, e2.status, L));
       else setAskErr(L(T.errFailed));
     } finally {
       if (askAbortRef.current === ac) {
@@ -363,6 +363,16 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
   };
 
   const ov = dossier.overview;
+  useEffect(()=>{
+    if (submitted.current || !initialQuestion || !ov.analyzed_games) return;
+    const timer=setTimeout(()=>{
+      if (submitted.current) return;
+      submitted.current=true;
+      if(questionChoice && !questionChoice.current()) return;
+      void ask(initialQuestion);
+    },0);
+    return ()=>clearTimeout(timer);
+  },[initialQuestion,ov.analyzed_games,questionChoice]);
   const st = dossier.streak.current_streak;
   const excludedText = formatExcludedSummary(ov.excluded_non_standard, L);
   const diag = dossier.replay_diagnostics;
@@ -416,7 +426,7 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
           <button
             type="button"
             className="plc-cta"
-            disabled={running || ov.analyzed_games === 0}
+            disabled={running || asking || ov.analyzed_games === 0}
             onClick={() => void runDiagnosis()}
           >
             {running ? L(T.working) : ctaLabel}
@@ -424,8 +434,53 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
         </div>
       </div>
 
+      {ov.analyzed_games > 0 && (
+      <div className="plc-ask">
+        {askTurns.length > 0 && (
+          <div className="plc-ask-history">
+            {askTurns.map((turn, idx) => (
+              <div key={idx} className="plc-ask-turn">
+                <p className="plc-ask-q">{turn.q}</p>
+                <div className="plc-ask-a"><CoachProse text={turn.a} lang={lang} /></div>
+              </div>
+            ))}
+          </div>
+        )}
+        <form className="plc-ask-form" onSubmit={event=>{event.preventDefault(); void ask(askInput);}}>
+          <input
+            type="text"
+            value={askInput}
+            maxLength={500}
+            placeholder={L(T.askPlaceholder)}
+            aria-label={L(T.askTitle)}
+            onChange={(e) => setAskInput(e.target.value)}
+            disabled={asking}
+          />
+          {asking ? <button type="button" className="plc-ask-btn" onClick={()=>{
+            askAbortRef.current?.abort(); setAsking(false); setAskStepMsg(null);
+          }}>{L(T.stop)}</button> : <button type="submit" className="plc-ask-btn" disabled={running || !askInput.trim()}>
+            {L(result || askTurns.length ? T.askBtn : T.askFirst)}
+          </button>}
+        </form>
+        {asking && askStepMsg && <p className="plc-working" role="status">{askStepMsg}</p>}
+        {askErr && (typeof askErr==='string' ? <p className="cx-err" role="alert">{askErr}</p>
+          : <LimitNotice limit={askErr} scope="question" lang={lang}/>)}
+      </div>
+
+      )}
+
+      {running && <HeroCoachStage
+        lang={lang}
+        surface="pvp"
+        mood={running || asking ? 'investigating' : st?.kind === 'loss' && st.count >= 2 ? 'stern' : 'analytical'}
+        speaking={running || asking}
+        line={running && stepMsg ? stepMsg : asking && askStepMsg ? askStepMsg : null}
+        compact
+      />}
+
       {/* Layer A: Instant in-game causal telemetry strip (0 LLM calls, zero meta-trivia) */}
       {ov.analyzed_games > 0 ? (
+        <details className="plc-summary"><summary>{L(T.summary)} · {ov.analyzed_games}</summary>
         <div className="plc-strip">
           <span className="plc-chip">
             {L(T.chipSample)
@@ -476,14 +531,16 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
             </span>
           )}
         </div>
+        </details>
       ) : (
         <p className="cx-muted plc-empty">{L(T.noStandard)}</p>
       )}
 
       {excludedText && <p className="plc-excluded">{excludedText}</p>}
       {errMsg && (
-        <div className="plc-err-bar" role="alert">
-          <span className="cx-err">{errMsg}</span>
+        <div className="plc-err-bar" role={typeof errMsg==='string'?'alert':undefined}>
+          {typeof errMsg==='string' ? <span className="cx-err">{errMsg}</span>
+            : <LimitNotice limit={errMsg} scope="player" lang={lang}/>}
           {ov.analyzed_games > 0 && (
             <button
               type="button"
@@ -631,36 +688,6 @@ export const PlayerCoachPanel: React.FC<PlayerCoachPanelProps> = ({
           )}
 
           {/* Follow-up Q&A */}
-          <div className="plc-ask">
-            <h3 className="plc-block-title">{L(T.askTitle)}</h3>
-            {askTurns.length > 0 && (
-              <div className="plc-ask-history">
-                {askTurns.map((turn, idx) => (
-                  <div key={idx} className="plc-ask-turn">
-                    <p className="plc-ask-q">{turn.q}</p>
-                    <div className="plc-ask-a"><CoachProse text={turn.a} lang={lang} /></div>
-                  </div>
-                ))}
-              </div>
-            )}
-            <form className="plc-ask-form" onSubmit={handleAsk}>
-              <input
-                type="text"
-                value={askInput}
-                maxLength={500}
-                placeholder={L(T.askPlaceholder)}
-                aria-label={L(T.askTitle)}
-                onChange={(e) => setAskInput(e.target.value)}
-                disabled={asking}
-              />
-              <button type="submit" className="plc-ask-btn" disabled={asking || !askInput.trim()}>
-                {asking ? L(T.asking) : L(T.askBtn)}
-              </button>
-            </form>
-            {asking && askStepMsg && <p className="plc-working" role="status">{askStepMsg}</p>}
-            {askErr && <p className="cx-err" role="alert">{askErr}</p>}
-          </div>
-
           <p className="plc-meta-foot">
             {L(T.statelessNote)}
             {result.model ? ` · ${result.model}` : ''}

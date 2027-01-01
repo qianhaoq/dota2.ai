@@ -1,17 +1,21 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { moveSelection } from './selectionKeys';
 import { useLang } from './ui';
-import { accessSnippets, agentAsk, agentPrompt, dshDesktopPrompt, DSH_DOWNLOAD_URL, DSH_RELEASE_URL, DSH_SETUP, GROK_BOT_URL, type AccessMode } from './accessSnippets';
+import { accessSnippets, agentAsk, agentPrompt, dshDesktopPrompt, dshInstall, DSH_DOWNLOAD_URL, DSH_RELEASE_URL, GROK_BOT_URL, type AccessMode } from './accessSnippets';
+import { useDshVersion } from './useDshVersion';
 
 const T = {
-  waysTitle: { en: 'Use it anywhere', zh: '在哪里都能用', ru: 'Используйте где угодно', es: 'Úsalo donde quieras' },
+  waysTitle: { en: 'Use it anywhere', zh: '选择接入方式', ru: 'Используйте где угодно', es: 'Úsalo donde quieras' },
   waysSub: {
-    en: 'Web includes 2 free reviews/day. For unlimited reviews on your own model, paste your DeepSeek API key or use DeepSeek Harness — or connect via Grok Bot, CLI, and MCP.',
-    zh: '网页版每人每日免费 2 次复盘；想用自己的模型不限次复盘，可填入自己的 DeepSeek Key 或下载 DeepSeek Harness，也可通过 Grok Bot、CLI 或 MCP 接入。',
-    ru: 'В вебе доступно 2 бесплатных разбора в день. Для разборов без лимита на своей модели используйте свой ключ DeepSeek или DeepSeek Harness — также доступны Grok Bot, CLI и MCP.',
-    es: 'La web incluye 2 análisis gratuitos al día. Para análisis ilimitados con tu propio modelo, pega tu clave de DeepSeek o usa DeepSeek Harness; también puedes conectarte por Grok Bot, CLI o MCP.',
+    en: 'Free web reviews have a daily limit. Choose a client to see its setup steps.',
+    zh: '网页免费复盘有每日限额。选一个常用工具，查看安装步骤。',
+    ru: 'На сайте есть дневной лимит бесплатных разборов. Выберите инструмент для настройки.',
+    es: 'Los análisis gratuitos en la web tienen un límite diario. Elige una herramienta para configurarla.',
   },
   grokInline: { en: 'Open Grok Bot', zh: '打开 Grok Bot', ru: 'Открыть Grok Bot', es: 'Abrir Grok Bot' },
+  openWeb: { en: 'Review a game on the web', zh: '前往首页复盘', ru: 'Разобрать матч на сайте', es: 'Analizar una partida en la web' },
+  copyFailed: { en: 'Select the text and copy it manually.', zh: '请选中文字手动复制。', ru: 'Выделите текст и скопируйте его вручную.', es: 'Selecciona el texto y cópialo manualmente.' },
   copy: { en: 'Copy', zh: '复制', ru: 'Копировать', es: 'Copiar' },
   copied: { en: 'Copied', zh: '已复制', ru: 'Скопировано', es: 'Copiado' },
   promptTitle: { en: 'Or send this to any AI agent', zh: '或者，把这段话发给任意 AI Agent', ru: 'Или отправьте это любому ИИ-агенту', es: 'O envía esto a cualquier agente de IA' },
@@ -34,10 +38,10 @@ const T = {
   dshStep1Btn: { en: 'Download DeepSeek Harness', zh: '前往官网下载 DeepSeek Harness', ru: 'Скачать DeepSeek Harness', es: 'Descargar DeepSeek Harness' },
   dshStep2Title: { en: 'Send this one install message in DeepSeek Harness', zh: '复制下面这句话，直接发给客户端聊天框', ru: 'Отправьте эту фразу в чат DeepSeek Harness', es: 'Envía este mensaje de instalación en DeepSeek Harness' },
   dshStep2Body: {
-    en: 'Paste into the chat box and press Enter — DeepSeek Harness downloads and installs the dota2.ai plugin automatically.',
-    zh: '粘贴到 DeepSeek Harness 对话框里回车发送，客户端会自动帮你下载并装好插件。',
-    ru: 'Вставьте сообщение в чат и нажмите Enter — DeepSeek Harness сам скачает и установит плагин dota2.ai.',
-    es: 'Pégalo en el chat y pulsa Enter: DeepSeek Harness descargará e instalará el plugin de dota2.ai automáticamente.',
+    en: 'Send this message to install the plugin or update an existing copy.',
+    zh: '首次安装和更新插件都可以用这条指令。',
+    ru: 'Отправьте это сообщение, чтобы установить или обновить плагин.',
+    es: 'Envía este mensaje para instalar o actualizar el plugin.',
   },
   dshCopyPrompt: { en: 'install message', zh: '安装指令', ru: 'команду установки', es: 'mensaje de instalación' },
   dshStep3Title: { en: 'Open dota2.ai in the sidebar & start reviewing', zh: '在左侧栏打开 dota2.ai，开始复盘', ru: 'Откройте dota2.ai в боковой панели', es: 'Abre dota2.ai en la barra lateral y empieza a analizar' },
@@ -47,13 +51,15 @@ const T = {
     ru: 'При необходимости перезагрузите окно и нажмите dota2.ai в левой панели для полной страницы разбора — или просто напишите в чат:',
     es: 'Recarga si te lo pide y haz clic en dota2.ai en la barra lateral izquierda para abrir la página completa de análisis (marcador, repetición en minimapa, tarjetas de pruebas, chat con el entrenador) — o pregunta directo en el chat:',
   },
-  dshCliToggle: { en: 'Linux or prefer terminal (dsh web CLI)?', zh: 'Linux 或习惯用命令行安装（dsh web）？', ru: 'Linux или предпочитаете терминал (dsh web CLI)?', es: '¿Usas Linux o prefieres terminal (dsh web CLI)?' },
+  dshCliToggle: { en: 'Install or update from the terminal (Linux / dsh web)', zh: '命令行安装与更新（Linux / dsh web）', ru: 'Установка и обновление в терминале (Linux / dsh web)', es: 'Instalar o actualizar desde la terminal (Linux / dsh web)' },
   dshCliNote: {
-    en: 'Needs Node 24.9+. After dsh web starts, enter your DeepSeek key in DSH and open dota2.ai in the sidebar.',
-    zh: '需要 Node 24.9+。启动 dsh web 后在 DSH 中填入 DeepSeek Key，再从左侧栏打开 dota2.ai。',
-    ru: 'Нужен Node 24.9+. После запуска dsh web введите ключ DeepSeek в DSH и откройте dota2.ai в боковой панели.',
-    es: 'Requiere Node 24.9+. Tras iniciar dsh web, introduce tu clave de DeepSeek en DSH y abre dota2.ai en la barra lateral.',
+    en: 'Setup needs Node 24.x ≥ 24.22.3 or Node ≥ 26.13.1. After dsh web starts, enter your DeepSeek key in DSH and open dota2.ai in the sidebar.',
+    zh: '首次安装需要 Node 24.x ≥ 24.22.3 或 Node ≥ 26.13.1。启动 dsh web 后在 DSH 中填入 DeepSeek Key，再从左侧栏打开 dota2.ai。',
+    ru: 'Нужен Node 24.x от 24.22.3 или Node от 26.13.1. После запуска dsh web введите ключ DeepSeek в DSH и откройте dota2.ai в боковой панели.',
+    es: 'Se requiere Node 24.x desde 24.22.3 o Node ≥ 26.13.1. Tras iniciar dsh web, introduce tu clave de DeepSeek en DSH y abre dota2.ai en la barra lateral.',
   },
+  dshUpdate: { en: 'Update only the plugin', zh: '只更新插件', ru: 'Обновить только плагин', es: 'Actualizar solo el plugin' },
+  dshUpdateCopy: { en: 'plugin update command', zh: '插件更新命令', ru: 'команду обновления плагина', es: 'comando de actualización del plugin' },
   dshCliCopy: { en: 'DSH CLI commands', zh: 'DSH 命令行安装', ru: 'команды DSH CLI', es: 'comandos DSH CLI' },
   dshReleases: { en: 'GitHub Releases', zh: 'GitHub Releases', ru: 'GitHub Releases', es: 'GitHub Releases' },
   localConfigCopy: { en: 'local stdio config', zh: '本地 stdio 配置', ru: 'локальную stdio-конфигурацию', es: 'configuración local stdio' },
@@ -64,23 +70,43 @@ async function copyText(text: string): Promise<boolean> {
   try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
 }
 
-const CopyButton: React.FC<{ text: string; label: string }> = ({ text, label }) => {
+export const CopyButton: React.FC<{ text: string; label: string }> = ({ text, label }) => {
   const { L } = useLang();
-  const [done, setDone] = useState(false);
+  const [status, setStatus] = useState<'done' | 'failed' | null>(null);
+  const request = useRef(0);
+  useEffect(() => {
+    setStatus(null);
+    return () => { request.current++; };
+  }, [text]);
+  useEffect(() => {
+    if (status !== 'done') return;
+    const timer = setTimeout(() => setStatus(null), 1600);
+    return () => clearTimeout(timer);
+  }, [status]);
+  async function copy() {
+    const id = ++request.current;
+    setStatus(null);
+    const success = await copyText(text);
+    if (request.current === id) setStatus(success ? 'done' : 'failed');
+  }
   return (
-    <button type="button" className="hm-copy" aria-label={`${L(T.copy)} ${label}`}
-      onClick={async () => { if (await copyText(text)) { setDone(true); setTimeout(() => setDone(false), 1600); } }}>
-      {done ? L(T.copied) : L(T.copy)}
-    </button>
+    <>
+      <button type="button" className="hm-copy" aria-label={`${L(T.copy)} ${label}`} onClick={copy}>
+        <span role="status">{status === 'done' ? L(T.copied) : L(T.copy)}</span>
+      </button>
+      {status === 'failed' && <p className="hm-copy-failed" role="alert">{L(T.copyFailed)}</p>}
+    </>
   );
 };
-
 
 /** Web / DSH plugin / Agent (MCP) / CLI / HTTP, each with commands that work as written, plus a prompt for any agent. */
 export const AccessModes: React.FC<{ matchId: string; onWeb: () => void }> = ({ matchId, onWeb }) => {
   const { lang, L } = useLang();
-  const { hash } = useLocation();
-  const modes = accessSnippets(matchId, undefined, lang);
+  const { hash, search } = useLocation();
+  const navigate = useNavigate();
+  const internalHash = useRef('');
+  const version = useDshVersion();
+  const modes = accessSnippets(matchId, undefined, lang, version);
   const sectionRef = useRef<HTMLElement>(null);
   // DSH first by default; `#ways`, `#ways-dsh`, `#ways-mcp`, `#ways-cli`, `#ways-http`, `#ways-web` select the matching tab.
   const [mode, setMode] = useState<AccessMode>('dsh');
@@ -93,7 +119,11 @@ export const AccessModes: React.FC<{ matchId: string; onWeb: () => void }> = ({ 
       '#ways-web': 'web',
     };
     const applyHash = (h: string) => {
+      if (h === '#ways') setMode('dsh');
       if (h in HASH_MODE) setMode(HASH_MODE[h]);
+      const selectedHere = h === internalHash.current;
+      internalHash.current = '';
+      if (selectedHere) return;
       if (h === '#ways' || h in HASH_MODE) {
         const target = h === '#ways-dsh' ? sectionRef.current?.querySelector('#ways-dsh') ?? sectionRef.current : sectionRef.current;
         target?.scrollIntoView?.({ block: 'start' });
@@ -104,6 +134,13 @@ export const AccessModes: React.FC<{ matchId: string; onWeb: () => void }> = ({ 
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, [hash]);
+  const choose = (next: AccessMode) => {
+    setMode(next);
+    const anchor = '#ways-' + next;
+    if (hash === anchor) return;
+    internalHash.current = anchor;
+    navigate({ search, hash: anchor }, { replace: true });
+  };
   const cur = modes.find((m) => m.mode === mode)!;
   const [clientId, setClientId] = useState(cur.clients?.[0]?.id ?? '');
   const client = cur.clients?.find((c) => c.id === clientId) ?? cur.clients?.[0] ?? null;
@@ -119,15 +156,16 @@ export const AccessModes: React.FC<{ matchId: string; onWeb: () => void }> = ({ 
           <a href={GROK_BOT_URL} target="_blank" rel="noopener noreferrer">{L(T.grokInline)} ↗</a>
         </p>
       </div>
-      <div className="hm-ways-tabs" role="tablist" aria-label={L(T.waysTitle)}>
+      <div className="hm-ways-tabs" role="tablist" aria-label={L(T.waysTitle)} onKeyDown={e => moveSelection(e, modes, m => choose(m.mode))}>
         {modes.map((m) => (
-          <button key={m.mode} type="button" role="tab" aria-selected={mode === m.mode} className={mode === m.mode ? 'is-on' : ''}
-            onClick={() => { setMode(m.mode); if (m.mode === 'web') onWeb(); }}>
+          <button key={m.mode} type="button" id={'ways-tab-' + m.mode} role="tab" aria-controls="ways-panel"
+            aria-selected={mode === m.mode} tabIndex={mode === m.mode ? 0 : -1}
+            className={mode === m.mode ? 'is-on' : ''} onClick={() => choose(m.mode)}>
             {L(m.label)}
           </button>
         ))}
       </div>
-      <div className="hm-ways-panel" role="tabpanel">
+      <div className="hm-ways-panel" role="tabpanel" id="ways-panel" aria-labelledby={'ways-tab-' + mode} tabIndex={0}>
         {mode === 'dsh' ? (
           <div className="hm-dsh-guide">
             <p className="hm-dsh-pitch">{L(T.dshPitch)}</p>
@@ -148,8 +186,8 @@ export const AccessModes: React.FC<{ matchId: string; onWeb: () => void }> = ({ 
                   <strong>{L(T.dshStep2Title)}</strong>
                   <p>{L(T.dshStep2Body)}</p>
                   <div className="hm-code">
-                    <pre tabIndex={0}><code>{dshDesktopPrompt(lang)}</code></pre>
-                    <CopyButton text={dshDesktopPrompt(lang)} label={L(T.dshCopyPrompt)} />
+                    <pre tabIndex={0}><code>{dshDesktopPrompt(lang, version)}</code></pre>
+                    <CopyButton text={dshDesktopPrompt(lang, version)} label={L(T.dshCopyPrompt)} />
                   </div>
                 </div>
               </li>
@@ -165,13 +203,18 @@ export const AccessModes: React.FC<{ matchId: string; onWeb: () => void }> = ({ 
             <details className="hm-dsh-cli">
               <summary>{L(T.dshCliToggle)}</summary>
               <div className="hm-code">
-                <pre tabIndex={0}><code>{DSH_SETUP.join('\n')}</code></pre>
-                <CopyButton text={DSH_SETUP.join('\n')} label={L(T.dshCliCopy)} />
+                <pre tabIndex={0}><code>{lines.join('\n')}</code></pre>
+                <CopyButton text={lines.join('\n')} label={L(T.dshCliCopy)} />
               </div>
               <p className="hm-ways-note">
                 {L(T.dshCliNote)}{' '}
                 <a href={DSH_RELEASE_URL} target="_blank" rel="noopener noreferrer">{L(T.dshReleases)} ↗</a>
               </p>
+              <strong className="hm-dsh-update">{L(T.dshUpdate)}</strong>
+              <div className="hm-code">
+                <pre tabIndex={0}><code>{dshInstall(version)}</code></pre>
+                <CopyButton text={dshInstall(version)} label={L(T.dshUpdateCopy)} />
+              </div>
             </details>
           </div>
         ) : (
@@ -211,6 +254,7 @@ export const AccessModes: React.FC<{ matchId: string; onWeb: () => void }> = ({ 
             )}
             {client && <p className="hm-say"><span>{L(T.thenSay)}</span> <q>{agentAsk(lang)}</q></p>}
             <p className="hm-ways-note">{L(cur.note)}{cur.links && <> {cur.links.map((l) => <a key={l.href} href={l.href}>{l.label}</a>)}</>}</p>
+            {mode === 'web' && <button type="button" className="hm-dsh-btn" onClick={onWeb}>{L(T.openWeb)} →</button>}
           </>
         )}
       </div>

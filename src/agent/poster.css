@@ -4,7 +4,7 @@
    Every colour is a token (src/styles/tokens.css).
    ========================================================================== */
 
-.cx-main--wide:has(.pz-poster) {
+.cx-main--wide:has(#review-lead) {
   max-width: 1360px;
   padding: 0 clamp(14px, 3vw, 40px) 64px;
 }
@@ -51,70 +51,59 @@
 .d2-icon--hero.d2-icon--md { width: 26px; height: 26px; }
 
 /* --------------------------------------------------------------------------
-   1. The Hero Verdict Stage (.pz-poster) — Obsidian Forge + 127-Hero Aura
+   1. Match heading, result and hero portrait
    -------------------------------------------------------------------------- */
 
-.pz-poster {
+.pz-match {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  margin: 18px 0 16px;
-  padding: clamp(24px, 3.2vw, 44px);
+  margin: 0 0 10px;
+  padding: clamp(22px, 2.25vw, 32px) 0;
   scroll-margin-top: calc(var(--ag-subnav-top, 57px) + 72px);
-  border: 1px solid color-mix(in srgb, var(--hero-accent) 30%, var(--border-strong));
-  border-radius: var(--r-card);
-  background: linear-gradient(
-    135deg,
-    var(--ink-2) 0%,
-    var(--hero-deep) 58%,
-    color-mix(in srgb, var(--hero) 32%, var(--ink-2)) 100%
-  );
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--hero-accent) 52%, transparent),
-    0 0 0 1px color-mix(in srgb, var(--hero) 12%, transparent),
-    var(--shadow-float);
+  border-bottom: 1px solid var(--line-2);
+  background: var(--paper);
   color: var(--text);
   font-family: var(--sans);
 }
 
-.pz-glow {
+.pz-landscape.ink-scene {
   position: absolute;
   z-index: 0;
-  right: -12%;
-  bottom: -44%;
-  width: 860px;
-  max-width: 90%;
-  aspect-ratio: 1;
-  background: radial-gradient(
-    closest-side,
-    color-mix(in srgb, var(--hero) 56%, transparent) 0%,
-    color-mix(in srgb, var(--hero-accent) 18%, transparent) 52%,
-    transparent 100%
-  );
-  pointer-events: none;
+  right: -10%;
+  top: 6%;
+  width: 56%;
+  height: 89%;
+  mask-image: linear-gradient(to right, transparent, #000 28%);
 }
+.pz-landscape .ink-plate { object-fit: cover; }
 
 /* The render keeps to the right-hand side, whatever its shape (most are square, a few much wider). */
 .pz-render {
   position: absolute;
   z-index: 1;
-  right: 0;
-  bottom: -5%;
-  width: 43%;
-  height: 105%;
+  right: 1%;
+  bottom: 2%;
+  width: 34%;
+  height: 96%;
   max-width: none;
   object-fit: contain;
-  object-position: right bottom;
-  filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.65));
+  object-position: center;
+  filter: drop-shadow(0 16px 26px rgba(15, 23, 42, 0.22));
   pointer-events: none;
   user-select: none;
+}
+
+.cx[data-theme='dark'] .pz-render,
+.dota2ai-dsh-host[data-theme='dark'] .pz-render {
+  filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.65));
 }
 
 /* The text keeps to its side of the poster, so it never runs under the render. */
 .pz-text {
   position: relative;
   z-index: 2;
-  max-width: min(780px, 58%);
+  max-width: min(880px, 65%);
 }
 
 .pz-kick {
@@ -128,7 +117,7 @@
   line-height: 1.4;
 }
 
-.pz-result {
+.pz-kick .pz-result {
   padding: 4px 14px;
   border: 1px solid var(--border-strong);
   border-radius: var(--r-pill);
@@ -138,19 +127,19 @@
   font-weight: 800;
 }
 
-.pz-result.is-win {
+.pz-kick .pz-result.is-win {
   background: var(--radiant-soft);
   border-color: color-mix(in srgb, var(--radiant) 48%, transparent);
   color: var(--radiant);
 }
 
-.pz-result.is-loss {
+.pz-kick .pz-result.is-loss {
   background: var(--dire-soft);
   border-color: color-mix(in srgb, var(--dire) 48%, transparent);
   color: var(--dire);
 }
 
-.pz-score {
+.pz-kick .pz-score {
   font-family: var(--display);
   font-size: 22px;
   font-weight: 700;
@@ -171,19 +160,19 @@
 
 .pz-mine {
   padding: 2px 10px;
-  border: 1px solid color-mix(in srgb, var(--hero-accent) 42%, transparent);
+  border: 1px solid color-mix(in srgb, var(--hero-accent) 32%, transparent);
   border-radius: var(--r-pill);
-  background: color-mix(in srgb, var(--hero) 28%, var(--ink));
-  color: var(--text);
+  background: var(--accent-soft);
+  color: var(--accent-text);
   font-size: 13.5px;
   font-weight: 700;
 }
 
 .pz-verdict {
-  margin: 20px 0 0;
+  margin: 14px 0 0;
   color: var(--text);
-  font-family: var(--sans);
-  font-size: clamp(1.7rem, 3.3vw, 2.95rem);
+  font-family: var(--heading);
+  font-size: clamp(1.4rem, 2.6vw, 2.45rem);
   font-weight: 800;
   line-height: 1.22;
   letter-spacing: -0.015em;
@@ -195,10 +184,10 @@
 }
 
 /* Latin sets tighter and a step lighter than Chinese at this size. */
-.pz-poster[data-lang='en'] .pz-verdict,
-.pz-poster[data-lang='ru'] .pz-verdict,
-.pz-poster[data-lang='es'] .pz-verdict {
-  font-size: clamp(1.65rem, 3vw, 2.65rem);
+.pz-match[data-lang='en'] .pz-verdict,
+.pz-match[data-lang='ru'] .pz-verdict,
+.pz-match[data-lang='es'] .pz-verdict {
+  font-size: clamp(1.38rem, 2.48vw, 2.35rem);
   font-weight: 800;
   line-height: 1.14;
   letter-spacing: -0.025em;
@@ -227,18 +216,18 @@
   color: var(--accent-ink);
 }
 
-.pz-poster.has-long-verdict {
-  padding: clamp(20px, 2.4vw, 32px) clamp(24px, 3vw, 40px);
+.pz-match.has-long-verdict {
+  padding-block: clamp(20px, 2.4vw, 32px);
 }
 
-.pz-poster.has-long-verdict .pz-text {
-  max-width: min(820px, 62%);
+.pz-match.has-long-verdict .pz-text {
+  max-width: min(880px, 65%);
 }
 
 .pz-verdict.is-long,
-.pz-poster[data-lang='en'] .pz-verdict.is-long,
-.pz-poster[data-lang='ru'] .pz-verdict.is-long,
-.pz-poster[data-lang='es'] .pz-verdict.is-long {
+.pz-match[data-lang='en'] .pz-verdict.is-long,
+.pz-match[data-lang='ru'] .pz-verdict.is-long,
+.pz-match[data-lang='es'] .pz-verdict.is-long {
   margin-top: 14px;
   font-size: clamp(1.28rem, 2.1vw, 1.88rem);
   line-height: 1.32;
@@ -246,16 +235,16 @@
 }
 
 .pz-verdict.is-name {
-  font-family: var(--display);
-  font-size: clamp(2.3rem, 5.6vw, 4.3rem);
+  font-family: var(--heading);
+  font-size: clamp(2rem, 4vw, 3.5rem);
   line-height: 1.06;
 }
 
 .pz-sub {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 18px;
-  margin: 18px 0 0;
+  gap: 4px 14px;
+  margin: 12px 0 0;
   color: var(--text-2);
   font-size: 14.5px;
   font-weight: 600;
@@ -274,11 +263,17 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px 20px;
-  margin-top: 18px;
-  padding: 12px 16px;
-  border: 1px solid var(--border-strong);
+  gap: 10px 16px;
+  margin-top: 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
   border-radius: var(--r-inner);
+  background: color-mix(in srgb, var(--panel) 84%, transparent);
+}
+
+.cx[data-theme='dark'] .pz-hud,
+.dota2ai-dsh-host[data-theme='dark'] .pz-hud {
+  border-color: var(--border-strong);
   background: color-mix(in srgb, var(--ink) 70%, transparent);
 }
 
@@ -286,7 +281,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 18px;
+  gap: 8px 14px;
 }
 
 .pz-hud-stat {
@@ -340,95 +335,41 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  margin-top: 22px;
+  gap: 0 24px;
+  margin-top: 10px;
 }
 
-.pz-btn {
+.pz-utility, .ag-perspective {
   display: inline-flex;
+  gap: 7px;
   align-items: center;
-  min-height: 46px;
-  padding: 0 22px;
-  border: 1px solid color-mix(in srgb, var(--hero-accent) 34%, transparent);
-  border-radius: var(--r-pill);
-  background: var(--hero);
-  color: var(--accent-ink);
-  font: inherit;
-  font-size: 15px;
-  font-weight: 700;
-  white-space: nowrap;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font: 650 14px/1.4 var(--heading);
   cursor: pointer;
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms cubic-bezier(0.22, 1, 0.36, 1), color 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-
-.pz-btn:hover {
-  background: var(--hero-deep);
-  border-color: var(--hero-accent);
-  transform: translateY(-1px);
-}
-
-.pz-btn:active {
-  transform: translateY(0);
-}
-
-.pz-btn.is-light {
-  background: color-mix(in srgb, var(--panel-2) 86%, transparent);
-  border-color: var(--border-strong);
-  color: var(--text);
-}
-
-.pz-btn.is-light:hover {
-  background: var(--panel-3);
-  border-color: var(--hero-accent);
-}
-
-.pz-poster :focus-visible {
-  outline: 2px solid var(--hero-accent);
+.pz-utility svg, .ag-perspective svg { flex: none; }
+.pz-utility:hover, .pz-actions .ag-perspective:hover { color: var(--brand-text); }
+.pz-match :focus-visible {
+  outline: 2px solid var(--brand-text);
   outline-offset: 2px;
 }
 
-/* The page's own switch (solo review / team review), set as a segmented control on the poster. */
-.pz-actions .ag-mode-switch {
-  margin-top: 0;
-  padding: 4px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-pill);
-  background: color-mix(in srgb, var(--ink) 68%, transparent);
-}
-
-.pz-actions .ag-mode-tab {
-  min-height: 38px;
-  padding: 0 16px;
-  border-radius: 6px;
-  color: var(--text-2);
-  font-size: 14.5px;
-  font-weight: 700;
-}
-
-.pz-actions .ag-mode-tab:hover {
-  color: var(--text);
-}
-
-.pz-actions .ag-mode-tab.is-active,
-.pz-actions .ag-mode-tab.is-team.is-active {
-  border: 1px solid color-mix(in srgb, var(--hero-accent) 40%, transparent);
-  background: var(--panel-3);
-  box-shadow: none;
-  color: var(--text);
-}
-
 @media (prefers-reduced-motion: no-preference) {
-  .pz-poster .pz-render {
+  .pz-match .pz-render {
     animation: pz-render-in 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
-  .pz-poster.has-verdict .pz-verdict span {
+  .pz-match.has-verdict .pz-verdict span {
     animation: pz-rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
-  .pz-poster.has-verdict .pz-verdict span:nth-child(2) { animation-delay: 0.08s; }
-  .pz-poster.has-verdict .pz-verdict span:nth-child(3) { animation-delay: 0.16s; }
-  .pz-poster.has-verdict .pz-verdict span:nth-child(4) { animation-delay: 0.24s; }
+  .pz-match.has-verdict .pz-verdict span:nth-child(2) { animation-delay: 0.08s; }
+  .pz-match.has-verdict .pz-verdict span:nth-child(3) { animation-delay: 0.16s; }
+  .pz-match.has-verdict .pz-verdict span:nth-child(4) { animation-delay: 0.24s; }
 }
 
 @keyframes pz-render-in {
@@ -445,22 +386,22 @@
   }
 }
 
+/* Keep text contrast constant as an evidence panel opens. */
 @keyframes pz-fade-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
+  from { transform: translateY(6px); }
 }
 
 @media (max-width: 820px) {
-  .pz-poster {
-    padding: 18px 18px 20px;
-    border-radius: var(--r-card);
+  .pz-match, .pz-match.has-long-verdict {
+    margin-top: 0;
+    padding: 16px 0;
   }
 
+  .pz-kick { gap: 5px 9px; font-size: 14px; }
+  .pz-sub { font-size: 13px; margin-top: 10px; }
   .pz-hud {
-    padding: 10px 12px;
-    margin-top: 14px;
+    padding: 10px;
+    margin-top: 12px;
   }
 
   .pz-actions {
@@ -468,7 +409,7 @@
   }
 
   .pz-text,
-  .pz-poster.has-long-verdict .pz-text {
+  .pz-match.has-long-verdict .pz-text {
     max-width: none;
   }
 
@@ -479,23 +420,22 @@
     bottom: auto;
     display: block;
     width: 100%;
-    height: 176px;
-    margin: -14px auto 8px;
+    height: 112px;
+    margin: -12px auto 4px;
     object-position: center bottom;
   }
 
-  .pz-glow {
-    top: -8%;
-    right: -30%;
-    bottom: auto;
-    width: 560px;
-    max-width: none;
+  .pz-landscape.ink-scene {
+    top: 0;
+    right: 0;
+    width: 100%;
+    height: 128px;
+    mask-image: linear-gradient(to top, transparent, #000 30%);
   }
-
-  .pz-btn {
-    min-height: 46px;
-    padding: 0 20px;
-  }
+  .pz-landscape .ink-plate { object-fit: contain; }
+  .pz-match .pz-hud { background: transparent; padding-inline: 0; border: 0; }
+  .pz-match .pz-actions { margin-top: 6px; gap: 0 16px; }
+  .pz-utility, .pz-actions .ag-perspective { gap: 5px; font-size: 13px; }
 }
 
 /* --------------------------------------------------------------------------
@@ -507,7 +447,6 @@
   font-family: var(--sans);
 }
 
-.pz-doc .pz-btn:focus-visible,
 .pz-ev-act:focus-visible {
   outline: 2px solid var(--hero-accent);
   outline-offset: 2px;
@@ -812,7 +751,9 @@
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   line-height: 1.3;
-  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  /* The active pair reverses luminance. Crossfading makes the timestamp
+     disappear mid-transition. Keep the reveal on the record underneath. */
+  transition: none;
 }
 
 .pz-doc button.pz-ev-clock:hover,
@@ -1087,7 +1028,7 @@
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1), color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .pz-stage-seg-btn:hover,
@@ -1193,7 +1134,7 @@
 .pz-deck-stage-close:hover,
 .pz-deck-stage-close:focus-visible {
   border-color: var(--hero-accent);
-  background: var(--hero-deep);
+  background: var(--panel-3);
   color: var(--text);
 }
 
@@ -1385,7 +1326,7 @@
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1), color 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: border-color 160ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .pz-deep-tab:hover {
@@ -1411,8 +1352,11 @@
 
 .pz-deep-scoreboard {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
 }
+
+.pz-deep-scoreboard > * { min-width: 0; }
 
 .pz-deep-scoreboard > .ag-board > h2,
 .pz-deep-scoreboard > .ag-board > h3 {
@@ -1617,10 +1561,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pz-btn,
   .pz-card,
   .pz-deep-tab,
-  .pz-poster.is-card,
+  .pz-match.is-card,
   .pz-ev-act,
   .pz-stage-seg-btn,
   .pz-stage-ask,
@@ -1633,8 +1576,7 @@
     transition: none;
   }
 
-  .pz-btn:hover,
-  .pz-poster.is-card:hover,
+  .pz-match.is-card:hover,
   .pz-stage-ask:hover,
   .pz-stage-ask:focus-visible,
   .pz-turn .ag-strip-fight:hover .ag-strip-bar,
@@ -1838,7 +1780,7 @@
    side where there is room, the action at the foot of each.
    -------------------------------------------------------------------------- */
 
-.pz-poster.is-card {
+.pz-match.is-card {
   display: flex;
   margin: 0;
   padding: clamp(22px, 2.4vw, 30px);
@@ -1846,7 +1788,7 @@
   transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.pz-poster.is-card:hover {
+.pz-match.is-card:hover {
   transform: translateY(-3px);
   border-color: color-mix(in srgb, var(--hero-accent) 60%, var(--border-strong));
   box-shadow:
@@ -1855,83 +1797,72 @@
     0 0 0 1px color-mix(in srgb, var(--hero-accent) 22%, transparent);
 }
 
-.pz-poster.is-card .pz-text {
+.pz-match.is-card .pz-text {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
   max-width: 60%;
 }
 
-.pz-poster.is-card .pz-render {
+.pz-match.is-card .pz-render {
   width: 42%;
 }
 
-.pz-poster.is-card .pz-kick {
+.pz-match.is-card .pz-kick {
   gap: 6px 12px;
   font-size: 15px;
 }
 
-.pz-poster.is-card .pz-result {
+.pz-match.is-card .pz-result {
   padding: 3px 14px;
   font-size: 15px;
 }
 
-.pz-poster.is-card .pz-score {
+.pz-match.is-card .pz-score {
   font-size: 19px;
 }
 
-.pz-poster.is-card .pz-verdict,
-.pz-poster.is-card[data-lang='en'] .pz-verdict,
-.pz-poster.is-card[data-lang='ru'] .pz-verdict,
-.pz-poster.is-card[data-lang='es'] .pz-verdict {
+.pz-match.is-card .pz-verdict,
+.pz-match.is-card[data-lang='en'] .pz-verdict,
+.pz-match.is-card[data-lang='ru'] .pz-verdict,
+.pz-match.is-card[data-lang='es'] .pz-verdict {
   margin-top: 16px;
   font-size: clamp(1.3rem, 1.9vw, 1.7rem);
   line-height: 1.28;
   letter-spacing: -0.01em;
 }
 
-.pz-poster.is-card .pz-verdict.is-name {
+.pz-match.is-card .pz-verdict.is-name {
   font-size: clamp(2rem, 3.6vw, 3rem);
   line-height: 1.08;
 }
 
-.pz-poster.is-card .pz-sub {
+.pz-match.is-card .pz-sub {
   gap: 4px 16px;
   margin-top: 16px;
   font-size: 14px;
 }
 
-.pz-poster.is-card .pz-sub b {
+.pz-match.is-card .pz-sub b {
   font-size: 15px;
 }
 
-.pz-poster.is-card .pz-actions {
+.pz-match.is-card .pz-actions {
   margin-top: auto;
   padding-top: 20px;
 }
 
-.pz-poster.is-card .pz-btn {
-  min-height: 46px;
-  text-decoration: none;
-}
-
-.pz-poster.is-card .pz-btn:hover {
-  background: var(--hero-deep);
-  border-color: var(--hero-accent);
-  color: var(--accent-ink);
-}
-
 @media (max-width: 820px) {
-  .pz-poster.is-card {
+  .pz-match.is-card {
     display: block;
     padding: 22px 20px 24px;
   }
 
-  .pz-poster.is-card .pz-text {
+  .pz-match.is-card .pz-text {
     max-width: none;
   }
 
-  .pz-poster.is-card .pz-render {
+  .pz-match.is-card .pz-render {
     width: 100%;
     height: 180px;
   }

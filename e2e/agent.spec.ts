@@ -20,8 +20,13 @@ async function review(page: Page, lang: 'zh' | 'en' = 'zh') {
   await page.goto(`/r/${MATCH}?hero=beastmaster&lang=${lang}`);
   const start = page.getByRole('button', { name: lang === 'zh' ? '开始复盘' : 'Review my game' });
   const doc = page.locator('.pz-doc');
-  await expect(start.or(doc).first()).toBeVisible();
+  const report = page.locator('.rd-details button').filter({ hasText: /查看整局分析与证据|Match notes and evidence|Análisis y pruebas/ });
+  await expect(page.locator('.rd-desk')).toBeVisible();
+  await expect(start.or(report).first()).toBeVisible({ timeout: 30_000 });
   if (await start.isVisible()) await start.click();
+  await expect(report).toBeVisible({ timeout: 30_000 });
+  await report.click();
+  await expect(page).toHaveURL(/view=report/);
   await expect(doc).toBeVisible({ timeout: 30_000 });
   await page.evaluate(() => document.fonts.ready);
 }
@@ -40,7 +45,8 @@ test('from no replay to a review in one click: fetch, read, the coach, the revie
     if (!a.trace && a.parse.status === 'none') id = candidate;
   }
   expect(id).not.toBe('');
-  await page.goto(`/r/${id}?lang=zh`);
+  // The expanded report keeps the detailed fetch steps, fights and scoreboard.
+  await page.goto(`/r/${id}?lang=zh&view=report`);
   // The roster comes from the scoreboard: there is no replay yet.
   await page.getByRole('button', { name: /兽王/ }).click();
   await expect(page.getByRole('heading', { name: '复盘这一局' })).toBeVisible();
@@ -159,7 +165,7 @@ test('the game plan: unified turning-point attribution, tempo records, and a pla
 });
 
 test('legacy ?plan= and ?focus_fight= query params are silently ignored without 400 or plan quiz', async ({ page }) => {
-  await page.goto(`/r/${MATCH}?hero=beastmaster&lang=zh&plan=push&focus_fight=fight:1`);
+  await page.goto(`/r/${MATCH}?hero=beastmaster&lang=zh&view=report&plan=push&focus_fight=fight:1`);
   await expect(page.getByRole('radiogroup', { name: '这局你想怎么打？（可选）' })).toHaveCount(0);
   await expect(page.locator('.ag-recall')).toHaveCount(0);
   await expect(page.locator('.ag-intent')).toHaveCount(0);
@@ -232,6 +238,11 @@ test('a moment replayed on the map: the heroes around the cited second, played a
   await expect(replay.getByRole('img', { name: '27:15 到 27:33 的站位' })).toBeVisible();
   // Asked for, it plays to its last second on its own.
   const clock = replay.locator('.ag-replay-controls output');
+  const speed=replay.getByRole('group',{name:'播放倍速'});
+  await expect(speed.getByRole('button',{name:'1×',exact:true})).toHaveAttribute('aria-pressed','true');
+  await expect(clock).toHaveText('27:16');
+  await speed.getByRole('button',{name:'2×',exact:true}).click();
+  await expect(speed.getByRole('button',{name:'2×',exact:true})).toHaveAttribute('aria-pressed','true');
   await expect(clock).toHaveText('27:33', { timeout: 15_000 });
   await expect(replay.getByRole('button', { name: '播放' })).toBeVisible();
   // Back to the cited second: the player is on the map, marked, among the heroes who were there.
@@ -429,7 +440,7 @@ test('the waiting screen facts: fight strip and key items fit mobile and desktop
   await page.route(`**/api/agent/${MATCH}/review*`, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'running', steps: [{ tool: 'match_overview', args: {} }] }) }),
   );
-  await page.goto(`/r/${MATCH}?hero=beastmaster&lang=zh`);
+  await page.goto(`/r/${MATCH}?hero=beastmaster&lang=zh&view=report`);
   await expect(page.locator('.ag-wait-facts h2')).toHaveText('团战走势与你的关键成装');
   await expect(page.locator('.ag-wait-facts .ag-strip-fight')).toHaveCount(16);
   await expect(page.locator('.ag-wait-items li').first()).toBeVisible();
@@ -547,7 +558,7 @@ test('PR-17: hero checkup percentile bars & WaitFacts momentum strip pass mobile
     }
     await route.fallback();
   });
-  await page.goto(`/r/${MATCH}?hero=beastmaster&lang=zh`);
+  await page.goto(`/r/${MATCH}?hero=beastmaster&lang=zh&view=report`);
   await expect(page.locator('.ag-wait-stretch')).toContainText('24:00–31:00');
   await expect(page.locator('.ag-wait-presence .ag-presence')).toBeVisible();
   await noSideScroll(page);
@@ -655,4 +666,54 @@ test('PR-G: MatchBoard scrub & mobile substats, QuickJump focus trap, and FightS
   await noSideScroll(page);
   const cockpitAxe = await new AxeBuilder({ page }).include('.cx').withTags(['wcag2a', 'wcag2aa']).analyze();
   expect(cockpitAxe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
+});
+
+test('the evidence clock stays legible during expansion and collapse in both themes', async ({page})=>{
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  for(const theme of ['light','dark']){
+    await page.goto('/?internal=1');
+    await page.evaluate(mode=>localStorage.setItem('dota2ai.theme',mode),theme);
+    await review(page);
+    await expect(page.locator('.cx').first()).toHaveAttribute('data-theme',theme);
+    const row=page.locator('#review-fixes .pz-card').first().locator('.pz-ev').first();
+    const clock=row.locator('button.pz-ev-clock');
+    await expect(clock).toBeVisible();
+    await expect(row.locator('.pz-ev-act').first()).toHaveAccessibleName('数据明细');
+    const readings=await row.evaluate(async root=>{
+      const button=root.querySelector<HTMLButtonElement>('.pz-ev-act')!;
+      const time=root.querySelector<HTMLElement>('button.pz-ev-clock')!;
+      // Resolve both rgb() and color(srgb ...) through the browser.
+      const context=document.createElement('canvas').getContext('2d',{willReadFrequently:true})!;
+      function luminance(css:string) {
+        context.clearRect(0,0,1,1);
+        context.fillStyle=css;
+        context.fillRect(0,0,1,1);
+        const rgba=context.getImageData(0,0,1,1).data;
+        if(rgba[3]!==255)throw Error('Clock has a translucent colour '+css);
+        const [r,g,b]=Array.from(rgba.slice(0,3),n=>n/255).map(n=>n<=0.04045?n/12.92:((n+0.055)/1.055)**2.4);
+        return 0.2126*r+0.7152*g+0.0722*b;
+      }
+      const ratios:number[]=[];
+      const states=new Set<string>();
+      const sample=()=>{
+        const css=getComputedStyle(time);
+        const fg=luminance(css.color), bg=luminance(css.backgroundColor);
+        ratios.push((Math.max(fg,bg)+0.05)/(Math.min(fg,bg)+0.05));
+        states.add(button.getAttribute('aria-expanded')!);
+      };
+      sample();
+      for(let turn=0;turn<2;turn++){
+        button.click();
+        const start=performance.now();
+        do {
+          await new Promise(resolve=>requestAnimationFrame(resolve));
+          sample();
+        } while(performance.now()-start<205);
+      }
+      return {states:[...states],last:button.getAttribute('aria-expanded'),min:Math.min(...ratios)};
+    });
+    expect(readings.states).toEqual(['false','true']);
+    expect(readings.last).toBe('false');
+    expect(readings.min,theme).toBeGreaterThanOrEqual(4.5);
+  }
 });

@@ -2,6 +2,22 @@
 
 这份文档讲的是：教练对一局比赛的理解卡在哪一层，怎样从零补到一，以及每一步怎么衡量做没做到。第一步是 `fight_report` 和 `game_state` 两个工具，以及配套的校准脚本，已经实现。
 
+## 现在怎样检验一次复盘
+
+玩家没提问时，教练先选一个还有得选的时刻。问「这里呢」时就看这一秒。阵容和强势期是假设，拿实际分路、装备到手、队友抵达、推进和反打检验。可以认同开团，质疑打完继续追。也可以在缺证据时不下结论。
+
+[阅片题和双人盲评](../evals/coach/README.md)把几项检验分开。工具能否重算证据，关掉来源后结论会不会收回，玩家能否在不同的一波独立判断。每秒坐标适合比较站位。日志能确定出手和控制生效的先后。二者都不能代替玩家视野、按键、语音或确切反应时间。[复盘台](REPLAY_DESK.md)记录了这些边界。
+
+从 v169 起，可以用同一波团核对三个问题。谁先碰到对手？玩家或他控制的单位第一次造成伤害、打出控制时，队友能跟吗？打完之后，两边先掉了什么建筑？团战详情保留阵亡顺序，建筑只区分团战中和团后两分钟内。若要说出掉塔的具体时间，还要查建筑记录。地图上另一边同时拆塔，不代表这波团直接换来了那座塔。
+
+玩家阵亡前的最后一次位置采样，和他分到哪条路是两回事。伤害按秒合并，能确认另一个英雄补过伤害，不能靠人头归属断言单杀。施法前一秒的冷却读数也不能证明有蓝、有距离或来得及按。检验这些区别时，交换查询次序，再分别删去控制、伤害、位置和建筑来源。可运行 `npx vitest run src/utils/agentReplayJudgments.test.ts src/agent/evidence/ReplayEvidence.test.tsx`。
+
+在 9100904020 这场样例里，30:26 斯温被沉默，普攻仍有伤害。30:29 斧王已吼住斯温，不能把他的攻击当成主动选择。现在 `game_state` 的 `observed_controls` 给出这一秒有完整记录的控制区间，日志另给命中时刻。空值不代表可以行动。缺少物品或技能冷却序列时，快照、死亡分析和技能审计都不拿缺记录当就绪。D21 和 D22 会删除这些来源复查。
+
+在 9080127650 中，先看巫医两次阵亡和夜魔继续追击的先后，再看 8:10 和 15:40 双方能接的技能。15:42 换成小鱼视角，暗影之舞已转好，夜魔的沉默仍在。这是一种沉默，不能因技能英文名带有 Fear 就当成恐惧。D23–26 还检查插眼日志是否被错当成玩家视野。
+
+以下保留各阶段的研究背景和当时的测量结果。
+
 ## 1. 理解一局比赛分几层
 
 一个好教练看录像，脑子里大致是这样一叠：
@@ -622,17 +638,17 @@ node scripts/eval-review.mjs <目录> --all-versions --baseline data/eval-baseli
 **重新生成再打分**（`scripts/eval-run.mjs`，要花钱）。给已存的复盘打分不花钱，但改了提示词或工具之后，要知道复盘变好还是变差，只能让同一批比赛在改之前和改之后各重写几份：
 
 ```bash
-# 在 main 上（默认 DeepSeek；OpenAI 批量评测加 --provider openai，须单独配置 EVAL_OPENAI_API_KEY 与 OPENAI_MODEL）
-node scripts/eval-run.mjs --traces <trace 目录> --matches <比赛记录目录> --out runs/before --provider openai --runs 3
+# 在 main 上（默认 DeepSeek，可选 --provider glm 对比）
+node scripts/eval-run.mjs --traces <trace 目录> --matches <比赛记录目录> --out runs/before --provider deepseek --runs 3
 node scripts/eval-review.mjs runs/before --json before.json
 # 在改动的分支上
-node scripts/eval-run.mjs --traces <trace 目录> --matches <比赛记录目录> --out runs/after --provider openai --runs 3
+node scripts/eval-run.mjs --traces <trace 目录> --matches <比赛记录目录> --out runs/after --provider deepseek --runs 3
 node scripts/eval-review.mjs runs/after --baseline before.json
 ```
 
 默认重写每份评分表对应的那局（`--games` 可以另指）。`--matches` 给每局的比赛记录（OpenDota 的 JSON），线上生成复盘时也带着它；不给就只凭录像，开跑前的清单会写明每局是哪种。写出的文件名是存量复盘的名字加 `.r<n>`（非 DeepSeek 模型还带 `.m-<model>`），打分脚本把同一版本的几份都算进去，三份以上就有稳定性数字。
 
-线上现已优先走 OpenAI（`OPENAI_API_KEY` + `OPENAI_MODEL`，Responses API）、余额用完或不可用时落回 DeepSeek。因为 OpenAI 没有可供 API key 查询余额的接口，`--provider openai` 绝不回退到线上 `OPENAI_API_KEY`，必须显式设置隔离的评测账户 `EVAL_OPENAI_API_KEY`（与 `OPENAI_API_KEY` 不同），再按模型实测单价（`reviewCostEstimate`：`gpt-6.2-sol` 0.25、`gpt-6.1-terra` 0.15、`gpt-6-luna` 0.02 美元）扣减 `--budget`；`--provider deepseek` 则仍查线上同一 DeepSeek 账户的实时余额（2026-11-25 一次探针把余额跑空，一位访客的复盘因此失败），约束规则如下（`lib/agent/evalRun.js`）：
+线上与离线评测均已移除 OpenAI 与 Gemini API，站点默认走 DeepSeek（`DEEPSEEK_API_KEY`，推荐在 DeepSeek Harness 中或通过 Web BYOK 使用用户自己的模型）。`--provider deepseek` 优先使用隔离账户 `EVAL_DEEPSEEK_API_KEY`，否则回退查线上同一 DeepSeek 账户的实时余额（2026-11-25 一次探针把余额跑空，一位访客的复盘因此失败），约束规则如下（`lib/agent/evalRun.js`）：
 
 | 什么时候 | 做什么 |
 |---|---|
@@ -644,7 +660,7 @@ node scripts/eval-review.mjs runs/after --baseline before.json
 
 **省钱、省时间、少误判**（2026-11-29，潮汐打熊战士那局线上复盘写"普攻多先上护甲"，评测却判它通过之后）。由便宜到贵，前一关不过就不进下一关：
 
-1. **事实给到了没有**（免费，秒级）：`node scripts/eval-facts.mjs --traces <trace 目录>`。评分表的 `facts_exposed` 列出这局要看的工具答案里必须有的字段（`has`）和不该有的字段（`lacks`），路径里 `[键=值]` 选列表中的一项。改工具先过这一关：模型没看到的事实，评测再贵也测不出来。
+1. **事实给到了没有**（免费，秒级）：`node scripts/eval-facts.mjs --traces packages/review-engine/test/fixtures`。命令会检查每份量表，缺一局也会失败。[样本与覆盖范围](QUALITY.md) 按比赛号去重。评分表的 `facts_exposed` 列出这局要看的工具答案里必须有的字段（`has`）和不该有的字段（`lacks`），路径里 `[键=值]` 选列表中的一项。改工具先过这一关：模型没看到的事实，评测再贵也测不出来。
 2. **定向探测**（每题约 0.03 元、40 秒）：`node scripts/probe-chat.mjs <trace 目录> --lang zh --players 9091400302.tidehunter --kinds answer_to_top_killer --repeat 10`。`answer_to_top_killer` 问"对付杀我最多的那个英雄先出什么"，按 `item_analysis` 自己的分组判：回答里第一个提到的相关装备得是能让对方停手的（`stop_it`），"先上护甲"类说法判错；提没提 Eul 只记录（`tracked`）。它测的是聊天，不是复盘：2026-11-29 在 main 上 10 次里 9 次先推停手类（另 1 次模型把工具调用当文字吐出，记为无效、不计分），而同一局的线上复盘写的是"先上护甲"——复盘的上下文更长、要写一条通用改法，聊天测不出这层，所以它只用来便宜地确认事实能把模型引到对的地方，不代替第 3 关。
 3. **整份复盘**（每份约 0.3 元）：只跑改动相关的几局（`--games`），对照组按提示词版本共用：`node scripts/eval-baseline.mjs pull --out runs/before --version <main 的版本>`，没有就在 main 上跑一次再 `push`。同一批再多跑几次用 `--first-run 4` 接着编号，和前一批一起打分。
 

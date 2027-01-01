@@ -1,13 +1,18 @@
+import { InkScene } from '../coach/InkScene';
 import React, { useEffect, useRef, useState } from 'react';
 import { AgentApiError, type ChatTurn, type ToolStep } from '../agent/api';
+import { heroMiniIconUrl } from '../agent/dotaAssets';
+import { SafeImg } from '../coach/ui';
 import { CoachProse } from '../coach/CoachProse';
 import { OwnModelCallout } from '../coach/OwnModel';
+import { chatFailure } from '../coach/chatFailure';
+import { modelLimit } from '../coach/ModelLimit';
 import type { AgentChatTurn } from '../studio/AgentChatEngine';
 import { askAdvisor, fetchPatchOverview, type MoverRow, type PatchOverview } from './api';
 import './patch.css';
 
 /**
- * The patch advisor on the home page: who moved since the patch (public win
+ * The patch advisor: who moved since the patch (public win
  * rate and pick rate, before and since), and a box to ask about any change.
  * Each question goes to an agent that looks it up in Valve's notes and the
  * numbers before answering; the lookups show as they happen.
@@ -19,7 +24,21 @@ type Bi = Record<Lang, string>;
 const T = {
   title: { en: 'Patch {v} advisor', zh: '{v} 版本顾问', ru: 'Советник по патчу {v}', es: 'Asesor del parche {v}' },
   releases: { en: 'Notes from', zh: '更新日志：', ru: 'Патчноуты:', es: 'Notas de' },
-  sub: { en: 'Ask what {v} changed, how a hero is doing since, or how a mechanic works. Changes are quoted from Valve\'s notes; win and pick rates are public matches before and since the patch; rules and formulas come from Dota 2 Wiki.', zh: '问它 {v} 改了什么、英雄改动后表现如何，或某条机制如何结算。改动逐条引自官方更新日志；胜率和出场率来自补丁前后的路人局；机制与公式来自刀塔百科。', ru: 'Спросите, что изменилось в {v}, как чувствует себя герой или как работает механика. Изменения цитируются из заметок Valve; винрейт и пикрейт — по пабликам до и после патча; механики и формулы — из Dota 2 Wiki.', es: 'Pregunta qué cambió {v}, cómo le va a un héroe desde el parche o cómo funciona una mecánica. Los cambios se citan de las notas de Valve; las tasas de victoria y elección vienen de partidas públicas antes y después del parche; las reglas y fórmulas provienen de Dota 2 Wiki.' },
+  sub: {
+    en: 'Select a hero to ask what changed.',
+    zh: '点英雄，问这次改动。',
+    ru: 'Выберите героя, чтобы спросить об изменениях.',
+    es: 'Elige un héroe para preguntar qué cambió.',
+  },
+  filter: { en: 'Compare heroes by', zh: '对比指标', ru: 'Сравнить героев по', es: 'Comparar héroes por' },
+  all: { en: 'All', zh: '全部', ru: 'Все', es: 'Todo' },
+  win: { en: 'Win rate', zh: '胜率', ru: 'Винрейт', es: 'Victorias' },
+  pick: { en: 'Pick rate', zh: '出场率', ru: 'Пикрейт', es: 'Elecciones' },
+  jump: { en: 'Go to questions', zh: '直接提问', ru: 'К вопросам', es: 'Ir a preguntas' },
+  retry: { en: 'Reload data', zh: '重新加载数据', ru: 'Загрузить снова', es: 'Recargar datos' },
+  resend: { en: 'Retry question', zh: '重新提问', ru: 'Повторить вопрос', es: 'Reintentar pregunta' },
+  loading: { en: 'Loading match data…', zh: '正在加载比赛数据…', ru: 'Загрузка данных матчей…', es: 'Cargando datos de partidas…' },
+  sample: { en: '{b} matches before · {a} since', zh: '补丁前 {b} 场 · 补丁后 {a} 场', ru: '{b} матчей до · {a} после', es: '{b} partidas antes · {a} después' },
   winUp: { en: 'Win rate up', zh: '胜率上升', ru: 'Рост винрейта', es: 'Sube tasa de victoria' }, winDown: { en: 'Win rate down', zh: '胜率下降', ru: 'Падение винрейта', es: 'Baja tasa de victoria' },
   pickUp: { en: 'Picked more', zh: '出场率上升', ru: 'Пикают чаще', es: 'Más elegido' }, pickDown: { en: 'Picked less', zh: '出场率下降', ru: 'Пикают реже', es: 'Menos elegido' },
   hero: { en: 'Hero', zh: '英雄', ru: 'Герой', es: 'Héroe' }, before: { en: 'Before', zh: '补丁前', ru: 'До', es: 'Antes' }, after: { en: 'Since', zh: '补丁后', ru: 'После', es: 'Después' }, change: { en: 'Change', zh: '变化', ru: 'Изм.', es: 'Cambio' },
@@ -39,11 +58,6 @@ const T = {
   own: { en: 'Ask your own question…', zh: '自己提问…', ru: 'Задать свой вопрос…', es: 'Haz tu propia pregunta…' },
   tooLong: { en: 'Keep the question under 500 characters.', zh: '问题请控制在 500 字以内。', ru: 'Сократите вопрос до 500 символов.', es: 'Mantén la pregunta por debajo de 500 caracteres.' },
   rate: { en: 'Too many questions — wait a minute and try again.', zh: '提问太频繁了，请稍等一分钟再试。', ru: 'Слишком много вопросов — подождите минуту и попробуйте снова.', es: 'Demasiadas preguntas — espera un minuto e inténtalo de nuevo.' },
-  callerDaily: { en: "You've reached today's free question limit. Paste your own DeepSeek API key below to keep asking.", zh: '你今天的免费提问额度已用完。在下方填入你自己的 DeepSeek API Key 即可继续提问。', ru: 'Ваш бесплатный лимит вопросов на сегодня исчерпан. Вставьте свой ключ DeepSeek API ниже, чтобы продолжить.', es: 'Alcanzaste el límite gratuito de preguntas de hoy. Pega tu propia clave de DeepSeek API abajo para seguir preguntando.' },
-  byokInvalidKey: { en: 'DeepSeek rejected your API key (401/403). Check or replace it below.', zh: 'DeepSeek 拒绝了你的 API Key（401/403），请在下方检查或更换。', ru: 'DeepSeek отклонил ваш ключ API (401/403). Проверьте или замените его ниже.', es: 'DeepSeek rechazó tu clave API (401/403). Revísala o cámbiala abajo.' },
-  byokInsufficientBalance: { en: 'Your DeepSeek balance is insufficient (402). Top up or change your key below.', zh: '你的 DeepSeek 余额不足（402），请充值或更换下方的 Key。', ru: 'Недостаточно средств на балансе DeepSeek (402). Пополните счёт или смените ключ ниже.', es: 'Tu saldo de DeepSeek es insuficiente (402). Recarga tu cuenta o cambia la clave abajo.' },
-  byokRateLimited: { en: 'DeepSeek rate-limited your API key (429). Wait a moment and retry.', zh: '你的 DeepSeek Key 触发了上游限流（429），请稍等片刻后重试。', ru: 'DeepSeek ограничил частоту запросов для вашего ключа (429). Повторите чуть позже.', es: 'DeepSeek limitó la frecuencia de tu clave API (429). Espera un momento e inténtalo de nuevo.' },
-  byokUnavailable: { en: 'DeepSeek API is temporarily unavailable. Try again shortly.', zh: 'DeepSeek 官方接口暂时不可用，请稍后重试。', ru: 'API DeepSeek временно недоступен. Попробуйте чуть позже.', es: 'La API de DeepSeek no está disponible temporalmente. Inténtalo en breve.' },
   busy: { en: 'The advisor is at capacity right now. Try again in a few minutes.', zh: '顾问现在忙不过来，过几分钟再试。', ru: 'Советник сейчас перегружен. Попробуйте через пару минут.', es: 'El asesor está al límite ahora mismo. Inténtalo en unos minutos.' },
   off: { en: 'The advisor cannot answer right now. The numbers on the left are still current.', zh: '顾问暂时无法回答。左侧的数字仍然是最新的。', ru: 'Советник сейчас недоступен. Статистика слева по-прежнему актуальна.', es: 'El asesor no puede responder ahora mismo. Los datos de la izquierda siguen actualizados.' },
   failed: { en: 'No answer came back. Try again.', zh: '没有拿到回答，请重试。', ru: 'Ответ не пришёл. Попробуйте снова.', es: 'No llegó respuesta. Inténtalo de nuevo.' },
@@ -81,6 +95,11 @@ export const points = (v: number | null | undefined) => (v == null ? '–' : `${
 /** How many times its earlier pick rate. */
 export const times = (v: number | null | undefined) => (v == null ? '–' : `×${v.toFixed(2)}`);
 
+function HeroIcon({ hero }: { hero: string }) {
+  const icon = heroMiniIconUrl(hero);
+  return icon ? <SafeImg src={icon} alt="" className="pa-hero-icon" /> : null;
+}
+
 const Movers: React.FC<{ title: string; rows: MoverRow[]; by: 'win' | 'pick'; lang: Lang; version: string; onAsk: (q: string) => void; tone: 'up' | 'down' }> = ({ title, rows, by, lang, version, onAsk, tone }) => (
   <div className={`pa-movers is-${tone}`} tabIndex={0} role="region" aria-label={title}>
     <table>
@@ -89,7 +108,13 @@ const Movers: React.FC<{ title: string; rows: MoverRow[]; by: 'win' | 'pick'; la
       <tbody>
         {rows.map((r) => (
           <tr key={r.hero}>
-            <th scope="row"><button type="button" className="pa-hero" title={T.askAbout[lang].replace('{h}', r.name)} onClick={() => onAsk(T.askHero[lang].replace('{v}', version).replace('{h}', r.name))}>{r.name}</button></th>
+            <th scope="row">
+              <button type="button" className="pa-hero" title={T.askAbout[lang].replace('{h}', r.name)}
+                onClick={() => onAsk(T.askHero[lang].replace('{v}', version).replace('{h}', r.name))}>
+                <HeroIcon hero={r.hero} />
+                {r.name}
+              </button>
+            </th>
             <td>{pct(by === 'win' ? r.win_rate_before : r.pick_rate_before)}</td>
             <td>{pct(by === 'win' ? r.win_rate_after : r.pick_rate_after)}</td>
             <td className={`pa-delta is-${tone}`}>{by === 'win' ? points(r.win_rate_change_in_points) : times(r.pick_rate_times)}</td>
@@ -102,7 +127,12 @@ const Movers: React.FC<{ title: string; rows: MoverRow[]; by: 'win' | 'pick'; la
 
 type Turn = AgentChatTurn;
 
-export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: string }> = ({ lang, version: shipped, notesUrl: shippedNotes }) => {
+export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: string; pageHeading?: boolean }> = ({
+  lang, version: shipped, notesUrl: shippedNotes, pageHeading = false,
+}) => {
+  const Title = pageHeading ? 'h1' : 'h2';
+  const [filter, setFilter] = useState<'all' | 'win' | 'pick'>('all');
+  const [attempt, setAttempt] = useState(0);
   const [data, setData] = useState<PatchOverview | null | 'failed'>(null);
   // The server's notes follow Valve's newest release (7.42a); the version this build shipped with until it answers.
   const overview = data && data !== 'failed' ? data : null;
@@ -114,8 +144,7 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState('');
   const [note, setNote] = useState<string | null>(null);
-  // The page's one input is the match box. The advisor's own box opens when the reader asks for it, or once a
-  // conversation is under way.
+  // Keep the example questions usable before people open the composer.
   const [open, setOpen] = useState(false);
   const abort = useRef<AbortController | null>(null);
   const abortReason = useRef<'stop' | 'reset' | null>(null);
@@ -128,9 +157,11 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
   useEffect(() => {
     const ac = new AbortController();
     setData(null);
-    fetchPatchOverview(lang, ac.signal).then(setData).catch((e) => { if ((e as Error).name !== 'AbortError') setData('failed'); });
+    fetchPatchOverview(lang, ac.signal)
+      .then(value => { if (!ac.signal.aborted) setData(value); })
+      .catch(() => { if (!ac.signal.aborted) setData('failed'); });
     return () => ac.abort();
-  }, [lang]);
+  }, [lang, attempt]);
   // Leaving the page (or switching language, which starts another conversation) cancels the answer being worked on.
   useEffect(() => () => {
     reqIdRef.current += 1;
@@ -154,23 +185,20 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
   const patch = (fn: (last: Turn) => Turn) => setTurns((prev) => prev.map((x, i) => (i === prev.length - 1 ? fn(x) : x)));
 
   const errorCopy = (code?: string, status?: number) => {
-    if (code === 'caller_daily_cap') return T.callerDaily;
-    if (code === 'byok_invalid_key') return T.byokInvalidKey;
-    if (code === 'byok_insufficient_balance') return T.byokInsufficientBalance;
-    if (code === 'byok_rate_limited') return T.byokRateLimited;
-    if (code === 'byok_unavailable') return T.byokUnavailable;
+    const message = chatFailure(code);
+    if (message) return message;
     if (code === 'unavailable') return T.off;
     if (status === 429) return T.rate;
     if (status === 503) return T.busy;
     return T.failed;
   };
 
-  async function send(text: string) {
+  async function send(text: string, retryIndex?: number) {
     const question = text.trim();
     if (!question || busy) return;
     if (question.length > 500) { setNote(t(T.tooLong)); return; }
     setNote(null);
-    const history: ChatTurn[] = turns
+    const history: ChatTurn[] = turns.slice(0, retryIndex)
       .filter((x) => x.a && !x.error)
       .slice(-6)
       .map((x) => ({
@@ -179,8 +207,13 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
         clean: (x.unverified ?? []).length === 0,
         ...(x.turn_manifest ? { turn_manifest: x.turn_manifest } : {}),
       }));
-    setTurns((prev) => [...prev, { q: question, a: '', steps: [], pending: true }]);
-    setDraft('');
+    // The stream writer owns the last row. Replace a blocked last question
+    // in place. An earlier question must not discard newer answers or drafts.
+    setTurns((prev) => [
+      ...(retryIndex===prev.length-1 ? prev.slice(0,-1) : prev),
+      { q: question, a: '', steps: [], pending: true },
+    ]);
+    if (retryIndex==null) setDraft('');
     const myReqId = ++reqIdRef.current;
     abortReason.current = null;
     const ac = new AbortController(); abort.current = ac;
@@ -194,19 +227,21 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
         onText: (a, unverified) => { if (reqIdRef.current === myReqId) patch((x) => ({ ...x, a, unverified: unverified.map((u) => u.text) })); },
         onManifest: (turn_manifest) => { if (reqIdRef.current === myReqId) patch((x) => ({ ...x, turn_manifest })); },
         onDone: () => { sawDone = true; },
-        onError: (errCode) => {
+        onError: (errCode,retryAfterSec) => {
           sawError = true;
           const isByokErr = typeof errCode === 'string' && errCode.startsWith('byok_');
           if (reqIdRef.current === myReqId) {
             patch((x) => ({
               ...x,
               error: t(errorCopy(errCode)),
+              limit: modelLimit(errCode,retryAfterSec),
               ...(isByokErr ? { refused: 'refused' as const } : {}),
             }));
           }
         },
       }, ac.signal, { allowByok: byokSupported });
       if (reqIdRef.current !== myReqId) return;
+      if(ac.signal.aborted) throw new DOMException('Aborted','AbortError');
       if (!sawDone && !sawError) {
         // Stream terminated before `{done}`: never persist an unverified half-streamed draft as a final answer.
         patch((x) => ({ ...x, a: '', unverified: undefined, pending: false, error: t(T.failed) }));
@@ -219,10 +254,12 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
       if (aborted) {
         const reason = abortReason.current;
         abortReason.current = null;
-        setTurns((prev) => prev.filter((x, i) => i !== prev.length - 1 || !x.pending));
+        const previous=retryIndex!=null && retryIndex===turns.length-1 ? turns[retryIndex] : null;
+        if(previous) patch(()=>previous);
+        else setTurns((prev) => prev.filter((x, i) => i !== prev.length - 1 || !x.pending));
         if (reason === 'stop') {
           setOpen(true);
-          setDraft((cur) => (cur.trim() ? cur : question));
+          if(retryIndex==null) setDraft((cur) => (cur.trim() ? cur : question));
           setNote(null);
           requestAnimationFrame(() => input.current?.focus());
           input.current?.focus();
@@ -236,16 +273,26 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
       const refused = e instanceof AgentApiError && (e.status === 429 || e.status === 503 || isByokErr || e.code === 'unavailable')
         ? (e.code === 'caller_daily_cap' ? 'caller_daily' as const : e.code === 'daily_cap' ? 'daily' as const : 'refused' as const)
         : undefined;
-      patch((x) => ({ ...x, pending: false, error: t(copy), refused }));
+      const limit=modelLimit(errCode,e instanceof AgentApiError ? e.retryAfterSec : undefined);
+      patch((x) => ({ ...x, pending: false, error: t(copy), refused,limit }));
     }
   }
   const stop = () => {
     abortReason.current = 'stop';
     abort.current?.abort();
   };
+  const scrollToChat = () => {
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    chatRef.current?.scrollIntoView?.({ behavior: reduce ? 'instant' : 'smooth', block: 'nearest' });
+  };
+  const openQuestion = () => {
+    setOpen(true);
+    input.current?.focus({ preventScroll: true });
+    scrollToChat();
+  };
   const ask = (q: string, fromMover = false) => {
     if (fromMover && typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 960px)').matches) {
-      chatRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+      scrollToChat();
     }
     if (busy) { input.current?.focus(); return; }
     void send(q);
@@ -253,42 +300,63 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
   const askMover = (q: string) => ask(q, true);
   const showForm = open || turns.length > 0;
 
-  const ready = data && data !== 'failed' ? data : null;
+  const ready = overview;
   const w = ready?.numbers;
   return (
     <section className="pa" aria-labelledby="pa-title">
-      <header className="pa-head">
-        {/* The version in the body face: the display face sets every letter as a capital, and 7.42a is not 7.42A. */}
-        <h2 id="pa-title">{T.title[lang].split(/(\{v\})/).map((part, i) => (part === '{v}' ? <span key={i} className="pa-ver">{version}</span> : part))}</h2>
-        <p>{t(T.sub)}</p>
-        {releases.length > 1 && (
-          <p className="pa-muted pa-releases">
-            {t(T.releases)}{' '}
-            {releases.map((r, i) => (
-              <React.Fragment key={r.version}>
-                {i > 0 && ' + '}
-                <a href={r.url} target="_blank" rel="noreferrer">{r.version} ↗</a>
-              </React.Fragment>
-            ))}
-          </p>
-        )}
+      <header className="pa-head ink-mast">
+        <div className="ink-mast-copy pa-intro">
+          <Title id="pa-title">{T.title[lang].split(/(\{v\})/).map((part, i) => (part === '{v}' ? <span key={i} className="pa-ver">{version}</span> : part))}</Title>
+          <button className="pa-jump" type="button" onClick={openQuestion}>
+            {t(T.jump)} <span aria-hidden="true">↓</span>
+          </button>
+          <p>{t(T.sub)}</p>
+          {releases.length > 1 && (
+            <p className="pa-muted pa-releases">
+              {t(T.releases)}{' '}
+              {releases.map((r, i) => (
+                <React.Fragment key={r.version}>
+                  {i > 0 && ' + '}
+                  <a href={r.url} target="_blank" rel="noreferrer">{r.version} ↗</a>
+                </React.Fragment>
+              ))}
+            </p>
+          )}
+        </div>
+        <InkScene subject="magus" />
       </header>
       <div className="pa-body">
         <div className="pa-data">
-          {data === 'failed' && <p className="pa-muted" role="status">{t(T.noData)}</p>}
+          {data === null && <p className="pa-muted" role="status">{t(T.loading)}</p>}
+          {data === 'failed' && (
+            <div className="pa-failed">
+              <p role="status">{t(T.noData)}</p>
+              <button className="pa-btn" type="button" onClick={() => setAttempt(n => n + 1)}>{t(T.retry)}</button>
+            </div>
+          )}
           {ready && (
             <>
+              {w?.numbers_patch && ready.major_patch && w.numbers_patch !== ready.major_patch && (
+                <p className="pa-old-numbers">{t(T.oldNumbers).replace('{n}', w.numbers_patch).replace('{m}', ready.major_patch)}</p>
+              )}
+              <div className="pa-toolbar">
+                <div className="pa-filters" role="group" aria-label={t(T.filter)}>
+                  {(['all', 'win', 'pick'] as const).map(key => (
+                    <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)}>{t(T[key])}</button>
+                  ))}
+                </div>
+                {w?.matches?.before_the_patch != null && w.matches.since_the_patch != null && (
+                  <span>{t(T.sample).replace('{b}', w.matches.before_the_patch.toLocaleString(lang)).replace('{a}', w.matches.since_the_patch.toLocaleString(lang))}</span>
+                )}
+              </div>
               <div className="pa-grid">
-                <Movers title={t(T.winUp)} rows={ready.win_rate_rose_most} by="win" tone="up" lang={lang} version={version} onAsk={askMover} />
-                <Movers title={t(T.winDown)} rows={ready.win_rate_fell_most} by="win" tone="down" lang={lang} version={version} onAsk={askMover} />
-                <Movers title={t(T.pickUp)} rows={ready.pick_rate_rose_most} by="pick" tone="up" lang={lang} version={version} onAsk={askMover} />
-                <Movers title={t(T.pickDown)} rows={ready.pick_rate_fell_most} by="pick" tone="down" lang={lang} version={version} onAsk={askMover} />
+                {filter !== 'pick' && <Movers title={t(T.winUp)} rows={ready.win_rate_rose_most} by="win" tone="up" lang={lang} version={version} onAsk={askMover} />}
+                {filter !== 'pick' && <Movers title={t(T.winDown)} rows={ready.win_rate_fell_most} by="win" tone="down" lang={lang} version={version} onAsk={askMover} />}
+                {filter !== 'win' && <Movers title={t(T.pickUp)} rows={ready.pick_rate_rose_most} by="pick" tone="up" lang={lang} version={version} onAsk={askMover} />}
+                {filter !== 'win' && <Movers title={t(T.pickDown)} rows={ready.pick_rate_fell_most} by="pick" tone="down" lang={lang} version={version} onAsk={askMover} />}
               </div>
               {w && (
                 <p className="pa-muted">
-                  {w.numbers_patch && ready.major_patch && w.numbers_patch !== ready.major_patch && (
-                    <><strong className="pa-old-numbers">{t(T.oldNumbers).replace('{n}', w.numbers_patch).replace('{m}', ready.major_patch)}</strong>{' '}</>
-                  )}
                   {t(T.windows).replace('{b0}', w.before_the_patch.from).replace('{b1}', w.before_the_patch.to).replace('{bd}', String(w.before_the_patch.days)).replace('{a0}', w.since_the_patch.from).replace('{a1}', w.since_the_patch.to).replace('{ad}', String(w.since_the_patch.days))}
                   {' '}<a href="https://stratz.com" target="_blank" rel="noreferrer">{t(T.credit)}</a> · <a href={notesUrl} target="_blank" rel="noreferrer">{t(T.notes)} ↗</a> · <a href="https://wiki.dota2.com.cn" target="_blank" rel="noreferrer">{t(T.wiki)} ↗</a>
                 </p>
@@ -321,15 +389,19 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
                     </div>
                   )}
                   {turn.unverified && turn.unverified.length > 0 && <p className="pa-warn">{t(T.unverified)} {turn.unverified.join(', ')}</p>}
-                  {turn.error && <p className="pa-warn" role="alert">{turn.error}</p>}
-                  {turn.refused && (
+                  {turn.error && !turn.limit && <p className="pa-warn" role="alert">{turn.error}</p>}
+                  {(turn.refused || turn.limit) && (
                     <OwnModelCallout
                       where="chat"
+                      limit={turn.limit}
                       daily={turn.refused === 'daily'}
                       callerDaily={turn.refused === 'caller_daily'}
                       byokSupported={byokSupported}
-                      onByokReady={() => void send(turn.q)}
+                      onByokReady={() => void send(turn.q,i)}
                     />
+                  )}
+                  {turn.error && !turn.pending && i === turns.length - 1 && (
+                    <button type="button" className="pa-btn" disabled={busy} onClick={()=>void send(turn.q,i)}>{t(T.resend)}</button>
                   )}
                 </div>
               </div>

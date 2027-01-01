@@ -579,14 +579,21 @@ async function complete({ system, messages, tools }) {
   return { toolCalls: [MOCK_ASK_TOOL_CALL] };
 }
 
-export function createMockAgent({ root, resolveClientIp, extraMatches = null, mapError = null }) {
+export function createMockAgent({ root, resolveClientIp, extraMatches = null, mapError = null, completion = complete, clips = null, films = null, extraTraces = null, syntheticIds = false }) {
   const fixture = gunzipSync(readFileSync(path.join(root, 'packages/review-engine/test/fixtures/trace-9100904020.json.gz')));
   const scoreboard = JSON.parse(readFileSync(path.join(root, 'src/fixtures/agent/match9100904020.scoreboard.json'), 'utf8'));
   const traceFor = (id) => gzipSync(JSON.stringify({ ...JSON.parse(fixture.toString()), match_id: id }));
   const objects = new Map([[`${AGENT_MATCH}.trace.json.gz`, traceFor(AGENT_MATCH)]]);
+  for (const [id,trace] of extraTraces??[]) {
+    if (JSON.parse(gunzipSync(trace).toString()).match_id!==id || extraMatches?.get(id)?.match_id!==id) {
+      throw new Error('Study replay does not match its scoreboard');
+    }
+    objects.set(id+'.trace.json.gz',trace);
+  }
   const blobs = { get: async (key) => objects.get(key) ?? null, put: async (key, body) => { objects.set(key, body); } };
   const traces = createTraceStore(blobs, { keep: 6 });
-  const knows = (id) => Number(id) === AGENT_MATCH || Number(id) === AGENT_GONE || isFreshId(id);
+  // Only the automated test server is allowed to reuse a trace under disposable IDs.
+  const knows = (id) => Number(id) === AGENT_MATCH || (syntheticIds && (Number(id) === AGENT_GONE || isFreshId(id)));
   /** The scoreboard of the fixture game, under whichever of the mock ids was asked for. */
   const getMatchDetail = async (id) => {
     if (knows(id)) return { ...structuredClone(scoreboard), match_id: Number(id) };
@@ -596,6 +603,7 @@ export function createMockAgent({ root, resolveClientIp, extraMatches = null, ma
   };
   const pipeline = {
     async run(id, { onStage = () => {} } = {}) {
+      if (!syntheticIds) return { ok: false, reason: 'no_replay_url' };
       if (Number(id) === AGENT_GONE) return { ok: false, reason: 'replay_gone' };
       if (!isFreshId(id)) return { ok: false, reason: 'no_replay_url' };
       for (const stage of ['locating', 'downloading', 'extracting', 'building', 'storing']) { onStage(stage); await sleep(1000); }
@@ -607,11 +615,13 @@ export function createMockAgent({ root, resolveClientIp, extraMatches = null, ma
   // Readers' words on findings are kept apart from the reviews, as in production (agent/feedback/).
   const said = new Map();
   const feedback = createJsonStore({ get: async (key) => said.get(key) ?? null, put: async (key, body) => { said.set(key, body); } });
+  const service = createAgentService({ traces, pipeline, complete: completion, model: 'mock', docs: createJsonStore(blobs), feedback, getMatchDetail });
   const router = createAgentRouter({
-    service: createAgentService({ traces, pipeline, complete, model: 'mock', docs: createJsonStore(blobs), feedback, getMatchDetail }),
+    clips, films,
+    service,
     getMatchDetail,
     ...(mapError ? { mapError } : {}),
     resolveClientIp, readLimiter: noLimit, reviewLimiter: noLimit, chatLimiter: noLimit, parseLimiter: noLimit, parseDailyMax: 1e9,
   });
-  return { router, getMatchDetail, knows };
+  return { router, getMatchDetail, knows, service };
 }

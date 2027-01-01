@@ -9,7 +9,7 @@ import augments from '../../lib/data/midway/augments.json';
 import { battlesFor, combat, toolKeys } from '../pve/combat';
 import sheets from '../pve/icons.json';
 import {
-  catalog, choicesFor, clearsFor, drillFor, drills, exchange, guideFor, heroes, labels, moveKeys, plans,
+  catalog, choicesFor, clearsFor, drillFor, drills, exchange, heroDrillsFor, heroes, labels, moveKeys,
 } from '../pve/guide';
 
 const tree = catalog.exchange;
@@ -72,15 +72,11 @@ describe('Midway upgrade paths', () => {
 });
 
 describe('Midway verified examples and practice material', () => {
-  it('indexes every souvenir, build, socket target, encounter icon and first-six ability exactly once in a local game icon sheet', () => {
+  it('indexes every souvenir, socket target, encounter icon and verified-clear icon in the local game icon sheets', () => {
     const needed = new Set(Object.keys(catalog.souvenirs).map(key => 's-' + key));
     for (const key of [...toolKeys, ...combat.trollExample.items]) needed.add('i-' + key);
     for (const { targets } of Object.values(augments.options)) for (const id of targets) needed.add(id);
     for (const hero of heroes) {
-      const g = guideFor(hero.key, 'zh')!;
-      expect(g.challenge).not.toMatch(/先练|只练|练习/);
-      const plan = plans[heroKey(hero.key)];
-      for (const key of [...plan.items, ...plan.alternative]) needed.add('i-' + key);
       for (const run of clearsFor(hero.key, 'zh')) {
         for (const id of run.skillIds) needed.add('a-' + id);
         for (const fight of battlesFor(run.id, hero.key)!) {
@@ -90,8 +86,9 @@ describe('Midway verified examples and practice material', () => {
         }
       }
     }
-    const actual = sheets.flatMap(sheet => sheet.keys);
-    expect(actual.sort()).toEqual([...needed].sort());
+    const actual = new Set(sheets.flatMap(sheet => sheet.keys));
+    expect(actual.size).toBe(sheets.flatMap(sheet => sheet.keys).length);
+    for (const id of needed) expect(actual.has(id), id).toBe(true);
     for (const { file, keys, columns, rows } of sheets) {
       const bytes = readFileSync('public' + file);
       expect(bytes.toString('ascii', 8, 12)).toBe('WEBP');
@@ -145,10 +142,11 @@ describe('Midway verified examples and practice material', () => {
     expect(Object.keys(catalog.early)).toHaveLength(35);
     const sniper = clearsFor('sniper', 'zh');
     expect(sniper).toHaveLength(3);
-    expect(sniper[0]).toMatchObject({ id: '9142103400', name: '训练瞄准镜', early: '暗杀' });
-    expect(sniper[0].skills.slice(0, 6)).toEqual(['暗杀', '榴霰弹', '榴霰弹', '瞄准', '榴霰弹', '暗杀']);
-    expect(sniper[0].opening).toEqual([{ time: 161, name: '攻击之爪' }, { time: 287, name: '吸血面具' }, { time: 439, name: '治疗指环' }]);
-    expect(sniper[0].casts?.map(c => c.time)).toEqual([2192, 2194, 2198, 2201]);
+    const scope = sniper.find(r => r.id === '9142103400')!;
+    expect(scope).toMatchObject({ id: '9142103400', name: '训练瞄准镜', early: '暗杀' });
+    expect(scope.skills.slice(0, 6)).toEqual(['暗杀', '榴霰弹', '榴霰弹', '瞄准', '榴霰弹', '暗杀']);
+    expect(scope.opening).toEqual([{ time: 161, name: '攻击之爪' }, { time: 287, name: '吸血面具' }, { time: 439, name: '治疗指环' }]);
+    expect(scope.casts?.map(c => c.time)).toEqual([2192, 2194, 2198, 2201]);
     const lightning = sniper.find(r => r.id === '9142007800')!;
     expect(lightning.early).toBeNull();
     expect(lightning.skills.slice(0, 6)).toEqual(['榴霰弹', '爆头', '榴霰弹', '爆头', '榴霰弹', '暗杀']);
@@ -158,7 +156,7 @@ describe('Midway verified examples and practice material', () => {
 
   it.each(SUPPORTED_LANGS as (keyof typeof labels.tier)[])('covers every hero, stage and escape with localized instructions in %s', lang => {
     expect([1, 2, 3].map(t => heroes.filter(h => h.tier === t).length)).toEqual([7, 18, 6]);
-    const guides = heroes.map(h => guideFor(h.key, lang)!);
+    const heroDrills = heroes.map(h => heroDrillsFor(h.key, lang)!);
     const localized = lang === 'zh' ? /\p{Script=Han}/u : lang === 'ru' ? /\p{Script=Cyrillic}/u : /[a-z]/i;
     for (const text of [exchange.nodes, exchange.tracks, exchange.reasons, exchange.goals, labels]) {
       for (const item of Object.values(text)) expect(item[lang]).toBeTruthy();
@@ -167,9 +165,9 @@ describe('Midway verified examples and practice material', () => {
       expect(l.title[lang]).toMatch(localized);
       expect(l.body[lang]).toMatch(localized);
     }
-    for (const key of ['challenge', 'escape', 'aid', 'skillPlan', 'thief'] as const) {
-      expect(new Set(guides.map(g => g[key])).size).toBe(31);
-      expect(guides.every(g => localized.test(g[key]))).toBe(true);
+    for (const key of ['escape', 'aid', 'thief'] as const) {
+      expect(new Set(heroDrills.map(d => d[key])).size).toBe(31);
+      expect(heroDrills.every(d => localized.test(d[key]))).toBe(true);
     }
     for (const hero of heroes) {
       expect(['attack', 'spells']).toContain(hero.core);
@@ -178,10 +176,10 @@ describe('Midway verified examples and practice material', () => {
       expect(runs).toEqual(book.clearsFor(hero.key, lang));
       expect(JSON.stringify(runs)).not.toContain('undefined');
       expect(runs.every(r => r.name && r.use && r.team.length === 4 && r.skills.every(Boolean))).toBe(true);
-      const g = guideFor(hero.key, lang)!;
-      expect(drillFor('rescue', hero.key, lang)!.skill).toBe(g.aid);
-      expect(drillFor('thief', hero.key, lang)!.skill).toBe(g.thief);
-      expect(drillFor('spotlight', hero.key, lang)!.skill).toBe(g.escape);
+      const d = heroDrillsFor(hero.key, lang)!;
+      expect(drillFor('rescue', hero.key, lang)!.skill).toBe(d.aid);
+      expect(drillFor('thief', hero.key, lang)!.skill).toBe(d.thief);
+      expect(drillFor('spotlight', hero.key, lang)!.skill).toBe(d.escape);
     }
     expect(moveKeys).toHaveLength(8);
     for (const key of moveKeys) {

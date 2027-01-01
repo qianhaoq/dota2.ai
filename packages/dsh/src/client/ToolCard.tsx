@@ -21,7 +21,7 @@ export interface ToolCardProps {
   toolName: string;
   block: any;
   t: (key: LocaleKey) => string;
-  openPath: (path: string) => void;
+  openPath: (path: string, submitId?:string) => void;
 }
 
 interface PreviewHighlight {
@@ -101,6 +101,7 @@ const TOOL_TITLES: Record<string, { en: string; zh: string; ru: string; es: stri
   dota2ai_player_trends: { en: 'dota2.ai · Player Trends', zh: 'dota2.ai · 跨场习惯趋势', ru: 'dota2.ai · Тренды игрока', es: 'dota2.ai · Tendencias del jugador' },
   dota2ai_player_coach: { en: 'dota2.ai · Player Coach', zh: 'dota2.ai · 玩家维度跨场复盘', ru: 'dota2.ai · Разбор формы игрока', es: 'dota2.ai · Análisis del jugador' },
   dota2ai_patch_advisor: { en: 'dota2.ai · Patch Advisor', zh: 'dota2.ai · 版本顾问', ru: 'dota2.ai · Советник по патчу', es: 'dota2.ai · Asesor de parche' },
+  dota2ai_pve_coach: { en: 'dota2.ai · Midway PvE Coach', zh: 'dota2.ai · 迷乱奇境 PvE 教练', ru: 'dota2.ai · Тренер PvE', es: 'dota2.ai · Entrenador PvE' },
 };
 
 const normHero = (raw: string) => raw.trim().toLowerCase().replace(/^npc_dota_hero_/, '').replace(/[\s-]+/g, '_');
@@ -122,6 +123,7 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
   const head = block?.call ?? block;
   let matchId: string | null = null;
   let hero: string | null = null;
+  let heroProvided = false;
   let account: string | null = null;
   let lang: string = uiLang;
 
@@ -130,6 +132,7 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
       ? JSON.parse(head.argsRaw)
       : (head?.arguments && typeof head.arguments === 'object' ? head.arguments : null);
     if (rawArgs && typeof rawArgs === 'object') {
+      heroProvided=rawArgs.hero!=null && String(rawArgs.hero).trim()!=='';
       const normalizedId = normalizeMatchId(rawArgs.match_id);
       if (normalizedId) {
         matchId = normalizedId;
@@ -165,6 +168,7 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
   let runMeta: ReviewRunMeta | null = null;
   let wikiPreview: WikiPreview | null = null;
   let panelRoute: string | null = null;
+  let submitId: string | null = null;
 
   if (rawText) {
     try {
@@ -272,6 +276,12 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
           };
         } else {
           const parsedId = normalizeMatchId(parsed.match_id);
+          // Only a deliberate click on a matching, hero-less review request
+          // creates a one-use submission. A supplied URL can never do so.
+          if (toolName==='dota2ai_replay_review' && parsed.status==='pick_hero' && parsed.surface==='native_dsh' &&
+              !parsed.source_mode && !parsed.panel_route && !parsed.hero && !heroProvided && matchId && parsedId===matchId) {
+            submitId=matchId;
+          }
           if (!matchId && parsedId) {
             matchId = parsedId;
           }
@@ -301,7 +311,7 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
             if (typeof parsed.dossier_meta?.analyzed_games === 'number' && Number.isFinite(parsed.dossier_meta.analyzed_games)) {
               statusBadge = tr('coachAnalyzedGames').replace('{n}', String(parsed.dossier_meta.analyzed_games));
             }
-          } else if (toolName === 'dota2ai_patch_advisor') {
+          } else if (toolName === 'dota2ai_patch_advisor' || toolName === 'dota2ai_pve_coach') {
             if (typeof parsed.answer === 'string' && parsed.answer.trim()) {
               const firstLine = parsed.answer.trim().split(/\r?\n/)[0] ?? '';
               verdict = firstLine.length > 200 ? `${firstLine.slice(0, 199)}…` : firstLine;
@@ -317,7 +327,7 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
           if (!statusBadge) {
             if (parsed.status === 'ready') statusBadge = tr('statusReady');
             else if (parsed.status === 'parsing' || parsed.status === 'reviewing') statusBadge = tr('statusWorking');
-            else if (parsed.status === 'pick_hero') statusBadge = tr('statusPick');
+            else if (parsed.status === 'pick_hero') statusBadge = submitId ? '#'+submitId : tr('statusPick');
             else if (parsed.status === 'failed') statusBadge = tr('statusFailed');
             else if (parsed.status === 'replay_unavailable' || parsed.status === 'unavailable') statusBadge = tr('statusUnavailable');
             else if (parsed.status === 'no_parsed_match') statusBadge = tr('statusNoParsed');
@@ -416,8 +426,9 @@ export const ToolCard: React.FC<ToolCardProps> = ({ toolName, block, t, openPath
             </a>
           ) : null
         ) : (
-          <button type="button" className="dota2ai-tool-open" onClick={() => openPath(targetPath)}>
-            {opensSpecificView ? tr('open') : tr('openHome')} →
+          <button type="button" className="dota2ai-tool-open"
+            onClick={() => submitId ? openPath(fallbackPath,submitId) : openPath(targetPath)}>
+            {submitId ? tr('reviewRecording') : opensSpecificView ? tr('open') : tr('openHome')} →
           </button>
         )}
       </div>

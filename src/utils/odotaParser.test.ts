@@ -174,6 +174,40 @@ describe('mergeGcAndParsed: a real replay parse, checked against OpenDota\'s own
     merge(g, b);
     expect(JSON.stringify([g, b])).toBe(before);
   });
+
+  it('merges 4-player Midway event matches (game_mode 19, lobby_type 12) without requiring 10 seats or PvP gold timelines', () => {
+    const gcEvent = {
+      match_id: 9139904700,
+      game_mode: 19,
+      lobby_type: 12,
+      radiant_win: false,
+      players: [0, 1, 2, 3].map((player_slot, i) => ({
+        player_slot,
+        hero_id: [2, 105, 98, 35][i],
+        item_neutral: 12422,
+        deaths: 4,
+      })),
+    };
+    const eventBlob = {
+      match_id: 0,
+      version: 22,
+      players: [3, 1, 0, 2].map((player_slot) => ({
+        player_slot,
+        damage: player_slot === 3 ? { npc_dota_boss_cogliacci: 63873 } : {},
+        deaths_log: player_slot === 3 ? [{ key: 'npc_dota_boss_cogliacci', time: 2117 }] : [],
+        purchase_log: [{ key: 'recipe_mjollnir', time: 1300 }, { key: 'mjollnir', time: 1353 }],
+      })),
+    };
+    const merged: any = mergeGcAndParsed(gcEvent, eventBlob, { parsedAt: '2026-12-18T00:00:00.000Z' });
+    expect(merged.od_data).toEqual({ has_parsed: true });
+    expect(merged.players).toHaveLength(4);
+    expect(merged.players.map((p: any) => p.player_slot)).toEqual([0, 1, 2, 3]);
+    expect(merged.players[3].damage).toEqual({ npc_dota_boss_cogliacci: 63873 });
+    expect(merged.players[3].purchase_log).toEqual([{ key: 'mjollnir', time: 1353 }]);
+    // Rejects mismatched slot counts or empty event parses.
+    expect(() => mergeGcAndParsed(gcEvent, { players: eventBlob.players.slice(0, 3) })).toThrow(/not four event players/);
+    expect(() => mergeGcAndParsed(gcEvent, { players: [0, 1, 2, 3].map((player_slot) => ({ player_slot })) })).toThrow(/no event logs/);
+  });
 });
 
 describe('scoreboard builder on a self-parsed match', () => {

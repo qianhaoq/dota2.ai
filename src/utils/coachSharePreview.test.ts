@@ -122,7 +122,7 @@ describe('share preview meta', () => {
   });
 });
 
-describe('GET /r/:matchId', () => {
+describe('server-rendered page metadata', () => {
   let server: Server | null = null;
   const logs: string[] = [];
   afterEach(() => { server?.close(); server = null; logs.length = 0; });
@@ -260,6 +260,77 @@ describe('GET /r/:matchId', () => {
     expect(tag(en, 'og:image')).toBe('https://dota2.ai/og-card.png');
   });
 
+  it('serves the Chinese community page with its own title and canonical in the initial HTML', async () => {
+    const base = await start({ html: readFileSync('index.html', 'utf8') });
+    const res = await fetch(`${base}/community?lang=zh`);
+    const html = await res.text();
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('no-cache');
+    expect(html).toContain('<html lang="zh-CN">');
+    expect(html).toContain('<title>玩家讨论区 · dota2.ai</title>');
+    expect(tag(html, 'description')).toContain('讨论');
+    expect(tag(html, 'og:title')).toBe('玩家讨论区 · dota2.ai');
+    expect(tag(html, 'og:url')).toBe('https://dota2.ai/community?lang=zh');
+    expect(html.match(/<link rel="canonical"[^>]*>/g)).toEqual([
+      '<link rel="canonical" href="https://dota2.ai/community?lang=zh" />',
+    ]);
+    expect(html).toContain('<div id="root"></div>');
+    expect(html).not.toContain('noindex');
+  });
+
+  it('links all language variants reciprocally without carrying tracking or arbitrary query data', async () => {
+    const base = await start({ html: INDEX.replace('</head>', '<link rel="canonical" href="old" /><link rel="alternate" hreflang="en" href="old" /></head>') });
+    for (const path of ['/', '/community', '/patch', '/developers', '/stats']) {
+      const en = `https://dota2.ai${path}`;
+      const variants = { en, zh: `${en}?lang=zh`, ru: `${en}?lang=ru`, es: `${en}?lang=es` };
+      for (const [lang, url] of Object.entries(variants)) {
+        const res = await fetch(`${base}${path}?utm_source=private&lang=${lang}&ref=share&internal=1`, {
+          headers: { 'X-Forwarded-Host': 'outside.example' },
+        });
+        const html = await res.text();
+        const head = html.split('</head>')[0];
+        expect(head, path).not.toMatch(/private|\b(?:utm_source|internal|ref)=|outside\.example|href="old"/);
+        expect(tag(head, 'og:url')).toBe(url);
+        expect(head.match(/<link rel="canonical" href="([^"]+)"/g)).toEqual([`<link rel="canonical" href="${url}"`]);
+        const alternates = [...head.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)"/g)];
+        expect(alternates).toHaveLength(5);
+        expect(Object.fromEntries(alternates.map(([, l, href]) => [l, href]))).toEqual({ ...variants, 'x-default': en });
+      }
+    }
+  });
+
+  it('serves crawler discovery files with exactly the canonical public URLs, never the SPA shell', async () => {
+    const base = await start();
+    const robots = await fetch(base + '/robots.txt');
+    expect(robots.status).toBe(200);
+    expect(robots.headers.get('content-type')).toMatch(/^text\/plain/);
+    expect(await robots.text()).toContain('Sitemap: https://dota2.ai/sitemap.xml');
+    const sitemap = await fetch(base + '/sitemap.xml');
+    expect(sitemap.status).toBe(200);
+    expect(sitemap.headers.get('content-type')).toMatch(/^application\/xml/);
+    const xml = await sitemap.text();
+    expect(xml).toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">');
+    const urls = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, url]) => url);
+    const expected = ['/', '/community', '/patch', '/developers', '/stats'].flatMap(path =>
+      ['', '?lang=zh', '?lang=ru', '?lang=es'].map(search => `https://dota2.ai${path}${search}`));
+    expect(urls.sort()).toEqual(expected.sort());
+  });
+
+  it('normalizes aliases and invalid languages without declaring unrelated SPA paths as duplicates', async () => {
+    const base = await start();
+    for (const [path, url] of [
+      ['/community', 'https://dota2.ai/community'],
+      ['/COMMUNITY/?lang=xx', 'https://dota2.ai/community'],
+      ['/community/?lang=es&lang=ru', 'https://dota2.ai/community?lang=es'],
+      ['/index.html?lang=ru', 'https://dota2.ai/?lang=ru'],
+    ]) {
+      expect(await (await fetch(base + path)).text()).toContain(`<link rel="canonical" href="${url}"`);
+    }
+    for (const path of ['/community/abcd-01234567', '/p/123456', '/unknown']) {
+      expect(await (await fetch(base + path)).text()).toBe('spa-fallback');
+    }
+  });
+
   it('falls back to the generic preview when the match is slow, missing or rate-limited', async () => {
     for (const opts of [
       { match: () => new Promise<object>((r) => setTimeout(() => r(withNames()), 500)), timeoutMs: 50 },
@@ -281,5 +352,30 @@ describe('GET /r/:matchId', () => {
     base = await start({ html: null });
     expect(await (await fetch(`${base}/r/9091400302`)).text()).toBe('spa-fallback');
     expect(await (await fetch(`${base}/?lang=zh`)).text()).toBe('spa-fallback');
+    expect(await (await fetch(`${base}/community?lang=zh`)).text()).toBe('spa-fallback');
   });
+});
+
+it('keeps missing data distinct from zero across the scoreboard and shared previews',()=>{
+  const raw=fixture();
+  delete raw.radiant_score;
+  raw.dire_score=0;
+  delete raw.radiant_win;
+  delete raw.duration;
+  delete raw.players[0].deaths;
+  delete raw.players[0].xp_per_min;
+  raw.players[0].kills=0;
+  const partial=buildScoreboard(raw);
+  expect(partial.match).toMatchObject({score:[null,0],radiant_win:null,duration:null});
+  expect(partial.players[0].kda.slice(0,2)).toEqual([0,null]);
+  expect(partial.players[0].xpm).toBeNull();
+  for (const lang of ['zh','en','es','ru'] as const) {
+    for(const slot of [0,null]) {
+      const {title,description}=previewMeta(partial,{url:'https://dota2.ai/',lang,slot});
+      expect(title+' '+description).not.toMatch(/0–0|00:00|0:00|null|undefined|胜|负|victory|loss|derrota|поражение/);
+    }
+  }
+  raw.radiant_score=0;
+  raw.radiant_win=false;
+  expect(previewMeta(buildScoreboard(raw),{url:'https://dota2.ai/'}).title).toContain('Dire victory 0–0');
 });

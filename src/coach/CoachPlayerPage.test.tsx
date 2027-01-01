@@ -271,3 +271,29 @@ describe('recent games: new and reviewed', () => {
     expect(container.textContent).toContain('合作人机');
   });
 });
+
+describe('recent game list recovery and progressive disclosure', () => {
+  it('retries a failed list, expands beyond eight games, and scopes the record to the selected hero', async () => {
+    const matches = Array.from({ length: 9 }, (_, i) => ({
+      ...GAME, match_id: GAME.match_id - i, start_time: GAME.start_time - i * 3600,
+      ...(i === 8 ? { hero: { id: 2, en: 'Axe', zh: '斧王', icon: null }, won: true } : {}),
+    }));
+    recent.mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ account_id: 86745912, matches });
+    const { container } = at('/p/86745912');
+    fireEvent.click(await screen.findByRole('button', { name: '重试' }));
+    const expand = await screen.findByRole('button', { name: '查看全部 9 场' });
+    const rows = () => container.querySelectorAll('a.cx-recent-row');
+    expect(rows()).toHaveLength(8);
+    expect(screen.getByText('1胜 – 8负')).toBeTruthy();
+    fireEvent.click(expand);
+    expect(rows()).toHaveLength(9);
+    fireEvent.click(screen.getByRole('button', { name: '斧王' }));
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0].getAttribute('href')).toBe('/r/9096792202?p=7&lang=zh');
+    expect(screen.getByText('1胜 – 0负')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '清除筛选' }));
+    expect(rows()).toHaveLength(8);
+    expect(screen.getByText('1胜 – 8负')).toBeTruthy();
+    expect(recent).toHaveBeenCalledTimes(2);
+  });
+});

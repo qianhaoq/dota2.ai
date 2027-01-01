@@ -1,12 +1,15 @@
 /**
- * A colour for every hero (#633, Obsidian Forge 127-Hero Aura): src/agent/heroHues.json holds a hue per hero,
- * read from its portrait by scripts/hero-hues.mjs; src/agent/heroHue.ts works the page's WCAG-AA dark aura
- * palette out of the hue.
+ * A colour for every hero (#633, 127-Hero OKLCH Aura): src/agent/heroHues.json holds a hue per hero,
+ * read from its portrait by scripts/hero-hues.mjs; src/agent/heroHue.ts computes WCAG-AA palettes
+ * for BOTH Daylight Paper (default) and optional Obsidian Forge Dark mode.
  */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
   BRAND_HUE,
+  DAYLIGHT_BG,
+  DAYLIGHT_PANEL,
+  DAYLIGHT_PANEL_2,
   OBSIDIAN_BG,
   OBSIDIAN_PANEL,
   OBSIDIAN_PANEL_2,
@@ -58,42 +61,70 @@ describe('every hero has a hue', () => {
   });
 });
 
-describe('the Obsidian Forge dark aura colours worked out of a hue', () => {
+describe('the Daylight Paper (default) & Obsidian Forge (dark) 127-hero OKLCH palettes', () => {
   const HEX = /^#[0-9a-f]{6}$/;
 
-  it('guarantee WCAG AA readability for all 127 heroes on dark obsidian surfaces', () => {
+  it('guarantee WCAG AA readability for all 127 heroes on Daylight Paper default surfaces', () => {
     for (const k of Object.keys(table)) {
-      const p = posterPalette(table[k]);
+      const p = posterPalette(table[k], 'light');
+      expect(posterPalette(table[k])).toEqual(p);
       for (const c of Object.values(p)) expect(c, k).toMatch(HEX);
       // Button/badge solid hero fill + deep aura backdrop hold crisp white ink.
       expect(contrast('#ffffff', p.hero), `${k}: white on hero fill`).toBeGreaterThanOrEqual(4.8);
       expect(contrast('#ffffff', p.heroDeep), `${k}: white on heroDeep aura`).toBeGreaterThanOrEqual(10);
-      // Luminous heroAccent text holds >= 5.2:1 on panel, panel-2, tint2, and heroDeep.
+      // Jewel-toned daylight heroAccent text holds >= 5.2:1 on panel, panel-2, bg, and tint2.
+      expect(contrast(p.heroAccent, DAYLIGHT_PANEL), `${k}: heroAccent on panel`).toBeGreaterThanOrEqual(5.8);
+      expect(contrast(p.heroAccent, DAYLIGHT_PANEL_2), `${k}: heroAccent on panel-2`).toBeGreaterThanOrEqual(5.2);
+      expect(contrast(p.heroAccent, DAYLIGHT_BG), `${k}: heroAccent on bg`).toBeGreaterThanOrEqual(5.4);
+      expect(contrast(p.heroAccent, p.tint2), `${k}: heroAccent on tint2`).toBeGreaterThanOrEqual(5.2);
+      // Primary & secondary charcoal inks read sharply on daylight hero-tinted surfaces.
+      expect(contrast(p.ink, p.tint), `${k}: primary ink on page tint`).toBeGreaterThanOrEqual(14);
+      expect(contrast(p.ink, DAYLIGHT_PANEL), `${k}: primary ink on panel`).toBeGreaterThanOrEqual(17);
+      expect(contrast(p.ink2, p.tint), `${k}: secondary ink on page tint`).toBeGreaterThanOrEqual(7);
+      expect(contrast(p.ink2, p.tint2), `${k}: secondary ink on inset tint`).toBeGreaterThanOrEqual(7);
+      // Surface luminance ordering: tint is bright daylight alabaster, tint2 steps subtly deeper, heroDeep stays dark.
+      expect(luminance(p.tint), k).toBeGreaterThan(0.85);
+      expect(luminance(p.tint2), k).toBeLessThan(luminance(p.tint));
+      expect(luminance(p.heroDeep), k).toBeLessThan(luminance(p.hero));
+    }
+  });
+
+  it('guarantee WCAG AA readability for all 127 heroes on optional Obsidian Forge dark surfaces', () => {
+    for (const k of Object.keys(table)) {
+      const p = posterPalette(table[k], 'dark');
+      for (const c of Object.values(p)) expect(c, k).toMatch(HEX);
+      expect(contrast('#ffffff', p.hero), `${k}: white on hero fill`).toBeGreaterThanOrEqual(4.8);
+      expect(contrast('#ffffff', p.heroDeep), `${k}: white on heroDeep aura`).toBeGreaterThanOrEqual(10);
       expect(contrast(p.heroAccent, OBSIDIAN_PANEL), `${k}: heroAccent on panel`).toBeGreaterThanOrEqual(5.8);
       expect(contrast(p.heroAccent, OBSIDIAN_PANEL_2), `${k}: heroAccent on panel-2`).toBeGreaterThanOrEqual(5.2);
       expect(contrast(p.heroAccent, p.tint2), `${k}: heroAccent on tint2`).toBeGreaterThanOrEqual(5.4);
       expect(contrast(p.heroAccent, p.heroDeep), `${k}: heroAccent on heroDeep`).toBeGreaterThanOrEqual(5.2);
-      // Primary & secondary light inks read sharply on hero-tinted obsidian grounds.
       expect(contrast(p.ink, p.tint), `${k}: primary ink on page tint`).toBeGreaterThanOrEqual(12);
       expect(contrast(p.ink, OBSIDIAN_PANEL), `${k}: primary ink on panel`).toBeGreaterThanOrEqual(14);
       expect(contrast(p.ink2, p.tint), `${k}: secondary ink on page tint`).toBeGreaterThanOrEqual(7);
       expect(contrast(p.ink2, p.tint2), `${k}: secondary ink on inset tint`).toBeGreaterThanOrEqual(7);
-      // Surface luminance ordering: tint is deep obsidian, tint2 rises subtly above tint, heroDeep stays darker than solid hero.
       expect(luminance(p.tint), k).toBeLessThan(0.05);
       expect(luminance(p.tint2), k).toBeGreaterThan(luminance(p.tint));
       expect(luminance(p.heroDeep), k).toBeLessThan(luminance(p.hero));
     }
   });
 
-  it('holds for any hue across the full 360° wheel, not only today\'s 127 heroes', () => {
+  it('holds for any hue across the full 360° wheel in both Daylight and Dark themes', () => {
     for (let h = -30; h <= 400; h += 1) {
-      const p = posterPalette(h);
-      expect(contrast('#ffffff', p.hero), `hue ${h}: white on hero`).toBeGreaterThanOrEqual(4.8);
-      expect(contrast(p.heroAccent, OBSIDIAN_PANEL_2), `hue ${h}: heroAccent on panel-2`).toBeGreaterThanOrEqual(5.2);
-      expect(contrast(p.ink2, p.tint2), `hue ${h}: ink2 on tint2`).toBeGreaterThanOrEqual(7);
+      const light = posterPalette(h, 'light');
+      expect(contrast('#ffffff', light.hero), `light hue ${h}: white on hero`).toBeGreaterThanOrEqual(4.8);
+      expect(contrast(light.heroAccent, DAYLIGHT_PANEL_2), `light hue ${h}: heroAccent on panel-2`).toBeGreaterThanOrEqual(5.2);
+      expect(contrast(light.ink2, light.tint2), `light hue ${h}: ink2 on tint2`).toBeGreaterThanOrEqual(7);
+
+      const dark = posterPalette(h, 'dark');
+      expect(contrast('#ffffff', dark.hero), `dark hue ${h}: white on hero`).toBeGreaterThanOrEqual(4.8);
+      expect(contrast(dark.heroAccent, OBSIDIAN_PANEL_2), `dark hue ${h}: heroAccent on panel-2`).toBeGreaterThanOrEqual(5.2);
+      expect(contrast(dark.ink2, dark.tint2), `dark hue ${h}: ink2 on tint2`).toBeGreaterThanOrEqual(7);
     }
-    expect(posterPalette(-30)).toEqual(posterPalette(330));
-    expect(posterPalette(400)).toEqual(posterPalette(40));
+    expect(posterPalette(-30, 'light')).toEqual(posterPalette(330, 'light'));
+    expect(posterPalette(400, 'light')).toEqual(posterPalette(40, 'light'));
+    expect(posterPalette(-30, 'dark')).toEqual(posterPalette(330, 'dark'));
+    expect(posterPalette(400, 'dark')).toEqual(posterPalette(40, 'dark'));
   });
 
   it('a yellow hero is shown golden and a yellow-green one green: dark yellow would be brown', () => {
@@ -112,21 +143,26 @@ describe('the Obsidian Forge dark aura colours worked out of a hue', () => {
     expect(Math.abs(luminance(blue) - luminance(oklchHex(0.6, 0.1, 264)))).toBeLessThan(0.05);
   });
 
-  it('emits custom properties for known heroes and pure Obsidian Forge canvas defaults when no hero is active', () => {
-    const p = posterPalette(table.beastmaster);
+  it('emits custom properties for known heroes and Daylight (default) or Obsidian (dark) canvas defaults when no hero is active', () => {
+    const pLight = posterPalette(table.beastmaster, 'light');
     expect(posterVars('beastmaster')).toEqual({
-      '--dota2ai-hero': p.hero,
-      '--dota2ai-hero-deep': p.heroDeep,
-      '--dota2ai-hero-accent': p.heroAccent,
-      '--dota2ai-hero-ink': p.ink,
-      '--dota2ai-hero-ink-2': p.ink2,
-      '--dota2ai-hero-tint': p.tint,
-      '--dota2ai-hero-tint-2': p.tint2,
+      '--dota2ai-hero': pLight.hero,
+      '--dota2ai-hero-deep': pLight.heroDeep,
+      '--dota2ai-hero-accent': pLight.heroAccent,
+      '--dota2ai-hero-ink': pLight.ink,
+      '--dota2ai-hero-ink-2': pLight.ink2,
+      '--dota2ai-hero-tint': pLight.tint,
+      '--dota2ai-hero-tint-2': pLight.tint2,
     });
     expect(posterVars(null)).toEqual(posterVars('not_a_hero'));
-    expect(posterVars(null)['--dota2ai-hero']).toBe(posterPalette(BRAND_HUE).hero);
-    expect(posterVars(null)['--dota2ai-hero-tint']).toBe(OBSIDIAN_BG);
-    expect(posterVars(null)['--dota2ai-hero-tint-2']).toBe(OBSIDIAN_PANEL_2);
+    expect(posterVars(null)['--dota2ai-hero']).toBe(posterPalette(BRAND_HUE, 'light').hero);
+    expect(posterVars(null)['--dota2ai-hero-tint']).toBe(DAYLIGHT_BG);
+    expect(posterVars(null)['--dota2ai-hero-tint-2']).toBe(DAYLIGHT_PANEL_2);
+
+    const pDark = posterPalette(table.beastmaster, 'dark');
+    expect(posterVars('beastmaster', 'dark')['--dota2ai-hero-tint']).toBe(pDark.tint);
+    expect(posterVars(null, 'dark')['--dota2ai-hero-tint']).toBe(OBSIDIAN_BG);
+    expect(posterVars(null, 'dark')['--dota2ai-hero-tint-2']).toBe(OBSIDIAN_PANEL_2);
   });
 });
 

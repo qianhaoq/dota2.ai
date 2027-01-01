@@ -1,11 +1,12 @@
 /**
  * The coach's chat (src/agent/agent.css Section 13): rules name only what the chat renders, the colours they
- * pair read on every hero's palette, and the drawer/sheet border-radius holds at responsive breakpoints.
+ * pair read on every hero's palette in BOTH Daylight Paper (default) and Obsidian Dark modes, and the
+ * drawer/sheet border-radius holds at responsive breakpoints.
  */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { BRAND_HUE, contrast, posterPalette } from '../agent/heroHue';
+import { BRAND_HUE, contrast, posterPalette, type ThemeMode } from '../agent/heroHue';
 import hues from '../agent/heroHues.json';
 
 const read = (file: string) => readFileSync(resolve(process.cwd(), file), 'utf8');
@@ -32,19 +33,21 @@ const rule = (selector: string) => {
   return Object.assign({}, ...matched.map((r) => r.declarations)) as Record<string, string>;
 };
 
-/** The single-layer poster tokens (src/styles/tokens.css), and what each stands for on one hero's palette. */
 const tokens = noComments(read('src/styles/tokens.css'));
-const lookTokens = (() => {
-  const at = tokens.indexOf('.cx,');
+function readBlock(selectorStart: string): Record<string, string> {
+  const at = tokens.indexOf(selectorStart);
   const open = tokens.indexOf('{', at);
   const body = tokens.slice(open + 1, tokens.indexOf('}', open));
-  return Object.fromEntries(body.split(';').map((d) => d.trim()).filter(Boolean).map((d) => { const i = d.indexOf(':'); return [d.slice(0, i).trim(), d.slice(i + 1).trim()]; })) as Record<string, string>;
-})();
-const palettes = [...new Set([BRAND_HUE, ...Object.values(hues as Record<string, number>)])].map((h) => posterPalette(h));
-type Palette = (typeof palettes)[number];
+  return Object.fromEntries(body.split(';').map((d) => d.trim()).filter(Boolean).map((d) => { const i = d.indexOf(':'); return [d.slice(0, i).trim(), d.slice(i + 1).trim()]; }));
+}
+const tokensByTheme: Record<ThemeMode, Record<string, string>> = {
+  light: readBlock('.cx,'),
+  dark: readBlock(".cx[data-theme='dark'],"),
+};
+const uniqueHues = [...new Set([BRAND_HUE, ...Object.values(hues as Record<string, number>)])];
 
-/** A colour as the rule states it (`var(--text)`), resolved on a hero's palette. Unknown stays unknown: it throws. */
-function colour(value: string, p: Palette): string {
+/** A colour as the rule states it (`var(--text)`), resolved on a hero's palette for a theme. */
+function colour(value: string, theme: ThemeMode, p: ReturnType<typeof posterPalette>): string {
   const own: Record<string, string> = {
     '--hero': p.hero,
     '--hero-deep': p.heroDeep,
@@ -55,13 +58,14 @@ function colour(value: string, p: Palette): string {
     '--hero-tint-2': p.tint2,
   };
   let v = value;
+  const lookTokens = tokensByTheme[theme];
   for (let i = 0; i < 4; i += 1) {
     if (/^#[0-9a-f]{6}$/i.test(v)) return v;
     const name = v.match(/^var\((--[\w-]+)\)$/)?.[1];
     if (!name) break;
     v = own[name] ?? lookTokens[name] ?? '';
   }
-  throw new Error(`no colour for "${value}"`);
+  throw new Error(`no colour for "${value}" in ${theme}`);
 }
 
 describe('the coach chat studio', () => {
@@ -81,7 +85,7 @@ describe('the coach chat studio', () => {
     }
   });
 
-  it('the reader\'s words, the coach\'s answer and the send button read on every hero\'s colours', () => {
+  it.each<ThemeMode>(['light', 'dark'])('the reader\'s words, the coach\'s answer and the send button read on every hero\'s colours (%s)', (theme) => {
     const q = rule('.ag-q');
     const a = rule('.ag-a');
     const send = rule('.ag-chat-form .ag-btn.is-primary');
@@ -89,19 +93,20 @@ describe('the coach chat studio', () => {
     const idle = rule('.ag-chat-form .ag-btn:disabled');
     const card = rule('.ag-chat');
     const hint = rule('.ag-suggest p');
-    for (const p of palettes) {
-      // The reader's own words: crisp light ink on the hero's deep aura, label in luminous hero accent.
-      expect(contrast(colour(q.color, p), colour(q.background, p)), `question on ${p.heroDeep}`).toBeGreaterThanOrEqual(10);
-      expect(contrast(colour(rule('.ag-q > span').color, p), colour(q.background, p)), `"you" on ${p.heroDeep}`).toBeGreaterThanOrEqual(5.2);
-      // The coach's answer keeps crisp light ink on elevated slate.
-      expect(contrast(colour('var(--text)', p), colour(a.background, p)), `answer on panel-2`).toBeGreaterThanOrEqual(10);
+    for (const h of uniqueHues) {
+      const p = posterPalette(h, theme);
+      // The reader's own words: crisp ink on the soft hero-tinted surface, label in WCAG-AA hero accent.
+      expect(contrast(colour(q.color, theme, p), colour(q.background, theme, p)), `${theme} question on ${p.tint2}`).toBeGreaterThanOrEqual(10);
+      expect(contrast(colour(rule('.ag-q > span').color, theme, p), colour(q.background, theme, p)), `${theme} "you" on ${p.tint2}`).toBeGreaterThanOrEqual(5.2);
+      // The coach's answer keeps crisp ink on panel-2.
+      expect(contrast(colour('var(--text)', theme, p), colour(a.background, theme, p)), `${theme} answer on panel-2`).toBeGreaterThanOrEqual(10);
       // Send: white on the hero's fill, and on heroDeep when hovered.
-      expect(contrast(colour(send.color, p), colour(send.background, p)), `send on ${p.hero}`).toBeGreaterThanOrEqual(4.8);
-      expect(contrast(colour(send.color, p), colour(sendHover.background, p)), `send, pointed at, on ${p.heroDeep}`).toBeGreaterThanOrEqual(10);
-      // With nothing typed the button is quiet on elevated slate, and still legible.
-      expect(contrast(colour(idle.color, p), colour(idle.background, p)), `idle send on panel-2`).toBeGreaterThanOrEqual(7);
+      expect(contrast(colour(send.color, theme, p), colour(send.background, theme, p)), `${theme} send on ${p.hero}`).toBeGreaterThanOrEqual(4.8);
+      expect(contrast(colour(send.color, theme, p), colour(sendHover.background, theme, p)), `${theme} send hovered on ${p.heroDeep}`).toBeGreaterThanOrEqual(10);
+      // With nothing typed the button is quiet on panel-2, and still WCAG AAA legible.
+      expect(contrast(colour(idle.color, theme, p), colour(idle.background, theme, p)), `${theme} idle send on panel-2`).toBeGreaterThanOrEqual(7);
       // The line above the suggestions, on the panel.
-      expect(contrast(colour(hint.color, p), colour(card.background, p)), `hint on the card`).toBeGreaterThanOrEqual(7);
+      expect(contrast(colour(hint.color, theme, p), colour(card.background, theme, p)), `${theme} hint on the card`).toBeGreaterThanOrEqual(7);
     }
     // A faded button would undo the pairs above.
     expect(idle.opacity).toBe('1');

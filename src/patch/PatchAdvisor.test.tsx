@@ -25,6 +25,63 @@ const show = (lang: 'en' | 'zh' = 'en') => render(<PatchAdvisor lang={lang} vers
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe('PatchAdvisor', () => {
+  it.each([
+    ['timeout', 502, 'timed out'],
+    ['byok_rate_limited', 429, 'your API key (429)'],
+    ['model_rate_limited', 200, 'model provider is rate limiting'],
+    ['model_unavailable', 200, 'model is unavailable'],
+    ['byok_invalid_key', 401, 'your API key (401/403)'],
+    ['byok_insufficient_balance', 200, 'Your model account is out of credit'],
+    ['model_out_of_credit', 200, "The site's model has insufficient credit"],
+  ] as const)('explains %s and retries the failed question once', async (code, status, reason) => {
+    const ask = vi.fn().mockImplementationOnce(() => status === 200
+      ? sse([{ error: code }, { done: true }]) : refuse(status, code))
+      .mockImplementation(() => sse([{ text: 'Recovered' }, { done: true }]));
+    mockFetch({ '/api/patch?': overview('en'), '/api/patch/chat': ask });
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Ask your own question…' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Ask the advisor' }), { target: { value: 'What changed?' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ask' }));
+    expect((await screen.findByRole('alert')).textContent).toContain(reason);
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry question' }));
+    await screen.findByText('Recovered');
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+  it('retries a capped question in its own row without sending or losing the next draft',async()=>{
+    const questions: string[]=[];
+    mockFetch({
+      '/api/patch?':overview('en'),
+      '/api/patch/chat':(_url:string, init?:RequestInit)=>{
+        questions.push(JSON.parse(String(init?.body)).question);
+        if(questions.length===2) return new Promise<Response>((_resolve,reject)=>{
+          init?.signal?.addEventListener('abort',()=>reject(new DOMException('Stopped','AbortError')));
+        });
+        return questions.length===1 ? refuse(429,'caller_daily_cap') : sse([{text:'Check the lane pair.'},{done:true}]);
+      },
+    });
+    show();
+    fireEvent.click(await screen.findByRole('button',{name:'Ask your own question…'}));
+    const box=screen.getByRole('textbox',{name:'Ask the advisor'}) as HTMLTextAreaElement;
+    fireEvent.change(box,{target:{value:'What changed?'}});
+    fireEvent.click(screen.getByRole('button',{name:'Ask'}));
+    const warning=await screen.findByRole('alert');
+    expect(warning.textContent).toContain("You've used today's free questions.");
+    expect(warning.querySelector('time')).toBeTruthy();
+    expect(questions).toEqual(['What changed?']);
+    fireEvent.change(box,{target:{value:'New question'}});
+    fireEvent.click(screen.getByRole('button',{name:'Retry question'}));
+    fireEvent.click(await screen.findByRole('button',{name:'Stop'}));
+    const retry=await screen.findByRole('button',{name:'Retry question'});
+    expect(box.value).toBe('New question');
+    expect(document.querySelectorAll('.pa-turn')).toHaveLength(1);
+    fireEvent.click(retry);
+    expect(await screen.findByText('Check the lane pair.')).toBeTruthy();
+    expect(box.value).toBe('New question');
+    expect(document.querySelectorAll('.pa-turn')).toHaveLength(1);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(questions).toEqual(['What changed?','What changed?','What changed?']);
+  });
   it('shows who moved since the patch, with the days compared and the credit', async () => {
     const o = overview('en');
     mockFetch({ '/api/patch?': o });
@@ -44,6 +101,29 @@ describe('PatchAdvisor', () => {
     expect(screen.getByText(new RegExp(`Before: ${w.before_the_patch.from} – ${w.before_the_patch.to} \\(${w.before_the_patch.days} days\\)\\. Since: ${w.since_the_patch.from} – ${w.since_the_patch.to} \\(${w.since_the_patch.days} days\\)\\. All brackets, public matches\\. A few days of a new patch: these will move\\.`))).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Data: STRATZ' }).getAttribute('href')).toBe('https://stratz.com');
     expect(screen.getByRole('link', { name: new RegExp(`Valve's ${o.patch.replace('.', '\\.')} notes`) }).getAttribute('href')).toBe(o.notes);
+  });
+
+  it('can recover the local comparison and change metrics without requesting an answer', async () => {
+    const data = overview('en');
+    let first = true;
+    const calls = mockFetch({ '/api/patch?': () => {
+      if (!first) return data;
+      first = false;
+      return refuse(503, 'unavailable');
+    } });
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Reload data' }));
+    const { before_the_patch, since_the_patch } = data.numbers.matches;
+    expect(await screen.findByText(`${before_the_patch.toLocaleString('en')} matches before · ${since_the_patch.toLocaleString('en')} since`)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Win rate' }));
+    expect(screen.getAllByRole('table')).toHaveLength(2);
+    expect(screen.queryByRole('table', { name: 'Picked more' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Pick rate' }));
+    expect(screen.getByRole('table', { name: 'Picked more' })).toBeTruthy();
+    expect(screen.queryByRole('table', { name: 'Win rate up' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'All' }));
+    expect(screen.getAllByRole('table')).toHaveLength(4);
+    expect(calls).toHaveLength(2);
   });
 
   it('a question shows the lookups, then the answer; what could not be checked is said; the next turn carries the history', async () => {

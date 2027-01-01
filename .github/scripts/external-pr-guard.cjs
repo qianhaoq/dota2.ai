@@ -81,6 +81,8 @@ async function run({ github, context, core }) {
   core.info(`PR #${issue_number} head=${state.headRepo ?? '(deleted fork)'} author=${state.author ?? '(none)'} action=${state.action} → ${JSON.stringify(d)}`);
   if (d.addLabel) await github.rest.issues.addLabels({ owner, repo, issue_number, labels: [LABEL] });
   if (d.comment) await github.rest.issues.createComment({ owner, repo, issue_number, body: COMMENT });
+  // A replacement sync commit must not inherit the bot’s previous approval.
+  await require('./dsh-command-approval.cjs').dismissStale(github, context.repo, pr);
   // Only after the label is in place: the head check is what Auto Merge waits for.
   await github.rest.checks.create({
     owner, repo, name: CHECK_NAME, head_sha: pr.head.sha, status: 'completed', conclusion: 'success',

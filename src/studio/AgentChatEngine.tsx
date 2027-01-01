@@ -3,6 +3,7 @@ import type { ToolStep } from '../agent/api';
 import { CoachProse } from '../coach/CoachProse';
 import { OwnModelCallout } from '../coach/OwnModel';
 import type { Lang } from '../coach/ui';
+import type { Limit } from '../coach/ModelLimit';
 import './studio.css';
 
 /**
@@ -21,6 +22,7 @@ export interface AgentChatTurn {
   error?: string;
   unverified?: string[];
   refused?: 'refused' | 'daily' | 'caller_daily';
+  limit?: Limit;
 }
 
 export interface AgentChatCopy {
@@ -103,16 +105,17 @@ export const AgentChatLog: React.FC<AgentChatLogProps> = ({
               </p>
             )}
             {turn.error && (
-              <div className="st-chat-err" role="alert">
-                <p>{turn.error}</p>
+              <div className="st-chat-err" role={turn.limit?undefined:'alert'}>
+                {!turn.limit && <p>{turn.error}</p>}
                 {onRetry && !turn.pending && (
                   <button type="button" className="st-chat-retry" onClick={() => onRetry(turn)}>
                     {copy.retry ?? copy.send}
                   </button>
                 )}
-                {turn.refused && (
+                {(turn.refused || turn.limit) && (
                   <OwnModelCallout
                     where="chat"
+                    limit={turn.limit}
                     daily={turn.refused === 'daily'}
                     callerDaily={turn.refused === 'caller_daily'}
                     byokSupported={byokSupported}

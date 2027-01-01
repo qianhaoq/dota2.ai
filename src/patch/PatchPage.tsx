@@ -11,6 +11,7 @@ export const PATCH_NEWS_RETRIES = 6;
 
 const UI = {
   patchTitle: { en: 'Patch {v} is live', zh: '{v} 版本已上线', ru: 'Вышел патч {v}', es: 'El parche {v} ya está activo' },
+  patchHighlights: { en: 'Highlights', zh: '改动摘要', ru: 'Главное', es: 'Resumen' },
   patchNewItems: { en: 'New items', zh: '新装备', ru: 'Новые предметы', es: 'Nuevos objetos' },
   patchNotes: { en: 'Full patch notes', zh: '完整更新日志', ru: 'Полный патчноут', es: 'Notas completas del parche' },
   patchUpdate: { en: 'Update {v}', zh: '{v} 更新', ru: 'Обновление {v}', es: 'Actualización {v}' },
@@ -40,33 +41,37 @@ function useLivePatchNews(): PatchNewsData {
 export const PatchNews: React.FC<{ onCta: () => void }> = ({ onCta }) => {
   const { L } = useLang();
   const p = useLivePatchNews();
+  const [expanded, setExpanded] = useState(false);
   const v = (b: Bi) => L(b).replace('{v}', p.version);
   return (
     <section className="cx-patch hm-patchbar" aria-labelledby="cx-patch-title">
-      <details className="cx-patch-details" open>
-        <summary>
-          <span className="hm-patch-line">
-            <time dateTime={p.date}>{p.date}</time>
-            <h2 id="cx-patch-title">{v(UI.patchTitle)}</h2>
-            <span className="hm-patch-count">{L(UI.patchNewItems)} {p.newItems.length}</span>
-          </span>
-        </summary>
-        <div className="cx-patch-items">
-          {p.newItems.map((it) => {
-            const name = L(it);
-            return (
-              <span key={it.key} className="cx-patch-item" title={name}>
-                <SafeImg src={itemIcon(it.key)} alt="" className="cx-patch-icon" />
-                <span>{name}</span>
-              </span>
-            );
-          })}
+      <div className="cx-patch-details">
+        <div className="hm-patch-line">
+          <time dateTime={p.date}>{p.date}</time>
+          <h2 id="cx-patch-title">{v(UI.patchTitle)}</h2>
+          <button type="button" className="hm-patch-count" aria-controls="patch-highlights"
+            aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>
+            {L(UI.patchHighlights)}{p.newItems.length > 0 && <span> · {L(UI.patchNewItems)} {p.newItems.length}</span>}
+          </button>
         </div>
-        <ul className="cx-patch-list">
-          {p.highlights.map((h, i) => <li key={i}>{L(h)}</li>)}
-        </ul>
-        {p.forCoach && <p className="cx-patch-coach"><strong>{L(UI.patchForCoach)}</strong> {L(p.forCoach)}</p>}
-      </details>
+        <div id="patch-highlights" hidden={!expanded}>
+          <div className="cx-patch-items">
+            {p.newItems.map((it) => {
+              const name = L(it);
+              return (
+                <span key={it.key} className="cx-patch-item" title={name}>
+                  <SafeImg src={itemIcon(it.key)} alt="" className="cx-patch-icon" />
+                  <span>{name}</span>
+                </span>
+              );
+            })}
+          </div>
+          <ul className="cx-patch-list">
+            {p.highlights.map((h, i) => <li key={i}>{L(h)}</li>)}
+          </ul>
+          {p.forCoach && <p className="cx-patch-coach"><strong>{L(UI.patchForCoach)}</strong> {L(p.forCoach)}</p>}
+        </div>
+      </div>
       <div className="cx-patch-actions">
         <button type="button" className="cx-patch-cta" onClick={onCta}>{v(UI.patchCta)}</button>
         <a href={p.url} target="_blank" rel="noreferrer">{L(UI.patchNotes)} ↗</a>
@@ -89,7 +94,7 @@ export const PatchPage: React.FC = () => {
     <Shell wide>
       <div className="hm-patch">
         <PatchNews onCta={() => navigate(`/?lang=${lang}`)} />
-        <PatchAdvisor lang={lang} version={CURRENT_PATCH.version} notesUrl={CURRENT_PATCH.notesUrl} />
+        <PatchAdvisor pageHeading lang={lang} version={CURRENT_PATCH.version} notesUrl={CURRENT_PATCH.notesUrl} />
       </div>
     </Shell>
   );

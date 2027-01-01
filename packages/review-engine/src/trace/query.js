@@ -149,18 +149,24 @@ export const nameId = (trace, name) => trace.names.indexOf(name);
 
 /** A hero's state at the nearest whole second with a sample (within 2 s), or null. */
 export function stateAt(trace, h, t) {
-  const s = trace.states[h];
+  const s = trace.states?.[h];
+  if (!s?.x || !s.y || !s.alive) return null;
   const i0 = Math.round(t) - trace.t0;
   for (const d of [0, -1, 1, -2, 2]) {
     const i = i0 + d;
-    if (i >= 0 && i < trace.n && s.x[i] != null) {
-      return { t: i + trace.t0, x: s.x[i], y: s.y[i], hp: s.hp[i], max_hp: s.max_hp[i], mana: s.mana[i], level: s.level[i], alive: s.alive[i] === 1 };
+    if (i >= 0 && i < trace.n && Number.isFinite(s.x[i]) && Number.isFinite(s.y[i]) && (s.alive[i] === 0 || s.alive[i] === 1)) {
+      return {
+        t: i + trace.t0, x: s.x[i], y: s.y[i],
+        hp: s.hp?.[i] ?? null, max_hp: s.max_hp?.[i] ?? null,
+        mana: s.mana?.[i] ?? null, level: s.level?.[i] ?? null, alive: s.alive[i] === 1,
+      };
     }
   }
   return null;
 }
 
 export const dist = (a, b) => Math.round(Math.hypot(a.x - b.x, a.y - b.y));
+export const hasHealthSample = s => Number.isFinite(s?.hp) && Number.isFinite(s.max_hp) && s.max_hp > 0;
 const within = (intervals, t) => (intervals ?? []).find(([a, b]) => a <= t && t < b) ?? null;
 
 /** Level of an ability at t (0 when not learned or unknown to the trace). */
@@ -171,13 +177,15 @@ export function abilityLevel(entry, t) {
 }
 
 /**
- * Seconds until an ability/item entry is off cooldown at t: 0 = ready.
+ * Seconds until an entry is off cooldown at t. Zero means off cooldown.
+ * A missing series is unknown, even when the item was held or the ability learned.
  * From the cooldown sampled when the interval began, counted down — not from
  * the interval's end, which can come early (the item left the inventory, the
  * trace ended, the cooldown was reset). Inside an interval it is never 0.
  */
 export function cooldownLeft(entry, t) {
-  const iv = within(entry?.cd, t);
+  if (!Array.isArray(entry?.cd)) return null;
+  const iv = within(entry.cd, t);
   if (!iv) return 0;
   const left = typeof iv[2] === 'number' ? iv[2] - (t - iv[0]) : iv[1] - t;
   return Math.max(0.1, Math.round(left * 10) / 10);
@@ -255,7 +263,7 @@ export function nearby(trace, h, t, radius) {
       dist: d,
       hp: s.hp,
       max_hp: s.max_hp,
-      hp_pct: s.hp != null && s.max_hp > 0 ? Math.round((s.hp / s.max_hp) * 100) : null,
+      hp_pct: hasHealthSample(s) ? Math.round((s.hp / s.max_hp) * 100) : null,
       mana: s.mana != null ? Math.round(s.mana) : null,
       level: s.level ?? null,
     });
@@ -266,6 +274,19 @@ export function nearby(trace, h, t, radius) {
 
 /** Items and hero abilities known to grant 7.33+ Debuff Immunity (`trace.controls[h].debuff_immune`). */
 const KNOWN_IMMUNITY_ITEMS = new Set(['item_black_king_bar', 'item_minotaur_horn']);
+const ITEM_SAMPLE_TOLERANCE = 0.5;
+const isImmunityUse = (u, npc, names) => (u[1] === npc || u[4] === npc) && KNOWN_IMMUNITY_ITEMS.has(names[u[2]]);
+
+/** The fallback below can move an interval's beginning back to item use.
+ * Discarding the interval must discard certainty over that same prefix too. */
+export function mayCoverImmunity(trace, h, a, b, t) {
+  if (!Number.isFinite(a) || (Number.isFinite(b) && t >= b)) return false;
+  if (a <= t) return true;
+  if (a - ITEM_SAMPLE_TOLERANCE > t) return false;
+  const npc = nameId(trace, trace.heroes[h].npc);
+  return npc >= 0 && (trace.item_uses ?? []).some(u =>
+    Number.isFinite(u[0]) && u[0] >= a - ITEM_SAMPLE_TOLERANCE && u[0] <= t && isImmunityUse(u, npc, trace.names));
+}
 const KNOWN_IMMUNITY_ABILITIES = new Set([
   'life_stealer_rage',
   'juggernaut_blade_fury',
@@ -368,8 +389,8 @@ export function immunityIntervals(trace) {
         const uncovered = subtractLogged(h, a, b);
         for (const [segFrom, segTo] of uncovered) {
           const clippedStart = segFrom > a;
-          const matchLo = clippedStart ? a - 0.5 : segFrom - 0.5;
-          const matchHi = segFrom + 0.5;
+          const matchLo = (clippedStart ? a : segFrom) - ITEM_SAMPLE_TOLERANCE;
+          const matchHi = segFrom + ITEM_SAMPLE_TOLERANCE;
           const endingMods = clippedStart
             ? new Set(logged.filter((w) => w.hero === h && w.to != null && Math.abs(w.to - segFrom) <= 0.5).map((w) => w.modifier))
             : null;
@@ -379,9 +400,8 @@ export function immunityIntervals(trace) {
           if (npc >= 0) {
             for (const u of itemUses) {
               if (!Number.isFinite(u[0]) || u[0] < matchLo || u[0] > matchHi || segTo <= u[0]) continue;
-              if (u[1] !== npc && u[4] !== npc) continue;
+              if (!isImmunityUse(u, npc, names)) continue;
               const itemName = names[u[2]];
-              if (!KNOWN_IMMUNITY_ITEMS.has(itemName)) continue;
               const mapped = itemName === 'item_minotaur_horn' ? 'modifier_minotaur_horn_immune' : itemName;
               if (endingMods && (endingMods.has(mapped) || (itemName === 'item_black_king_bar' && endingMods.has('modifier_black_king_bar_immune')))) continue;
               if (u[0] >= bestT) {

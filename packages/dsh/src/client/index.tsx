@@ -1,10 +1,12 @@
 import React from 'react';
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store';
 import { configureDota2AiRuntime } from '../../../../src/runtime/dota2aiRuntime';
+import { leaveIntent } from '../../../../src/coach/reviewIntent';
 import { clearAgentCaches } from '../../../../src/agent/api';
 import tokensCss from '../../../../src/styles/tokens.css';
 import coachCss from '../../../../src/coach/coach.css';
 import cardsCss from '../../../../src/coach/cards.css';
+import heroCoachCss from '../../../../src/coach/heroCoach.css';
 import agentCss from '../../../../src/agent/agent.css';
 import posterCss from '../../../../src/agent/poster.css';
 import posterHomeCss from '../../../../src/coach/poster.css';
@@ -12,13 +14,29 @@ import patchCss from '../../../../src/patch/patch.css';
 import pveCss from '../../../../src/pve/pve.css';
 import practiceCss from '../../../../src/pve/practice.css';
 import combatCss from '../../../../src/pve/combat.css';
+import mineCss from '../../../../src/pve/mine.css';
+import n5Css from '../../../../src/pve/n5.css';
 import studioCss from '../../../../src/studio/studio.css';
+import deskCss from '../../../../src/studio/desk.css';
+import directorCss from '../../../../src/studio/director.css';
+import rolesCss from '../../../../src/studio/roles.css';
+import inkPortraitCss from '../../../../src/studio/inkPortrait.css';
+import inkGalleryCss from '../../../../src/studio/inkGallery.css';
+import inkTrendsCss from '../../../../src/studio/inkTrends.css';
+import frameComparisonCss from '../../../../src/studio/frameComparison.css';
+import inkLessonCss from '../../../../src/studio/inkLesson.css';
+import lessonCompareCss from '../../../../src/studio/lessonCompare.css';
+import inkOverviewCss from '../../../../src/studio/inkOverview.css';
+import inkHeroPickerCss from '../../../../src/agent/inkHeroPicker.css';
+import inkReviewWaitingCss from '../../../../src/agent/inkReviewWaiting.css';
+import deskNotesCss from '../../../../src/agent/deskNotes.css';
+import inkEntryCss from '../../../../src/coach/inkEntry.css';
 import communityCss from '../../../../src/community/community.css';
 import statsCss from '../../../../src/stats/stats.css';
 import dshOverridesCss from './dsh-overrides.css';
 import remoteInfo from '../typert.js';
 import { TOOL_NAMES } from '../toolNames.js';
-import { Dota2AiPanel, type PanelNavigationState } from './Dota2AiPanel';
+import { Dota2AiPanel, type PanelNavigationState, type PanelResume } from './Dota2AiPanel';
 import { NavIcon, ToolCard } from './ToolCard';
 import { en, es, ru, zh, type LocaleKey } from './locales';
 import { createDshApiFetch, mountProfileSync, type Dota2AiClientRemote } from './transport';
@@ -37,7 +55,7 @@ export const inject = [
 const PANEL_ID = 'dota2ai';
 // Every stylesheet a component of the app imports for itself: here those imports give text, not a style tag
 // (src/utils/dshCss.test.ts holds this list to the app's own imports).
-const COMBINED_CSS = [tokensCss, coachCss, cardsCss, agentCss, posterCss, posterHomeCss, patchCss, studioCss, communityCss, statsCss, pveCss, practiceCss, combatCss, dshOverridesCss].join('\n');
+const COMBINED_CSS = [tokensCss, coachCss, cardsCss, heroCoachCss, agentCss, posterCss, posterHomeCss, patchCss, studioCss, deskCss, directorCss, rolesCss, inkPortraitCss, inkGalleryCss, inkTrendsCss, frameComparisonCss, inkOverviewCss, inkLessonCss, lessonCompareCss, deskNotesCss, inkHeroPickerCss, inkReviewWaitingCss, inkEntryCss, communityCss, statsCss, pveCss, practiceCss, combatCss, mineCss, n5Css, dshOverridesCss].join('\n');
 
 export async function apply(ctx: any): Promise<void> {
   const unmountRemote = await ctx.remote.$mount(remoteInfo);
@@ -61,13 +79,15 @@ export async function apply(ctx: any): Promise<void> {
   ctx.inject(['remote.dota2ai'], (scope: any) => {
     const remote = scope.remote.dota2ai as Dota2AiClientRemote;
     const t = scope.locale.bind('dota2ai') as (key: LocaleKey) => string;
+    const resume: PanelResume = {};
     const navStore = createSnapshotStore<PanelNavigationState>({ path: '', revision: 0 });
 
-    const openPath = (path: string, sessionId?: string) => {
+    const openPath = (path: string, sessionId?: string, submitId?:string) => {
       const snap = navStore.getSnapshot();
       navStore.set({
         path,
         revision: snap.revision + 1,
+        ...(submitId ? leaveIntent({kind:'match',id:submitId,question:''}) : {}),
         ...(sessionId ? { sessionId } : snap.sessionId ? { sessionId: snap.sessionId } : {}),
       });
       scope.layout.selectPanel(PANEL_ID);
@@ -113,6 +133,7 @@ export async function apply(ctx: any): Promise<void> {
 
     scope.effect(() => () => {
       disposed = true;
+      resume.current = undefined;
       disposeProfile();
       disposeRuntime();
       clearAgentCaches();
@@ -124,7 +145,7 @@ export async function apply(ctx: any): Promise<void> {
           name: 'main',
           key: PANEL_ID,
           locale: 'dota2ai',
-          inject: () => ({ hooks: { nav: navStore } }),
+          inject: () => ({ hooks: { nav: navStore }, resume }),
         },
         Dota2AiPanel,
       ),
@@ -151,7 +172,7 @@ export async function apply(ctx: any): Promise<void> {
             key: toolName,
             locale: 'dota2ai',
             inject: (sessionId: string) => ({
-              openPath: (path: string) => openPath(path, sessionId),
+              openPath: (path: string, submitId?:string) => openPath(path, sessionId, submitId),
             }),
           },
           ToolCard,

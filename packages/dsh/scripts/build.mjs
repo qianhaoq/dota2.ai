@@ -23,7 +23,7 @@ const workspaceAliases = {
   'dota2ai/wiki': join(repoRoot, 'packages/cli/src/wiki.js'),
 };
 
-export async function buildPlugin({ outdir = join(root, 'lib'), outfile } = {}) {
+export async function buildPlugin({ outdir = join(root, 'lib'), outfile, version } = {}) {
   const targetDir = outfile ? dirname(outfile) : outdir;
   const hostOut = outfile ?? join(targetDir, 'index.js');
   mkdirSync(targetDir, { recursive: true });
@@ -43,6 +43,17 @@ export async function buildPlugin({ outdir = join(root, 'lib'), outfile } = {}) 
     external: ['@deepseek-ai/*'],
     alias: workspaceAliases,
     legalComments: 'linked',
+    logLevel: 'warning',
+  });
+
+  // Loaded only on a local recording lookup, never by a CLI/tool-only host.
+  await build({
+    entryPoints: [join(root, 'src/recordings/index.js')],
+    outfile: join(targetDir, 'recordings/index.js'),
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    target: 'node24',
     logLevel: 'warning',
   });
 
@@ -76,6 +87,7 @@ export async function buildPlugin({ outdir = join(root, 'lib'), outfile } = {}) 
     loader: { '.css': 'text' },
     define: {
       'import.meta.env.DEV': 'false',
+      'import.meta.env.DSH_PACK_VERSION': JSON.stringify(version ?? ''),
       'import.meta.env.VITE_LANG_DETECT_BROWSER': '"0"',
       'import.meta.env': '{}',
     },

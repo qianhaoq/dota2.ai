@@ -3,7 +3,13 @@ import { AgentApiError, askAgent, type ChatTurn, type DeepReview, type ToolStep 
 import { trackEvent } from '../services/analytics';
 import { CoachProse } from '../coach/CoachProse';
 import { OwnModelCallout } from '../coach/OwnModel';
+import { chatFailure } from '../coach/chatFailure';
+import { modelLimit, type Limit } from '../coach/ModelLimit';
 import { SafeImg } from '../coach/ui';
+import { useCoachPreferences } from '../coach/coachStore';
+import { heroRenderSrc } from '../coach/HeroCoachStage';
+import { narrateToolStep, resolveCoachPersona } from '../../lib/agent/coachPersona.js';
+import { useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { PanelToggleIcon } from './DotaIcons';
 
 /**
@@ -16,7 +22,9 @@ export interface ChatContext { label: string; refs: string[] }
 export interface ChatHandle {
   ask: (label: string, refs: string[]) => void;
   /** Ask this question now, as if typed and sent. False when the coach is still answering the last one. */
-  send: (question: string) => boolean;
+  send: (question: string, ctx?: ChatContext | null) => boolean;
+  /** User must confirm a change from replay evidence to public match records. */
+  prefill: (question: string) => void;
   /** Focus the chat composer (queues focus until panel opens when currently closed). */
   focus: () => void;
 }
@@ -51,11 +59,6 @@ const T = {
   charsLeft: { en: '{n} chars left', zh: '还可输入 {n} 字', ru: 'Осталось {n}', es: 'Quedan {n}' },
   charsOver: { en: '{n} chars over limit', zh: '超出 {n} 字', ru: 'Превышено на {n}', es: 'Te pasas por {n}' },
   rate: { en: 'Too many questions — wait a minute and try again.', zh: '提问太频繁了，请稍等一分钟再试。', ru: 'Слишком много вопросов — подождите минуту и попробуйте снова.', es: 'Demasiadas preguntas; espera un minuto e inténtalo de nuevo.' },
-  callerDaily: { en: "You've reached today's free question limit. Paste your own DeepSeek API key below to keep asking.", zh: '你今天的免费提问额度已用完。在下方填入你自己的 DeepSeek API Key 即可继续提问。', ru: 'Ваш бесплатный лимит вопросов на сегодня исчерпан. Вставьте свой ключ DeepSeek API ниже, чтобы продолжить.', es: 'Alcanzaste el límite gratuito de preguntas de hoy. Pega tu propia clave de DeepSeek API abajo para seguir preguntando.' },
-  byokInvalidKey: { en: 'DeepSeek rejected your API key (401/403). Check or replace it below.', zh: 'DeepSeek 拒绝了你的 API Key（401/403），请在下方检查或更换。', ru: 'DeepSeek отклонил ваш ключ API (401/403). Проверьте или замените его ниже.', es: 'DeepSeek rechazó tu clave API (401/403). Revísala o cámbiala abajo.' },
-  byokInsufficientBalance: { en: 'Your DeepSeek balance is insufficient (402). Top up or change your key below.', zh: '你的 DeepSeek 余额不足（402），请充值或更换下方的 Key。', ru: 'Недостаточно средств на балансе DeepSeek (402). Пополните счёт или смените ключ ниже.', es: 'Tu saldo de DeepSeek es insuficiente (402). Recarga tu cuenta o cambia la clave abajo.' },
-  byokRateLimited: { en: 'DeepSeek rate-limited your API key (429). Wait a moment and retry.', zh: '你的 DeepSeek Key 触发了上游限流（429），请稍等片刻后重试。', ru: 'DeepSeek ограничил частоту запросов для вашего ключа (429). Повторите чуть позже.', es: 'DeepSeek limitó la frecuencia de tu clave API (429). Espera un momento e inténtalo de nuevo.' },
-  byokUnavailable: { en: 'DeepSeek API is temporarily unavailable. Try again shortly.', zh: 'DeepSeek 官方接口暂时不可用，请稍后重试。', ru: 'API DeepSeek временно недоступен. Попробуйте чуть позже.', es: 'La API de DeepSeek no está disponible temporalmente. Inténtalo en breve.' },
   busy: { en: 'The coach is at capacity right now. Try again in a few minutes.', zh: '教练现在忙不过来，过几分钟再试。', ru: 'Тренер сейчас перегружен. Попробуйте через пару минут.', es: 'El entrenador está saturado ahora mismo. Inténtalo en unos minutos.' },
   failed: { en: 'No answer came back. Try again.', zh: '没有拿到回答，请重试。', ru: 'Ответ не пришёл. Попробуйте снова.', es: 'No llegó ninguna respuesta. Inténtalo de nuevo.' },
   unverified: { en: 'Not found in the replay data, treat with care:', zh: '以下内容在录像数据里没有查到，请谨慎看待：', ru: 'Не найдено в данных реплея, отнеситесь с осторожностью:', es: 'No encontrado en los datos de la repetición; tómalo con cautela:' },
@@ -156,62 +159,32 @@ interface Turn {
   error?: string;
   unverified?: string[];
   refused?: 'refused' | 'daily' | 'caller_daily';
+  limit?: Limit;
   context?: ChatContext | null;
+  playhead?: Playhead;
+  replayTime?: number;
   about?: boolean;
 }
 
-const SESSION_CHAT_PREFIX = 'dota2ai.chat.v1:';
-const MAX_PERSISTED_TURNS = 6;
+/** One in-memory visit for this match, hero, language and model. The DSH
+ * panel can be temporarily unmounted while another host session is visible. */
+export type MatchConversation = { turns?:Turn[]; draft?:string };
 
-function loadSessionTurns(key: string): Turn[] {
-  try {
-    if (typeof sessionStorage === 'undefined') return [];
-    const raw = sessionStorage.getItem(`${SESSION_CHAT_PREFIX}${key}`);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter((x) => x && typeof x.q === 'string' && typeof x.a === 'string' && x.q && x.a && x.verified === true)
-      .slice(-MAX_PERSISTED_TURNS)
-      .map((x, idx) => ({
-        id: Number.isInteger(x.id) && x.id > 0 ? x.id : idx + 1,
-        q: x.q,
-        a: x.a,
-        steps: [],
-        pending: false,
-        verified: true,
-        ...(typeof x.turn_manifest === 'string' && x.turn_manifest ? { turn_manifest: x.turn_manifest } : {}),
-        ...(Array.isArray(x.unverified) && x.unverified.length ? { unverified: x.unverified.filter((u: unknown) => typeof u === 'string') } : {}),
-        ...(x.context && typeof x.context.label === 'string' && Array.isArray(x.context.refs) ? { context: x.context } : {}),
-        ...(typeof x.about === 'boolean' ? { about: x.about } : {}),
-      }));
-  } catch {
-    return [];
-  }
+export interface Playhead {
+  time: number;
+  focus: string;
+  /** Local row the viewer selected, including multiple actions in one tenth. */
+  eventRef?: string;
 }
-
-function saveSessionTurns(key: string, turns: Turn[]): void {
-  try {
-    if (typeof sessionStorage === 'undefined') return;
-    const completed = turns
-      .filter((x) => x.a && !x.error && !x.pending && x.verified === true)
-      .slice(-MAX_PERSISTED_TURNS)
-      .map((x) => ({
-        id: x.id,
-        q: x.q,
-        a: x.a,
-        verified: true,
-        ...(x.turn_manifest ? { turn_manifest: x.turn_manifest } : {}),
-        ...(x.unverified?.length ? { unverified: x.unverified } : {}),
-        ...(x.context ? { context: x.context } : {}),
-        ...(typeof x.about === 'boolean' ? { about: x.about } : {}),
-      }));
-    const fullKey = `${SESSION_CHAT_PREFIX}${key}`;
-    if (completed.length === 0) sessionStorage.removeItem(fullKey);
-    else sessionStorage.setItem(fullKey, JSON.stringify(completed));
-  } catch {
-    // Ignore storage quota or private-mode errors.
-  }
+export interface ReplayChat {
+  cursor: () => Playhead | undefined;
+  onStart: () => void;
+  onAnswer: (time: number | undefined, at: Playhead | undefined) => void;
+  onDismiss: () => void;
+  describe: (at:Playhead,limitedQuestion?:string) => string;
+  revisit: (at:Playhead) => void;
+  limitedReplay?: (at:Playhead,question:string) => React.ReactNode;
+  placeholder: string;
 }
 
 export const ChatRail = forwardRef<ChatHandle, {
@@ -219,6 +192,9 @@ export const ChatRail = forwardRef<ChatHandle, {
   hero: string;
   lang: Lang;
   suggestions: string[];
+  replay?: ReplayChat;
+  visit?: MatchConversation;
+  sourceNote?: string;
   /** The model that wrote the review on screen, when not the default: it answers the questions too. */
   model?: string | null;
   /** Whether the server supports Web BYOK (`X-DeepSeek-Api-Key`). */
@@ -238,6 +214,9 @@ export const ChatRail = forwardRef<ChatHandle, {
   hero,
   lang,
   suggestions,
+  replay,
+  visit,
+  sourceNote,
   model = null,
   byokSupported = true,
   byokReview = null,
@@ -252,17 +231,25 @@ export const ChatRail = forwardRef<ChatHandle, {
   const sessionKey = `${matchId}|${hero}|${lang}|${model ?? ''}`;
   const [sessionTurns, setSessionTurns] = useState<{ key: string; items: Turn[] }>(() => ({
     key: sessionKey,
-    items: loadSessionTurns(sessionKey),
+    items: visit?.turns ?? [],
   }));
   const turns = sessionTurns.key === sessionKey ? sessionTurns.items : [];
   const setTurns = (updater: Turn[] | ((prev: Turn[]) => Turn[])) => {
     setSessionTurns((prev) => {
-      const base = prev.key === sessionKey ? prev.items : loadSessionTurns(sessionKey);
+      const base = prev.key === sessionKey ? prev.items : [];
       const next = typeof updater === 'function' ? updater(base) : updater;
       return { key: sessionKey, items: next };
     });
   };
-  const [draft, setDraft] = useState('');
+  const runtime = useDota2AiRuntime();
+  const [draft, setDraft] = useState(visit?.draft ?? '');
+  useEffect(()=>{
+    if (!visit || sessionTurns.key!==sessionKey) return;
+    visit.turns=turns.filter(turn=>!turn.pending);
+    // An interrupted stream is cancelled on unmount. Keep the question for
+    // manual resubmission, never a partial answer or an automatic resend.
+    visit.draft=draft || (runtime.surface === 'dsh' ? turns.find(turn => turn.pending)?.q ?? '' : '');
+  },[visit,sessionTurns,sessionKey,turns,draft,runtime.surface]);
   const [context, setContext] = useState<ChatContext | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const abort = useRef<AbortController | null>(null);
@@ -277,11 +264,13 @@ export const ChatRail = forwardRef<ChatHandle, {
   const logRef = useRef<HTMLDivElement>(null);
   const t = (b: Record<Lang, string>) => b[lang];
   const busy = turns.some((x) => x.pending);
+  const { coachId } = useCoachPreferences('pvp');
+  const activePersona = resolveCoachPersona(coachId, { matchHeroKey: hero, matchHeroName: heroName, lang, surface: 'pvp' });
 
   const prevSessionRef = useRef(sessionKey);
 
   // Isolate chat session across match, hero, language, and model changes:
-  // abort any in-flight SSE, bump monotonic reqId so late frames/errors are ignored, and restore sessionStorage state.
+  // abort any in-flight SSE, bump monotonic reqId so late frames/errors are ignored, and discard the old conversation.
   useEffect(() => {
     if (prevSessionRef.current === sessionKey) return;
     prevSessionRef.current = sessionKey;
@@ -289,18 +278,11 @@ export const ChatRail = forwardRef<ChatHandle, {
     abortReason.current = 'reset';
     abort.current?.abort();
     abort.current = null;
-    const restored = loadSessionTurns(sessionKey);
-    turnIdRef.current = restored.reduce((max, x) => Math.max(max, x.id), turnIdRef.current);
-    setSessionTurns({ key: sessionKey, items: restored });
+    setSessionTurns({ key: sessionKey, items: [] });
+    setDraft('');
     setContext(null);
     setNote(null);
   }, [sessionKey]);
-
-  // Persist completed verified turns (with server-signed turn_manifest tokens, zero PII/keys) in tab-scoped sessionStorage.
-  useEffect(() => {
-    if (sessionTurns.key !== sessionKey) return;
-    saveSessionTurns(sessionKey, sessionTurns.items);
-  }, [sessionKey, sessionTurns]);
 
   // Leaving the page cancels any answer being worked on so the server stops lookups & model calls.
   useEffect(() => () => {
@@ -388,7 +370,7 @@ export const ChatRail = forwardRef<ChatHandle, {
   }, [turns]);
 
   // The latest `send` for the handle below: it closes over the turns so far.
-  const sendRef = useRef<(text: string) => void>(() => {});
+  const sendRef = useRef<(text: string, ctx?: ChatContext | null) => void>(() => {});
   const busyRef = useRef(false);
   useImperativeHandle(ref, () => ({
     ask: (label, refs) => {
@@ -398,9 +380,10 @@ export const ChatRail = forwardRef<ChatHandle, {
       input.current?.focus();
       input.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
     },
-    send: (question) => {
+    prefill: question => { setDraft(question); setNote(null); },
+    send: (question, ctx = null) => {
       if (busyRef.current) { input.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); return false; }
-      sendRef.current(question);
+      sendRef.current(question, ctx);
       input.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
       return true;
     },
@@ -415,11 +398,8 @@ export const ChatRail = forwardRef<ChatHandle, {
   };
 
   const errorCopy = (code?: string, status?: number) => {
-    if (code === 'caller_daily_cap') return T.callerDaily;
-    if (code === 'byok_invalid_key') return T.byokInvalidKey;
-    if (code === 'byok_insufficient_balance') return T.byokInsufficientBalance;
-    if (code === 'byok_rate_limited') return T.byokRateLimited;
-    if (code === 'byok_unavailable') return T.byokUnavailable;
+    const message = chatFailure(code);
+    if (message) return message;
     if (status === 429) return T.rate;
     if (status === 503) return T.busy;
     return T.failed;
@@ -438,10 +418,14 @@ export const ChatRail = forwardRef<ChatHandle, {
     const suffix = refSuffix(usedContext, opts.about);
     const maxChars = Math.max(0, MAX_WIRE_CHARS - suffix.length);
     if (question.length > maxChars) {
+      setDraft(question);
       setNote(usedContext ? t(T.tooLongWithRef).replace('{n}', String(maxChars)) : t(T.tooLong));
       return;
     }
     setNote(null);
+    const previous=opts.replaceTurnId==null ? undefined : turns.find(x=>x.id===opts.replaceTurnId);
+    const playhead = opts.replaceTurnId == null ? replay?.cursor() : previous?.playhead;
+    replay?.onStart();
     // That a question was asked, never what: no text leaves in the event.
     trackEvent('chat_asked', { matchId, lang, hero });
     // The agent resolves the moment from the ref; the reader sees only their own words.
@@ -469,13 +453,16 @@ export const ChatRail = forwardRef<ChatHandle, {
       patchTurn(turnId, (x) => ({
         ...x,
         q: question,
+        playhead,
         a: '',
         steps: [],
         pending: true,
         verified: false,
         error: undefined,
         unverified: undefined,
+        replayTime: undefined,
         refused: undefined,
+        limit: undefined,
         context: usedContext,
         about: opts.about,
       }));
@@ -483,7 +470,7 @@ export const ChatRail = forwardRef<ChatHandle, {
       turnId = ++turnIdRef.current;
       setTurns((prev) => [
         ...prev,
-        { id: turnId, q: question, a: '', steps: [], pending: true, verified: false, context: usedContext, about: opts.about },
+        { id: turnId, q: question, playhead, a: '', steps: [], pending: true, verified: false, context: usedContext, about: opts.about },
       ]);
       if (opts.about) { setDraft(''); setContext(null); }
     }
@@ -492,6 +479,19 @@ export const ChatRail = forwardRef<ChatHandle, {
     abortReason.current = null;
     const ac = new AbortController();
     abort.current = ac;
+    const discardPending=(stopped:boolean)=>{
+      // A stopped retry must preserve the earlier question and its original
+      // playhead, not refill the composer with a new, unpinned question.
+      if(previous) patchTurn(turnId,()=>previous);
+      else setTurns(prev=>prev.filter(x=>x.id!==turnId || x.verified===true));
+      if(!stopped) return;
+      if(!previous) {
+        setDraft(cur=>cur.trim()?cur:question);
+        if(usedContext) setContext(cur=>cur ?? usedContext);
+      }
+      setNote(null);
+      input.current?.focus();
+    };
     let sawDone = false;
     let sawError = false;
     try {
@@ -499,7 +499,9 @@ export const ChatRail = forwardRef<ChatHandle, {
         hero,
         lang,
         question: sent,
+        ...(playhead ? { playhead: { time: playhead.time, focus: playhead.focus } } : replay ? { resolve_replay_time: true } : {}),
         history,
+        coach: coachId,
         ...(model ? { model } : {}),
         ...(byokReview ? { byok_review: byokReview.review, byok_review_sig: byokReview.sig } : {}),
       }, {
@@ -519,6 +521,9 @@ export const ChatRail = forwardRef<ChatHandle, {
           if (reqIdRef.current !== myReqId) return;
           patchTurn(turnId, (x) => ({ ...x, a, unverified: unverified.map((u) => u.text) }));
         },
+        onReplayTime: (replayTime) => {
+          if (reqIdRef.current === myReqId) patchTurn(turnId, (x) => ({...x,replayTime}));
+        },
         onManifest: (manifest) => {
           if (reqIdRef.current !== myReqId) return;
           patchTurn(turnId, (x) => ({ ...x, turn_manifest: manifest }));
@@ -527,13 +532,14 @@ export const ChatRail = forwardRef<ChatHandle, {
           if (reqIdRef.current !== myReqId) return;
           sawDone = true;
         },
-        onError: (errCode) => {
+        onError: (errCode,retryAfterSec) => {
           if (reqIdRef.current !== myReqId) return;
           sawError = true;
           const isByokErr = typeof errCode === 'string' && errCode.startsWith('byok_');
           patchTurn(turnId, (x) => ({
             ...x,
             error: t(errorCopy(errCode)),
+            limit: modelLimit(errCode,retryAfterSec),
             ...(isByokErr ? { refused: 'refused' as const } : {}),
           }));
         },
@@ -541,10 +547,7 @@ export const ChatRail = forwardRef<ChatHandle, {
       if (reqIdRef.current !== myReqId) return;
       if (ac.signal.aborted && abortReason.current === 'stop') {
         abortReason.current = null;
-        setTurns((prev) => prev.filter((x) => x.id !== turnId || x.verified === true));
-        setDraft((cur) => (cur.trim() ? cur : question));
-        if (usedContext) setContext((cur) => (cur ? cur : usedContext));
-        input.current?.focus();
+        discardPending(true);
         return;
       }
       const finalized = sawDone && !sawError;
@@ -561,13 +564,7 @@ export const ChatRail = forwardRef<ChatHandle, {
         const reason = abortReason.current;
         abortReason.current = null;
         // Never retain an unverified mid-stream draft after Stop/abort: it has not passed server verifyText yet.
-        setTurns((prev) => prev.filter((x) => x.id !== turnId || x.verified === true));
-        if (reason === 'stop') {
-          setDraft((cur) => (cur.trim() ? cur : question));
-          if (usedContext) setContext((cur) => (cur ? cur : usedContext));
-          setNote(null);
-          input.current?.focus();
-        }
+        discardPending(reason==='stop');
         return;
       }
       const errCode = e instanceof AgentApiError ? e.code : undefined;
@@ -578,7 +575,8 @@ export const ChatRail = forwardRef<ChatHandle, {
       const refused = e instanceof AgentApiError && (e.status === 429 || e.status === 503 || isByokErr || e.code === 'unavailable')
         ? (e.code === 'caller_daily_cap' ? 'caller_daily' as const : e.code === 'daily_cap' ? 'daily' as const : 'refused' as const)
         : undefined;
-      patchTurn(turnId, (x) => ({ ...x, pending: false, verified: false, error: t(copy), refused }));
+      const limit=modelLimit(errCode,e instanceof AgentApiError ? e.retryAfterSec : undefined);
+      patchTurn(turnId, (x) => ({ ...x, pending: false, verified: false, error: t(copy), refused, limit }));
     }
   }
 
@@ -591,8 +589,21 @@ export const ChatRail = forwardRef<ChatHandle, {
   };
 
   // After every render: the handle above always reaches the turns and the pinned moment as they are now.
-  useEffect(() => { sendRef.current = (text) => { void send(text, false); }; busyRef.current = busy; });
+  useEffect(() => {
+    sendRef.current = (text, ctx = null) => {
+      const hasExplicitCtx = Boolean(ctx && ctx.refs.length > 0);
+      void runTurn({ text, about: hasExplicitCtx, ctx: hasExplicitCtx ? ctx : null });
+    };
+    busyRef.current = busy;
+  });
 
+  const answered = useRef<Turn | null>(null);
+  const last = turns.at(-1);
+  useEffect(() => {
+    if (!last || !last.verified || last.pending || last.error || answered.current === last) return;
+    answered.current = last;
+    if (!last.unverified?.length) replay?.onAnswer(last.replayTime, last.playhead);
+  }, [last, replay]);
   const activeSuffix = refSuffix(context, true);
   const maxUserChars = Math.max(0, MAX_WIRE_CHARS - activeSuffix.length);
   const remaining = maxUserChars - draft.length;
@@ -602,11 +613,23 @@ export const ChatRail = forwardRef<ChatHandle, {
       {drawer && open && onCollapse && (
         <div className="ag-chat-backdrop" aria-hidden="true" onClick={onCollapse} />
       )}
-      <aside ref={asideRef} id="coach-rail" className={`ag-chat${drawer ? ' is-drawer' : ''}`} aria-label={t(T.title)}>
+      <aside ref={asideRef} id="coach-rail" className={`ag-chat${drawer ? ' is-drawer' : ''}${replay ? ' rd-rail' : ''}`} aria-label={t(T.title)}>
+        {replay && open && <button type="button" className="rd-dismiss ag-chat-collapse" onClick={replay.onDismiss}>
+          ← {{en:'Back to the replay',zh:'回到录像',ru:'К повтору',es:'Volver a la repetición'}[lang]}
+        </button>}
         <header>
           <div className="ag-chat-head-row">
             <div className="ag-chat-title-wrap">
               <h2>{t(T.title)}</h2>
+              <span className="hc-chat-pill" title={activePersona.archetype}>
+                <img
+                  className="hc-mentor-thumb"
+                  src={heroRenderSrc(activePersona.heroKey, runtime.surface)}
+                  alt=""
+                  onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+                />
+                <span>{activePersona.name}</span>
+              </span>
             </div>
             <div className="ag-chat-head-tools">
               {heroName && (
@@ -634,9 +657,9 @@ export const ChatRail = forwardRef<ChatHandle, {
               )}
             </div>
           </div>
-          <p>{t(waitingReview ? T.subWaiting : T.sub)}</p>
+          <p>{sourceNote ?? t(waitingReview ? T.subWaiting : T.sub)}</p>
         </header>
-        <div ref={logRef} className="ag-chat-log" role="log" tabIndex={0} aria-label={t(T.title)} aria-live="polite">
+        <div ref={logRef} hidden={Boolean(replay && !open)} className="ag-chat-log" role="log" tabIndex={0} aria-label={t(T.title)} aria-live="polite">
           {turns.length === 0 && suggestions.length > 0 && (
             <div className="ag-suggest">
               <p>{t(T.suggest)}</p>
@@ -645,20 +668,42 @@ export const ChatRail = forwardRef<ChatHandle, {
           )}
           {turns.map((turn) => (
             <div key={turn.id} className="ag-turn">
-              <p className="ag-q"><span>{t(T.you)}</span>{turn.q}</p>
+              <p className="ag-q"><span>{t(T.you)}</span>
+                {turn.playhead && (replay || onJumpTime) && <button type="button" className="rd-stamp"
+                  onClick={()=>replay ? replay.revisit(turn.playhead!) : onJumpTime?.(turn.playhead!.time)}>
+                  {replay ? replay.describe(turn.playhead,turn.limit ? turn.q : undefined) : Math.floor(turn.playhead.time/60)+':'+String(Math.floor(turn.playhead.time%60)).padStart(2,'0')}
+                </button>}
+                {turn.q}</p>
               <div className="ag-a">
                 <span>{t(T.coach)}</span>
+                {replay && turn.pending && <p className="rd-query" role="status">{turn.steps.length ? stepLabel(turn.steps[turn.steps.length-1],lang) : t(T.thinking)}</p>}
+                {!replay && turn.pending && turn.steps.length > 0 && (() => {
+                  const liveQuote = narrateToolStep(coachId, turn.steps[turn.steps.length - 1].tool, lang);
+                  return liveQuote ? <p className="hc-live-note">{activePersona.name}: {liveQuote}</p> : null;
+                })()}
                 {turn.steps.length > 0 && <ol className="ag-steps">{turn.steps.map((s, j) => <li key={j} className={turn.pending && j === turn.steps.length - 1 ? 'is-live' : ''}>{stepLabel(s, lang)}</li>)}</ol>}
-                {turn.pending && !turn.a && turn.steps.length === 0 && <p className="ag-none">{t(T.thinking)}</p>}
-                {turn.a && (
+                {!replay && turn.pending && !turn.a && turn.steps.length === 0 && <p className="ag-none">{t(T.thinking)}</p>}
+                {turn.a && (!replay || turn.verified) && (
                   <div className="ag-answer">
                     <CoachProse text={turn.a} onJumpTime={onJumpTime} lang={lang} />
                   </div>
                 )}
                 {turn.unverified && turn.unverified.length > 0 && <p className="ag-warn">{t(T.unverified)} {turn.unverified.join(', ')}</p>}
+                {turn.limit && turn.playhead && replay?.limitedReplay?.(turn.playhead,turn.q)}
+                {(turn.refused || turn.limit) && (
+                  <OwnModelCallout
+                    where="chat"
+                    limit={turn.limit}
+                    daily={turn.refused === 'daily'}
+                    callerDaily={turn.refused === 'caller_daily'}
+                    byokSupported={byokSupported}
+                    matchId={matchId}
+                    onByokReady={() => void runTurn({ text: turn.q, about: turn.about ?? true, ctx: turn.context ?? null, replaceTurnId: turn.id })}
+                  />
+                )}
                 {turn.error && (
                   <div className="ag-chat-err-row">
-                    <p className="ag-warn" role="alert">{turn.error}</p>
+                    {!turn.limit && <p className="ag-warn" role="alert">{turn.error}</p>}
                     <button
                       type="button"
                       className="ag-link ag-chat-retry"
@@ -668,16 +713,6 @@ export const ChatRail = forwardRef<ChatHandle, {
                       {t(T.retry)}
                     </button>
                   </div>
-                )}
-                {turn.refused && (
-                  <OwnModelCallout
-                    where="chat"
-                    daily={turn.refused === 'daily'}
-                    callerDaily={turn.refused === 'caller_daily'}
-                    byokSupported={byokSupported}
-                    matchId={matchId}
-                    onByokReady={() => void runTurn({ text: turn.q, about: turn.about ?? true, ctx: turn.context ?? null, replaceTurnId: turn.id })}
-                  />
                 )}
               </div>
             </div>
@@ -693,9 +728,9 @@ export const ChatRail = forwardRef<ChatHandle, {
           <textarea
             ref={input}
             value={draft}
-            rows={3}
+            rows={replay ? 1 : 3}
             maxLength={600}
-            placeholder={t(T.placeholder)}
+            placeholder={replay?.placeholder ?? t(T.placeholder)}
             aria-label={t(T.title)}
             onChange={(e) => { setDraft(e.target.value); if (note) setNote(null); }}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(draft); } }}
@@ -703,7 +738,7 @@ export const ChatRail = forwardRef<ChatHandle, {
           {note && <p className="ag-warn" role="alert">{note}</p>}
           <div className="ag-chat-form-foot">
             <span
-              className={`ag-chat-count${remaining < 0 ? ' is-over' : remaining <= 60 ? ' is-low' : ''}`}
+              hidden={Boolean(replay && remaining > 60)} className={`ag-chat-count${remaining < 0 ? ' is-over' : remaining <= 60 ? ' is-low' : ''}`}
               aria-live="off"
             >
               {remaining >= 0

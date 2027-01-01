@@ -104,8 +104,23 @@ export interface PlayerTrends extends PlayerTrendsMetrics {
 export async function fetchRecentMatches(accountId: string, signal?: AbortSignal): Promise<RecentMatches> {
   const res = await runtimeFetch(`/api/agent/players/${encodeURIComponent(accountId)}/recent`, { signal });
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new CoachApiError(body.code ?? 'upstream', body.error ?? `HTTP ${res.status}`, res.status, body.retryAfterSec);
-  return body as RecentMatches;
+  if (!res.ok) throw new CoachApiError(body?.code ?? 'upstream', body?.error ?? `HTTP ${res.status}`, res.status, body?.retryAfterSec);
+  // A proxy can return the HTML app shell with HTTP 200. Never treat a
+  // malformed response or another account's history as an empty profile.
+  if (body?.account_id !== Number(accountId) || !Array.isArray(body.matches)
+    || !body.matches.every((m: RecentMatches['matches'][number]) => Number.isSafeInteger(m?.match_id)
+      && m.match_id > 0 && Number.isInteger(m.hero?.id) && typeof m.hero?.en === 'string')) {
+    throw new CoachApiError('invalid_history', 'Invalid recent matches response', res.status);
+  }
+  return {
+    ...body,
+    matches: body.matches.map((m: RecentMatches['matches'][number]) => ({
+      ...m,
+      won: typeof m.won === 'boolean' ? m.won : null,
+      slot: m.slot != null && Number.isInteger(m.slot) && m.slot >= 0 && m.slot < 10 ? m.slot : null,
+      kda: Array.isArray(m.kda) && m.kda.length === 3 && m.kda.every(n => Number.isInteger(n) && n >= 0) ? m.kda : null,
+    })),
+  };
 }
 
 /** Public player identity card (Steam persona name, avatar, rank tier). Null when unavailable. */
@@ -114,7 +129,7 @@ export async function fetchPlayerProfile(accountId: string, signal?: AbortSignal
     const res = await runtimeFetch(`/api/agent/players/${encodeURIComponent(accountId)}/profile`, { signal });
     if (!res.ok) return null;
     const body = await res.json();
-    return body && typeof body.account_id === 'number' ? (body as PlayerProfile) : null;
+    return body && body.account_id === Number(accountId) ? (body as PlayerProfile) : null;
   } catch {
     return null;
   }
@@ -127,7 +142,7 @@ export async function resolveVanityAccount(vanity: string, signal?: AbortSignal)
     if (!res.ok) return null;
     const body = await res.json().catch(() => null);
     const id = body?.account_id;
-    return Number.isInteger(id) && id > 0 ? String(id) : null;
+    return Number.isInteger(id) && id > 0 && id <= 0xffffffff ? String(id) : null;
   } catch {
     return null;
   }
@@ -139,7 +154,8 @@ export async function fetchPlayerTrends(accountId: string, signal?: AbortSignal)
     const res = await runtimeFetch(`/api/agent/players/${encodeURIComponent(accountId)}/trends`, { signal });
     if (!res.ok) return null;
     const body = await res.json();
-    return body && typeof body.games_parsed === 'number' ? (body as PlayerTrends) : null;
+    return body && Number.isInteger(body.games_parsed) && body.games_parsed >= 0 && (body.account_id == null || body.account_id === Number(accountId))
+      ? (body as PlayerTrends) : null;
   } catch {
     return null;
   }
@@ -431,12 +447,13 @@ export async function fetchPlayerDossier(
   }
 }
 
-/** Layer B: Stateless SSE Player-Level Cross-Match Coach (site failover GPT->DeepSeek or Web BYOK). */
+/** Layer B: Stateless SSE Player-Level Cross-Match Coach (site DeepSeek or Web BYOK). */
 export async function runPlayerCoachStream(
   accountId: string,
   body: {
     scope: PlayerCoachScope;
     lang: string;
+    coach?: string;
     mode: 'diagnosis' | 'ask';
     question?: string;
     history?: Array<{ q: string; a: string; turn_manifest?: string }>;
@@ -450,6 +467,7 @@ export async function runPlayerCoachStream(
   const payload = JSON.stringify({
     scope: body.scope,
     lang: body.lang,
+    ...(body.coach ? { coach: body.coach } : {}),
     mode: body.mode,
     ...(body.question ? { question: body.question } : {}),
     ...(body.history?.length ? { history: body.history } : {}),
@@ -475,7 +493,7 @@ export async function runPlayerCoachStream(
   }
   if (!res.ok || !res.body) {
     const b = await res.json().catch(() => ({}));
-    throw new CoachApiError(b.code ?? 'failed', b.error ?? `HTTP ${res.status}`, res.status, b.retryAfterSec);
+    throw new CoachApiError(b.code ?? 'failed', b.error ?? `HTTP ${res.status}`, res.status, b.retryAfterSec ?? b.retry_in_sec);
   }
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
@@ -500,7 +518,7 @@ export async function runPlayerCoachStream(
           turn_manifest: typeof msg.turn_manifest === 'string' && msg.turn_manifest ? msg.turn_manifest : null,
         });
       }
-      else if (msg.error) ev.onError(String(msg.error), msg.retry_in_sec);
+      else if (msg.error) ev.onError(String(msg.error), msg.retryAfterSec ?? msg.retry_in_sec);
       else if (msg.done) ev.onDone?.();
     }
   }

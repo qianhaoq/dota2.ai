@@ -10,6 +10,7 @@ import {
   TEAM_AUDIT_PROMPT_VERSION,
   TEAM_AUDIT_SCHEMA,
   TEAM_AUDIT_TONES,
+  TEAM_AUDIT_TOOL_SPECS,
   blockedToneTerms,
   buildTeamPhaseDossier,
   parseTeamAuditBody,
@@ -18,6 +19,7 @@ import {
   runTeamAudit,
 } from '../../lib/agent/teamAudit.js';
 import { resolveRef } from '../../lib/agent/evidence.js';
+import { MAX_REFS } from '../../lib/agent/review/schema.js';
 import { createAgentService } from '../../lib/agent/service.js';
 import { createAgentHandlers } from '../../lib/agent/httpContract.js';
 import { createAgentRouter } from '../../lib/agent/router.js';
@@ -164,6 +166,13 @@ function createMemoryDocs() {
 }
 
 describe('lib/agent/teamAudit — parsing & side resolution', () => {
+  it('keeps both bundled evidence schemas in sync with the verifier', () => {
+    const submit = TEAM_AUDIT_TOOL_SPECS.find(tool => tool.name === 'submit_team_audit');
+    const phase = submit?.input_schema.properties.phase_verdicts.items.properties;
+    expect(phase.culprits.items.properties.evidence.items.properties.refs.maxItems).toBe(MAX_REFS);
+    expect(phase.redeemed.items.properties.could_improve.properties.refs.maxItems).toBe(MAX_REFS);
+  });
+
   it('validates query and body parameters with safe defaults', () => {
     expect(TEAM_AUDIT_SCHEMA).toBe('dota2.ai/team-audit@1');
     expect(TEAM_AUDIT_PROMPT_VERSION).toBe(5);

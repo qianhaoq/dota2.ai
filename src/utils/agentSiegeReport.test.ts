@@ -6,7 +6,8 @@ import { resolveRef } from '../../lib/agent/evidence.js';
 import { KNOWLEDGE_TOOLS } from '../../lib/agent/knowledgeTools.js';
 import { reviewToolkit, deepReviewSystem, verifyReview } from '../../lib/agent/deepReview.js';
 import { chatSystem } from '../../lib/agent/chat.js';
-import { sieges, SIEGE_NEAR, traceRegion } from '../../packages/review-engine/src/trace/index.js';
+import { linkHeroNames, sieges, SIEGE_NEAR, traceRegion } from '../../packages/review-engine/src/trace/index.js';
+import { siegeOverview } from '../../lib/agent/siegeOverview.js';
 
 /** A real ranked game (9100904020): Beastmaster on Dire, lost in 42:31. */
 const trace = JSON.parse(gunzipSync(readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url))).toString());
@@ -32,6 +33,45 @@ function synth({ n = 300, heroes, pos = {}, hits = [], fell = [], dead = {} }: a
 const heroes = [['axe', 2], ['lina', 2], ['sven', 2], ['pudge', 3], ['zuus', 3], ['lion', 3]];
 
 describe('a push is measured from the damage log', () => {
+  it.each(['x', 'y', 'alive'])('a missing %s series does not put Axe away from a lost tower', (key) => {
+    const t = linkHeroNames(structuredClone(trace));
+    const read = (hero: string) => siegeReport(t, { hero }) as any;
+    expect(read('axe').pushes[6]).toMatchObject({ ref: 'sieges:axe:7', me: 'near', owners_near_count: 3 });
+    delete t.states[0][key];
+    const full = read('axe');
+    for (const report of [full, siegeOverview(full)]) {
+      const p = report.pushes[6];
+      expect(p).toMatchObject({
+        ref: 'sieges:axe:7', me: null, me_when_it_fell: { known: false }, owners_near: null,
+        owners_near_count: null, hitting_minus_owners_near: null, owners_position_unknown: ['axe'],
+        owners_observed_near: ['necrolyte', 'venomancer'], owners_dead_when_it_began: key === 'alive' ? null : 1,
+      });
+      expect(p.owners_not_near.map((a: any) => a.hero ?? a)).toEqual(['phantom_assassin', 'mirana']);
+      expect(report).toMatchObject({
+        my_buildings_taken_with_me_not_near: null, pushes_with_two_or_more_hitting_than_near: null,
+        pushes_with_at_most_one_more_hitting_than_near: null,
+      });
+    }
+    expect(read('beastmaster').pushes[6]).toMatchObject({ me: 'hitting', owners_near_count: null });
+    expect(read('venomancer').pushes[6]).toMatchObject({ me: 'near', owners_near_count: null });
+  });
+
+  it('requires the actual hit second and preserves later proof of presence', () => {
+    const tower = 'badguys_tower1_mid';
+    const t: any = synth({ heroes, pos: { axe: [0, 0], pudge: [0, 1700] },
+      hits: [[100, 'axe', tower], [101, 'axe', tower], [102, 'axe', tower]] });
+    // Missing one attacker sample. Pudge is confirmed at a later hit, a dead hero cannot have come.
+    t.states[0].x[100] = null;
+    t.states[5].alive[100] = 0;
+    expect(sieges(t)[0]).toMatchObject({ near: [3], unknown_near: [4], dead_owners_at_start: 1 });
+    // Neither an adjacent defender sample nor an adjacent hitter sample places them at a hit.
+    t.states[3].y[101] = t.states[3].y[102] = null;
+    expect(sieges(t)[0].near).toEqual([]);
+    expect(sieges(t)[0].unknown_near.sort()).toEqual([3, 4]);
+    t.states[0].x[101] = t.states[0].x[102] = null;
+    expect(sieges(t)[0]).toMatchObject({ spot: null, near: [], unknown_near: [3, 4, 5] });
+  });
+
   it('hits 30 s apart or less are one push; three hero-seconds at least; owners within 1800 of the hitters are near', () => {
     const tower = 'badguys_tower1_mid';
     const t: any = synth({

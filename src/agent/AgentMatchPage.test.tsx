@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { setByokKey, BYOK_HEADER } from './byokStore';
 import { configureDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AgentMatchPage, DOWNLOAD_RETRY, journeyStep, PARSE_STALL_RECOVERY, REPLAY_NOT_READY } from './AgentMatchPage';
@@ -148,7 +149,10 @@ describe('AgentMatchPage', () => {
     });
     page('/r/8000000063?hero=beastmaster&lang=en');
     fireEvent.click(await screen.findByRole('button', { name: 'Review my game' }));
-    expect(await screen.findByText('The coach is not available right now.')).toBeTruthy();
+    const credit = await screen.findByRole('alert');
+    expect(credit.querySelector('strong')?.textContent).toBe("The site's model has insufficient credit.");
+    expect(Math.abs(Date.parse(credit.querySelector('time')!.dateTime)-Date.now()-240_000)).toBeLessThan(5_000);
+    expect(screen.queryByText('The coach is not available right now.')).toBeNull();
     // This site's model cannot write it now: the reader's own can.
     expect(document.querySelector('.om-callout')?.textContent).toContain('DeepSeek Harness');
     await waitFor(async () => expect((await events()).map((e: any) => e.event)).toContain('review_failed'));
@@ -160,6 +164,8 @@ describe('AgentMatchPage', () => {
     mockFetch({ '/review?': { status: 'failed', reason: 'model_out_of_credit' }, '/api/agent/9100904020': { trace: true, model_configured: true, heroes } });
     page('/r/9100904020?hero=beastmaster&lang=en');
     expect(await screen.findByRole('heading', { name: 'The review did not come out' })).toBeTruthy();
+    expect(screen.getByRole('alert').querySelector('strong')?.textContent).toBe("The site's model has insufficient credit.");
+    expect(screen.getByRole('alert').querySelector('time')).toBeNull();
     await waitFor(async () => expect((await events()).map((e: any) => e.event)).toContain('review_failed'));
     await new Promise((r) => setTimeout(r, 50));
     expect((await events()).filter((e: any) => e.event === 'review_failed').map((e: any) => e.props)).toEqual([{ matchId: '9100904020', hero: 'beastmaster', lang: 'en', stage: 'review', reason: 'model_out_of_credit', final: false }]);
@@ -449,7 +455,10 @@ describe('AgentMatchPage', () => {
     page('/r/9100904020?hero=beastmaster&lang=en');
     fireEvent.click(await screen.findByRole('button', { name: 'Review my game' }));
     expect(await screen.findByRole('heading', { name: 'Cannot generate a review right now' })).toBeTruthy();
-    expect(await screen.findByText('The coach is not available right now.')).toBeTruthy();
+    const credit = await screen.findByRole('alert');
+    expect(credit.querySelector('strong')?.textContent).toBe("The site's model has insufficient credit.");
+    expect(Math.abs(Date.parse(credit.querySelector('time')!.dateTime)-Date.now()-240_000)).toBeLessThan(5_000);
+    expect(screen.queryByText('The coach is not available right now.')).toBeNull();
     expect(posts).toBe(1);
     // Not a dead end: the reader can ask again, and the page does.
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -962,7 +971,7 @@ describe('AgentMatchPage', () => {
     fireEvent.change(box, { target: { value: '怎么推？' } });
     fireEvent.keyDown(box, { key: 'Enter' });
     await waitFor(() => expect(calls.some((c) => c.url.endsWith('/chat'))).toBe(true));
-    expect(JSON.parse(String(calls.find((c) => c.url.endsWith('/chat'))!.init!.body))).toEqual({ hero: 'beastmaster', lang: 'zh', question: '怎么推？', history: [] });
+    expect(JSON.parse(String(calls.find((c) => c.url.endsWith('/chat'))!.init!.body))).toEqual({ hero: 'beastmaster', lang: 'zh', question: '怎么推？', history: [], coach: 'axe' });
   });
 
   it('omits both pre-review and post-review plan/focus-fight questionnaires (zero nagging)', async () => {
@@ -1087,7 +1096,7 @@ describe('AgentMatchPage', () => {
     page('/r/9100904020?hero=beastmaster&lang=en&model=glm-5.3');
     expect(await screen.findByRole('heading', { name: 'Review this game' })).toBeTruthy();
     expect(screen.queryByRole('radiogroup', { name: 'Which model writes it?' })).toBeNull();
-    expect(screen.getByText(/and writes what to change\. About two to three minutes\./)).toBeTruthy();
+    expect(screen.getByText(/^The coach finds where the game turned and takes you to that play\. About two to three minutes\.$/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Review my game' }));
     await waitFor(() => expect(calls.some((c) => c.init?.method === 'POST')).toBe(true));
     expect(JSON.parse(String(calls.find((c) => c.url.endsWith('/review') && c.init?.method === 'POST')!.init!.body))).toEqual({ hero: 'beastmaster', lang: 'en' });
@@ -1099,7 +1108,7 @@ describe('AgentMatchPage', () => {
     const calls = mockFetch({ 'ref=overview': overview, '/review?': { status: 'none' }, '/api/agent/9100904020': { trace: true, model_configured: true, heroes, models: ['kimi-k3.1-pro'], default_model: 'kimi-k3.1-pro', model_meta: { 'kimi-k3.1-pro': { label: 'Kimi K3.1 Pro', minutes: [13, 13] } } } });
     page('/r/9100904020?hero=beastmaster&lang=en');
     expect(await screen.findByRole('heading', { name: 'Review this game' })).toBeTruthy();
-    expect(screen.getByText(/and writes what to change\. With Kimi K3\.1 Pro, expect about 13 minutes \(as timed on a real game\)\.$/)).toBeTruthy();
+    expect(screen.getByText(/^The coach finds where the game turned and takes you to that play\. With Kimi K3\.1 Pro, expect about 13 minutes \(as timed on a real game\)\.$/)).toBeTruthy();
     expect(screen.queryByText(/two to three/)).toBeNull();
     expect(calls.some((c) => c.url.includes('model='))).toBe(false);
   });
@@ -1637,9 +1646,15 @@ describe('AgentMatchPage', () => {
     mockFetch({ '/review?': { status: 'none' }, '/review': { __status: 503, code: 'daily_cap', retryAfterSec: 40, alternatives: [] }, '/api/agent/9100904020': { trace: true, model_configured: true, heroes } });
     page('/r/9100904020?hero=beastmaster&lang=en');
     fireEvent.click(await screen.findByRole('button', { name: 'Review my game' }));
-    expect((await screen.findByRole('alert')).textContent).toBe("Today's reviews on dota2.ai's own model are used up; they come back tomorrow.");
+    const alert = await screen.findByRole('alert');
+    expect(alert.querySelector('strong')?.textContent).toBe("Today's free reviews are used up sitewide.");
+    expect(alert.textContent).not.toContain('tomorrow');
+    expect(Math.abs(Date.parse(alert.querySelector('time')!.dateTime)-Date.now()-40_000)).toBeLessThan(5_000);
     const note = document.querySelector('.om-callout') as HTMLElement;
-    expect(note.textContent).toContain("Today's free reviews on dota2.ai are used up.");
+    expect(within(note).getByRole('alert')).toBe(alert);
+    expect(note.querySelector('details')?.open).toBe(false);
+    fireEvent.click(within(note).getByText('Other ways to continue'));
+    expect(note.querySelector('details')?.open).toBe(true);
     expect(note.textContent).toContain('Review my Dota 2 match 9100904020');
     expect(within(note).getByRole('link', { name: /Set up DSH/ }).getAttribute('href')).toBe('/developers#ways-dsh');
     // A short retryAfter is not counted down for a full day: the button stays usable.
@@ -1747,6 +1762,44 @@ describe('AgentMatchPage', () => {
     expect(screen.queryByText(/这局你本来想怎么打/)).toBeNull();
   });
 
+  it('a legacy map link opens the correct evidence tab even if the scoreboard tab comes first', async () => {
+    const calls = mockFetch({
+      '/review?': { status: 'ready', review, verification: { repaired: false, dropped: 0 }, model: 'm', tool_calls: 9 },
+      '/api/agent/9100904020/scoreboard': board,
+      '/api/agent/9100904020': { trace: true, model_configured: true, heroes },
+    });
+    page('/r/9100904020?hero=beastmaster&lang=en#review-map');
+    await waitFor(() => expect(document.querySelector('.rd-notebook #review-map')).toBeTruthy());
+    expect(document.querySelector('#review-team')).toBeNull();
+    expect(calls.some(c => c.init?.method === 'POST')).toBe(false);
+  });
+
+  it('opens progress next to the title and returns to the same replay clock and speed without a write', async () => {
+    vi.stubGlobal('scrollTo', vi.fn());
+    const calls = mockFetch({
+      '/review?': { status: 'none' },
+      '/api/agent/9100904020/scoreboard': board,
+      '/api/agent/9100904020': { trace: true, model_configured: true, heroes },
+      '/playback?': {
+        status: 'ok', match_id: '9100904020', me: 'beastmaster', from: 0, to: 20, half: 8192, interval: 1,
+        end: 'last_sample', events: [], gaps: [], names: { beastmaster: 'Beastmaster', axe: 'Axe' },
+        heroes: heroes.map(h => ({ hero: h.hero, side: h.hero === 'beastmaster' ? 'me' : 'enemy',
+          samples: Array(21).fill(null), abilities: null, items: null, controls: null })),
+      },
+    });
+    page('/r/9100904020?hero=beastmaster&lang=en&t=8&frame=clock');
+    const progress = await screen.findByRole('button', { name: 'Match stats and progress' });
+    expect(progress.closest('.rd-chapter')).toBeTruthy();
+    const speed = () => screen.getByLabelText('Playback speed') as HTMLSelectElement;
+    fireEvent.change(speed(), { target: { value: '0.5' } });
+    fireEvent.change(screen.getByRole('slider'), { target: { value: '10.4' } });
+    fireEvent.click(progress);
+    fireEvent.click(await screen.findByRole('button', { name: /Back to the review.*00:10.4/ }));
+    expect((await screen.findByRole('slider') as HTMLInputElement).value).toBe('10.4');
+    expect(speed().value).toBe('0.5');
+    expect(calls.some(c => c.init?.method === 'POST')).toBe(false);
+  });
+
   it('ready: the scoreboard (both line-ups, the reader marked) sits in #review-team after the findings, with tiles up front and the full table folded', async () => {
     mockFetch({
       'ref=overview': overview,
@@ -1828,7 +1881,7 @@ describe('AgentMatchPage', () => {
     expect(within(chat).getByText(/Not found in the replay data.*19:19/)).toBeTruthy();
     expect(within(chat).getByText('Was that right?')).toBeTruthy();
     const sent = JSON.parse(String(calls.find((c) => c.url.includes('/chat'))!.init!.body));
-    expect(sent).toEqual({ hero: 'beastmaster', lang: 'en', question: 'Was that right?\n(about cast:beastmaster:primal_roar:6)', history: [] });
+    expect(sent).toEqual({ hero: 'beastmaster', lang: 'en', question: 'Was that right?\n(about cast:beastmaster:primal_roar:6)', history: [], coach: 'axe' });
   });
 
   it('never renders a GoalCard or mechanical KPI quota on a review, even for legacy stored reviews carrying goal or rule.check', async () => {
@@ -1990,7 +2043,10 @@ describe('AgentMatchPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Regenerate (v78)' }));
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toContain('The coach is not available right now.');
+    expect(alert.querySelector('strong')?.textContent).toBe("The site's model has insufficient credit.");
+    expect(Math.abs(Date.parse(alert.querySelector('time')!.dateTime)-Date.now()-240_000)).toBeLessThan(5_000);
+    fireEvent.click(screen.getByText('Other ways to continue'));
+    expect(document.querySelector<HTMLDetailsElement>('.om-switch')?.open).toBe(true);
     // Saved review remains readable instead of being replaced by the unavailable screen.
     expect(screen.getByText(review.verdict)).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Cannot generate a review right now' })).toBeNull();
@@ -2174,6 +2230,39 @@ describe('AgentMatchPage', () => {
       expect(await screen.findByText('Radiant recap finished after switch.')).toBeTruthy();
       expect(postCalls).toBe(2);
       releaseFirstPost({ status: 'failed' });
+    });
+
+    it.each([true,false])('keeps the party request on the model chosen before parsing (changed %s)',async(changed)=>{
+      let ready=false;
+      let release!:()=>void;
+      const pending=new Promise<void>(resolve=>{release=resolve;});
+      const seen:boolean[]=[];
+      const calls=mockFetch({
+        '/team-audit':(_u:string,init?:RequestInit)=>{
+          if(init?.method==='POST'){
+            seen.push(Boolean(new Headers(init.headers).get(BYOK_HEADER)));
+            return {__status:503,status:'unavailable',reason:'model_out_of_credit',retry_in_sec:240};
+          }
+          return {status:'none',side:'dire',won:false,tone:'spicy',lang:'en'};
+        },
+        '/scoreboard':board,
+        '/prepare':async()=>{await pending; ready=true; return {status:'ready'};},
+        '/api/agent/9100904020':()=>({trace:ready,model_configured:true,byok_supported:true,can_parse:true,
+          heroes:ready?heroes:[],parse:{status:ready?'ready':'none'}}),
+      });
+      page('/r/9100904020?mode=team&side=dire&lang=en');
+      fireEvent.click(await screen.findByRole('button',{name:'Parse Replay & Start Party Recap'}));
+      await waitFor(()=>expect(calls.some(c=>c.url.includes('/prepare'))).toBe(true));
+      if(changed) act(()=>{setByokKey(['sk','local','0'.repeat(16),'7890'].join('-'),true);});
+      await act(async()=>{release();});
+      if(changed){
+        const run=await screen.findByRole('button',{name:'Run 3-Phase Party Recap'});
+        expect(seen).toEqual([]);
+        fireEvent.click(run);
+      }
+      const warning=await screen.findByRole('alert');
+      expect(warning.querySelector('time')).toBeTruthy();
+      expect(seen).toEqual([changed]);
     });
 
     it('clears teamPendingParse and exposes refusal notice when replay preparation is refused', async () => {
@@ -2398,11 +2487,14 @@ describe('AgentMatchPage', () => {
 
       // Even with ?hero=axe or ?mode=team in the URL, PVE never opens the hero picker or team audit.
       page('/r/9200004444?hero=axe&lang=zh');
-      expect(await screen.findByRole('heading', { level: 1, name: /人机 \/ PVE \/ 活动模式暂不支持 AI 深度复盘/ })).toBeTruthy();
+      expect(await screen.findByRole('heading', { level: 1, name: /合作人机 · 对局记录/ })).toBeTruthy();
+      expect(screen.getByText('这个模式只有战报，看不到当时的站位和技能时机。')).toBeTruthy();
+      expect(screen.queryByRole('combobox', { name: '按英雄查看' })).toBeNull();
       expect(screen.getAllByText(/合作人机/).length).toBeGreaterThanOrEqual(1);
       expect(screen.getByRole('region', { name: '记分板' })).toBeTruthy();
       expect(screen.queryByRole('button', { name: /开始复盘/ })).toBeNull();
       expect(screen.queryByRole('tab', { name: /开黑复盘局/ })).toBeNull();
+      expect(screen.queryByRole('button', { name: /开黑复盘局/ })).toBeNull();
       expect(calls.some((c) => c.init?.method === 'POST')).toBe(false);
       expect(calls.some((c) => c.url.includes('/review') || c.url.includes('/prepare') || c.url.includes('/team-audit'))).toBe(false);
     });

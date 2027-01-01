@@ -1,0 +1,7 @@
+{
+  "name": "dota2ai-dsh-compat",
+  "private": true,
+  "scripts": {
+    "test:dsh-compat": "node smoke.mjs"
+  }
+}

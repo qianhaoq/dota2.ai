@@ -780,7 +780,9 @@ describe('DSH frontend runtime, ShareBar safety, analytics silence, and client t
       expect(panel.container.querySelector('.cx-dsh-back')).toBeNull();
 
       // Navigate into a match page via the hero example button.
-      fireEvent.click(panel.getByRole('button', { name: '9091400302' }));
+      const example=panel.getByRole('button', { name: '9100904020' });
+      expect(panel.getByRole('link',{name:'Sample review'}).getAttribute('href')).toContain('/r/9100904020?hero=beastmaster&lang=en');
+      fireEvent.click(example);
       const backBtn = await waitFor(() => {
         const btn = panel.getByRole('button', { name: 'Back' });
         expect(btn.classList.contains('cx-dsh-back')).toBe(true);
@@ -790,7 +792,7 @@ describe('DSH frontend runtime, ShareBar safety, analytics silence, and client t
       // Clicking Back returns to home and hides the Back button again.
       fireEvent.click(backBtn);
       await waitFor(() => {
-        expect(panel.getByRole('heading', { level: 1 }).textContent).toContain('How did that game');
+        expect(panel.getByRole('heading', { level: 1 }).textContent).toBe('How do we win this game?');
         expect(panel.container.querySelector('.cx-dsh-back')).toBeNull();
       });
       panel.unmount();
@@ -811,7 +813,7 @@ describe('DSH frontend runtime, ShareBar safety, analytics silence, and client t
           </I18nProvider>
         </MemoryRouter>,
       );
-      fireEvent.click(web.getByRole('button', { name: '9091400302' }));
+      fireEvent.click(web.getByRole('button', { name: '9100904020' }));
       await waitFor(() => expect(web.container.querySelector('main')).not.toBeNull());
       expect(web.container.querySelector('.cx-dsh-back')).toBeNull();
       web.unmount();

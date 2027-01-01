@@ -30,6 +30,7 @@ export const TOOL_DOCS = {
     description: `A follow-up question about one player's game, answered from the parsed Valve replay trace with tool lookups and fact verification against the replay. Requires the match's replay trace to be parsed first (call replay_review if missing).${UNTRUSTED_DATA_HINT}`,
     dsh: `A follow-up question about one player's game, answered on the user's own DSH model from the parsed Valve replay trace with tool lookups and fact verification against the replay. Requires the match's replay trace to be parsed first (call dota2ai_replay_review if missing).${UNTRUSTED_DATA_HINT}`,
     params: {
+      coach: 'Optional Dota 2 Hero Digital-Human Coach persona (axe | invoker | crystal_maiden | legion_commander | oracle | gyrocopter | played_hero; omitted falls back to neutral coach)',
       history: 'Optional prior turns ({ q, a, turn_manifest? }) from earlier replay_ask calls for deterministic multi-turn verification',
     },
   },

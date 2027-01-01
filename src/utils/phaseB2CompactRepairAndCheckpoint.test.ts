@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { linkHeroNames } from '../../packages/review-engine/src/trace/index.js';
 import { openAiCompatible } from '../../lib/agent/loop.js';
-import { openAiResponses } from '../../lib/agent/openaiResponses.js';
 import { runDeepReview } from '../../lib/agent/deepReview.js';
 import { parseRunArgs } from '../../lib/agent/evalRun.js';
 import {
@@ -174,82 +173,6 @@ describe('PR-B2: Compact repair-round context experiment + provider_state / chec
     });
     expect(msgs).toHaveLength(1);
     expect(msgs[0].role).toBe('user');
-  });
-
-  it('round-trips OpenAI Responses encrypted provider_state across JSON checkpoint save & resume', async () => {
-    const seenInputs: any[] = [];
-    let callCount = 0;
-    const encryptedReasoning = {
-      id: 'rs_enc_01',
-      type: 'reasoning',
-      encrypted_content: 'gAAAAAB_opaque_reasoning_payload',
-      summary: [],
-    };
-    const fakeClient = {
-      responses: {
-        create: async (body: any) => {
-          seenInputs.push(JSON.parse(JSON.stringify(body.input)));
-          callCount += 1;
-          if (callCount === 1) {
-            return {
-              status: 'completed',
-              usage: { input_tokens: 500, output_tokens: 80, input_tokens_details: { cached_tokens: 0 } },
-              output: [
-                encryptedReasoning,
-                { type: 'function_call', call_id: 'fc_1', name: 'ability_audit', arguments: JSON.stringify({ hero: 'beastmaster', ability: 'primal_roar' }) },
-                { type: 'function_call', call_id: 'fc_2', name: 'death_context', arguments: JSON.stringify({ hero: 'beastmaster', index: 9 }) },
-              ],
-            };
-          }
-          if (callCount === 2) {
-            throw Object.assign(new Error('simulated_crash_after_step_1'), { status: 503 });
-          }
-          return {
-            status: 'completed',
-            usage: { input_tokens: 900, output_tokens: 150, input_tokens_details: { cached_tokens: 450 } },
-            output: [
-              { type: 'function_call', call_id: 'fc_3', name: 'submit_review', arguments: JSON.stringify(cleanReview) },
-            ],
-          };
-        },
-      },
-    };
-    const complete = openAiResponses({ client: fakeClient, model: 'gpt-6.2-sol' });
-
-    // Run 1: saves checkpoint after step 1, then crashes on step 2.
-    let savedCheckpoint: any = null;
-    await expect(runDeepReview({
-      complete,
-      trace,
-      hero: 'beastmaster',
-      lang: 'zh',
-      onCheckpoint: (cp) => { savedCheckpoint = JSON.parse(JSON.stringify(cp)); },
-    })).rejects.toThrow('simulated_crash_after_step_1');
-
-    expect(savedCheckpoint).toBeTruthy();
-    expect(savedCheckpoint.run.messages[1].provider_state.output).toEqual(expect.arrayContaining([encryptedReasoning]));
-
-    // Run 2: resumes from JSON-serialized checkpoint; OpenAI Responses receives exact replayed encrypted reasoning + tool outputs.
-    const resumedEvents: any[] = [];
-    const res: any = await runDeepReview({
-      complete,
-      trace,
-      hero: 'beastmaster',
-      lang: 'zh',
-      checkpoint: savedCheckpoint,
-      onEvent: (e) => resumedEvents.push(e),
-    });
-    expect(res.status).toBe('ok');
-    expect(res.verification).toMatchObject({ repaired: false, dropped: 0 });
-    expect(resumedEvents.some((e) => e.type === 'resumed')).toBe(true);
-    // Call 3 (resumed turn) received the exact encrypted reasoning item & function_call_output items from checkpoint.
-    const resumedInput = seenInputs[2];
-    expect(resumedInput).toEqual(expect.arrayContaining([
-      encryptedReasoning,
-      expect.objectContaining({ type: 'function_call', call_id: 'fc_1', name: 'ability_audit' }),
-      expect.objectContaining({ type: 'function_call_output', call_id: 'fc_1' }),
-      expect.objectContaining({ type: 'function_call_output', call_id: 'fc_2' }),
-    ]));
   });
 
   it('round-trips DeepSeek reasoning_content across checkpoint resume AND resumes mid-repair in both full and compact modes', async () => {

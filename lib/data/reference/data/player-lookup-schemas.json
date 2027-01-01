@@ -1,0 +1,167 @@
+{
+  "inspect_match_replay": {
+    "name": "inspect_match_replay",
+    "description": "Drill into one specific match from dossier.matches to inspect its real in-game causal details (laning result & visits, death causes & unused ready defensive items/spells, teamfight initiation gap & outnumbered engagements, exact item build order vs STRATZ medians, farm stretches, won-fight objective conversion, late-game buyback drains, plus optional ward/roshan/save/item_impact sections). Choose relevant games and test your reading against a counterexample.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "match_id": {
+          "type": "integer",
+          "description": "Exact match_id from dossier.matches"
+        },
+        "fetch_if_missing": {
+          "type": "boolean",
+          "description": "Fetch and parse a missing replay if needed for this question. Up to two new requests. Check returned data_depth and gaps."
+        },
+        "sections": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "lane",
+              "deaths",
+              "fights",
+              "items",
+              "economy",
+              "decisions",
+              "macro",
+              "ward",
+              "roshan",
+              "save",
+              "item_impact"
+            ]
+          },
+          "description": "Sections to inspect (default: [\"lane\", \"deaths\", \"fights\", \"items\"]; optional: \"economy\", \"decisions\", \"macro\", \"ward\", \"roshan\", \"save\", \"item_impact\")"
+        }
+      },
+      "required": [
+        "match_id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "hero_playbook_reference": {
+    "name": "hero_playbook_reference",
+    "description": "Look up STRATZ hero×position item timings & median refs, pro-match item builds & matchup counter-item lifts, current patch hero changes, game-length win-rate power curve, corpus benchmarks, and Dota 2 Wiki/KB hero ability mechanics (BKB pierce, dispels, breakable passives, root-blocked spells, Scepter/Shard upgrades, and counter items) to write mechanics-accurate \"how to win\" playbooks.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "hero": {
+          "type": "string",
+          "description": "Hero slug, English name, or Chinese name (e.g. \"primal_beast\", \"Razor\", \"潮汐猎人\")"
+        },
+        "pos": {
+          "type": "integer",
+          "enum": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "description": "Target position 1-5 when known"
+        },
+        "against": {
+          "type": "string",
+          "description": "Optional enemy hero slug/name to include pro counter-item lifts (item-vs.json) against that enemy"
+        }
+      },
+      "required": [
+        "hero"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "mechanics_lookup": {
+    "name": "mechanics_lookup",
+    "description": "Query the compiled Dota 2 Mechanics KB (source=\"kb\") and DOTA2 刀塔百科 Wiki (source=\"wiki\") for exact game rules/formulas (buyback & death gold, armor/magic resist EHP, damage resolution, creep waves/siege, Lotus/Wisdom/Roshan/Tormentor timings, smoke/glyph), item mechanics, hero counters, or 10-hero match interaction matrices (BKB/Linken/Lotus/Break/Dispel/Root — pass match_id to auto-scope to that match's 10 heroes).",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "string",
+          "enum": [
+            "kb",
+            "wiki"
+          ],
+          "description": "kb (compiled structured mechanics, default) or wiki (full DOTA2 刀塔百科)"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "rule",
+            "hero",
+            "item",
+            "interact",
+            "counters",
+            "macro",
+            "units",
+            "search",
+            "mechanic",
+            "table",
+            "list"
+          ],
+          "description": "Lookup mode (e.g. \"rule\", \"interact\", \"counters\", \"item\", \"macro\", \"mechanic\", \"search\")"
+        },
+        "query": {
+          "type": "string",
+          "description": "Mechanic/rule/item/search query (e.g. \"buyback\", \"roshan\", \"armor\", \"dispel\")"
+        },
+        "hero": {
+          "type": "string",
+          "description": "Hero key/name"
+        },
+        "heroes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Hero list for mode=\"interact\""
+        },
+        "ability": {
+          "type": "string",
+          "description": "Specific ability key/name"
+        },
+        "item": {
+          "type": "string",
+          "description": "Specific item key/name"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Item list for mode=\"interact\""
+        },
+        "topics": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Interaction topics (e.g. [\"pierces_bkb\", \"breakable\", \"applies_strong_dispel\", \"root_blocks_cast\"])"
+        },
+        "role": {
+          "type": "string",
+          "description": "Role filter for mode=\"macro\""
+        },
+        "bracket": {
+          "type": "string",
+          "description": "Bracket filter for mode=\"macro\""
+        },
+        "match_id": {
+          "type": "integer",
+          "description": "Optional cached match_id from dossier.matches to auto-scope mode=\"interact\" to that match's 10 heroes and exact patch"
+        },
+        "detail": {
+          "type": "string",
+          "enum": [
+            "brief",
+            "summary",
+            "full"
+          ]
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
