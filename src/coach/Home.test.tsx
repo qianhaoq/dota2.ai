@@ -92,7 +92,13 @@ describe('developers (/developers): where to use it', () => {
     expect(DSH_PLUGIN_VERSION).toBe(dshPackage.version);
     expect(DSH_HOST_VERSION).toMatch(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/);
     expect(releaseWorkflow).toContain(`DSH_VERSION: ${DSH_HOST_VERSION}`);
-    expect(dshPackage.engines.dsh).toBe('>=0.2.1-rc.3 <0.3.0-0');
+    expect(dshPackage.engines.dsh).toBe('>=0.2.1-rc.3 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0 || >=0.4.0-rc.1 <0.5.0-0');
+    expect(releaseWorkflow).toContain('for version in 0.2.2-rc.5 0.3.0-rc.1 "$DSH_VERSION"');
+    for (const readme of ['README.md', 'README.zh-CN.md', 'README.ru.md', 'README.es.md', 'packages/dsh/README.md']) {
+      const instructions = readFileSync(path.join(process.cwd(), readme), 'utf8');
+      expect(instructions).toContain(DSH_SETUP[0]);
+      expect(instructions).toContain('0.3.0-rc.1');
+    }
     expect(DSH_SETUP).toEqual([
       `npm install -g pnpm @deepseek-ai/dsh@${DSH_HOST_VERSION}`,
       `dsh plugin --profile web add ${DSH_PACKAGE_NAME}`,

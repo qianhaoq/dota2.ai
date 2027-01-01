@@ -2510,7 +2510,12 @@ describe('bundle', () => {
       expect(pubPkg.icon).toBe('./icon.svg');
       expect(pubPkg.dsh?.manifestVersion).toBe(1);
       expect(pubPkg.dsh?.bundle).toEqual({ patch: './cordis.patch.yml' });
-      expect(pubPkg.engines?.dsh).toBe('>=0.2.1-rc.3 <0.3.0-0');
+      expect(pubPkg.engines?.dsh).toBe('>=0.2.1-rc.3 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0 || >=0.4.0-rc.1 <0.5.0-0');
+      for (const peer of ['dsh-llm', 'dsh-tools', 'dsh-typert-protocol']) {
+        expect(pubPkg.peerDependencies[`@deepseek-ai/${peer}`]).toBe(
+          '>=0.2.1-rc.3 <0.2.2 || >=0.2.2-0 <0.2.3 || >=0.2.3-0 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0 || >=0.4.0-rc.1 <0.5.0-0',
+        );
+      }
       expect(pubPkg.repository).toEqual({
         type: 'git',
         url: 'git+https://github.com/qianhaoq/dota2.ai.git',

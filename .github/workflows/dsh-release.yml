@@ -56,7 +56,7 @@ permissions:
   contents: read
 
 env:
-  DSH_VERSION: 0.2.2-rc.5   # current npm `latest` DSH release verified by the smoke gate
+  DSH_VERSION: 0.4.0-rc.2   # pinned CLI recommendation, checked alongside earlier hosts
   PNPM_VERSION: 11.28.5     # DSH installs plugins with pnpm
 
 jobs:
@@ -151,25 +151,24 @@ jobs:
         if: steps.meta.outputs.skip_build != 'true'
         run: node packages/dsh/scripts/pack.mjs --out dist-dsh --version "${{ steps.meta.outputs.version }}"
 
-      - name: Install into a clean DSH profile & verify real web RPCs
+      - name: Install the same archive in clean DSH 0.2, 0.3 and 0.4 profiles
         if: steps.meta.outputs.skip_build != 'true'
         run: |
           npm install --global "pnpm@${PNPM_VERSION}"
-          mkdir -p "$RUNNER_TEMP/dsh" && cd "$RUNNER_TEMP/dsh"
-          npm init -y > /dev/null
-          npm install --no-audit --no-fund "@deepseek-ai/dsh@${DSH_VERSION}"
-          node --input-type=module -e '
-            import { readFileSync } from "node:fs";
-            import { evaluatePluginCompatibility } from "@deepseek-ai/dsh-app-boot";
-            const pkg = JSON.parse(readFileSync(process.env.GITHUB_WORKSPACE + "/packages/dsh/package.json", "utf8"));
-            for (const v of ["0.2.1-rc.3", process.env.DSH_VERSION]) {
-              const issue = evaluatePluginCompatibility(pkg, {}, v);
-              if (issue) { console.error("Compatibility check failed for", v, issue); process.exit(1); }
-            }
-          '
-          ARCHIVE_PATH=$(ls "$GITHUB_WORKSPACE"/dist-dsh/*.tgz | head -n 1)
-          cd "$RUNNER_TEMP"
-          node "$GITHUB_WORKSPACE/packages/dsh/scripts/installed-smoke.mjs" "$ARCHIVE_PATH" --dsh "$RUNNER_TEMP/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js"
+          npx playwright install --with-deps --only-shell chromium
+          # Report upstream drift without running an untested latest in a publishing job.
+          if latest=$(npm view @deepseek-ai/dsh dist-tags.latest) && [ "$latest" != "$DSH_VERSION" ]; then
+            echo "::warning::DSH latest changed. Verify the new host and update DSH_VERSION and the CLI instructions."
+          fi
+          archives=("$GITHUB_WORKSPACE"/dist-dsh/*.tgz)
+          for version in 0.2.2-rc.5 0.3.0-rc.1 "$DSH_VERSION"; do
+            echo "::group::DSH $version"
+            host="$RUNNER_TEMP/dsh-$version"
+            mkdir -p "$host"
+            npm install --prefix "$host" --no-audit --no-fund "@deepseek-ai/dsh@$version"
+            node packages/dsh/scripts/installed-smoke.mjs "${archives[0]}" --dsh "$host/node_modules/@deepseek-ai/dsh/lib/bin.js" --browser
+            echo "::endgroup::"
+          done
 
       - name: Checksums
         if: steps.meta.outputs.skip_build != 'true'

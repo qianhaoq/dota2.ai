@@ -154,10 +154,10 @@ Use [DeepSeek Harness](https://www.deepseek.com/harness/) for an embedded coach,
 <details>
 <summary><b>Linux and terminal setup</b></summary>
 
-Requires **Node 24.9+** and DSH `0.2.x`:
+The CLI below needs **Node 24.x ≥ 24.22.3 or Node ≥ 26.13.1**. The plugin supports DSH 0.2.x from `0.2.1-rc.3`, 0.3.x from `0.3.0-rc.1` and 0.4.x from `0.4.0-rc.1`.
 
 ```sh
-npm install -g pnpm @deepseek-ai/dsh@0.2.2-rc.5
+npm install -g pnpm @deepseek-ai/dsh@0.4.0-rc.2
 dsh plugin --profile web add @qianhaoq/dsh-dota2ai
 dsh web
 ```
