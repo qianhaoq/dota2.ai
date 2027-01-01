@@ -65,6 +65,8 @@ Compara las dos composiciones. ¿Cómo puede ganar cada equipo? ¿Qué rival pue
 
 El mapa táctico y la reconstrucción 3D comparten el reloj. Las posiciones se registran cada segundo. Los lanzamientos y efectos siguen el registro de combate. La vista global no permite saber qué veías. La web solo genera clips del cliente si hay una grabación autorizada, anonimizada y sincronizada con la partida. En 3D, selecciona un lanzamiento para encuadrar al héroe y a su objetivo. Elige un héroe para seguirlo o probar un [GLB local autorizado](docs/REPLAY_DESK.md#local-models) en esta pestaña.
 
+La ruta y el mapa de calor terminan cuando cae el Ancestro. Si la grabación no recoge ese momento, ambos terminan en la última muestra.
+
 Abre «Análisis y pruebas» para ver composiciones, gráfica de oro, peleas y marcador. El enlace guarda la partida, el héroe, el idioma, la hora y el evento elegido aunque haya dos lanzamientos simultáneos. Tu pregunta queda fuera del enlace. Cada visita empieza una conversación nueva.
 
 **¿Qué se queda en el dispositivo?** El navegador guarda las cuentas vinculadas, los recordatorios y los análisis recientes. El servidor puede almacenar en caché la partida procesada y el análisis público por héroe. No guarda el historial de Steam, la memoria personal entre partidas ni tu clave de API. Con BYOK la clave viaja en una cabecera HTTPS. Se borra al cerrar la pestaña salvo que decidas recordarla en el navegador.Los análisis que generes con tu clave se guardan en caché solo en este navegador.
