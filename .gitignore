@@ -47,9 +47,10 @@ auth.json
 /playwright-report/
 /blob-report/
 
-# Offline identity migration Python bytecode
+# Offline identity migration & CI review Python bytecode
 /scripts/identity/__pycache__/
 /tests/identity/__pycache__/
+/.github/scripts/antigravity-review/__pycache__/
 
 # The pinned replay extractor is copied in for a worker image build, never committed.
 vendor/
