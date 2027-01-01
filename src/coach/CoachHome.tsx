@@ -2,7 +2,8 @@ import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { GameLookup } from './GameLookup';
 import { ArrowUpRight, CirclePlay, Copy, Check } from './Icons';
-import { AGENT_CLIENTS, CURSOR_INSTALL, DSH_INSTALL, MCP_TOOLS } from './accessSnippets';
+import { AGENT_CLIENTS, CURSOR_INSTALL, dshInstall, MCP_TOOLS } from './accessSnippets';
+import { useDshVersion } from './useDshVersion';
 import { ReturnToReview } from './ReturnToReview';
 import { PosterHomeLead, SamplePosters } from './PosterHome';
 import { Shell, useRememberedAccount } from './Shell';
@@ -37,11 +38,12 @@ const UI = {
 
 /** Keep setup instructions on /developers. One click still copies each exact command. */
 function ConnectTools() {
+  const dshVersion = useDshVersion();
   const { lang, L } = useLang();
   const [result, setResult] = useState<{ key: string; failed?: boolean } | null>(null);
   const latest = useRef(0);
   const tools = [
-    { key: 'dsh', name: 'DeepSeek Harness', command: DSH_INSTALL },
+    { key: 'dsh', name: 'DeepSeek Harness', command: dshInstall(dshVersion) },
     { key: 'mcp', name: L(UI.mcpBadge).replace('{n}', String(MCP_TOOLS.length)), command: AGENT_CLIENTS[0].line },
     { key: 'cli', name: 'CLI', command: `node packages/cli/bin/dota2ai.js scoreboard ${EXAMPLE_MATCH} --hero tidehunter${lang === 'en' ? '' : ` --lang ${lang}`}` },
   ];

@@ -27,6 +27,7 @@ import { createReviewParseRequestHandler, rejectParseRequestGet } from './lib/ma
 import { isRetryableHttpStatus, mapOpenDotaFetchError } from './lib/matchReview/openDotaErrors.js';
 
 import { computeApiHealth } from './lib/serverHealth.js';
+import { createDshVersionReader } from './lib/dshRelease.js';
 import { combineAbortSignals } from './lib/abortSignals.js';
 
 import { redactSecrets } from './lib/llmErrors.js';
@@ -341,6 +342,11 @@ app.get('/health', (req, res) => {
     version: process.env.npm_package_version || '1.0.0'
   });
 });
+
+const readDshVersion = createDshVersionReader();
+app.get('/api/dsh/version', asyncHandler(async (_req, res) => {
+  res.set('Cache-Control', 'public, max-age=30').json({ version: await readDshVersion() });
+}));
 
 // OpenDota usage on this instance: calls and errors per endpoint, 429s,
 // merged requests, queue state, and the remaining quota OpenDota reports.

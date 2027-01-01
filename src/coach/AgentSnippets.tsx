@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { accessSnippets } from './accessSnippets';
+import { useDshVersion } from './useDshVersion';
 import type { Bi } from './types';
 import { useLang } from './ui';
 
@@ -13,7 +14,8 @@ const API_LABEL: Bi = {
 /** The review page's snippets: same commands and tool names as /developers (accessSnippets.ts). */
 export const AgentSnippets: React.FC<{ matchId: string }> = ({ matchId }) => {
   const { lang, L } = useLang();
-  const snippets = accessSnippets(matchId, undefined, lang).filter((m) => m.lines.length);
+  const version = useDshVersion();
+  const snippets = accessSnippets(matchId, undefined, lang, version).filter((m) => m.lines.length);
   const [tab, setTab] = useState(snippets[0].mode);
   const cur = snippets.find((m) => m.mode === tab)!;
   return (
