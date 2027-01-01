@@ -147,7 +147,7 @@
 1. **下载并打开 [DeepSeek Harness](https://www.deepseek.com/harness/)**（macOS / Windows），登录或填入你的 **DeepSeek API Key**。
 2. **在聊天框发送下面这句话**，从 npm 或国内的 npmmirror 安装或更新插件。
    ```text
-   请在当前桌面端配置中安装或更新 Dota 2 复盘插件，指定版本为 @qianhaoq/dsh-dota2ai@0.2.301，完成后告诉我怎么从左侧栏打开 dota2.ai。
+   请在当前桌面端配置中安装或更新 Dota 2 复盘插件，指定版本为 @qianhaoq/dsh-dota2ai@0.2.302，完成后告诉我怎么从左侧栏打开 dota2.ai。
    ```
 3. **点击左侧栏 `dota2.ai`** 打开完整复盘界面，或在聊天中直接说：*「复盘我的 Dota 2 比赛 9100904020，我玩的是兽王。」*聊天工具卡支持四语机制知识库预览（含版本与冲突校正徽章）、玩家跨场复盘判词与场次（直达 `#player-coach`），以及 `/patch` 与 `/r/:matchId` 站内跳转。
 
@@ -160,7 +160,7 @@
 
 ```sh
 npm install -g pnpm @deepseek-ai/dsh@0.4.0-rc.2
-dsh plugin --profile web add @qianhaoq/dsh-dota2ai@0.2.301
+dsh plugin --profile web add @qianhaoq/dsh-dota2ai@0.2.302
 dsh web
 ```
 
@@ -169,7 +169,7 @@ dsh web
 **只更新插件。** 指定版本号能避免 pnpm 的新包等待期让你装到旧版。[查看官网当前命令](https://dota2.ai/developers?lang=zh#ways-dsh)。
 
 ```sh
-dsh plugin --profile web add @qianhaoq/dsh-dota2ai@0.2.301
+dsh plugin --profile web add @qianhaoq/dsh-dota2ai@0.2.302
 ```
 
 </details>
