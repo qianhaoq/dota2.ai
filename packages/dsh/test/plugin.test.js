@@ -1242,10 +1242,50 @@ describe('DSH local service end-to-end (service.js)', () => {
       });
       expect(noModel.message).toContain('DSH');
       expect(noModel.message).not.toContain('this server');
+      // A fresh DSH process already has the parsed board. It should not wait on the blocked host again.
+      expect(openDotaCalls).toBe(1);
       noModelSvc.shutdown();
 
       svc.shutdown();
     } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('only trusts a parsed, same-match PvP scoreboard for the local mode check, never for a full lookup', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'dsh-mode-check-'));
+    const { createJsonStore } = await import('../../../lib/agent/stores.js');
+    const docs = createJsonStore(createFileStore(join(dir, 'matches')));
+    const base = buildScoreboard(scoreboard9100904020);
+    const ids = [9100904020, 9100904021, 9100904022, 9100904023, 9100904024, 9100904025, 9100904026];
+    const asked = [];
+    const fetchImpl = async (url) => {
+      const id = Number(String(url).split('/').pop());
+      if (!String(url).includes('api.opendota.com/api/matches/')) return new Response('', { status: 404 });
+      asked.push(id);
+      return Response.json({ ...scoreboard9100904020, match_id: id, game_mode: 19, human_players: 4 });
+    };
+    const svc = createDshService({ ctx: {}, config: { homeDir: dir }, fetchImpl });
+    try {
+      for (const [i, patch] of [
+        {}, { id: ids[0] }, { parsed: false }, { match_type: 'unknown' },
+        { is_pve: true, review_supported: false }, { game_mode: 19 }, { game_mode: 0 },
+      ].entries()) {
+        await docs.put(ids[i] + '.scoreboard.json', { ...base, match: { ...base.match, id: ids[i], ...patch } });
+        const result = await svc.agent.availability(String(ids[i]));
+        if (i === 0) {
+          expect(asked).toEqual([]);
+          expect(result.review_supported).not.toBe(false);
+        } else {
+          expect(result.review_supported).toBe(false);
+        }
+      }
+      expect(asked).toEqual(ids.slice(1));
+      // Even a board accepted for display cannot authorize a parse. Ask for full match detail.
+      expect(await svc.agent.prepare(String(ids[0]))).toMatchObject({ status: 'unsupported_mode', match_type: 'pve' });
+      expect(asked).toEqual([...ids.slice(1), ids[0]]);
+    } finally {
+      svc.shutdown();
       rmSync(dir, { recursive: true, force: true });
     }
   });

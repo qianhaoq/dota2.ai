@@ -32,6 +32,7 @@ import { buildScoreboard } from '../../../lib/agent/scoreboard.js';
 import { createWebSearch } from '../../../lib/agent/webSearch.js';
 import { createMidwayService } from '../../../lib/agent/midway/service.js';
 import { isMidwayMatch } from '../../../lib/agent/midway/identity.js';
+import { classifyMatchType } from '../../../lib/agent/matchType.js';
 import { book } from '../../../lib/agent/midway/data.js';
 import { nameOf } from '../../../lib/agent/midway/guide.js';
 import { resolveMidwayHero } from '../../../lib/agent/midway/tools.js';
@@ -317,7 +318,7 @@ export function createDshService({
   }
 
   /** Fetch and cache raw match detail (fast-bounded OpenDota first, falling back cleanly to apiBase scoreboard). */
-  async function getMatchDetail(matchId) {
+  async function getMatchDetail(matchId, { modeOnly = false } = {}) {
     const id = normalizeMatchId(matchId);
     if (!id) throw Object.assign(new Error('Invalid match ID'), { code: 'INVALID_INPUT', status: 400 });
     const cached = await cachedRaw(id);
@@ -326,6 +327,16 @@ export function createDshService({
     const memoHit = matchMemo.get(id);
     if (memoHit && memoHit.expiresAt > now()) return memoHit.data;
     if (memoHit) matchMemo.delete(id);
+
+    // Opening a local replay after restarting DSH only needs the match type here. A full
+    // lookup still needs OpenDota (e.g. for player history). Never memoize this shortcut.
+    if (modeOnly && !matchInFlight.has(id)) {
+      const board = await cachedScoreboard(id).catch(() => null);
+      const m = board?.match;
+      if (m?.review_supported === true && m.is_pve === false && Number.isInteger(m.game_mode) && m.game_mode > 0
+          && ['ranked', 'unranked', 'turbo'].includes(m.match_type)
+          && classifyMatchType(m).match_type === m.match_type) return m;
+    }
 
     const existingFlight = matchInFlight.get(id);
     if (existingFlight) return existingFlight;
@@ -346,12 +357,19 @@ export function createDshService({
     return task;
   }
 
+  async function cachedScoreboard(id) {
+    const hit = await matchDocs.get(`${id}.scoreboard.json`);
+    if (hit?.schema !== 'dota2.ai/scoreboard@1' || String(hit.match?.id) !== String(id)
+        || hit.match?.parsed !== true || !Array.isArray(hit.players) || hit.players.length !== 10) return null;
+    return sanitizeScoreboard(hit);
+  }
+
   async function fetchScoreboardRemote(matchId, signal, meta = null) {
     const id = normalizeMatchId(matchId);
     if (!id) throw Object.assign(new Error('Invalid match ID'), { code: 'INVALID_INPUT', status: 400 });
     const cacheKey = `${id}.scoreboard.json`;
-    const hit = await matchDocs.get(cacheKey);
-    if (hit?.schema && hit.match?.parsed && Array.isArray(hit.players) && hit.players.length === 10) return sanitizeScoreboard(hit);
+    const hit = await cachedScoreboard(id);
+    if (hit) return hit;
     const timeoutSig = AbortSignal.timeout(apiTimeoutMs);
     const bounded = signal ? AbortSignal.any([signal, timeoutSig]) : timeoutSig;
     let res;
@@ -700,6 +718,7 @@ export function createDshService({
     archive: localReplayAvailability,
     reparseOldTraces: true,
     getMatchDetail,
+    getMatchForMode: id => getMatchDetail(id, { modeOnly: true }),
     recent,
     resolveModels: () => models.catalog(),
     resolveWebSearch,
