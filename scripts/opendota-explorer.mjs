@@ -4,14 +4,12 @@
  * `explorer` asks one: a busy server (429) or a statement timeout is worth another try, a syntax error is not, and
  * when it gives up it says what the last answer was. When the server says the day's calls are used up it stops at
  * once and says that. Measured 2026-12-18: one explorer question takes 10 from an address's count for the day, and
- * an address without a key was through after about 220 of them; the daily refresh asks up to 240 from one address
- * (coach-pro-items-by-release 33, coach-matchups 61, coach-item-vs 146), so its last script cannot finish without
- * a key (OPENDOTA_API_KEY: the count is then the key's).
+ * an address without a key was through after about 220 of them. With 128 heroes, the daily refresh now asks up
+ * to 160 before retries (coach-pro-items-by-release 33, coach-matchups 61, coach-item-vs 66).
  *
  * `resumable` keeps each answer in the run's temp directory, so a script that is stopped — by a query that kept
  * failing, or by the refresh's time limit for one step — goes on from there when it is tried again the same day,
- * instead of asking everything from the start: no question is paid for twice. scripts/coach-item-vs.mjs also needs
- * about 27 minutes of answers, and a step of the daily refresh is given 25, three times
+ * instead of asking everything from the start. A step of the daily refresh is given 25 minutes, three times
  * (.github/scripts/data-refresh.cjs).
  */
 import { createHash } from 'node:crypto';
@@ -52,7 +50,12 @@ export async function explorer(q, { fetchImpl = fetch, sleep = pause, attempts =
       await sleep(3000 * (attempt + 1));
       continue;
     }
-    if (res.ok && !body?.err && Array.isArray(body?.rows)) return body.rows;
+    if (res.ok && !body?.err && Array.isArray(body?.rows)) {
+      // Even a minute-limit 429 costs 10 daily credits (#738). The server reports no reset time.
+      const { minute } = callsLeft(res.headers);
+      if (minute != null && minute < 10) await sleep(60_000);
+      return body.rows;
+    }
     // A timeout is worth one more try; a syntax error is not.
     if (body?.err && res.status !== 429 && !/timeout/i.test(body.err)) throw new Error(`${what}: ${body.err}`);
     const left = callsLeft(res.headers);

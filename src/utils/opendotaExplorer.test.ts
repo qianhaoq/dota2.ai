@@ -33,6 +33,16 @@ describe('OpenDota’s SQL explorer for the refresh scripts', () => {
     expect(s.waits).toEqual([]);
   });
 
+  it('waits for a fresh minute only if the next 10-credit question would exceed it', async () => {
+    const s = server(...['10', '9', '0', 'unknown'].map(left =>
+      answer(200, { rows: [{ ok: left }] }, { 'x-rate-limit-remaining-minute': left })));
+    for (const left of ['10', '9', '0', 'unknown']) {
+      expect(await explorer('select 1', s.options)).toEqual([{ ok: left }]);
+    }
+    expect(s.waits).toEqual([60000, 60000]);
+    expect(s.asked).toHaveLength(4);
+  });
+
   it('asks again when the server is busy, when the statement timed out and when the connection dropped', async () => {
     const s = server(
       answer(429, { error: 'rate limit exceeded' }),
