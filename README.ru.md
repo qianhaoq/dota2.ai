@@ -149,7 +149,7 @@
 1. **Скачайте и откройте [DeepSeek Harness](https://www.deepseek.com/harness/)** (macOS / Windows) и добавьте свой **DeepSeek API Key**.
 2. **Отправьте это сообщение в чат**, чтобы установить или обновить плагин из npm или npmmirror.
    ```text
-   Установи или обнови плагин разбора матчей Dota 2 до версии @qianhaoq/dsh-dota2ai@0.2.304 в текущем профиле приложения и подскажи, как открыть dota2.ai на левой панели.
+   Установи или обнови плагин разбора матчей Dota 2 до версии @qianhaoq/dsh-dota2ai@0.2.313 в текущем профиле приложения и подскажи, как открыть dota2.ai на левой панели.
    ```
 3. **Нажмите `dota2.ai` в левой панели**, чтобы открыть полную страницу разбора — или напишите в чате: *«Разбери мой матч Dota 2 9100904020 — я играл на Beastmaster.»* Карточки инструментов в чате отображают превью базы механик (с бейджами патча и исправленных конфликтов), вердикты Player Coach (`#player-coach`) и переходы на `/patch` и `/r/:matchId`.
 
@@ -162,7 +162,7 @@
 
 ```sh
 npm install -g pnpm @deepseek-ai/dsh@0.4.0-rc.2
-dsh plugin --profile web add @qianhaoq/dsh-dota2ai@0.2.304
+dsh plugin --profile web add @qianhaoq/dsh-dota2ai@0.2.313
 dsh web
 ```
 
@@ -171,7 +171,7 @@ dsh web
 **Обновить только плагин.** Точная версия не даёт pnpm выбрать более старый выпуск из-за ограничения по времени публикации. [Актуальная команда на сайте](https://dota2.ai/developers?lang=ru#ways-dsh).
 
 ```sh
-dsh plugin --profile web add @qianhaoq/dsh-dota2ai@0.2.304
+dsh plugin --profile web add @qianhaoq/dsh-dota2ai@0.2.313
 ```
 
 </details>

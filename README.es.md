@@ -149,7 +149,7 @@ Abre la [web](https://dota2.ai/?lang=es) o [conecta tu modelo](https://dota2.ai/
 1. **Descarga y abre [DeepSeek Harness](https://www.deepseek.com/harness/)** (macOS / Windows) e inicia sesión o añade tu **DeepSeek API Key**.
 2. **Envía este mensaje en cualquier chat** para instalar o actualizar el plugin desde npm o npmmirror.
    ```text
-   Instala o actualiza el plugin de análisis de Dota 2 a la versión @qianhaoq/dsh-dota2ai@0.2.304 en mi perfil de escritorio activo y dime cómo abrir dota2.ai en la barra lateral izquierda (usa lang: 'es' en los análisis).
+   Instala o actualiza el plugin de análisis de Dota 2 a la versión @qianhaoq/dsh-dota2ai@0.2.313 en mi perfil de escritorio activo y dime cómo abrir dota2.ai en la barra lateral izquierda (usa lang: 'es' en los análisis).
    ```
 3. **Haz clic en `dota2.ai` en la barra lateral izquierda** para abrir la interfaz completa — o pregunta en el chat: *«Revisa mi partida de Dota 2 9100904020 — jugué Beastmaster.»* Las tarjetas del chat muestran vistas previas localizadas de la base de mecánicas (con insignias de parche y conflictos), veredictos de Player Coach (`#player-coach`) y enlaces directos a `/patch` y `/r/:matchId`.
 
@@ -162,7 +162,7 @@ Los comandos siguientes requieren **Node 24.x a partir de 24.22.3 o Node ≥ 26.
 
 ```sh
 npm install -g pnpm @deepseek-ai/dsh@0.4.0-rc.2
-dsh plugin --profile web add @qianhaoq/dsh-dota2ai@0.2.304
+dsh plugin --profile web add @qianhaoq/dsh-dota2ai@0.2.313
 dsh web
 ```
 
@@ -171,7 +171,7 @@ Introduce la clave en el cuadro de DSH y elige el modelo.
 **Actualizar solo el plugin.** Fijar la versión evita que pnpm elija una anterior por el tiempo mínimo desde la publicación. [Consulta el comando actual en la web](https://dota2.ai/developers?lang=es#ways-dsh).
 
 ```sh
-dsh plugin --profile web add @qianhaoq/dsh-dota2ai@0.2.304
+dsh plugin --profile web add @qianhaoq/dsh-dota2ai@0.2.313
 ```
 
 </details>
