@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { collectFacts, deepReviewSystem, headingOf, nameHeroes, placeNames, runDeepReview, statedFacts, SUBMIT_REVIEW, suggestChildRefs, verifyReview, verifyText, sightClaims, urlClaims, wordingProblems, DEEP_REVIEW_SCHEMA, TEMPO_PHASES } from '../../lib/agent/deepReview.js';
 import { highlightsOf, tempoCheckOf } from '../../lib/agent/review/verify.js';
+import { claimSupportOf } from '../../lib/agent/evalReview.js';
+import { serializeEvalReview } from '../../lib/agent/evalRun.js';
 import { keyClockTimes, minuteFieldTimes, summaryFactsOf } from '../../lib/agent/review/factEnvelope.js';
 import { ZH_HERO_MISNAMES, findZhHeroMisnames, normalizeZhHeroMisnames } from '../../lib/agent/review/zhHeroNames.js';
 import { KNOWN_ZH_NAMES } from '../../lib/agent/evidence.js';
@@ -328,6 +330,17 @@ describe('review findings on #233', () => {
 });
 
 describe('runDeepReview', () => {
+  it('scores only delivered claims against the final run’s records when the offline evaluator opts in', async () => {
+    const submit = { toolCalls: [call('submit_review', fullReview([good, invented]), 's')] };
+    const m = scripted([investigate, submit, submit]);
+    const result: any = await runDeepReview({ complete: m.complete, trace, hero: 'beastmaster', lang: 'zh', measureClaims: claimSupportOf });
+    expect(result.status).toBe('ok');
+    expect(result.review.findings).toEqual([goodShown]);
+    const stored = serializeEvalReview({ job: {}, result, model: 'scripted' });
+    // The count is in the tool's overall summary but not these three records. The 27:27 cast is in them.
+    expect(stored.verification.claim_support).toEqual({ numbers: 1, supported_numbers: 0, clocks: 1, supported_clocks: 1 });
+  });
+
   it('investigates with the trace tools and returns the verified review', async () => {
     const m = scripted([investigate, { toolCalls: [call('submit_review', fullReview([good]), 's')] }]);
     const r: any = await runDeepReview({ complete: m.complete, trace, hero: 'Beastmaster', lang: 'zh' });
