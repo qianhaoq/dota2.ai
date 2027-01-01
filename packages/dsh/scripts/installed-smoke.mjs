@@ -27,6 +27,7 @@ import { createRequire, registerHooks } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { seedRecording, START } from '../test/recordingFixture.js';
+import { checkHostCompatibility } from './hostCompatibility.mjs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   AGENT_MATCH,
@@ -232,11 +233,12 @@ try {
   const manifest = profile('@qianhaoq/dsh-dota2ai/package.json');
   const { engines, ...peersOnly } = manifest;
   assert.ok(engines.dsh);
+  const { accepted, rejected } = checkHostCompatibility(manifest);
   for (const pkg of [manifest, peersOnly]) {
-    for (const v of ['0.2.1-rc.3', '0.2.2-rc.5', '0.3.0-rc.1', '0.4.0-rc.1', '0.4.0-rc.2']) {
+    for (const v of accepted) {
       assert.equal(evaluatePluginCompatibility(pkg, {}, v), undefined, `compatible with DSH ${v}`);
     }
-    for (const v of ['0.2.1-rc.2', '0.3.0-rc.0', '0.4.0-rc.0', '0.5.0-rc.1', '0.5.0']) {
+    for (const v of rejected) {
       assert.ok(evaluatePluginCompatibility(pkg, {}, v), `unsupported DSH ${v} rejected`);
     }
   }

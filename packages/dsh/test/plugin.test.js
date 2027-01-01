@@ -2510,10 +2510,11 @@ describe('bundle', () => {
       expect(pubPkg.icon).toBe('./icon.svg');
       expect(pubPkg.dsh?.manifestVersion).toBe(1);
       expect(pubPkg.dsh?.bundle).toEqual({ patch: './cordis.patch.yml' });
-      expect(pubPkg.engines?.dsh).toBe('>=0.2.1-rc.3 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0 || >=0.4.0-rc.1 <0.5.0-0');
+      // Manifest validation also checks the pinned ranges and the exact additions.
+      expect(pubPkg.engines?.dsh).toBe(rawPkg.engines.dsh);
       for (const peer of ['dsh-llm', 'dsh-tools', 'dsh-typert-protocol']) {
         expect(pubPkg.peerDependencies[`@deepseek-ai/${peer}`]).toBe(
-          '>=0.2.1-rc.3 <0.2.2 || >=0.2.2-0 <0.2.3 || >=0.2.3-0 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0 || >=0.4.0-rc.1 <0.5.0-0',
+          rawPkg['dota2ai:release'].peerDependencies[`@deepseek-ai/${peer}`],
         );
       }
       expect(pubPkg.repository).toEqual({
