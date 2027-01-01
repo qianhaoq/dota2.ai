@@ -31,6 +31,7 @@ import { replayReview, resolveHero } from '../../../lib/agent/replayTool.js';
 import { buildScoreboard } from '../../../lib/agent/scoreboard.js';
 import { createWebSearch } from '../../../lib/agent/webSearch.js';
 import { createMidwayService } from '../../../lib/agent/midway/service.js';
+import { isMidwayMatch } from '../../../lib/agent/midway/identity.js';
 import { book } from '../../../lib/agent/midway/data.js';
 import { nameOf } from '../../../lib/agent/midway/guide.js';
 import { resolveMidwayHero } from '../../../lib/agent/midway/tools.js';
@@ -45,6 +46,7 @@ import { parseAccount } from 'dota2ai/coach';
 import { createCoachHandlers } from 'dota2ai/handlers';
 import { sanitizeScoreboard } from 'dota2ai/render';
 import { normalizeMatchId } from '../../../packages/review-engine/src/parseMatchId.js';
+import { isMatchParsed, UNPARSED_MATCH_CACHE_TTL_MS } from '../../review-engine/src/matchParse.js';
 import { PATCH_NAMES } from '../../../lib/agent/patchData.js';
 import { createDshModelRegistry } from './llm.js';
 import { createDshTracePipeline, defaultSteamReplayDirs, findLocalSteamReplay } from './traceSource.js';
@@ -285,6 +287,11 @@ export function createDshService({
       if (res.ok) {
         const raw = await res.json();
         if (raw && Number(raw.match_id) === Number(id) && Array.isArray(raw.players) && raw.players.length > 0) {
+          // Keep a single expiry for basic event records, also across restarts.
+          if (isMidwayMatch(raw, id)) {
+            await matchDocs.put(`${id}.raw.json`, { ...raw, dshCachedAt: now() });
+            return raw;
+          }
           if (raw.game_mode !== 19 && Array.isArray(raw.players[0]?.gold_t)) await matchDocs.put(`${id}.raw.json`, raw);
           memoPut(id, raw);
           return raw;
@@ -299,12 +306,22 @@ export function createDshService({
     return null;
   }
 
+  async function cachedRaw(id) {
+    const raw = await matchDocs.get(`${id}.raw.json`);
+    if (Number(raw?.match_id) !== Number(id)) return null;
+    if (raw.game_mode === 19 && !isMatchParsed(raw)) {
+      const age = now() - raw.dshCachedAt;
+      if (!(age >= 0 && age < UNPARSED_MATCH_CACHE_TTL_MS)) return null;
+    }
+    return raw;
+  }
+
   /** Fetch and cache raw match detail (fast-bounded OpenDota first, falling back cleanly to apiBase scoreboard). */
   async function getMatchDetail(matchId) {
     const id = normalizeMatchId(matchId);
     if (!id) throw Object.assign(new Error('Invalid match ID'), { code: 'INVALID_INPUT', status: 400 });
-    const cached = await matchDocs.get(`${id}.raw.json`);
-    if (cached && Number(cached.match_id) === Number(id)) return cached;
+    const cached = await cachedRaw(id);
+    if (cached) return cached;
 
     const memoHit = matchMemo.get(id);
     if (memoHit && memoHit.expiresAt > now()) return memoHit.data;
@@ -593,7 +610,14 @@ export function createDshService({
     search: webSearchApiKey ? (args, opts) => resolveWebSearch()(args, opts) : null,
     guideStore: midwayGuideStore,
     readTrace: (id) => agent.readMidwayTrace(id),
-    traceState: (id) => agent.midwayTraceState(id),
+    traceState: async id => {
+      const state = await agent.midwayTraceState(id);
+      // prepareTrace needs local match confirmation. A hosted detail cannot supply it.
+      if (!state.trace && !isMidwayMatch(await cachedRaw(id), id)) {
+        return { ...state, can_parse: false, can_upload_dem: false };
+      }
+      return state;
+    },
     prepareTrace: (id) => agent.prepareMidway(id),
   });
 
@@ -1324,6 +1348,16 @@ export function createDshService({
       return signal ? AbortSignal.any([signal, t]) : t;
     };
 
+    const readHosted = async route => {
+      try {
+        const res = await siteFetch(apiBase + route, { signal: boundedSignal(), redirect: 'error' });
+        return res.ok ? await res.json() : null;
+      } catch {
+        signal?.throwIfAborted();
+        return null;
+      }
+    };
+
     try {
       const queryObj = () => Object.fromEntries(u.searchParams.entries());
       const reply = (r) => ({ status: r.status, body: r.body, ...(r.retryAfterSec ? { retryAfterSec: r.retryAfterSec } : {}) });
@@ -1405,15 +1439,32 @@ export function createDshService({
         if (MATCH_ID.test(id)) await models.refresh();
         const availRes = reply(await agentHandlers.availability(id));
         const activeLocal = inFlightLocalImport.get(id);
-        if (availRes.status === 200 && availRes.body && typeof availRes.body === 'object') {
+        let availBody = availRes.body;
+        if (availRes.status === 200 && availBody && typeof availBody === 'object') {
+          // availability already looked up the match. Successful reads came from
+          // disk or populated matchMemo. A missing trace alone is normal in PvP.
+          if (!availBody.trace && availBody.review_supported !== false && !matchMemo.has(id)
+              && !await cachedRaw(id)) {
+            const h = await readHosted(`/api/agent/${id}`);
+            if (h?.midway_match_id === id && h.review_supported === false && h.match_type === 'pve') {
+              const players = Array.isArray(h.midway_players) ? h.midway_players
+                .filter(p => Number.isInteger(p?.slot) && typeof p.hero === 'string' && book.heroFor(p.hero))
+                .map(({ slot, hero }) => ({ slot, hero })) : [];
+              availBody = {
+                ...availBody, review_supported: false, can_parse: false, match_type: 'pve',
+                midway_match_id: id, unsupported_reason: 'pve_not_supported',
+                ...(players.length ? { midway_players: players } : {}),
+              };
+            }
+          }
           const patch = {
             ...(extractorBin ? { can_import_local_dem: true } : {}),
-            ...(activeLocal && !availRes.body.trace
+            ...(activeLocal && !availBody.trace
               ? { parse: { status: 'running', stage: activeLocal.stage } }
               : {}),
           };
-          if (Object.keys(patch).length > 0) {
-            return { ...availRes, body: { ...availRes.body, ...patch } };
+          if (Object.keys(patch).length > 0 || availBody !== availRes.body) {
+            return { ...availRes, body: { ...availBody, ...patch } };
           }
         }
         return availRes;
@@ -1484,11 +1535,20 @@ export function createDshService({
         const result = await midway.readMatchWithTrace(match[1], u.searchParams.get('lang'), {
           signal, souvenirs: u.searchParams.get('souvenirs') === '1', hero: u.searchParams.get('hero'),
         });
-        if (result.error) {
-          const status = result.error === 'invalid_match' ? 400 : result.error === 'not_midway' ? 422 : 502;
-          return { status, body: { code: result.error } };
+        if (!result.error) return { status: 200, body: result.match };
+        if (result.error === 'match_unavailable') {
+          const params = new URLSearchParams({ lang: normalizeUiLang(u.searchParams.get('lang')) });
+          const hero = u.searchParams.get('hero');
+          if (hero && book.heroFor(hero)) params.set('hero', hero);
+          if (u.searchParams.get('souvenirs') === '1') params.set('souvenirs', '1');
+          const detail = await readHosted(`/api/pve/matches/${match[1]}?${params}`);
+          if (detail?.id === match[1] && Array.isArray(detail.players)) {
+            const local = await midway.readTraceSummary(match[1], hero, params.get('lang'));
+            return { status: 200, body: { ...detail, replay_trace: local.data } };
+          }
         }
-        return { status: 200, body: result.match };
+        const status = result.error === 'invalid_match' ? 400 : result.error === 'not_midway' ? 422 : 502;
+        return { status, body: { code: result.error } };
       }
       if (m === 'GET' && (match = path.match(/^\/api\/pve\/matches\/(\d+)\/trace$/))) {
         const result = await midway.readTraceSummary(match[1], u.searchParams.get('hero'), u.searchParams.get('lang'));
