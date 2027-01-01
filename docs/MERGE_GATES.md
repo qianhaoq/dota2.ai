@@ -19,6 +19,15 @@ This page is the source of truth for merge policy.
 
 **非所有者本人的 PR 都必须由所有者审核（2026-11-20 起）：** 作者不是仓库所有者、或来自 fork 的 PR（含 Dependabot、Copilot 等机器人和协作者的同仓库分支），每次 opened / reopened / synchronize / ready_for_review / edited 都会由 `External PR Guard` 加上 `no-auto-merge`。Auto Merge 和 watchdog 都会跳过带这个标签的 PR；第一次还会留言说明原因。所有者批准的方式是手动合并，或移除标签，让 Auto Merge 接手；作者再推送新代码会重新加标签，所以批准只覆盖审过的代码。guard 先处理标签，再用 Checks API 在 **PR head 提交**上发布 `External PR Guard` check。`pull_request_target` job 自己的 check 落在 main 的提交上，不能当门槛。这个 head check 是 Auto Merge 和 watchdog 的必需 check：guard 在发布之前出错，就什么都不会合并（fail-closed）。真正拦住 PR 的是标签，不是这个 check。Dependabot 触发的运行只有只读 token，加标签会失败、check 也不会发布，PR 同样不会合并；watchdog 以所有者身份重开 PR 后，guard 会重新运行并补上标签。它跑在 `pull_request_target` 上，只 checkout main 的 `.github/scripts`，从不检出或执行 PR 代码。只有所有者本人从本仓库分支提的 PR 不受影响。
 
+### 仓库所有者本人发起的 PR
+
+仓库变量 `AUTO_APPROVE_OWNER_PRS=true` 启用自动批准。设为 `false` 或删除变量即可停用后续批准。保留 GitHub 的 1 人批准要求和管理员保护。仓库须允许 GitHub Actions 创建和批准 PR，默认令牌权限保持只读。
+
+- Auto Merge 从默认分支读取脚本，只核验当前事件指向的一条 PR。作者须为 `qianhaoq` 本人，来源须为本仓库，目标须为 `main`。同时校验账号和仓库的数字 ID。草稿、机器人、fork、协作者、`automation/dsh-*`、`no-auto-merge` 和 `skip-codex-gate` 都会跳过。GitHub 只能识别实际提交 PR 的账号，使用所有者凭据创建的同仓 PR 也会被视为本人发起。
+- `owner-review` 作业仅有读取仓库、检查、Issue 及写入 PR 的权限。验证当前提交的独立 Codex 评审、全部必需检查、外部贡献保护、进行中的检查和阻塞讨论。已有正式批准、分支落后、检查结果不完整或提交发生变化时不写入。只认 GitHub Actions 的必需检查和 Codex 集成的评审记录。
+- 符合条件时 `github-actions[bot]` 对具体提交留下可见的 `APPROVE`。原有合并流程随后独立检查并使用指定 head SHA 合入。此作业不访问所有者令牌，不执行 PR 代码，不解除标签或关闭评审讨论。需复查时在 `main` 上手动运行 Auto Merge，填入 PR 编号。
+- 回归测试使用 `node --test .github/scripts/owner-pr-approval.test.cjs`。
+
 **全自动流水线（2026-11-18 起）：** 不再需要任何人工标签。
 
 1. 开 PR / 推送新 head → `codex-request.yml` 自动评论 `@codex review`；
