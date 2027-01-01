@@ -358,6 +358,25 @@ def _extract_json_fallback(raw_text: str) -> dict[str, Any] | None:
     return parsed if isinstance(parsed, dict) else None
 
 
+class AntigravityPaymentRequired(Exception):
+    """The model provider returned HTTP 402 during generation."""
+
+
+async def _request_review(agent: Any, prompt: str, execution_error: type[Exception]) -> tuple[Any, Any]:
+    try:
+        response = await agent.chat(prompt)
+        payload = await response.structured_output()
+        if payload is None:
+            payload = _extract_json_fallback(await response.text())
+        return response, payload
+    except execution_error as err:
+        # SDK 0.1.24 forwards the provider status in the terminal exception
+        # message only. Never scan review text, tool output, or runner logs.
+        if str(err).startswith("Error 402, Message: "):
+            raise AntigravityPaymentRequired("Antigravity HTTP 402") from err
+        raise
+
+
 async def run_sdk_review(
     *,
     client: GitHubClient,
@@ -523,15 +542,10 @@ async def run_sdk_review(
         config = LocalAgentConfig(**config_kwargs)
 
         async with Agent(config) as agent:
-            response = await agent.chat(user_prompt)
-            payload = await response.structured_output()
+            response, payload = await _request_review(agent, user_prompt, types.AntigravityExecutionError)
             stop_reason = getattr(getattr(response, "stop_reason", None), "value", "UNSPECIFIED")
             usage = getattr(agent.conversation, "total_usage", None)
             total_tokens = getattr(usage, "total_token_count", None) if usage else None
-
-            if payload is None:
-                fallback_text = await response.text()
-                payload = _extract_json_fallback(fallback_text)
 
             if payload is None:
                 return AgentReviewOutput(

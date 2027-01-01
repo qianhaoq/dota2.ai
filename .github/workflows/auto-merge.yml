@@ -31,7 +31,9 @@ name: Auto Merge
 
 on:
   workflow_run:
-    workflows: ["CI", "E2E", "Codex Review Gate", "DSH compatibility", "AI Code Review"]
+    # Owner review waits for all running checks, even when an optional
+    # reviewer is the last one to finish.
+    workflows: ["CI", "E2E", "Codex Review Gate", "DSH compatibility", "AI Code Review", "Antigravity Code Review"]
     types: [completed]
   pull_request_review:
     types: [submitted]
@@ -63,11 +65,15 @@ jobs:
       github.repository == 'qianhaoq/dota2.ai' && github.ref == 'refs/heads/main' &&
       vars.AUTO_APPROVE_OWNER_PRS == 'true' &&
       (github.event_name == 'workflow_dispatch' ||
-       (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' &&
+       (github.event_name == 'workflow_run' &&
+        (github.event.workflow_run.event == 'pull_request' ||
+         (github.event.workflow_run.event == 'pull_request_target' &&
+          github.event.workflow_run.name == 'Codex Review Gate' &&
+          github.event.workflow_run.path == '.github/workflows/codex-gate.yml')) &&
         github.event.workflow_run.conclusion == 'success' &&
         github.event.workflow_run.head_repository.full_name == github.repository))
-    # A Codex dispatch and a CI completion use different workflow-level
-    # locks. Serialize the approval writer by PR number across both paths.
+    # Codex, manual dispatch and PR checks use different workflow-level
+    # locks. Serialize the approval writer by PR number across these paths.
     concurrency:
       group: owner-review-${{ github.event.workflow_run.pull_requests[0].number || inputs.pr_number || github.run_id }}
       cancel-in-progress: false

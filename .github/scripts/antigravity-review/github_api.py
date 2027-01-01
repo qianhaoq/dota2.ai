@@ -43,6 +43,10 @@ class PullRequestInfo:
     head_repo: str | None
     author: str
     html_url: str
+    author_id: int | None = None
+    author_type: str | None = None
+    head_repo_id: int | None = None
+    base_repo_id: int | None = None
 
     @property
     def is_fork(self) -> bool:
@@ -168,6 +172,10 @@ class GitHubClient:
             head_repo=str(head_repo) if head_repo else None,
             author=str(user.get("login") or "unknown"),
             html_url=str(data.get("html_url") or ""),
+            author_id=user.get("id"),
+            author_type=user.get("type"),
+            head_repo_id=(head.get("repo") or {}).get("id"),
+            base_repo_id=(base.get("repo") or {}).get("id"),
         )
 
     def list_pr_files(self, pr_number: int, *, max_files: int = 200) -> list[PullRequestFile]:
