@@ -110,8 +110,10 @@ jobs:
       (github.event_name != 'pull_request_review' ||
       github.event.review.state == 'approved' ||
       github.event.review.user.login == 'copilot-pull-request-reviewer[bot]')
-    uses: qianhaoq/devflow-gates/.github/workflows/auto-merge.yml@53dd06c4da868c5d19078cca74547053b36ac55f # devflow-gates main @ 53dd06c
+    uses: qianhaoq/devflow-gates/.github/workflows/auto-merge.yml@b88d1199946371e989efc9e5234e710c9ec21fbf # devflow-gates#37
     with:
+      # The DSH watcher validates the original tested commit and owns its vote.
+      dedicated_dsh_merge: true
       runs_on: 'ubuntu-latest'
       # Exact check-run names = "<caller job name> / <called job name>"
       # from YOUR ci.yml / e2e.yml / codex-gate.yml callers. No human label is

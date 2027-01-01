@@ -129,6 +129,9 @@ function plan(pr, now, cfg = DEFAULTS) {
   const actions = [];
   const stuck = [];
   if (pr.draft || pr.labels.includes(cfg.holdLabel)) return { actions, stuck };
+  // The DSH watcher binds the original head to its tested patch and owns retries.
+  // A watchdog update or close/reopen would invalidate that evidence.
+  if (!pr.fork && /^automation\/dsh-\d+\.\d+\.\d+(?:-rc\.\d+)?$/.test(pr.headRef)) return { actions, stuck };
   const sha = pr.headSha;
   const age = (t) => (now - t) / MIN;
   const headAge = age(pr.headAt);

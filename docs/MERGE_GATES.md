@@ -29,6 +29,16 @@ This page is the source of truth for merge policy.
 - 符合条件时 `github-actions[bot]` 对具体提交留下可见的 `APPROVE`。原有合并流程随后独立检查并使用指定 head SHA 合入。此作业不访问所有者令牌，不执行 PR 代码，不解除标签或关闭评审讨论。需复查时在 `main` 上手动运行 Auto Merge，填入 PR 编号。
 - 回归测试使用 `node --test .github/scripts/owner-pr-approval.test.cjs`。
 
+### DSH 宿主自动适配
+
+`DSH update` 每 6 小时检查 npm 的 `latest`。需要适配且候选验证通过时，仅在 `main` 的发布作业用已有 `PIPELINE_TOKEN` 发起 `automation/dsh-<版本>` PR。这个前缀不走本人自动批准规则。通用 Auto Merge 和巡检脚本也会跳过版本分支，避免改写已经测试的提交。安装命令同步分支 `automation/dsh-command-version` 仍由现有流程负责。
+
+专用作业使用独立的 GitHub Actions 身份。它复核原始发布记录、npm 摘要、主分支和提交，等待该提交的 DSH、全部 CI、外部贡献保护、补充评审和独立 Codex。自动适配 PR 仍会被 Antigravity 的 HTTP 402 阻断。无阻塞评审才批准，确认 GitHub 计入 1 票且再次复核通过后锁定提交 squash。失败候选保留草稿，检查失败或提交变化时暂停并在本仓创建去重 Issue 提醒 `@qianhaoq`。正常结果不主动通知。
+
+单条 PR 暂停用 `no-auto-merge`，全部暂停用仓库变量 `DSH_UPDATES_PAUSED=true`。手动试跑默认只读，`verify_publisher` 可核验开单身份。[共享实现和恢复步骤](https://github.com/qianhaoq/devflow-gates/blob/b88d1199946371e989efc9e5234e710c9ec21fbf/docs/DSH_UPDATE.md)
+
+### 常规 PR
+
 **全自动流水线（2026-11-18 起）：** 不再需要任何人工标签。
 
 1. 开 PR / 推送新 head → `codex-request.yml` 自动评论 `@codex review`；

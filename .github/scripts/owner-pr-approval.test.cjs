@@ -208,3 +208,15 @@ test('owner review is opt-in on trusted main with narrow permissions; the origin
   assert.match(text, /needs: owner-review/);
   assert.match(text, /uses: qianhaoq\/devflow-gates\/\.github\/workflows\/auto-merge\.yml@[0-9a-f]{40}/);
 });
+
+test('owner approval and watchdog leave verified DSH version heads to the dedicated gate', () => {
+  const { plan } = require('./pipeline-watchdog.cjs');
+  const behind = { labels: [], mergeableState: 'behind', hasToken: true, headSha: head };
+  for (const headRef of ['automation/dsh-1.2.3', 'automation/dsh-0.4.0-rc.3']) {
+    assert.equal(eligible({ ...pr, head: { ...pr.head, ref: headRef } }, pr.number, head), false);
+    assert.deepEqual(plan({ ...behind, headRef }, 0), { actions: [], stuck: [] });
+  }
+  for (const headRef of ['automation/dsh-command-version', 'feature']) {
+    assert.deepEqual(plan({ ...behind, headRef }, 0).actions, [{ type: 'update-branch' }]);
+  }
+});
