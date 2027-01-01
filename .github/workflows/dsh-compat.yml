@@ -1,0 +1,37 @@
+name: DSH compatibility
+
+on:
+  pull_request:
+    paths:
+      - 'packages/dsh/**'
+      - 'packages/review-engine/**'
+      - 'packages/cli/src/**'
+      - 'lib/**'
+      - 'src/**'
+      - 'scripts/dsh-compat/**'
+      - 'scripts/mock-agent.mjs'
+      - '.github/workflows/dsh-release.yml'
+      - 'LICENSE'
+      - 'NOTICE'
+      - 'package*.json'
+      - '.github/dsh-compat.json'
+      - '.github/workflows/dsh-compat.yml'
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'latest, baseline, alpha or an exact DSH version'
+        type: string
+        default: latest
+
+permissions:
+  contents: read
+
+jobs:
+  dsh:
+    uses: qianhaoq/devflow-gates/.github/workflows/dsh-compat.yml@6d4f3985897e206fb0ad5f728a2d4cc47b83ae92 # devflow-gates#33
+    with:
+      target: ${{ inputs.target || 'latest' }}
+      build_command: |
+        npm ci
+        npx playwright install --with-deps --only-shell chromium
+        node packages/dsh/scripts/pack.mjs --out "$DSH_PACK_DIR"
