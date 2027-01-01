@@ -145,26 +145,32 @@
 **切换 DSH 会话后**，从侧栏重新打开 **dota2.ai**，就能回到原来的比赛、英雄和录像时间点。面板会查询已有复盘的进度。草稿只保留在内存中，重载插件或切换账号后清空。点击聊天里的工具卡片会打开卡片指定的页面。
 
 1. **下载并打开 [DeepSeek Harness](https://www.deepseek.com/harness/)**（macOS / Windows），登录或填入你的 **DeepSeek API Key**。
-2. **在聊天框发送下面这句话**（自动从 npm / 国内 npmmirror 安装 `@qianhaoq/dsh-dota2ai`）：
+2. **在聊天框发送下面这句话**，从 npm 或国内的 npmmirror 安装或更新插件。
    ```text
-   帮我安装 dota2.ai 的 Dota 2 复盘插件 @qianhaoq/dsh-dota2ai 到当前桌面端 profile，装好后告诉我怎么在左侧栏打开 dota2.ai。
+   请在当前桌面端配置中安装或更新 Dota 2 复盘插件，指定版本为 @qianhaoq/dsh-dota2ai@0.2.301，完成后告诉我怎么从左侧栏打开 dota2.ai。
    ```
 3. **点击左侧栏 `dota2.ai`** 打开完整复盘界面，或在聊天中直接说：*「复盘我的 Dota 2 比赛 9100904020，我玩的是兽王。」*聊天工具卡支持四语机制知识库预览（含版本与冲突校正徽章）、玩家跨场复盘判词与场次（直达 `#player-coach`），以及 `/patch` 与 `/r/:matchId` 站内跳转。
 
 **用自己的实机画面复盘。** 在 [DSH 本机面板](packages/dsh/README.md#steam-game-recording) 输入比赛号。教练从比赛录像里挑出关键几波，面板自动匹配 Steam 录屏。点「跟教练看」，画面会在你要做决定的那一刻停住。没录到的部分用战术地图。视频留在本机，模型和分享链接都拿不到。按 Esc 或拖动时间轴，随时接手。
 
 <details>
-<summary><b>Linux 与终端安装</b></summary>
+<summary><b>Linux 或终端安装与更新</b></summary>
 
 以下命令需要 **Node 24.x（≥ 24.22.3）或 Node ≥ 26.13.1**。插件支持 DSH 0.2.x（从 `0.2.1-rc.3` 起）、0.3.x（从 `0.3.0-rc.1` 起）和 0.4.x（从 `0.4.0-rc.1` 起）。
 
 ```sh
 npm install -g pnpm @deepseek-ai/dsh@0.4.0-rc.2
-dsh plugin --profile web add @qianhaoq/dsh-dota2ai
+dsh plugin --profile web add @qianhaoq/dsh-dota2ai@0.2.301
 dsh web
 ```
 
 在 DSH 的密钥窗口输入自己的密钥并选择模型。
+
+**只更新插件。** 指定版本号能避免 pnpm 的新包等待期让你装到旧版。[查看官网当前命令](https://dota2.ai/developers?lang=zh#ways-dsh)。
+
+```sh
+dsh plugin --profile web add @qianhaoq/dsh-dota2ai@0.2.301
+```
 
 </details>
 

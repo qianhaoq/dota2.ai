@@ -6,6 +6,7 @@
  * packages/mcp/test/remoteCoach.test.js and src/utils/agentReplayTool.test.ts); the CLI is not on npm, so it runs
  * from a checkout.
  */
+import { DSH_PACKAGE_NAME, DSH_PLUGIN_VERSION as publishedVersion } from '../../lib/dshRelease.js';
 import type { Bi } from './types';
 import type { Lang } from './ui';
 import { GROK_BOT_URL } from '../../lib/agent/publicUrls.js';
@@ -24,34 +25,38 @@ export type AccessMode = 'web' | 'dsh' | 'mcp' | 'cli' | 'http';
 export const DSH_DOWNLOAD_URL = 'https://www.deepseek.com/harness/';
 /** Official dota2.ai Grok Bot entry point (connects through the hosted /mcp endpoint). */
 export { GROK_BOT_URL };
-/** Public npm package name for the DSH plugin (published with provenance + npmmirror sync by dsh-release.yml). */
-export const DSH_PACKAGE_NAME = '@qianhaoq/dsh-dota2ai';
-/** The DSH plugin release metadata (packages/dsh, released from dsh-v* tags on GitHub Releases). */
-export const DSH_PLUGIN_VERSION = '0.2.3';
+export { DSH_PACKAGE_NAME };
+/** When packing the plugin, use the archive's own version in its embedded UI. */
+export const DSH_PLUGIN_VERSION: string = import.meta.env.DSH_PACK_VERSION || publishedVersion;
 export const DSH_RELEASE_URL = 'https://github.com/qianhaoq/dota2.ai/releases';
-export const DSH_INSTALL = `dsh plugin --profile web add ${DSH_PACKAGE_NAME}`;
+// Re-adding the exact spec upgrades existing profiles too. A range can resolve to an older pnpm-eligible version.
+export const dshPackage = (version = DSH_PLUGIN_VERSION) => `${DSH_PACKAGE_NAME}@${version}`;
+export const dshInstall = (version = DSH_PLUGIN_VERSION) => `dsh plugin --profile web add ${dshPackage(version)}`;
+export const DSH_INSTALL = dshInstall();
 /** Concrete DSH release verified by dsh-release.yml (must satisfy packages/dsh/package.json engines.dsh). */
 export const DSH_HOST_VERSION = '0.4.0-rc.2';
 export const DSH_TGZ_URL = `https://github.com/qianhaoq/dota2.ai/releases/download/dsh-v${DSH_PLUGIN_VERSION}/qianhaoq-dsh-dota2ai-${DSH_PLUGIN_VERSION}.tgz`;
 /** From nothing to the dota2.ai page in DSH via CLI: the host and pnpm (DSH installs plugins with it), the plugin, the web UI. */
-export const DSH_SETUP = [
+export const dshSetup = (version = DSH_PLUGIN_VERSION) => [
   `npm install -g pnpm @deepseek-ai/dsh@${DSH_HOST_VERSION}`,
-  DSH_INSTALL,
+  dshInstall(version),
   'dsh web',
 ];
+export const DSH_SETUP = dshSetup();
 
 /** One-sentence install command to paste directly into the DeepSeek Harness desktop client chat. */
-export function dshDesktopPrompt(lang: Lang): string {
+export function dshDesktopPrompt(lang: Lang, version = DSH_PLUGIN_VERSION): string {
+  const spec = dshPackage(version);
   if (lang === 'zh') {
-    return `帮我安装 dota2.ai 的 Dota 2 复盘插件 ${DSH_PACKAGE_NAME} 到当前桌面端 profile，装好后告诉我怎么在左侧栏打开 dota2.ai。`;
+    return `请在当前桌面端配置中安装或更新 Dota 2 复盘插件，指定版本为 ${spec}，完成后告诉我怎么从左侧栏打开 dota2.ai。`;
   }
   if (lang === 'ru') {
-    return `Установи плагин dota2.ai для разбора реплеев Dota 2 ${DSH_PACKAGE_NAME} в текущий профиль десктопного приложения, затем подскажи, как открыть dota2.ai в левой боковой панели.`;
+    return `Установи или обнови плагин разбора матчей Dota 2 до версии ${spec} в текущем профиле приложения и подскажи, как открыть dota2.ai на левой панели.`;
   }
   if (lang === 'es') {
-    return `Instala el plugin de entrenador de repeticiones de Dota 2 de dota2.ai ${DSH_PACKAGE_NAME} en mi perfil de escritorio activo y luego dime cómo abrir dota2.ai en la barra lateral izquierda (usa lang: 'es' en los análisis).`;
+    return `Instala o actualiza el plugin de análisis de Dota 2 a la versión ${spec} en mi perfil de escritorio activo y dime cómo abrir dota2.ai en la barra lateral izquierda (usa lang: 'es' en los análisis).`;
   }
-  return `Install the dota2.ai Dota 2 replay coach plugin ${DSH_PACKAGE_NAME} into my active desktop profile, then tell me how to open dota2.ai in the left sidebar.`;
+  return `Install or update the Dota 2 replay coach in my active desktop profile using exactly ${spec}, then tell me how to open dota2.ai in the left sidebar.`;
 }
 
 /**
@@ -143,7 +148,7 @@ export interface AccessSnippet {
 
 const CLI = 'node packages/cli/bin/dota2ai.js';
 
-export function accessSnippets(matchId: string, hero = 'tidehunter', lang: Lang = 'en'): AccessSnippet[] {
+export function accessSnippets(matchId: string, hero = 'tidehunter', lang: Lang = 'en', dshVersion = DSH_PLUGIN_VERSION): AccessSnippet[] {
   const cliLang = lang === 'es' ? ' --lang es' : '';
   const askQuestion = lang === 'es' ? '¿Por qué perdimos la pelea del 25:00?' : 'Why did we lose the 25:00 fight?';
   const wikiLang = lang === 'es' ? '&lang=es' : '';
@@ -151,7 +156,7 @@ export function accessSnippets(matchId: string, hero = 'tidehunter', lang: Lang 
     {
       mode: 'dsh',
       label: { en: 'DeepSeek Harness', zh: 'DeepSeek Harness（推荐）', ru: 'DeepSeek Harness', es: 'DeepSeek Harness' },
-      lines: DSH_SETUP,
+      lines: dshSetup(dshVersion),
       note: {
         en: 'Recommended. Download the DeepSeek Harness desktop app at deepseek.com/harness/ and paste the one-sentence install message, or use the CLI commands above (Node 24.x ≥ 24.22.3 or Node ≥ 26.13.1). Runs the full dota2.ai page and coach tools on your own DeepSeek key — no queue, no daily limit, reviews kept on your machine.',
         zh: '推荐。前往 deepseek.com/harness/ 下载 DeepSeek Harness 桌面客户端，发一句话即可自动装好插件；也可用上方命令行安装（需 Node 24.x ≥ 24.22.3 或 Node ≥ 26.13.1）。用你自己的 DeepSeek Key 跑完整复盘页与教练工具：不排队、不限次，复盘保存在本地电脑。',
