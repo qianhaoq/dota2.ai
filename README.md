@@ -65,6 +65,8 @@ Compare the two lineups. What does each side need to do to win? Which enemy can 
 
 The tactical map and 3D reconstruction share one clock. Positions are sampled once a second. Casts and effects follow the combat log. This is an observer view. It cannot tell what you saw. The site can cut a client clip on demand only when an approved, de-identified recording is aligned to this match. Select a cast in 3D to frame the caster and target. Pick a hero to follow them or try an [authorized local GLB](docs/REPLAY_DESK.md#local-models) in this tab.
 
+The movement path and heatmap stop when the Ancient falls. If the replay has no recorded ending within its samples, both stop at the last sample.
+
 Open **Match notes and evidence** for the draft, gold graph, fights and scoreboard. Shared links keep the match, hero, language, time and selected event, even when two casts share a timestamp. They leave out your question. Each visit starts a fresh conversation.
 
 **What stays on this device?** Account links, saved reminders and recent reviews live in your browser. The server can cache a parsed match and a hosted review by match and hero. It does not persist Steam profile histories, personal coaching memory or your API key. BYOK sends the key in an HTTPS header for the request. By default it stays in the tab until you close it. You can opt in to remember it in this browser. Reviews made with your own key are cached only in this browser.
