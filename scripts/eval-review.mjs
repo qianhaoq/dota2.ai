@@ -116,14 +116,20 @@ export function expandStoredEntries(meta, stored) {
 
 async function readJson(file) { try { return JSON.parse(await readFile(file, 'utf8')); } catch { return null; } }
 
-/** The rubrics in a directory, by "<match>.<hero>". A file that is not a rubric of this schema is left out. */
-export async function loadRubrics(dir) {
+/** Best-effort for scoring stored reviews. A coverage gate must account for every JSON file. */
+export async function loadRubrics(dir, { strict = false } = {}) {
   const out = new Map();
   let names = [];
-  try { names = await readdir(dir); } catch { return out; }
+  try { names = await readdir(dir); } catch (error) { if (strict) throw error; return out; }
   for (const n of names.filter((x) => x.endsWith('.json'))) {
     const r = await readJson(join(dir, n));
-    if (r?.schema === RUBRIC_SCHEMA && Number.isInteger(r.match_id) && typeof r.hero === 'string') out.set(`${r.match_id}.${r.hero}`, r);
+    if (r?.schema !== RUBRIC_SCHEMA || !Number.isInteger(r.match_id) || typeof r.hero !== 'string') {
+      if (strict) throw new Error(`${n}: invalid review rubric`);
+      continue;
+    }
+    const key = `${r.match_id}.${r.hero}`;
+    if (strict && out.has(key)) throw new Error(`${n}: duplicate rubric for ${key}`);
+    out.set(key, r);
   }
   return out;
 }
