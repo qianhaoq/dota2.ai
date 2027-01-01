@@ -3,6 +3,8 @@
 # Pause a PR with no-auto-merge, or future runs with DSH_UPDATES_PAUSED=true.
 # https://github.com/qianhaoq/devflow-gates/blob/b88d1199946371e989efc9e5234e710c9ec21fbf/docs/DSH_UPDATE.md
 name: DSH update
+# The downstream workflow_run has no dispatch inputs. Mark only manual writes.
+run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.target == 'latest' && !inputs.dry_run && 'Apply DSH update' || 'DSH update' }}
 
 on:
   schedule:
