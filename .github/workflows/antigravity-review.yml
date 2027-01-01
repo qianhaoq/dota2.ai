@@ -206,6 +206,7 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           TRIGGER_SOURCE: ${{ github.event_name }}
           PR_NUMBER: ${{ steps.guard.outputs.pr_number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           AUTH_MODE: ${{ steps.guard.outputs.auth_mode }}
           COMMENT_ID: ${{ github.event.comment.id }}
           COMMENT_BODY: ${{ github.event.comment.body }}

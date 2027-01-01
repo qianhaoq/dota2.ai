@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import contextlib
+import dataclasses
+import io
 import json
 import os
 import pathlib
@@ -34,6 +37,8 @@ from formatting import (
 from github_api import GitHubApiError, GitHubClient, PullRequestFile, PullRequestInfo
 from review_agent import (
     AgentReviewOutput,
+    AntigravityPaymentRequired,
+    _request_review,
     build_read_only_tools,
     build_system_instructions,
     load_trusted_repo_rules,
@@ -439,6 +444,105 @@ class ExecuteReviewTests(unittest.TestCase):
                 posted["reactions"].append((comment_id, content))
 
         return FakeClient, posted
+
+    def test_sdk_review_keeps_structured_and_fallback_results(self) -> None:
+        class FakeAgent:
+            async def chat(self, prompt):
+                return self
+
+            async def structured_output(self):
+                return self.payload
+
+            async def text(self):
+                return '{"summary": "Error 402, Message: quoted diff"}'
+
+        agent = FakeAgent()
+        for payload in ({"summary": "structured"}, None):
+            agent.payload = payload
+            response, result = asyncio.run(_request_review(agent, "review", RuntimeError))
+            self.assertIs(response, agent)
+            self.assertEqual(result, payload or {"summary": "Error 402, Message: quoted diff"})
+
+    def test_sdk_classifies_only_provider_402(self) -> None:
+        class ExecutionError(Exception):
+            pass
+
+        class FakeAgent:
+            async def chat(self, prompt):
+                return self
+
+            async def structured_output(self):
+                raise self.error
+
+        agent = FakeAgent()
+        for error in (
+            ExecutionError("Error 401, Message: unauthorized"),
+            ExecutionError("Error 403, Message: forbidden"),
+            ExecutionError("Error 429, Message: quota"),
+            ExecutionError("Error 500, Message: Error 402, Message: nested"),
+            ExecutionError("Error 4020, Message: invalid"),
+            RuntimeError("Error 402, Message: unrelated"),
+            GitHubApiError(402, "Payment Required"),
+            asyncio.CancelledError(),
+        ):
+            with self.subTest(error=repr(error)), self.assertRaises(type(error)) as raised:
+                agent.error = error
+                asyncio.run(_request_review(agent, "review", ExecutionError))
+            self.assertIs(raised.exception, error)
+
+        agent.error = ExecutionError("Error 402, Message: Your prepayment credits are depleted.")
+        with self.assertRaises(AntigravityPaymentRequired):
+            asyncio.run(_request_review(agent, "review", ExecutionError))
+
+    def test_owner_provider_402_warns_without_posting_a_review(self) -> None:
+        fake_cls, posted = self._make_fake_client(is_fork=False)
+        head = "c" * 40
+        original = fake_cls("", "").get_pull_request(873)
+        owner = dataclasses.replace(
+            original, author_id=12046046, author_type="User", head_sha=head,
+            head_repo_id=1146738854, base_repo_id=1146738854,
+        )
+        env = {
+            "GITHUB_REPOSITORY": "qianhaoq/dota2.ai", "GITHUB_TOKEN": "tok",
+            "GEMINI_API_KEY": "key", "PR_NUMBER": "873", "TRIGGER_SOURCE": "pull_request",
+            "PR_HEAD_SHA": head, "FAIL_ON_BLOCKING": "false",
+        }
+
+        async def unavailable(**kwargs):
+            raise AntigravityPaymentRequired("private provider detail")
+
+        def run(pr=owner, **extra):
+            class Client(fake_cls):
+                def get_pull_request(self, pr_number):
+                    return pr
+
+            return asyncio.run(execute_review({**env, **extra}, client_factory=Client, agent_runner=unavailable))
+
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()) as output:
+            path = pathlib.Path(tmp) / "step.md"
+            outcome = run(GITHUB_STEP_SUMMARY=str(path))
+            self.assertEqual(outcome.status, "unavailable_402")
+            self.assertIn("::warning", output.getvalue())
+            self.assertIn("HTTP 402", output.getvalue())
+            self.assertIn("No review was produced", path.read_text())
+            self.assertNotIn("private provider detail", output.getvalue() + path.read_text())
+
+        for extra in (
+            {"PR_HEAD_SHA": ""}, {"PR_HEAD_SHA": "d" * 40}, {"PR_NUMBER": "874"},
+            {"TRIGGER_SOURCE": "workflow_dispatch"}, {"DRY_RUN": "true"},
+            {"TRIGGER_SOURCE": "issue_comment", "COMMENT_BODY": "/agy-review"},
+            {"FAIL_ON_BLOCKING": "true"}, {"GITHUB_REPOSITORY": "other/dota2.ai"},
+        ):
+            with self.subTest(extra=extra), self.assertRaises(AntigravityPaymentRequired):
+                run(**extra)
+        for change in (
+            {"author": "contributor"}, {"author_id": 99}, {"author_type": "Bot"}, {"draft": True},
+            {"base_ref": "other"}, {"head_ref": "automation/dsh-1.0.0"},
+            {"head_repo_id": None}, {"base_repo_id": 42},
+        ):
+            with self.subTest(change=change), self.assertRaises(AntigravityPaymentRequired):
+                run(dataclasses.replace(owner, **change))
+        self.assertEqual(posted, {"reviews": [], "summaries": [], "reactions": []})
 
     def test_skips_cleanly_without_credentials(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

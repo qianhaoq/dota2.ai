@@ -201,6 +201,7 @@ GitHub branch protection **没有**严重度 / soft-path 过滤器：
 `.github/workflows/antigravity-review.yml` 使用 Google Antigravity Python SDK（`google-antigravity`）以**只读无 Shell 模式**与 `codex / Codex Review Gate` 并行互补（非必需 check，未配置凭据时优雅跳过）：
 
 - **触发规则**：同仓库非 draft PR 自动触发（跳过纯文档改动）；外部 Fork PR **仅**在维护者（`OWNER` / `MEMBER` / `COLLABORATOR`）评论 `/agy-review`（或 `/agy-review --deep`、`/agy-review --model <slug>`）时触发，且工作流只检出默认分支 `main` 的脚本与规则，从不检出或执行 Fork PR 代码。
+- 仅在仓库所有者本人从同仓库向 `main` 提交的非草稿 PR 上，可选的自动 Antigravity 评审遇到模型服务 HTTP 402 时会在 Actions 注解和作业摘要中明确告警，注明未产生评审。它不会发布评审或批准，恢复额度后可用 `/agy-review` 重试。机器人升级分支、手动触发和 `ANTIGRAVITY_FAIL_ON_BLOCKING=true` 不适用。其他错误、取消、必需检查未通过和阻塞讨论仍会阻止本人 PR 自动批准。
 - **双鉴权（按优先级）**：`secrets.GEMINI_API_KEY`（Google AI Studio）→ `secrets.VERTEX_API_KEY`（Express Mode）→ Google Cloud Vertex AI ADC（`GCP_WIF_PROVIDER` + `GCP_WIF_SERVICE_ACCOUNT` + `GCP_VERTEX_PROJECT`，或 `secrets.GCP_VERTEX_SA_KEY`）。
 - **评论分级**：默认将 `P0`/`P1` 发为 PR 行内线程，`P2` 放入 Summary 评论（避免触发 GitHub 原生 conversation resolution 误挡 auto-merge；可通过仓库变量 `ANTIGRAVITY_INLINE_SEVERITIES` 调整）。
 
