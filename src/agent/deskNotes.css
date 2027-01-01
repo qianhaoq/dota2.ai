@@ -1,0 +1,69 @@
+/* Let the evidence grid use the full reading width. Inline-size containment
+   would also trap the mobile coach drawer below the sticky navigation. */
+.rd-desk.rd-notebook {
+  container: none;
+  max-width: none;
+  color: var(--text);
+}
+.rd-notebook > .rd-head {
+  flex-wrap: wrap;
+  padding-block: 10px;
+  color: var(--rd-muted);
+}
+.rd-notebook > .rd-head .rd-perspective { flex: 1 1 120px; }
+.rd-notebook > .rd-head .rd-perspective img { flex: none; }
+.rd-notebook > .rd-head button {
+  color: var(--rd-red);
+  font-weight: 650;
+  min-height: 44px;
+}
+.rd-notebook > .rd-head button:hover { text-decoration: underline; text-underline-offset: 4px; }
+.rd-notebook > .rd-head time {
+  border-inline-start: 1px solid var(--rd-line);
+  padding-inline-start: 10px;
+  margin-inline-start: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.pz-match .pz-render.ink-portrait {
+  object-fit: contain;
+  filter: contrast(1.03);
+  mask-image: radial-gradient(ellipse,#000 49%,transparent 74%);
+}
+.rd-notebook :is(#review-team,#review-map,#review-blueprint) {
+  scroll-margin-top: calc(var(--ag-subnav-top,57px) + 72px);
+}
+.rd-desk .rd-chapter > .rd-details > button {
+  color: var(--rd-red);
+  margin: -6px 0 10px;
+  min-height: 44px;
+  padding: 6px 0;
+  text-align: start;
+  max-width: 100%;
+}
+.rd-desk .rd-chapter > .rd-details > button:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.rd-notebook .pz-verdict {
+  font-family:"Songti SC","Noto Serif CJK SC",Georgia,serif;
+  font-weight:700;
+  line-height:1.28;
+  text-wrap:pretty;
+}
+.rd-notebook:not([lang=zh]) .pz-verdict {font-family:Georgia,"Times New Roman",serif}
+.rd-notebook .pz-landscape {opacity:.35}
+.rd-notebook .pz-render.ink-portrait {
+  mix-blend-mode:multiply;
+  mask-image:radial-gradient(ellipse farthest-side,#000 56%,transparent);
+}
+[data-theme=dark] .rd-notebook .pz-render.ink-portrait {mix-blend-mode:normal}
+.rd-notebook .pz-turn-curve {min-width:0}
+.rd-notebook .ink-trends {margin:0 0 12px; padding-inline:0}
+.rd-notebook .ri-save {
+  color:var(--rd-ally); min-height:40px; background:none; border:0;
+  display:flex;align-items:center;gap:6px;cursor:pointer;font:600 14px var(--heading)
+}
+.rd-notebook .ri-save:before {content:"";width:11px;height:15px;background:currentColor;clip-path:polygon(0 0,100% 0,100% 100%,50% 78%,0 100%)}
+.rd-notebook .ri-save:hover {text-decoration:underline}
+.rd-notebook .ri-save[aria-pressed=true] {color:var(--rd-red)}

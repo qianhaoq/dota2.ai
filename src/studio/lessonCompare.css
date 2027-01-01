@@ -1,0 +1,38 @@
+.lesson-compare {
+  min-width:0;padding:10px 0;border-top:1px solid var(--rd-line);
+  color:var(--rd-ink);font-size:14px;line-height:1.45;font-variant-numeric:tabular-nums;
+}
+.lesson-compare summary {cursor:pointer;font-weight:700;padding:6px 0}
+.lesson-compare summary::marker {color:var(--rd-red)}
+.lesson-compare label {display:flex;align-items:center;gap:6px;min-width:0;font-size:13px}
+.lesson-compare>label {margin:8px 0 4px;flex-wrap:wrap}
+.lesson-compare .lc-hint {display:block;color:var(--rd-muted);font-size:12px;margin-bottom:12px}
+.lesson-compare select {
+  min-width:0;max-width:100%;border:1px solid var(--rd-line);border-radius:4px;
+  background:var(--rd-paper);color:var(--rd-ink);font:inherit;padding:6px 2px;cursor:pointer;
+}
+.lesson-compare :is(select,button,summary):focus-visible {outline:2px solid var(--rd-red);outline-offset:2px}
+.lc-duo {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 0}
+.lc-duo>section {
+  min-width:0;display:grid;grid-template-rows:subgrid;grid-row:span 7;
+  padding:0 10px 0 0;overflow-wrap:anywhere;
+}
+.lc-duo>section+section {padding:0 0 0 10px;border-left:1px solid var(--rd-line)}
+.lc-duo label {flex-direction:column;align-items:stretch;justify-content:space-between}
+.lc-duo label time {display:block;padding:7px 0}
+.lc-duo small {display:block;font-size:12px;color:var(--rd-muted)}
+.lc-title small {font-size:13px;color:var(--rd-ink);margin-top:3px}
+.lc-unit {color:var(--rd-ally)}
+.lc-unit[data-enemy] {color:var(--rd-red)}
+.lc-unit span,.lc-duo button {display:flex;align-items:center;gap:4px;font-weight:650}
+.lc-unit .ink-portrait {width:25px;height:25px;flex-shrink:0;object-fit:contain}
+.lc-unit>i {display:block;height:4px;margin-top:4px;background:var(--rd-line)}
+.lc-unit>i>i {display:block;height:100%;background:currentColor}
+.lc-gap {font-size:13px}
+.lc-gap b {font-size:16px}
+.lc-duo button {
+  grid-row:7;justify-content:center;flex-wrap:wrap;min-height:38px;
+  padding:4px 0;border:1px solid var(--rd-line);border-radius:5px;
+  color:var(--rd-red);background:transparent;font-size:13px;cursor:pointer;
+}
+.lc-duo button:hover {border-color:currentColor}

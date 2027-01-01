@@ -10,6 +10,7 @@ import type { Bi } from './types';
 import { useLang } from './ui';
 import { useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { InkGallery } from '../studio/InkPortrait';
+import { FeaturedMatch, HomeAccess } from './InkHome';
 import './inkEntry.css';
 import { MiniTacticalDemo } from '../studio/TacticalMapEngine';
 import { MIDWAY } from '../../lib/agent/midway/event.js';
@@ -21,7 +22,6 @@ const EXAMPLE_MATCH = '9091400302';
 const SAMPLE_REPLAY_MATCH = '9100904020';
 
 const UI = {
-  ink: { en: 'Beastmaster · Chinese annotated replay', zh: '兽王精讲 · 领先三千，怎么输的？', ru: 'Beastmaster · Разбор на китайском', es: 'Beastmaster · Análisis en chino' },
   study: { en: 'Why did PA jump Sky first?', zh: '幻刺为什么先跳天怒？', ru: 'Почему Фантомка прыгнула в Ская?', es: '¿Por qué saltó PA sobre Sky?' },
   studyFilm: { en: 'Both cameras', zh: '双方实机', ru: 'Обе камеры', es: 'Ambas cámaras' },
   liveSample: { en: 'Sample review', zh: '查看真实复盘样本', ru: 'Пример разбора', es: 'Análisis de ejemplo' },
@@ -112,34 +112,39 @@ export const CoachHome: React.FC = () => {
   );
   return (
     <Shell isHome wide>
-      <div className="hp-home">
+      <div className="hp-home" lang={lang} data-ink={inDsh ? undefined : "web"}>
         <div className="hp-entry">
-          <Link to={`/pve?lang=${lang}`} className="hp-midway">
-            <MidwayArt small />
-            <div>
-              <span className="hp-midway-rank">N5</span>
-              <strong>{L(MIDWAY.title)} · {L(MIDWAY.difficulty)}</strong>
-            </div>
-            <ArrowUpRight size={14} />
-          </Link>
+          <div className="hp-utilities">
+            <Link to={`/pve?lang=${lang}`} className="hp-midway">
+              <MidwayArt small />
+              <div>
+                <span className="hp-midway-rank">N5</span>
+                <strong>{L(MIDWAY.title)} · {L(MIDWAY.difficulty)}</strong>
+              </div>
+              <ArrowUpRight size={14} />
+            </Link>
+            {!inDsh && <InkGallery lang={lang} className="hp-atlas"/>}
+          </div>
           {known ? (
-            <Suspense fallback={<p className="cx-muted" role="status">{L(UI.loadingCockpit)}</p>}>
-              <MyCockpit key={known} accountId={known} />
-            </Suspense>
+            <>
+              <Suspense fallback={<p className="cx-muted" role="status">{L(UI.loadingCockpit)}</p>}>
+                <MyCockpit key={known} accountId={known} />
+              </Suspense>
+              {!inDsh && <div className="hp-return-extras"><FeaturedMatch/><HomeAccess/></div>}
+            </>
           ) : (
             <div className="hp-first">
               <section className="hp-top">
-                <PosterHomeLead />
-                <GameLookup />
-                {!inDsh && <Link className="hp-study" to={`/r/${SAMPLE_REPLAY_MATCH}?hero=beastmaster&t=1832.9&film=phantom_assassin&lang=${lang}`}>
-                  <CirclePlay size={19}/><time>30:32</time><strong>{L(UI.study)}</strong><span>{L(UI.studyFilm)}</span>
-                </Link>}
+                <div className="hp-search">
+                  <PosterHomeLead />
+                  <GameLookup />
+                  {!inDsh && <Link className="hp-study" to={`/r/${SAMPLE_REPLAY_MATCH}?hero=beastmaster&t=1832.9&film=phantom_assassin&lang=${lang}`}>
+                    <CirclePlay size={19}/><time>30:32</time><strong>{L(UI.study)}</strong><span>{L(UI.studyFilm)}</span>
+                  </Link>}
+                </div>
+                {!inDsh && <FeaturedMatch/>}
               </section>
-              {!inDsh && <div className="hp-ink">
-                <a href="/ink-replay.html"><img src="/ink/beastmaster.webp" width="55" height="55" alt=""/>
-                  <strong>{L(UI.ink)}</strong><ArrowUpRight size={16}/></a>
-                <InkGallery lang={lang}/>
-              </div>}
+              {!inDsh && <HomeAccess/>}
               <ReturnToReview>
                 {!inDsh && (
                   <>

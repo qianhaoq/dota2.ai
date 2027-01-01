@@ -12,6 +12,9 @@ import reviews from './roster.json';
 import './paper.css';
 import './replay.css';
 import './mobile.css';
+import { comparisons, decisions } from './decisions';
+import './decisions.css';
+import './lineups.css';
 
 const gallery = document.createElement('span');
 gallery.className = 'atlas-mount';
@@ -44,7 +47,7 @@ const b = (a, t, c = '', label = '', extra = '') =>
 const icoGo = ico('right', 16),
   go = (a, t, c = 'link') => b(a, t + icoGo, c);
 const peek = (id, t = '回看这波', style = 'link') => b('play:' + id, ico('play', 15) + t, style);
-const state = { id: 30, minute: 31, free: false, zoom: false, focus: BM },
+const state = { compare: 0, id: 30, minute: 31, free: false, zoom: false, focus: BM },
   notes = {},
   customs = {};
 const reduced = matchMedia('(prefers-reduced-motion:reduce)'),
@@ -60,62 +63,117 @@ function animate(el, dist = 6) {
     { duration: 320, easing: 'cubic-bezier(.19,.72,.3,1)' },
   );
 }
-const pairArt = {
-  33: [
-    [DW, '33:26.9', '小仙女晕两人'],
-    [BM, '33:27.4', '你吼斧王'],
-    [SK, '33:30.2', '天怒接大'],
-  ],
-  39: [
-    [SV, '39:10.3', '斯温锤斧王'],
-    [BM, '39:13.8', '你吼斧王'],
-    [PA, '39:15.3', '幻刺跳斯温'],
-  ],
-};
+// These panels compare the same question across two moments of this game.
+// Keep the minute sample, the pause and the fractional event clocks distinct.
 function duel(id) {
-  const yes = id === 33;
-  return `<article class="case ${yes ? 'caseGood' : 'caseBad'}"><div class="line"><div class="eyeline"><b>${yes ? '做得好' : '值得改'}</b>${yes ? '33:27　中路守高' : '39:13　上路撤退'}</div>${peek(id, '回看', 'tinyPlay')}</div>
- <h2>${yes ? '天怒能接，这声吼交得好' : '能退，就留吼接幻刺'}</h2>
- <div class="chain">${pairArt[id].map(([k, t, v], n) => b('play:' + id + ':' + (yes ? [2007, 2008, 2010] : [2350, 2354, 2356])[n], face(k) + '<strong>' + v + '</strong><time>' + t + '</time>', n === 1 ? 'centerAct' : '', '回看 ' + t + ' ' + v)).join('')}</div>
- <p>${yes ? '你晕住斧王，<strong>还推开了死灵法</strong>。天怒跟上开大，吼还没结束，斧王就倒了。' : '吼斧王能断追。斯温半血，BKB 没好，天怒未到。<strong>能退就留吼防这一跳。</strong>'}</p></article>`;
+  const c = decisions[id];
+  const palette = id === 33 || id === 18 ? 'caseGood' : id === 27 ? 'caseAmber' : 'caseBad';
+  const chain = c.strip.map(([k, at, title], i) =>
+    b('play:' + id + ':' + Math.ceil(at), face(k) + '<strong>' + title + '</strong><time>' + time(at) + '</time>',
+      i === 1 ? 'centerAct' : '', '回看 ' + time(at) + ' ' + title)).join('');
+  const comparison = id === 33 || id === 39;
+  const span = comparison ? dist(frames[c.at][SK],frames[c.at][AX]) : null;
+  const signal = comparison
+    ? `<span class="reach" style="--extent:${(span / 6500 * 100).toFixed(2)}%"><i></i></span>`
+    : '<span class="chapter-dash"></span>';
+  return `<article class="case ${palette}">
+    <div class="line"><div class="eyeline"><b>${c.tag}</b><span>${time(c.at)}　${c.place}</span></div>
+    ${b('play:' + id + ':' + c.at, ico('play', 15) + '回看', 'tinyPlay', '回看 ' + time(c.at) + ' ' + c.place)}</div>
+    <h2>${c.title}</h2>
+    <div class="chain">${chain}</div>
+    <div class="ink-signal"><span>${c.tell}</span>${signal}<b>${c.signal}</b></div>
+    <p>${c.read}</p>
+    ${b('pauseAt:' + id, ico('compare', 16) + '停在 ' + time(c.at) + '，看当时怎么选' + icoGo, 'weigh')}
+    </article>`;
 }
+function comparisonPanel() {
+  return `<section class="turn-pair" aria-labelledby="pair-title">
+    <div class="line pair-nav"><h2 id="pair-title">两波对着看</h2>
+    <div role="group" aria-label="按场面比较">${comparisons.map((p,i) =>
+      b('pair:' + i, p.label, 'pair-option', '', 'aria-pressed="' + (state.compare === i) + '"')).join('')}</div></div>
+    <div class="duel" aria-live="polite">${comparisons[state.compare].ids.map(duel).join('')}</div>
+  </section>`;
+}
+function lifeGauge(hero, at) {
+  const unit = frames[at]?.[hero];
+  if (!unit?.alive || unit.pct == null) return '';
+  const hp = unit.pct;
+  return `<span class="lifeGauge" role="img" aria-label="${names[hero]}血量 ${hp}%"><i style="width:${hp}%;background:var(--${cast.indexOf(hero)<5?'teal':'red'})"></i></span>`;
+}
+function pauseCard(id) {
+  const c = decisions[id];
+  const facts = c.facts.map(([k, label, value]) =>
+    `<div>${face(k)}${lifeGauge(k,c.at)}<span>${label}</span><b>${value}</b></div>`).join('');
+  dialog(time(c.at) + '　' + c.place, `<section class="think">
+    <h3>${c.question}</h3><div class="think-facts">${facts}</div>
+    <p>${c.situation}</p>
+    <small>全图回看 · 仅看此刻，玩家当时的视野可能不同</small>
+    <div class="think-choices" role="group" aria-label="你的选择">${c.options.map(([choice],i) =>
+        b('weigh:' + id + ':' + i, choice, 'weigh-option', '', 'aria-pressed="false"')).join('')}</div>
+    <div class="think-answer" aria-live="polite" aria-atomic="true"></div>
+    <div class="line think-go">${b('weigh:' + id + ':coach', '直接看教练思路', 'link')}
+      ${b('resumeAt:' + id, ico('play',16) + '回到现场', 'quiet')}</div>
+    </section>`);
+}
+function explainChoice(id, option) {
+  const c = decisions[id];
+  const reply = $('.think-answer', dlg);
+  const advice = option === 'coach' ? '' : c.options[Number(option)][1];
+  all('.weigh-option',dlg).forEach((el,i) => el.setAttribute('aria-pressed',String(i)===option));
+  reply.innerHTML = `<div class="vermilion"><h4>我的判断</h4>${advice ? '<p>' + advice + '</p>' : ''}
+    <strong>${c.rule}</strong></div><div><h4>后来发生了什么</h4><p>${c.result}</p></div>`;
+  animate(reply, 5);
+  // Keep the options above the explanation; don't scroll the document behind it.
+  if (reply.getBoundingClientRect().bottom > dlg.getBoundingClientRect().bottom)
+    dlg.scrollTo({top:Math.max(0,$('.think-choices',dlg).offsetTop - 14),behavior:noFX ? 'instant' : 'smooth'});
+}
+
 function lineups(id, live = false) {
-  return `<section class="lineups" id="squad"><div class="line"><h2>${live ? '这一波的十个人' : '十人复盘'}</h2>${live ? '<span class="quiet">点头像看这波动作和个人点评</span>' : '<a class="quiet" href="/r/9100904020?lang=zh&amp;hero=beastmaster">整局录像 ' + icoGo + '</a>'}</div>
- <div class="teams">${[0, 5]
-   .map(
-     (
-       n,
-       i,
-     ) => `<div><h3><b class="${i ? 'red' : 'teal'}">${i ? '幻刺方' : '兽王方'}</b>${i ? '斧王拖住斯温，幻刺切后排' : '你带兵压塔，天怒接爆发'}</h3>
- <div class="team">${cast
-   .slice(n, n + 5)
-   .map((k) =>
-     b(
-       'hero:' + k,
-       face(k) +
-         '<strong>' +
-         names[k] +
-         (k === BM ? '<i>你</i>' : '') +
-         '</strong><small>' +
-         (live ? cues[id][cueOrder.indexOf(k)] : reviews[k].role) +
-         '</small>',
-       'pick',
-       '看' + names[k] + '的本局表现',
-     ),
-   )
-   .join('')}</div></div>`,
-   )
-   .join('')}</div></section>`;
+  const card = (k) => {
+    // Allow the two halves of a role to wrap without splitting hero or skill names.
+    const role = live ? cues[id][cueOrder.indexOf(k)] : reviews[k].role
+      .replace(/^(先手开团|接控|跟着控制|用恐惧|顶在|等交控|跳吼|顶前排，|消耗|侧面)/u, '$1<wbr>');
+    return b(
+      'hero:' + k,
+      `<span class="pick-art">${face(k)}${k === BM ? '<i>你</i>' : ''}</span>
+       <strong>${names[k]}${ico('right', 14)}</strong><small${live ? '' : ' class="pick-role"'}>${role}</small>`,
+      'pick',
+      '看' + names[k] + '的本局表现',
+    );
+  };
+  return `<section class="lineups" id="squad" aria-labelledby="squad-title">
+    <div class="line"><h2 id="squad-title">${live ? '这一波的十个人' : '十人复盘'}</h2>
+      <span class="quiet">${live ? '点头像看这波动作和个人点评' : '选一位英雄，看关键动作和点评'}</span>
+      ${live ? '' : '<a class="quiet" href="/r/9100904020?lang=zh&amp;hero=beastmaster">整局录像 ' + icoGo + '</a>'}
+    </div>
+    <div class="teams">${[0, 5].map((start, i) => `
+      <div class="${i ? 'squad-foes' : 'squad-allies'}">
+        <h3><b>${i ? '幻刺方' : '兽王方'}</b>${i ? '斧王拖住斯温，幻刺切后排' : '你带兵压塔，天怒接爆发'}</h3>
+        <div class="team">${cast.slice(start, start + 5).map(card).join('')}</div>
+      </div>`).join('')}</div>
+  </section>`;
 }
 function home() {
   return `<section class="front" id="top">
- <div class="frontArt" aria-hidden="true"><div></div><img src="/ink/beastmaster.webp" alt=""></div>
+ <div class="frontArt" aria-hidden="true"><div></div><i></i><img src="/ink/beastmaster.webp" alt=""></div>
  <div class="ministat"><b>败局</b><span>你是兽王</span><em>43 <i>:</i> 51</em><span>42:31</span></div>
  <h1>幻刺五杀前，<span>你们已被反超</span></h1>
- <p>25 分钟全队多打了 <strong class="teal">3,565 金</strong>。${b('play:25', '拆完上二塔', 'inlineWave')}，你和尸王留下打，二换一。${b('play:27', '河道再折三人', 'inlineWave')}。<br class="wide">29 分钟钱和经验都落后了。30:31 你还在打斧王，${b('play:30:1831', '幻刺切天怒拿五杀', 'inlineWave')}，甩开斯温 <strong>6 级</strong>。</p>
+ <p>18 到 20 分钟，你们连拆三塔，打回了优势。25 分钟拆完上二塔还想接团，你和尸王只换了斧王。${b('play:27:1659', '河道再折三人', 'inlineWave')}，经验、收入先后落后，最后才是${b('play:30:1831', '幻刺五杀', 'inlineWave')}。</p>
+ <div class="first-call">${b('play:25:1513', ico('play',17) + '<time>25:13</time> 先看拆塔后这波', 'start-wave')}
+ ${b('win', '这局怎么赢 ' + icoGo, 'winBtn')}</div>
  </section>
- <section class="winStrip">${b('win', '这局怎么赢 ' + icoGo, 'winBtn')}<p>像 18 分钟那样，拆中转下。<b>人没齐，拿塔就收。</b>守坡时天怒能接就吼，跟不上就保斯温。</p></section>
- <section class="duel">${duel(33)}${duel(39)}</section>
+ <section class="tide" aria-label="六分钟内的局势变化">
+ ${[[25, '收入领先', 'gold'],[28,'经验先落后','xp'],[29,'收入被反超','gold'],[31,'人头打平','kills']].map(([m,what,metric])=>{
+   const s=ledger.samples[m];
+   const kills=metric==='kills';
+   const amount=kills ? s.us+' : '+s.them : sign(s[metric]);
+   const label=kills ? '击杀' : metric==='xp' ? '经验差' : '累计收入差';
+   return b('sample:'+m,'<time>'+m+'′</time><span>'+what+'</span><strong>'+amount+'</strong>',
+     kills?'even':tone(s[metric]),'看 '+m+' 分钟走势，'+label+' '+amount);
+ }).join('')}
+ </section>
+ <section class="winStrip"><h2>赢法</h2><p><b>推塔前集合，推掉就一起走。</b>像 18 分钟那样拆中转下。守坡时天怒能接伤害就吼，跟不上就留吼保斯温。</p></section>
+ ${comparisonPanel()}
  <section id="trend"><div class="line trendTitle"><h2>局势怎么变的</h2>${b('tour', ico('play', 15) + '从头看', 'tour', '从头看八个回合')}</div>
  <div class="plotDeck"><div class="plotSide"><div class="line plotHead"><div class="legend"><b>兽王方领先</b><b>幻刺方领先</b></div>${b('zoom', ico('trend', 16) + '放大这段', 'quiet zoom')}</div>
  <div id="plot"></div><div class="line footplot">${b('basis', ico('info', 14) + '累计收入差', 'quiet')}<span>拖动曲线看数值</span></div></div>
@@ -148,7 +206,7 @@ const capInfo = {
   27: [
     SV,
     '换掉幻刺时，就该再算一次',
-    '天怒已死，你没吼，斯温还有 92% 血。后面尸王、斯温、小仙女又陆续阵亡。28 分钟经验先落后了。',
+    '天怒已死，你的吼还在冷却，斯温还有 92% 血。后面尸王、斯温、小仙女又陆续阵亡。28 分钟经验先落后了。',
   ],
   30: [
     PA,
@@ -507,7 +565,7 @@ function roundPage() {
   const d = now(),
     id = state.id;
   return `<section class="round"><div class="roundHead"><div><div class="eyeline"><time>${time(d.start)}</time>${d.place}</div><h1>${d.title}</h1></div>
- <div class="roundLinks">${[33, 39].includes(id) ? b('compare', ico('compare', 16) + '两次吼对照', 'link') : ''}${b('jump:trend', ico('trend', 17) + '看走势', 'quiet')}</div></div>
+ <div class="roundLinks">${decisions[id] ? b('pauseAt:' + id, '停在 ' + time(decisions[id].at) + ' 看选择', 'link') : ''}${[33, 39].includes(id) ? b('compare', ico('compare', 16) + '两次吼对照', 'link') : ''}${b('jump:trend', ico('trend', 17) + '看走势', 'quiet')}</div></div>
  <div class="arena">
  <div class="film">
  <div class="line filmBar"><div><time id="now"></time><span>战术回放</span></div>${b('fullmap', state.full ? '只看关键人' : '看齐十人', 'quiet', '切换关键人与十人站位')}</div>
@@ -522,6 +580,26 @@ function roundPage() {
  <div class="follow"><strong>这波之后</strong><p>${d.out}</p></div>${metrics(id)}
  ${lineups(id, true)}<div class="after">${order[0] === id ? go('home', '回到整局') : go('play:' + order[order.indexOf(id) - 1], '上一波 · ' + D[order[order.indexOf(id) - 1]].short)}${id === 39 ? go('home', '看整局结论') : go('play:' + order[order.indexOf(id) + 1], '下一波 · ' + D[order[order.indexOf(id) + 1]].short)}</div></section>`;
 }
+// Roar is a targeted spell. Tie the ink mark to a real cast, never to
+// inferred movement or an estimated area of effect. The board samples seconds.
+function castMark(t, pos) {
+  const hit = events[state.id][BM]?.find(e => e.ref.startsWith('casts:') &&
+    e.label.startsWith('吼') && Math.ceil(e.t) === t);
+  if (!hit) return '';
+  const target = cast.find(k => hit.label === '吼' + names[k]);
+  const from = pos[BM], to = pos[target];
+  if (!from || !to) return '';
+  const [x, y] = to;
+  return `<g class="roarMark" fill="none" stroke="#8c5420" aria-hidden="true">
+    <path d="M${from.join(' ')} L${x} ${y}" opacity=".26" stroke-width="5" stroke-linecap="round"/>
+    <path class="roarLine" pathLength="1" d="M${from.join(' ')} L${x} ${y}" stroke-width="1.8"/>
+    <g transform="translate(${x} ${y})">
+      <path d="M-13 -2A13 13 0 0 1 11 -7M13 -3A13 13 0 0 1 -11 7" stroke-width="2.4" stroke-linecap="round"/>
+      <circle class="roarRing" r="14" pathLength="100" stroke-dasharray="36 1 19 4 28 3 7 2" stroke-width="1.8"/>
+      <circle class="roarRing echo" r="14" pathLength="100" stroke-dasharray="26 4 10 1 41 2 8 8"/>
+    </g></g>`;
+}
+
 function mapDraw() {
   const el = $('#mapPane');
   if (!el) return;
@@ -529,6 +607,7 @@ function mapDraw() {
     f = frames[t],
     d = now();
   const castForMoment =
+    state.id === 25 && t >= 1521 ? [BM, UD, AX, NE, SK, PA] :
     state.id === 30 && t < 1828
       ? [BM, SV, SK, PA, AX, NE]
       : state.id === 30 && t <= 1830
@@ -552,6 +631,7 @@ function mapDraw() {
           ? [2007, 2008, 2009, 2010]
           : [t];
   const trail = {
+    1513: [SK, 1506],
     1519: [SK, 1506],
     1833: [PA, 1832],
     2008: [SK, 2007],
@@ -587,7 +667,7 @@ function mapDraw() {
     right = ordered.slice(keys.length / 2);
   const pair =
     state.pair ||
-    (state.id === 30
+    (state.id === 25 && t >= 1521 && t <= 1525 ? [UD,NE] : state.id === 30
       ? t < 1828
         ? [BM, NE]
         : t <= 1830
@@ -663,7 +743,7 @@ function mapDraw() {
     });
   }
   const unit = [100, 250, 500, 1000, 2000, 5000].filter((v) => v * scale <= w * 0.19).at(-1);
-  el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${time(state.t)} 存活英雄相对位置，点表示实际位置，头像为引线标注">${lines}${sweep}${selectedPath}${dots}</svg>${labels}${unit ? `<span class="ruler" style="width:${unit * scale}px">${unit} 码</span>` : ''}`;
+  el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${time(state.t)} 存活英雄相对位置，点表示实际位置，头像为引线标注">${lines}${sweep}${selectedPath}${castMark(t, pos)}${dots}</svg>${labels}${unit ? `<span class="ruler" style="width:${unit * scale}px">${unit} 码</span>` : ''}`;
   const length = dist(f[pair[0]], f[pair[1]]);
   $('#measure').innerHTML =
     `<span>${names[pair[0]]} 到 ${names[pair[1]]}　${change}<b>${length == null ? '—' : num(length) + ' 码'}</b></span><small>${trail ? '空圈为 ' + time(trail[1]) + ' 站位' : length == null ? '阵亡后不计距离' : '圆点为位置 · 虚线量距'}</small>`;
@@ -690,9 +770,10 @@ function sceneText() {
     .slice(0, 3)
     .join('。');
 
-  const phrase = s ? s[2] : precise || '这秒仅展示站位和状态。选下方的时间，看关键动作。';
+  const lead = decisions[state.id]?.strip.find(([,at]) => Math.ceil(at)===t);
+  const phrase = s ? s[2] : lead ? time(lead[1]) + ' ' + lead[2] + '。站位取动作后的整秒采样。' : precise || '这秒仅展示站位和状态。选下方的时间，看关键动作。';
   $('#now').textContent = nowT;
-  text.innerHTML = `<div class="eyeline">${t === d.start ? '停在这里' : t < d.start ? '选择之前' : '接下来'}　${nowT}</div><h2>${s ? s[1] : precise ? '这一秒的行动' : '两次动作之间'}</h2><p>${phrase}</p>`;
+  text.innerHTML = `<div class="eyeline">${t === d.start ? '停在这里' : t < d.start ? '选择之前' : '接下来'}　${nowT}</div><h2>${s ? s[1] : lead ? names[lead[0]] + '的动作' : precise ? '这一秒的行动' : '两次动作之间'}</h2><p>${phrase}</p>`;
   if (t === 1850) {
     const list = ledger.kills.filter((e) => e.killer === PA && e.t >= 1833 && e.t < 1850);
     text.innerHTML +=
@@ -894,7 +975,7 @@ function info(basis) {
   if (basis)
     dialog(
       '数据怎么读',
-      `<p>经济按全队累计收入差，经验按总经验差，都用兽王方减幻刺方。累计收入与实时净资产不同。三行分别缩放，同一行内比较高低。</p><p>每分钟有一个样本。比分按每次计分击杀累积，掉盾不计。终局 42:31 只有比分。选中的色带是整分钟对照，期间的收支还包括打钱等其他变化。</p><p>站位图按游戏坐标等比绘制，北朝上，取景随人物变化。点代表实际位置，头像是标注。虚线为两人直线距离，死后不计算。空圈与实心点连成的箭头对比两次采样的位置，无法还原中间的实际路径。未显示的英雄可以切到「看齐十人」。</p><p>状态取整秒，事件保留录像的精度。冷却显示向上取整，「已好」只表示不在冷却，无法据此推断能否施法、视野或意图。全图回放与玩家当时所见可能不同。</p><a href="/ink/match-9100904020.csv" download>下载分钟数据</a>`,
+      `<p>经济按全队累计收入差，经验按总经验差，都用兽王方减幻刺方。累计收入与实时净资产不同。三行分别缩放，同一行内比较高低。</p><p>每分钟有一个样本。比分按每次计分击杀累积，掉盾不计。终局 42:31 只有比分。选中的色带是整分钟对照，期间的收支还包括打钱等其他变化。</p><p>站位图按游戏坐标等比绘制，北朝上，取景随人物变化。点代表实际位置，头像是标注。虚线为两人直线距离，死后不计算。金色墨圈标出原始咆哮的目标，位置取施法后的整秒样本。墨圈大小不表示技能范围。空圈与实心点连成的箭头对比两次采样的位置，无法还原中间的实际路径。未显示的英雄可以切到「看齐十人」。</p><p>状态取整秒，事件保留录像的精度。冷却显示向上取整，「已好」只表示不在冷却，无法据此推断能否施法、视野或意图。全图回放与玩家当时所见可能不同。</p><a href="/ink/match-9100904020.csv" download>下载分钟数据</a>`,
     );
   else
     dialog(
@@ -1042,6 +1123,32 @@ function run(a) {
     pause();
   }
   switch (act) {
+    case 'pair':
+      state.compare = id;
+      all('.pair-option').forEach((el,i) => el.setAttribute('aria-pressed',i === id));
+      $('.turn-pair .duel').innerHTML = comparisons[id].ids.map(duel).join('');
+      break;
+    case 'pauseAt':
+      pauseCard(id);
+      break;
+    case 'weigh':
+      explainChoice(id, z);
+      break;
+    case 'resumeAt':
+      dlg.close();
+      if (mode === 'play' && state.id === id) {
+        seek(decisions[id].at);
+        $('#mapPane').scrollIntoView({block:'center'});
+      } else openPage('play',id,null,decisions[id].at);
+      break;
+    case 'sample':
+      state.zoom = false;
+      state.free = true;
+      state.minute = id;
+      plot();
+      minuteNote();
+      jump('trend');
+      break;
     case 'home':
       jump();
       break;

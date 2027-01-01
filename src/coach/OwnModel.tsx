@@ -80,10 +80,10 @@ const T = {
     es: 'El ID del modelo no es válido.',
   },
   byokPrivacy: {
-    en: 'Stored only in your browser and forwarded in memory strictly to the selected allowlisted HTTPS provider (no custom URLs) — never stored on our server, never logged, never passed to the model, and reviews stay strictly in your browser.',
-    zh: 'Key 仅保存在你的浏览器本地，请求时经 dota2.ai 内存临时转发到所选白名单 HTTPS 厂商（禁止任意地址防 SSRF）——绝不落盘服务器、绝不写日志、绝不暴露给大模型上下文，复盘结果也仅留在本机浏览器。',
-    ru: 'Хранится только в браузере и передаётся в памяти строго выбранному провайдеру из белого списка HTTPS — не сохраняется на сервере и не логируется; разборы остаются локально.',
-    es: 'Se guarda solo en tu navegador y se reenvía en memoria únicamente al proveedor HTTPS autorizado seleccionado: nunca se guarda en el servidor ni en registros, y los análisis permanecen en tu navegador.',
+    en: 'Your key and reviews stay in this browser. For each request, dota2.ai passes the key over HTTPS to your chosen provider without saving or logging it. Your provider may charge for usage.',
+    zh: '密钥和复盘结果只保存在这个浏览器里。每次请求时，dota2.ai 通过 HTTPS 把密钥转发给你选的服务商，服务器不保存密钥，也不写入日志。服务商可能按用量收费。',
+    ru: 'Ключ и разборы хранятся только в этом браузере. При запросе dota2.ai передаёт ключ выбранному провайдеру по HTTPS, не сохраняя его на сервере или в журналах. Возможна плата по тарифу провайдера.',
+    es: 'La clave y los análisis se guardan solo en este navegador. En cada solicitud, dota2.ai envía la clave por HTTPS al proveedor elegido sin guardarla en el servidor ni en los registros. El proveedor puede cobrar por el uso.',
   },
   byokGetKey: { en: 'Get key', zh: '获取 Key', ru: 'Получить ключ', es: 'Obtener clave' },
   byokToggle: { en: 'Use my own model / API key', zh: '接入自有模型 / API Key', ru: 'Своя модель / API-ключ', es: 'Usar mi propio modelo / clave API' },
@@ -126,8 +126,9 @@ export const DEEPSEEK_KEYS_URL = 'https://platform.deepseek.com/api_keys';
  */
 export const ByokKeyPanel: React.FC<{
   compact?: boolean;
+  setupOnly?: boolean;
   onSaved?: () => void;
-}> = ({ compact = false, onSaved }) => {
+}> = ({ compact = false, setupOnly = false, onSaved }) => {
   const { L } = useLang();
   const runtime = useDota2AiRuntime();
   const { key, provider: savedProvider, providerSpec, model: savedModel, masked, persist, saveConfig, clear } = useByokKey();
@@ -141,6 +142,8 @@ export const ByokKeyPanel: React.FC<{
   useEffect(() => {
     setEditing(!key);
     setRemember(persist);
+    // Settings can also change from another panel or browser tab.
+    setDraft('');
     setProvider(savedProvider);
     setModelInput(savedModel);
   }, [key, persist, savedProvider, savedModel]);
@@ -151,6 +154,8 @@ export const ByokKeyPanel: React.FC<{
 
   const selectProvider = (nextId: ByokProviderId) => {
     const spec = getByokProvider(nextId) ?? BYOK_PROVIDERS[0];
+    // Multiple providers accept the same key format. Never carry a key between them.
+    if (spec.id !== provider) setDraft('');
     setProvider(nextId);
     setModelInput(spec.defaultModel);
     setError(null);
@@ -190,7 +195,7 @@ export const ByokKeyPanel: React.FC<{
             <code className="om-byok-mask">{masked}</code>
           </span>
           <div className="om-byok-actions">
-            {onSaved && (
+            {onSaved && !setupOnly && (
               <button type="button" className="om-byok-btn is-primary" onClick={() => onSaved()}>
                 {L(T.byokRetry)}
               </button>
@@ -280,7 +285,7 @@ export const ByokKeyPanel: React.FC<{
           className="om-byok-input"
         />
         <button type="submit" className="om-byok-btn is-primary">
-          {L(onSaved ? T.byokSaveAndRun : T.byokSave)}
+          {L(onSaved && !setupOnly ? T.byokSaveAndRun : T.byokSave)}
         </button>
         {key && (
           <button type="button" className="om-byok-btn" onClick={() => { setEditing(false); setError(null); setDraft(''); }}>

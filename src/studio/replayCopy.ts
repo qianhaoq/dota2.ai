@@ -160,6 +160,7 @@ const strings = {
   out: ['Zoom out','拉远','Отдалить','Alejar'],
   cast: ['cast','施放','применил','lanzó'],
   death: ['died','阵亡','погиб','murió'],
+  selfTarget: ['Self','自己','Себя','Uno mismo'],
   revive: ['Revival','触发复活','Возрождение','Revivir'],
   roshan: ['Roshan fell','肉山被击杀','Рошан убит','Cayó Roshan'],
   building: ['fell','被拆','разрушена','cayó'],
@@ -207,5 +208,6 @@ export function eventText(b: Playback, e: ReplayEvent, lang: Lang, {omitCaster=f
   }
   const impact = modifierImpact(key);
   const name = impact ? t(impact) : b.names[key] ?? t('cast');
-  return [omitCaster ? '' : a, name, z && z !== a ? '→ ' + z : ''].filter(Boolean).join(' ');
+  const target = (e.kind==='cast'||e.kind==='item') && e.actor!=null && b.heroes[e.actor]?.singleBody && e.target===e.actor ? t('selfTarget') : z && z!==a ? z : '';
+  return [omitCaster ? '' : a, name, target && '→ ' + target].filter(Boolean).join(' ');
 }

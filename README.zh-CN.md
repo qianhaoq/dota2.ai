@@ -1,98 +1,73 @@
 <div align="center">
 
-<a href="https://dota2.ai/r/9100904020?lang=zh&hero=beastmaster">
-  <img src="docs/assets/hero-banner.zh.svg" alt="dota2.ai — 逐秒拆解你的 .dem 录像，说的每一句都拿得出记录。" width="100%">
-</a>
+[English](README.md) · **简体中文** · [Русский](README.ru.md) · [Español](README.es.md)
 
-<br>
+<h1>dota2.ai · Dota 2 录像教练</h1>
 
-[![CI](https://github.com/qianhaoq/dota2.ai/actions/workflows/ci.yml/badge.svg)](https://github.com/qianhaoq/dota2.ai/actions/workflows/ci.yml)
-[![Dota 2 7.42 / 7.42a 版本](https://img.shields.io/badge/Dota%202-7.42%20%2F%207.42a-c23c2a.svg)](https://www.dota2.com/patches/7.42)
-[![DeepSeek Harness 插件](https://img.shields.io/npm/v/%40qianhaoq%2Fdsh-dota2ai?label=DeepSeek%20Harness%20%E6%8F%92%E4%BB%B6&color=4d6bfe)](https://www.npmjs.com/package/@qianhaoq/dsh-dota2ai)
-[![许可: Apache-2.0](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-Apache--2.0-d6b46a.svg)](LICENSE)
+**塔已经拆了。你回头是为了接队友，还是想再杀一个？**
 
-[**核心体验**](#玩家打开复盘能看到什么) · [**真实对局 Demo（`#9100904020`）**](#一场真实对局从-dem-到复盘判词) · [**4 种使用方式**](#4-种使用方式) · [**工作原理与工程铁律**](#工作原理与工程铁律) · [**自托管与开发**](#自托管与本地开发) · [**开源与反馈**](#开源反馈与联系) · [**English**](README.md) · [**Русский**](README.ru.md) · [**Español**](README.es.md)
+[**复盘我的比赛**](https://dota2.ai/?lang=zh) · [**看兽王水墨精讲**](https://dota2.ai/ink-replay.html) · [打开中文录像复盘](https://dota2.ai/r/9100904020?hero=beastmaster&lang=zh)
+
+<a href="https://dota2.ai/ink-replay.html"><img src="public/ink/sven.webp" width="21%" alt="斯温"> <img src="public/ink/beastmaster.webp" width="21%" alt="兽王"> <img src="public/ink/phantom_assassin.webp" width="21%" alt="幻影刺客"></a>
+
+贴一个比赛号，先看这局为什么赢、为什么输。点开转折点，对照当时的兵线、队友位置和技能，看看你做对了什么，哪一步还有别的打法。
 
 </div>
 
----
+| 入口 | 适合你做什么 |
+| --- | --- |
+| [**玩家免费开始**](https://dota2.ai/?lang=zh) | 网页无需密钥。免费复盘和追问各有每日额度。 |
+| [**用自己的模型 API Key**](https://dota2.ai/?lang=zh#byok) | 选择服务商和模型，按服务商的价格和额度使用。 |
+| [**MCP**](https://dota2.ai/developers?lang=zh#ways-mcp) | 将 `https://dota2.ai/mcp` 接到 AI 助手里，查战报、做复盘或追问。受托管服务额度限制。 |
+| [**Business · 团队与产品**](https://dota2.ai/developers?lang=zh#business) | 用 [HTTP API](https://dota2.ai/developers?lang=zh#ways-http) 做赛后战报，或把 MCP 接入战队机器人。两个示例都只读记分板，不会启动 AI 复盘。 |
 
-**dota2.ai** 是一个 Dota 2 录像教练（`v177`）。你可以问「最后一波我来得及吼幻刺吗」，也可以只给比赛号。教练用 **23 个查询工具** 核对本局双方的阵容、分路、经济、装备、关键技能和交战记录，挑出值得回看的决定。
+[开始复盘](#start) · [两次交吼](#play) · [录像证据与隐私](#evidence) · [使用方式](#ways) · [本地开发](#dev) · [开源与反馈](#contribute)
 
-只填比赛号，直接进复盘。绑定账号会优先看你的英雄，否则页面标出当前复盘视角。教练可以先放决定胜负的一波，再倒回去找原因。点「双方阵容」里的任意英雄，能沿着他的时间线回看大招、击杀和阵亡。点「这一波」，对照物品、技能和受控时间。战斗日志能核对用出了什么，不能证明按过哪个键。
-
-**用自己的实机画面复盘。** 在 [DSH 本机面板](packages/dsh/README.md#steam-game-recording) 输入比赛号。教练从比赛录像里挑出关键几波，面板自动匹配 Steam 录屏。点「跟教练看」，画面会在你要做决定的那一刻停住。没录到的部分用战术地图。视频留在本机，模型和分享链接都拿不到。按 Esc 或拖动时间轴，随时接手。
-
-[幻刺为什么先跳天怒？](https://dota2.ai/r/9100904020?hero=beastmaster&t=1832.9&film=phantom_assassin&lang=zh) 在同一秒切换兽王和幻刺的镜头。示例含六波单独编写的讲解、十一个无声实机片段。其他比赛有获准使用的录屏时可以看实机，其余时段用战术地图和 3D 重建。切镜头不消耗模型额度，观战画面也不能证明选手当时看见了谁。
-
-免费教练暂停时，仍能看自己的录像。有实机讲解的英雄会停在选好的那一秒。其他比赛可选一段交战，从首次交手看到这段最后一次阵亡，也能单独查某次施法。阵亡按时间分组，同一段可能发生在不同路。
-
-在[兽王这局](https://dota2.ai/r/9100904020?hero=beastmaster&lang=zh&t=1832.9&film=phantom_assassin)的「这局换你来打」里，点一个英雄看他的打法，点一句讲解回到那一秒。有这个英雄的实机镜头就看实机，其他时刻看战术图。换位置不会另开复盘。教学局标明编辑讲解，其他比赛按教练给出的分工和对位展示。
-
-打开复盘就能看这盘怎么赢、你做对了什么、还有哪些选择。沿时间轴往下读，每波的取舍直接展开。两人同时放技能，分享链接也能停在你选的那个技能上。教练能回到你决定动手的那一秒，查大招还差多久、队友离多远，再看这波打完拿到了什么。
-
-塔倒了，撤还是接着打？点一下倒塔时间，再跳到团战里第一个人阵亡时，看看谁还在你身边。点地图上的英雄，看那一秒他离你多远。倒塔记录里也能查这组距离。谁先手、谁拿到人头、BKB 什么时候开、推推棒给了谁，都能回看。只记到按下 TP，就不能断言人到了。
-
-团战里谁先动手、谁能跟上、谁先倒，可能是三个不同的时间。点先手、参团站位或首个阵亡就能回看。经济差标出采样分钟，引用对面英雄的记录时，也按你这边算。点你对敌人放的单体大招，可以回看对方刚用了哪些技能和物品。施法记录本身不能证明命中。
-
-阵亡时魔棒还有层数，来得及按吗？教练会查当时的冷却，也能核对上一个技能放完后，录到的蓝量够不够再放一个。
+<a id="玩家打开复盘能看到什么"></a>
+<a id="start"></a>
 
 ## 带着问题看一局
 
-[看兽王水墨精讲](https://dota2.ai/ink-replay.html)。复盘 9100904020 的八次选择，看清什么时候该交吼、什么时候该收。这份中文精讲已提前编写，打开不消耗复盘次数。复盘自己的录像时，首页结合教练判断和对应操作讲解得失。拖动走势查看已有的经济、经验、击杀或阵亡数据，逐秒对照两人的距离和血量，也可从水墨图鉴查看场上英雄。
+1. 在[首页](https://dota2.ai/?lang=zh)按 `/`，输入 `9100904020 我玩兽王，塔拆了为什么要撤？`。也能贴 OpenDota、Dotabuff 或 STRATZ 比赛链接。提问时没有写明玩的英雄，可以从阵容里选。只提到幻刺不会自动选中她。只填比赛号也可以。绑定过账号时优先选你的英雄，其他情况看镜头旁的视角标记。
+2. **先看这盘怎么赢。** 分开翻看亮点和改法，展开教练原文，点动作旁的时间核对录像。教练可以从决定胜负的一波讲起，时间轴下的笔记按局内顺序展开。
+3. **验证这句建议。** 点「看这一波」和「录像记录」，逐秒对照两名英雄的距离和血量。拖动走势图查看已有的经济、经验、击杀和阵亡数据。在水墨图鉴打开英雄画像，或从双方阵容里点任意英雄，回看他的大招、击杀和阵亡。
 
-1. 在[首页](https://dota2.ai/?lang=zh)按 `/`，输入 `9100904020 我玩兽王，塔拆了为什么要撤？`。也能贴 OpenDota、Dotabuff 或 STRATZ 比赛链接。提问时没有写明玩的英雄，可以从阵容里选。只提到幻刺不会自动选中她。
-2. 先问一个问题，或跟着教练看。点「看这一波」回放前后，点「录像记录」核对依据。能确认眩晕起止和来源时，可以对照晕中伤害与醒后的首次伤害。跨过起止点的整秒单列。点时间就能回到地图。教练讲到倒塔那一刻，回放就能直接停在塔掉的时候。想看接团谁先倒，点阵亡时间。
-3. 战术地图和 3D 重建共用比赛时钟。位置每秒采样，出手和效果按战斗日志标时。重建展示全图，无法还原你的镜头和视野。只有同局实机录屏已校时、去标识并获准公开时，网页才会按需截取片段。3D 中点一次施法，镜头会对准施法者和目标。选中英雄可跟随，也能在当前页面试用[已获授权的本地 GLB](docs/REPLAY_DESK.md#local-models)。
-4. 从「查看整局分析与证据」打开阵容、经济曲线、团战和战报。分享链接保留比赛、英雄、语言、时间和选中的录像事件，问题内容留在当前页面。每次复盘独立，页面上的对话随本次访问结束。你手动保存的提醒和最近复盘留在本机。教练提到一段时间里经济领先最多的那一分钟，录像又能对上时间和金额，点这段复盘就能直接看到当时的站位。点「核对录像」里的时间还能回到刚开始领先的时候。
+用 DeepSeek 4.1 Flash 新做一份复盘通常要 **2–3 分钟**。获取和解析录像约 45–60 秒，分析和撰写约 60–90 秒。同一英雄已有当前版本的其他语言复盘时，可先翻译再重新校验。
 
-**战报还没到？** 如果录像已经解析过，带英雄的链接可以先看回放。拖过进度条或切到 3D，复盘到达时也会保留你的视角。 录像请求较多时，点「重试回放」就能回到分享的那一刻，不消耗复盘次数。倒计时结束后由你决定是否重试。
+**输入自己的比赛号，点「逐波精讲」。** 复盘会按这局的录像引用自动分段。选一次出手，先停在几秒前，点队友或对手查看血蓝、距离和大招冷却。揭开实战，看谁接了技能、哪座塔倒了、全队收入和经验差怎么变。点动作回到原帧，或把同一技能的两次施法放在一起看。整分钟的变化包含全图事件，地图也包含当时可能看不到的人。
 
-**免费复盘用完了？** 点大招、阵亡、击杀、推塔或肉山，回看前后各 5 秒。提问单独计次。提问也到上限时，仍能从原问题回放或点进附近的记录。如果同一时刻还记下了减益免疫、眩晕等状态，会一起显示。只有施法记录时，无法判断是否命中。重试会保留原来的英雄和时间。页面按当地时间提示何时可再试，到点不会自动提交。
+已有完整录像但暂无教练结论时，「逐波回看」按录像记录导览。只有战报时不生成站位和冷却。切换视角不会自动购买复盘。
 
-从分享链接打开单个动作，点「看这一波」就能往前看 5 秒，不用先生成复盘。切换语言后，若仍能找到这条记录，片段会停在刚才看到的位置。
-
-过期录像有 OpenDota 分时记录时，可以选择用战报分析。只有终局战绩时，无法还原走位、技能时机或弃线时间。
-
-### 从玩家找比赛
-
-选「好友码」打开公开战绩。问「我总是开早了吗」，教练就能从这次查询的常规对局中挑选相关比赛。需要时可尝试补取至多两局录像，失败时会标明资料范围。查看公开战绩不会绑定账号。
-
-### PvE 复盘
-
-输入迷乱奇境的比赛号，或打开 [PvE 复盘](https://dota2.ai/pve?lang=zh&tab=review)。点首领或一次阵亡，再问当时能做什么。有开战记录时能核对出装、镶嵌、直伤来源和保命道具。两波的比例都指本人对首领的直伤。仅有击杀日志时，不能认定是哪招打死了你。尚未读到的关卡参数标为「数值待核对」。
-
-[版本](https://dota2.ai/patch?lang=zh)可查英雄和装备变化。[社区](https://dota2.ai/community?lang=zh)可讨论打法。桌面端从「更多」打开接入说明和运行看板。网页支持中、英、俄、西四种语言与明暗主题。
+<a id="一场真实对局从-dem-到复盘判词"></a>
+<a id="play"></a>
 
 ## 同一个吼，为什么两波判断不同
 
-仓库里有 [9100904020 的一局兽王](https://dota2.ai/r/9100904020?hero=beastmaster&lang=zh)。可以先停在出手之前自己看。
+[**看兽王水墨精讲**](https://dota2.ai/ink-replay.html) · 这份中文精讲拆解了 **9100904020** 的八个回合。对照两次交吼、拆塔后的去向和击杀后的进退。点「看当时怎么选」，先选打法再看后果，也能直接看教练判断。讲解由编辑提前编写，打开不消耗复盘次数。
 
-- **25:06** 上路二塔刚拆掉。斯温在下，天怒刚交过大。兽王可以提前喊「拿塔就走，我留吼接尸王」。掩护队友撤退和留下换人，是两次决定。
-- **27:21** 斯温开始读 TP。**27:27** 兽王隔着 BKB 吼住了幻刺，可她脱控先跳天怒，斯温才跳进来。想秒她，这个吼早了。该报「等我跳」的时机在斯温读 TP 时，等天怒交了阿托斯再喊就晚了。
-- **33:27** 兽王吼斧王，天怒接大，斧王倒了。这次能接上伤害，没必要因为上一波就把大永远留给幻刺。
-- **41:55** 对照跳脸和重击记录。每秒一次的位置样本算不出兽王从哪一帧起能出手。
+先看两边阵容各靠什么赢，再找对面谁能打断你的计划。先点时间，暂停想一想，再看右边。录像能核对事情的先后，最后一列给出一种打法。
 
-本地示例用脚本回答，走真实工具和校验流程，无需模型密钥。
+| 暂停 | 局面变在哪 | 可以怎么喊 |
+| --- | --- | --- |
+| [**25:06**](https://dota2.ai/r/9100904020?hero=beastmaster&lang=zh&t=1506) | 对面上二塔已掉。斯温在下，天怒的大还在转。 | 「拿塔就走，我留吼接尸王。」回头断追兵，吼完仍然可以选择撤。 |
+| [**27:21**](https://dota2.ai/r/9100904020?hero=beastmaster&lang=zh&t=1641) | 斯温读 TP。27:27 兽王隔着 BKB 吼住幻刺。天怒接了伤害，却在斯温第一刀砍到幻刺前阵亡。 | 「斯温，落地能跳到吗？」想一起秒人就提前问。要是为了保天怒，多等也有代价。 |
+| [**33:26**](https://dota2.ai/r/9100904020?hero=beastmaster&lang=zh&t=2006) | 守家时天怒有大。33:27 兽王吼斧王，天怒接上大招，击杀斧王。 | 「我吼斧王，天怒接大。幻刺跳进来谁保天怒？」有机会处理前排，也得留一手应对切入。 |
 
-~~~sh
-npm ci
-npm run build
-npm run preview:coach
-~~~
+**换你来判。** 到 [39:10](https://dota2.ai/r/9100904020?hero=beastmaster&lang=zh&t=2350)，天怒还没活，斯温的 BKB 还在冷却。还要吼斧王吗？说出一个能接伤害的队友，再说一个会让你改口撤退的信号。
 
-打开[本地首页](http://127.0.0.1:4180/?lang=zh)，输入 `9100904020 我玩兽王`。看[夜魔和小鱼的 15:40](http://127.0.0.1:4180/r/9080127650?hero=night_stalker&lang=zh&t=940)。可另试 `9142103400 我玩火枪`。查看[复盘台与实机片段](docs/REPLAY_DESK.md)和[评测方法](evals/coach/README.md)。
+[幻刺为什么先跳天怒？](https://dota2.ai/r/9100904020?hero=beastmaster&t=1832.9&film=phantom_assassin&lang=zh) 在同一秒切换兽王和幻刺的镜头。示例含六波单独编写的讲解、十一个无声实机片段。其他比赛有获准使用的录屏时可以看实机，其余时段用战术地图和 3D 重建。切镜头不消耗模型额度，观战画面也不能证明选手当时看见了谁。
 
----
+<a id="evidence"></a>
 
-## 工作原理与工程铁律
+## 录像证据与隐私
 
-<img src="docs/assets/architecture.zh.svg" alt="dota2.ai 架构图：Valve/完美世界 .dem 录像提取为 ~250 KB 轨迹，由 23 个查询工具排查，经 verifyReview 纯代码门禁校验后呈现为录像直算证据卡" width="100%">
+**先对时钟。** 首次交手、参团站位采样和首个阵亡可能跨分钟。TP 记录不能证明到场，施法不能证明命中，有层数的魔棒也可能还在冷却。建议是教练的判断，先核对做决定那一秒的状态。
 
-1. **列式录像轨迹（`packages/review-engine/src/trace`）**：从 Valve 或完美世界拉取 `.dem` 并提取为紧凑轨迹（1 Hz 英雄坐标、技能施放、战斗日志、阵亡、团战、建筑、眼位、出装时间，以及可选 Trace v5/v6 信号：16/17 号中立神器与附魔分槽、7.40–7.42a 无条件破坏/抗疗/保命修饰器、因果破雾归因、痛苦魔方伤害与魔晶归属、TP 打断遥测，以及仅在 `extractor.visibility_verified === true` 时开放的实证 `exposed_to_enemy` 标记），始终经 `linkHeroNames` 关联读取。
-2. **23 个事实与机制查询工具（`lib/agent`）**：工具只提供事实、机制参考与 `gaps`，由模型自主判断主因与解法（绝不写死固定出装或分锅公式）。整局概况（胜负、时长、阵容、关键团战、转折点、对线失利指标、防御塔损失与溃败区间）在首轮经 `match_brief` 预注入。`v137` 引入按英雄技能与物品快照逐项过滤的跨补丁机制恢复，让旧版本对局（如 `7.41f`）保留有效 Dota 2 克制机制且零新版本技能幻觉。
-3. **纯代码事实验证门禁（`lib/agent/review/verify.js`）**：逐条核对每个时间戳、数字、出装占比与 `ref`；无依据内容最多修复 1 轮后直接剔除。严守 **未知绝不等于 `false`**（缺失保持 `null` + `gaps`）、**自动驳回战争迷雾/视野臆测**、**所有证据卡与 2D 回放均从录像轨迹重算**（`lib/agent/evidence.js`）。
-4. **编译版 Dota 2 机制知识库与 Golden Rubric 评测**：技能与装备攻防主动机制经 `node scripts/kb-compile.mjs --check` 编译校验，有对应录像的量表可以离线核对工具事实（`node scripts/eval-facts.mjs --traces <dir>`），复盘与对话质量由 `scripts/eval-run.mjs`、`scripts/eval-review.mjs` 与 `scripts/probe-chat.mjs` 持续回归验证。其中 `scripts/eval-run.mjs` 支持 `--compact-repair`（亦可通过环境变量 `AGENT_COMPACT_REPAIR=1` 开启，默认关闭）用于与完整上下文修复轮做 A/B 对照实验，以及 `--structured-slots`（亦可通过环境变量 `AGENT_STRUCTURED_SLOTS=1` 开启，默认关闭）用于灰度测试证据与卡片主指标的确定性槽位渲染，`scripts/eval-review.mjs` 支持 fail-closed 语义评测门禁参数（`--judge-min-hit-rate <0..1>`、`--judge-min-clarity <1..5>`、`--judge-min-insight <1..5>`、`--judge-min-depth <1..5>`、`--judge-max-must-not <n>`，缺失或未评出指标一律按失败处理），`scripts/probe-chat.mjs` 支持 `--budget <amount>` 预算封顶与 `--min-pass-rate <0..1>` 通过率门禁；`scripts/feedback-flywheel.mjs` 统一聚合读者反馈与实时 `wrong:fact` 标旗并生成 `status: "draft"` rubric 与分诊报告（支持 `--reviews <dir>`、`--min-votes <n>`、`--min-fact-votes <n>`、`--include-internal`——默认排除内部反馈、`--overwrite-drafts`、`--dry-run`、`--report-md <file>`、`--report-json <file>`、`--json`，绝不覆盖 `status: "approved"` rubric）。
+战术地图和 3D 重建共用比赛时钟。位置每秒采样，出手和效果按战斗日志标时。重建展示全图，无法还原你的镜头和视野。只有同局实机录屏已校时、去标识并获准公开时，网页才会按需截取片段。3D 中点一次施法，镜头会对准施法者和目标。选中英雄可跟随，也能在当前页面试用[已获授权的本地 GLB](docs/REPLAY_DESK.md#local-models)。
+
+打开「查看整局分析与证据」看阵容、经济曲线、团战和战报。分享链接保留比赛、英雄、语言、时间和选中的事件。两人同时放技能，链接也能定位到其中一个动作。链接不含提问内容，每次访问重新开始对话。
+
+**哪些内容留在本机？** 绑定信息、保存的提醒和最近复盘保存在浏览器。服务器可缓存比赛轨迹和按英雄生成的站点复盘，不持久保存个人 Steam 战绩、跨场记忆或自带密钥。使用自己的模型时，密钥随本次请求通过 HTTPS 请求头发送，默认在关闭标签页时清除，也可以选择记在本浏览器。用自己密钥生成的复盘只缓存在当前浏览器。
 
 <details>
 <summary><b>展开查看全部 23 个查询工具</b></summary>
@@ -109,39 +84,63 @@ npm run preview:coach
 
 </details>
 
-> **一次复盘需要多久？** 单局录像复盘在线上默认 DeepSeek 4.1 Flash 下约需 **2–3 分钟**（录像拉取解析约 45–60 秒，Agent 深度排查与撰写约 60–90 秒）。推荐在 **DeepSeek Harness（DSH）** 桌面端用自己的宿主模型畅享不限次复盘与本地跨场记忆，或在网页右上角接入自有模型 Key（支持 **DeepSeek、OpenRouter、硅基流动、智谱 GLM、月之暗面 Kimi、通义千问**）。同局同英雄若已有其他语言的已核验当前版本复盘，切换语言会优先走跨语翻译与严格重验快速通道。
+<details>
+<summary><b>怎么查技能、距离和经济</b></summary>
 
-5. **玩家复盘**（`lib/agent/playerReview`）。从最近最多 30 场公开标准 PvP 对局中挑与问题相关的比赛，核心和辅助分开看。一次网页复盘结束后，下一次从新问题出发。
-   - `inspect_match_replay` 先读已有资料。教练可用 `fetch_if_missing: true` 在一轮内尝试补取最多两场候选录像，取到后在同一轮查证。
-   - `hero_playbook_reference` — 汇总 STRATZ 同分段英雄×位置关键装备中位时间（含 629 组 `item_median_refs`）与时长胜率曲线、职业局中期出装与对位克制装备抬升、当前版本英雄改动、语料库基准分位、编译版机制知识库 KB / DOTA2 刀塔百科技能交互（无视减益免疫、破坏禁用、林肯/莲花、驱散等级、缠绕/眩晕施法约束）、A 杖/魔晶升级与克制出装画像。
-   - `mechanics_lookup` — 直查编译版 Dota 2 机制知识库（`source: "kb"`）与 DOTA2 刀塔百科（`source: "wiki"`），支持按指定 `match_id` 限定该局 10 英雄机制交互。
-   - `submit_player_review` — 提交结构化复盘（`verdict`、`root_causes`、分阶段 `win_playbook`、`working_strengths`、`priority_matches`、`blind_spots`）。
-   - 打开玩家页不会触发解析。主动复盘时，缓存不足三场可在 2.5 秒预算内补查最多四份战报。每次新解析最多额外等 60 秒，进度通过 SSE 传回。回答区分录像、战报详情和终局摘要，标出缺失资料。
-6. **实时版本顾问（`lib/patch`，`POST /api/patch/chat`）**：严格基于 Valve 官方最新改动日志、STRATZ 版本前后英雄胜率/出场率变化与 10–25 分钟装备出场/胜率、已提交 Valve 游戏文件版本快照以及编译版机制知识库 KB / DOTA2 刀塔百科回答版本问题，提供 **8 个版本顾问工具**（`patch_overview`、`hero_patch`、`meta_movers`、`item_patch`、`patch_diff` 跨版本技能与装备数值精确对比、`general_changes`、`search_notes` 以及统一 KB 优先 + 百科的 `mechanics_lookup`，取代原 `wiki_lookup`）。
-7. **Agentic 开黑复盘局（`lib/agent/teamAudit.js`，`POST /api/agent/:matchId/team-audit/stream`，`dota2.ai/team-audit@1` v4）**：聚合单方 5 人三阶段档案（`laning` / `midgame` / `late_fights`），通过 SSE 实时流式推送最多 4 次按需下钻排查步骤（支持无状态 `X-DeepSeek-Api-Key` BYOK），并严格执行事实、引用、零视野猜测与轻松解说语气核验：
-   - **完整录像模式**（已解析 `.dem` 轨迹）：`inspect_fight`（`timeline:<from>-<to>`）、`inspect_death`（`death:<hero>:<n>`）、`inspect_state`（`state:<hero>:<t>`，仅 1 Hz 站位与血蓝，不含迷雾视野）、`mechanics_lookup` 与 `submit_team_audit`。
-   - **OpenDota 降级模式**（`source_mode: "opendota_parsed_only"`，当 Valve `.dem` 过期 >14 天时）：仅开放 `inspect_od_ref`（`od:fight:<n>`、`od:building:<n>`、`od:phase:<hero>:<n>`、`od:lane:<hero>`、`od:items:<hero>`）、`mechanics_lookup` 与 `submit_team_audit`（严格禁用所有 1 Hz 录像工具）。
+点倒塔时间或首个阵亡，回到对应事件。在地图上选英雄就能看他在采样那一秒离你多远，倒塔记录也能查距离。经济差标明采样分钟，始终按我方视角展示。看距离时，先分清「离你」和「离交战中心」。一段领先的峰值金额和分钟都能核实时，回放可定位到峰值那一刻，证据链接仍指向这段领先的起点。
 
----
+「录像记录」分开展示施法和效果。能确认眩晕来源和起止时，可以对照晕中伤害和醒后首击，跨过边界的整秒单列。点对敌人施放的单体大招，回看对手刚用过哪些物品和技能。还可把施法后的蓝量与下一招消耗对照。
+
+在[兽王这局](https://dota2.ai/r/9100904020?hero=beastmaster&lang=zh&t=1832.9&film=phantom_assassin)的「这局换你来打」里，点一个英雄看他的打法，点一句讲解回到那一秒。有这个英雄的实机镜头就看实机，其他时刻看战术图。换位置不会另开复盘。教学局标明编辑讲解，其他比赛按教练给出的分工和对位展示。
+
+[**41:55**](https://dota2.ai/r/9100904020?hero=beastmaster&lang=zh&t=2515) 对照跳脸和重击记录。每秒一次的位置样本算不出兽王从哪一帧起能出手。
+
+</details>
+
+<details>
+<summary><b>战报没到、免费额度用完或录像过期怎么办？</b></summary>
+
+**战报还没到？** 如果录像已经解析过，带英雄的链接可以先看回放。拖过进度条或切到 3D，复盘到达时也会保留你的视角。 录像请求较多时，点「重试回放」就能回到分享的那一刻，不消耗复盘次数。倒计时结束后由你决定是否重试。
+
+免费教练暂停时，仍能看自己的录像。有实机讲解的英雄会停在选好的那一秒。其他比赛可选一段交战，从首次交手看到这段最后一次阵亡，也能单独查某次施法。阵亡按时间分组，同一段可能发生在不同路。
+
+**免费复盘用完了？** 点大招、阵亡、击杀、推塔或肉山，回看前后各 5 秒。提问单独计次。提问也到上限时，仍能从原问题回放或点进附近的记录。如果同一时刻还记下了减益免疫、眩晕等状态，会一起显示。只有施法记录时，无法判断是否命中。重试会保留原来的英雄和时间。页面按当地时间提示何时可再试，到点不会自动提交。
+
+从分享链接打开单个动作，点「看这一波」就能往前看 5 秒，不用先生成复盘。切换语言后，若仍能找到这条记录，片段会停在刚才看到的位置。
+
+过期录像有 OpenDota 分时记录时，可以选择用战报分析。只有终局战绩时，无法还原走位、技能时机或弃线时间。
+
+</details>
+
+## 更多复盘场景
+
+### 从玩家找比赛
+
+选「好友码」打开公开战绩。问「我总是开早了吗」，教练就能从这次查询的常规对局中挑选相关比赛。需要时可尝试补取至多两局录像，失败时会标明资料范围。查看公开战绩不会绑定账号。
+
+### PvE 复盘
+
+输入迷乱奇境的比赛号，或打开 [PvE 复盘](https://dota2.ai/pve?lang=zh&tab=review)。点首领或一次阵亡，再问当时能做什么。有开战记录时能核对出装、镶嵌、直伤来源和保命道具。两波的比例都指本人对首领的直伤。仅有击杀日志时，不能认定是哪招打死了你。尚未读到的关卡参数标为「数值待核对」。
+
+[版本](https://dota2.ai/patch?lang=zh)可查英雄和装备变化。[社区](https://dota2.ai/community?lang=zh)可讨论打法。桌面端从「更多」打开接入说明和运行看板。网页支持中、英、俄、西四种语言与明暗主题。
+
+<a id="ways"></a>
 
 ## 4 种使用方式
 
-同一套纯函数复盘引擎覆盖 4 种端侧，全面支持 **简体中文（`zh`）、English（`en`）、Русский（`ru`）、Español（`es`）**：
+[Web](#web) · [DeepSeek Harness](#dsh) · [MCP](#mcp) · [CLI / HTTP](#cli) · [Business](https://dota2.ai/developers?lang=zh#business)
 
-| 使用方式 | 适用场景 | 接入方式 | API Key | 限制 |
-| --- | --- | --- | --- | --- |
-| **[1. DeepSeek Harness 桌面端](#2-deepseek-harness-桌面端qianhaoqdsh-dota2ai)** *（强烈推荐）* | 无排队畅用、本地跨场记忆与完整内嵌 UI | 下桌面端 + 发 1 句话安装 | 你自己在 DSH 配置的任意模型 | **无限制**，全存本机 |
-| **[2. 网页版（`dota2.ai`）](https://dota2.ai/?lang=zh)** | 浏览器即开即用、分享战报海报 | 粘贴比赛 ID、链接或好友码 | 无需（可选浏览器本地 BYOK：DeepSeek / OpenRouter / 硅基流动 / 智谱 / Kimi / 通义千问） | 网站每天提供免费额度。使用自己的密钥时，费用和限额由模型服务商决定。 |
-| **[3. MCP 服务（`dota2.ai/mcp`）](#3-mcp-服务claude-codeclaude-desktopcodexgemini-clicursorvs-code)** | 在 AI 助手、IDE 与 Grok Bot 中直接调用 | 1 行命令或一键安装 | 无需 | 同站点每日额度 |
-| **[4. CLI（`packages/cli`）与 HTTP API](#4-clipackagescli与-http-api)** | 脚本自动化与 `<5ms` 离线刀塔百科 | Clone 仓库 + `npm ci` | 无需 | 按调用方限流 |
+<a id="web"></a>
 
 ### 1. 网页版（`https://dota2.ai`）
 
-在[网页](https://dota2.ai/?lang=zh)粘贴比赛号、比赛链接或好友码。问题可跟在后面。选好英雄后可以直接追问、看录像，或在完整报告里分享战报。
+从[网页](https://dota2.ai/?lang=zh)免费开始，也能[接入自己的模型](https://dota2.ai/?lang=zh#byok)。可以分享单个动作，或从整局报告导出战报海报 PNG。可选服务商有DeepSeek、OpenRouter、硅基流动、智谱 GLM、月之暗面 Kimi 和通义千问。
+
+<a id="dsh"></a>
 
 ### 2. DeepSeek Harness 桌面端（`@qianhaoq/dsh-dota2ai`）
 
-在 **[DeepSeek Harness](https://www.deepseek.com/harness/)** 桌面客户端里使用自己的 DeepSeek Key 运行完整内嵌 `dota2.ai` 界面与 **12 个本地会话工具**——**免敲命令行、不排队不限次，所有录像与复盘保存在本机 `$DSH_HOME/dota2ai`**：
+用 [DeepSeek Harness](https://www.deepseek.com/harness/) 在桌面端复盘、匹配 Steam 录屏并将缓存保存在 `$DSH_HOME/dota2ai`。不占站点队列或每日复盘额度，模型用量按你的服务商规则计算。
 
 1. **下载并打开 [DeepSeek Harness](https://www.deepseek.com/harness/)**（macOS / Windows），登录或填入你的 **DeepSeek API Key**。
 2. **在聊天框发送下面这句话**（自动从 npm / 国内 npmmirror 安装 `@qianhaoq/dsh-dota2ai`）：
@@ -150,24 +149,35 @@ npm run preview:coach
    ```
 3. **点击左侧栏 `dota2.ai`** 打开完整复盘界面，或在聊天中直接说：*「复盘我的 Dota 2 比赛 9100904020，我玩的是兽王。」*聊天工具卡支持四语机制知识库预览（含版本与冲突校正徽章）、玩家跨场复盘判词与场次（直达 `#player-coach`），以及 `/patch` 与 `/r/:matchId` 站内跳转。
 
+**用自己的实机画面复盘。** 在 [DSH 本机面板](packages/dsh/README.md#steam-game-recording) 输入比赛号。教练从比赛录像里挑出关键几波，面板自动匹配 Steam 录屏。点「跟教练看」，画面会在你要做决定的那一刻停住。没录到的部分用战术地图。视频留在本机，模型和分享链接都拿不到。按 Esc 或拖动时间轴，随时接手。
+
 <details>
-<summary><b>Linux / 命令行安装（<code>dsh web</code>）与 12 个本地 DSH 工具</b></summary>
+<summary><b>Linux 与终端安装</b></summary>
 
 需要 **Node 24.9+** 与 DSH `0.2.x`：
 
 ```sh
 npm install -g pnpm @deepseek-ai/dsh@0.2.2-rc.5
 dsh plugin --profile web add @qianhaoq/dsh-dota2ai
-DEEPSEEK_API_KEY=sk-... dsh web
+dsh web
 ```
+
+在 DSH 的密钥窗口输入自己的密钥并选择模型。
+
+</details>
+
+<details>
+<summary><b>教练选项、本地工具和故障诊断</b></summary>
 
 共享本机 `$DSH_HOME/dota2ai` 缓存，内置 12 个工具（详见 [`packages/dsh`](packages/dsh/README.md)）：`dota2ai_replay_review`、`dota2ai_recent_matches`、`dota2ai_match_scoreboard`、`dota2ai_replay_ask`、`dota2ai_hero_matchup`、`dota2ai_wiki_lookup`、`dota2ai_mechanics_lookup`、`dota2ai_player_history`、`dota2ai_player_trends`、`dota2ai_player_coach`（近 30 场标准 PvP 玩家维度跨场复盘与连败诊断）、`dota2ai_patch_advisor`、`dota2ai_pve_coach`（迷乱奇境 N5 0→1 PvE 教练与实时 `.dem` 录像复盘）。内嵌 DSH 界面与网页端对齐实时 SSE 流式体验，覆盖录像追问、开黑复盘局（`/api/agent/:id/team-audit/stream`）、玩家维度教练（`/api/agent/players/:id/coach` 实时工具排查步骤）、版本顾问（`/api/patch/chat` 增量流与多轮 `turn_manifest`）以及迷乱奇境 PvE 教练（`/api/pve/chat`）。
 
-**Dota 2 英雄数字人教练选项（`coach`）**：单局追问（`/api/agent/:matchId/chat`）、迷乱奇境 PvE 对话（`/api/pve/chat`）、玩家跨场教练（`/api/agent/players/:id/coach`）、MCP `replay_ask`、内嵌 DSH RPC 以及原生 DSH 工具（`dota2ai_replay_ask`、`dota2ai_player_coach`、`dota2ai_pve_coach`）均支持可选 `coach` 参数，可选 6 位招牌英雄导师（`axe`、`invoker`、`crystal_maiden`、`legion_commander`、`oracle`、`gyrocopter`）或 `played_hero`（自动切换为本局所玩英雄亲自复盘，覆盖全部 128 位英雄）。留空或传入无效值时会安全回退为默认中性教练提示词，且始终保留严格事实核验门禁（`verifyText` / `verifyMidwayReply` / `verifyPlayerDiagnosis`）。导师偏好与锁定的「下局军令」严格保存在本机（`dota2ai.heroCoach.v1`），并在首页导师大厅、个人工作台与跨场教练面板自动联动提醒。
+**Dota 2 英雄数字人教练选项（`coach`）**：单局追问（`/api/agent/:matchId/chat`）、迷乱奇境 PvE 对话（`/api/pve/chat`）、玩家跨场教练（`/api/agent/players/:id/coach`）、MCP `replay_ask`、内嵌 DSH RPC 以及原生 DSH 工具（`dota2ai_replay_ask`、`dota2ai_player_coach`、`dota2ai_pve_coach`）均支持可选 `coach` 参数，可选 6 位招牌英雄导师（`axe`、`invoker`、`crystal_maiden`、`legion_commander`、`oracle`、`gyrocopter`）或 `played_hero`（自动切换为本局所玩英雄亲自复盘，覆盖全部 128 位英雄）。留空或传入无效值时会安全回退为默认中性教练提示词，且始终保留严格事实核验门禁（`verifyText` / `verifyMidwayReply` / `verifyPlayerDiagnosis`）。教练偏好和收藏的片段只保存在本机（`dota2ai.heroCoach.v1`）。在证据页选中引用的时间，收藏到首页，再点比赛号就能回到那一秒。
 
 **失败分流与诊断日志**：复盘界面将可重试的模型/网络瞬时故障（保留 **重试** 按钮）与不可通过重试解决的内部错误（`internal_error`，隐藏 **重试** 按钮，避免反复重试）区分呈现；在 DeepSeek Harness 中，内部错误会把脱敏后的本地诊断（自动剥离密钥与用户家目录）以及仅含数字的每次模型调用耗时写入 DSH 宿主日志，并引导查看日志或更新 `@qianhaoq/dsh-dota2ai` 插件。`dota2ai_player_coach` 工具超时上限为 **240 秒** 以兼容多轮跨场录像下钻与慢思考模型，`dota2ai_replay_review` 支持立即响应取消信号。
 
 </details>
+
+<a id="mcp"></a>
 
 ### 3. MCP 服务（Claude Code、Claude Desktop、Codex、Gemini CLI、Cursor、VS Code）
 
@@ -202,15 +212,24 @@ Clone 仓库并执行 `npm ci` 后，写入 `claude_desktop_config.json`：
 
 没有 MCP 客户端？直接把 **[`https://dota2.ai/llms.txt`](https://dota2.ai/llms.txt)** 交给任意可联网的 Agent 即可调用。
 
-Grok Bot 专用渠道：部署时配置 `GROK_CHANNEL_SECRET`（通过请求头 `X-Dota2ai-Channel-Secret` 或 `Authorization: Bearer <secret>` 鉴权，不走 URL 参数以免落盘日志）及 `GROK_CHANNEL_REVIEW_DAILY_MAX` / `GROK_CHANNEL_CHAT_DAILY_MAX` 后，经 `/mcp` 进入的 Grok Bot 请求改用专用渠道每日配额，不再受单出口 IP 每日 2 次限制（全站每小时/每日与模型并发上限仍生效），并在 `/stats` 独立归入 `grok` 渠道统计。
+<a id="cli"></a>
 
 ### 4. CLI（`packages/cli`）与 HTTP API
 
-CLI 目前直接从仓库运行（尚未发布 npm），所有命令均支持 `--lang en|zh|ru|es` 与 `--json`，并内置 **`<5 ms` 离线中英文刀塔百科**：
+[公共 HTTP 接口](https://dota2.ai/developers?lang=zh#ways-http)按调用方限流。接入团队产品或有批量需求时，查看 [Business](https://dota2.ai/developers?lang=zh#business) 或[联系维护者](#contribute)。
+
+[CLI](packages/cli/README.md) 从仓库运行，七个命令都支持 `--lang en|zh|ru|es` 和 `--json`。可以先读一份战报，再离线查百科。
 
 ```bash
 git clone https://github.com/qianhaoq/dota2.ai.git && cd dota2.ai && npm ci
+node packages/cli/bin/dota2ai.js scoreboard 9091400302 --hero tidehunter --lang zh
+node packages/cli/bin/dota2ai.js wiki interact axe,bristleback --topics bkb,break --lang zh --json
+```
 
+<details>
+<summary><b>CLI 示例与 HTTP 接口</b></summary>
+
+~~~text
 node packages/cli/bin/dota2ai.js recent <好友码或主页链接> --lang zh
 node packages/cli/bin/dota2ai.js scoreboard 9091400302 --hero tidehunter --lang zh
 node packages/cli/bin/dota2ai.js ask 9091400302 --hero tidehunter "25:00 那波团为什么输了？" --lang zh [--history <json>] [--json]
@@ -218,62 +237,129 @@ node packages/cli/bin/dota2ai.js matchup tidehunter ursa --rank legend --lang zh
 node packages/cli/bin/dota2ai.js prepare 9091400302 --dem /path/to/9091400302.dem
 node packages/cli/bin/dota2ai.js wiki interact axe,bristleback --topics bkb,break --lang zh --json
 node packages/cli/bin/dota2ai.js trace
-```
+~~~
 
 更多子命令（`recent`、`scoreboard`、`ask`、`matchup`、`prepare`、`wiki`、`trace`）见 [`packages/cli`](packages/cli/README.md)，公开 HTTP JSON 接口见 [`https://dota2.ai/llms.txt`](https://dota2.ai/llms.txt)。
 
 串行验收时可用 `POST /api/agent/:matchId/review/guarded`，参数与配额沿用普通复盘。每次新开任务前先向模型服务商查询余额，确认高于保留额度且有余量。无法确认就停止本次评测。读取已有复盘不调用模型。
 
----
+Grok Bot 专用渠道：部署时配置 `GROK_CHANNEL_SECRET`（通过请求头 `X-Dota2ai-Channel-Secret` 或 `Authorization: Bearer <secret>` 鉴权，不走 URL 参数以免落盘日志）及 `GROK_CHANNEL_REVIEW_DAILY_MAX` / `GROK_CHANNEL_CHAT_DAILY_MAX` 后，经 `/mcp` 进入的 Grok Bot 请求改用专用渠道每日配额，不再受单出口 IP 每日 2 次限制（全站每小时/每日与模型并发上限仍生效），并在 `/stats` 独立归入 `grok` 渠道统计。
+
+</details>
+
+<a id="工作原理与工程铁律"></a>
+<a id="engine"></a>
+
+## 教练怎样核对一句话
+
+复盘模型（`v177`）先读 `match_brief`，再查录像和对应版本的资料，自行判断讲哪几波。[校验程序](lib/agent/review/verify.js)用本轮工具结果核对引用、时间和数字，没有依据的内容可修复或剔除。[证据卡](lib/agent/evidence.js)从录像重新计算。未知值保留为 `null` 或记入 `gaps`。
+
+<details>
+<summary><b>录像轨迹、版本参考和核验流程</b></summary>
+
+<img src="docs/assets/architecture.zh.svg" alt="dota2.ai 架构图：Valve/完美世界 .dem 录像提取为 ~250 KB 轨迹，由 23 个查询工具排查，经 verifyReview 纯代码门禁校验后呈现为录像直算证据卡" width="100%">
+
+1. **列式录像轨迹（`packages/review-engine/src/trace`）**：从 Valve 或完美世界拉取 `.dem` 并提取为紧凑轨迹（1 Hz 英雄坐标、技能施放、战斗日志、阵亡、团战、建筑、眼位、出装时间，以及可选 Trace v5/v6 信号：16/17 号中立神器与附魔分槽、7.40–7.42a 无条件破坏/抗疗/保命修饰器、因果破雾归因、痛苦魔方伤害与魔晶归属、TP 打断遥测，以及仅在 `extractor.visibility_verified === true` 时开放的实证 `exposed_to_enemy` 标记），始终经 `linkHeroNames` 关联读取。
+
+2. **23 个事实与机制查询工具（`lib/agent`）**：工具只提供事实、机制参考与 `gaps`，由模型自主判断主因与解法（绝不写死固定出装或分锅公式）。整局概况（胜负、时长、阵容、关键团战、转折点、对线失利指标、防御塔损失与溃败区间）在首轮经 `match_brief` 预注入。`v137` 引入按英雄技能与物品快照逐项过滤的跨补丁机制恢复，让旧版本对局（如 `7.41f`）保留有效 Dota 2 克制机制，减少误引其他版本技能的风险。
+
+</details>
+
+<details>
+<summary><b>玩家跨场复盘、版本顾问和组队复盘</b></summary>
+
+1. **玩家复盘**（`lib/agent/playerReview`）。从最近最多 30 场公开标准 PvP 对局中挑与问题相关的比赛，核心和辅助分开看。一次网页复盘结束后，下一次从新问题出发。
+   - `inspect_match_replay` 先读已有资料。教练可用 `fetch_if_missing: true` 在一轮内尝试补取最多两场候选录像，取到后在同一轮查证。
+   - `hero_playbook_reference` — 汇总 STRATZ 同分段英雄×位置关键装备中位时间（含 629 组 `item_median_refs`）与时长胜率曲线、职业局中期出装与对位克制装备抬升、当前版本英雄改动、语料库基准分位、编译版机制知识库 KB / DOTA2 刀塔百科技能交互（无视减益免疫、破坏禁用、林肯/莲花、驱散等级、缠绕/眩晕施法约束）、A 杖/魔晶升级与克制出装画像。
+   - `mechanics_lookup` — 直查编译版 Dota 2 机制知识库（`source: "kb"`）与 DOTA2 刀塔百科（`source: "wiki"`），支持按指定 `match_id` 限定该局 10 英雄机制交互。
+   - `submit_player_review` — 提交结构化复盘（`verdict`、`root_causes`、分阶段 `win_playbook`、`working_strengths`、`priority_matches`、`blind_spots`）。
+   - 打开玩家页不会触发解析。主动复盘时，缓存不足三场可在 2.5 秒预算内补查最多四份战报。每次新解析最多额外等 60 秒，进度通过 SSE 传回。回答区分录像、战报详情和终局摘要，标出缺失资料。
+2. **实时版本顾问（`lib/patch`，`POST /api/patch/chat`）**：严格基于 Valve 官方最新改动日志、STRATZ 版本前后英雄胜率/出场率变化与 10–25 分钟装备出场/胜率、已提交 Valve 游戏文件版本快照以及编译版机制知识库 KB / DOTA2 刀塔百科回答版本问题，提供 **8 个版本顾问工具**（`patch_overview`、`hero_patch`、`meta_movers`、`item_patch`、`patch_diff` 跨版本技能与装备数值精确对比、`general_changes`、`search_notes` 以及统一 KB 优先 + 百科的 `mechanics_lookup`，取代原 `wiki_lookup`）。
+3. **Agentic 开黑复盘局（`lib/agent/teamAudit.js`，`POST /api/agent/:matchId/team-audit/stream`，`dota2.ai/team-audit@1` v4）**：聚合单方 5 人三阶段档案（`laning` / `midgame` / `late_fights`），通过 SSE 实时流式推送最多 4 次按需下钻排查步骤（支持无状态 `X-DeepSeek-Api-Key` BYOK），并严格执行事实、引用、零视野猜测与轻松解说语气核验：
+   - **完整录像模式**（已解析 `.dem` 轨迹）：`inspect_fight`（`timeline:<from>-<to>`）、`inspect_death`（`death:<hero>:<n>`）、`inspect_state`（`state:<hero>:<t>`，仅 1 Hz 站位与血蓝，不含迷雾视野）、`mechanics_lookup` 与 `submit_team_audit`。
+   - **OpenDota 降级模式**（`source_mode: "opendota_parsed_only"`，当 Valve `.dem` 过期 >14 天时）：仅开放 `inspect_od_ref`（`od:fight:<n>`、`od:building:<n>`、`od:phase:<hero>:<n>`、`od:lane:<hero>`、`od:items:<hero>`）、`mechanics_lookup` 与 `submit_team_audit`（严格禁用所有 1 Hz 录像工具）。
+
+</details>
+
+<a id="dev"></a>
 
 ## 自托管与本地开发
 
 需要 **Node 20.10+**。
 
-运行 `npm run build && npm start` 后，Express 会提供 [robots.txt](https://dota2.ai/robots.txt) 和[站点地图](https://dota2.ai/sitemap.xml)。首页、玩家讨论区、版本、接入说明和使用统计页的四种语言版本各有规范网址，并互相链接。站点地图不列出玩家档案、比赛或单个帖子。
+### 不用密钥跑通示例
+
+本地示例用脚本回答，走真实工具和校验流程，无需模型密钥。
+
+~~~sh
+npm ci
+npm run build
+npm run preview:coach
+~~~
+
+打开[本地首页](http://127.0.0.1:4180/?lang=zh)，输入 `9100904020 我玩兽王`。看[夜魔和小鱼的 15:40](http://127.0.0.1:4180/r/9080127650?hero=night_stalker&lang=zh&t=940)。可另试 `9142103400 我玩火枪`。查看[复盘台与实机片段](docs/REPLAY_DESK.md)和[评测方法](evals/coach/README.md)。
+
+### 启动自己的服务
+
+实时复盘和追问需要 `DEEPSEEK_API_KEY`。启动前请将配置导出到当前终端，`server.js` 不会自动读取 `.env`。 自部署时只允许内网访问录像解析服务。个人密钥和玩家历史不要写入服务端存储或日志。
 
 ```bash
 npm ci
 cp .env.example .env                     # 需在 shell 中导出环境变量；server.js 本身不读取 .env
 npm run start:dev                        # Vite (:5173) + Express (:8080)
-npm test                                 # 运行全量 Vitest 测试
-npm run build                            # 构建生产产物
 ```
+
+<details>
+<summary><b>源码目录与部署</b></summary>
+
+运行 `npm run build && npm start` 后，Express 会提供 [robots.txt](https://dota2.ai/robots.txt) 和[站点地图](https://dota2.ai/sitemap.xml)。首页、玩家讨论区、版本、接入说明和使用统计页的四种语言版本各有规范网址，并互相链接。站点地图不列出玩家档案、比赛或单个帖子。
 
 ```text
 lib/agent/                        复盘 Agent：循环、23 个查询工具、verifyReview、证据卡、开黑复盘局、追问
 lib/data/                         按版本对齐的 7.40–7.42a 常量、机制知识库 KB、离线刀塔百科
 lib/upstream/                     多上游客户端（OpenDota、STRATZ、Steam Web API、Steam GC、odota/parser）
 packages/review-engine/src/trace  纯函数列式录像轨迹构建与查询原语
-src/agent/、src/coach/、src/studio/、src/patch/、src/developers/、src/community/、src/stats/、src/user/  黑曜石锻炉 MatchStudio、0 秒 Copilot、TacticalStage、/patch /developers /community /stats 独立路由、暗黑战报 PNG、本地优先多账号存储
+src/studio/, src/inkLesson/, src/agent/, src/coach/, src/patch/, src/developers/, src/community/, src/stats/, src/user/
+                                  复盘与证据、水墨精讲、首页与玩家页、版本、接入、社区、统计和本地档案
 packages/dsh/、packages/mcp/      DeepSeek Harness 原生插件与 Streamable HTTP / stdio MCP 服务
 packages/cli/                     在线/离线 CLI、离线百科查询与轨迹工具
 server.js                         Express 主服务
 ```
 
-提交 PR 前验证门禁：
-
-```bash
-npx tsc --noEmit && npx tsc -p packages/review-engine/tsconfig.json --noEmit && node --check server.js && node scripts/kb-compile.mjs --check && npm run build && npm test
-```
-
 进阶架构文档：[`docs/AGENT_PIPELINE.md`](docs/AGENT_PIPELINE.md)、[`docs/GAME_UNDERSTANDING.md`](docs/GAME_UNDERSTANDING.md)、[`CONTRIBUTING.md`](CONTRIBUTING.md)、[`AGENTS.md`](AGENTS.md)。
 
----
+</details>
 
-## 致谢
+先用 `npm run eval:coach` 离线核对证据，再参考[盲评说明](evals/coach/README.md)和[两局暂停题](evals/coach/decision-cases.zh-CN.md)比较教练建议。证据测试通过不能证明玩家已经学会判断。
 
-衷心感谢支撑 **dota2.ai** 的 Dota 2 开放数据与开源生态：
+<details>
+<summary><b>评测、模型成本与反馈</b></summary>
 
-- **[OpenDota](https://www.opendota.com/)**（`odota/dotaconstants`、`odota/parser`）— 公开比赛元数据、录像地址发现、游戏常量与职业出装统计。
-- **[STRATZ](https://stratz.com/)** — 分段位英雄对位、分位置成装时间与版本前后胜率变动。
-- **[DOTA2 刀塔百科（`wiki.dota2.com.cn`）](https://wiki.dota2.com.cn/)** — 权威中文 Dota 2 技能、物品与交互机制资料来源。
-- **[Valve Corporation](https://www.dota2.com/) & [完美世界](https://www.dota2.com.cn/)** — 官方多语更新日志、`.dem` 录像服务器与 Steam CDN 资源。
-- **[Dotabuff 开源项目](https://github.com/dotabuff)**（`manta`、`d2vpkr`）与 **[SteamDatabase](https://steamdb.info/)** — Source 2 `.dem` 解析与逐版本脚本快照。
+批量调用前先查服务商余额、估算花费并预留余量。
 
----
+**编译版 Dota 2 机制知识库与 Golden Rubric 评测**：技能与装备攻防主动机制经 `node scripts/kb-compile.mjs --check` 编译校验，有对应录像的量表可以离线核对工具事实（`node scripts/eval-facts.mjs --traces <dir>`），复盘与对话质量由 `scripts/eval-run.mjs`、`scripts/eval-review.mjs` 与 `scripts/probe-chat.mjs` 持续回归验证。其中 `scripts/eval-run.mjs` 支持 `--compact-repair`（亦可通过环境变量 `AGENT_COMPACT_REPAIR=1` 开启，默认关闭）用于与完整上下文修复轮做 A/B 对照实验，以及 `--structured-slots`（亦可通过环境变量 `AGENT_STRUCTURED_SLOTS=1` 开启，默认关闭）用于灰度测试证据与卡片主指标的确定性槽位渲染，`scripts/eval-review.mjs` 支持 fail-closed 语义评测门禁参数（`--judge-min-hit-rate <0..1>`、`--judge-min-clarity <1..5>`、`--judge-min-insight <1..5>`、`--judge-min-depth <1..5>`、`--judge-max-must-not <n>`，缺失或未评出指标一律按失败处理），`scripts/probe-chat.mjs` 支持 `--budget <amount>` 预算封顶与 `--min-pass-rate <0..1>` 通过率门禁；`scripts/feedback-flywheel.mjs` 统一聚合读者反馈与实时 `wrong:fact` 标旗并生成 `status: "draft"` rubric 与分诊报告（支持 `--reviews <dir>`、`--min-votes <n>`、`--min-fact-votes <n>`、`--include-internal`——默认排除内部反馈、`--overwrite-drafts`、`--dry-run`、`--report-md <file>`、`--report-json <file>`、`--json`，绝不覆盖 `status: "approved"` rubric）。
+
+</details>
+
+<a id="contribute"></a>
 
 ## 开源、反馈与联系
+
+发现教练讲错了？在 [Issue](https://github.com/qianhaoq/dota2.ai/issues) 里写下比赛号、英雄、局内时间、教练原话，以及哪条记录让你有不同判断。请删去密钥和个人信息。提交代码前先看[贡献说明](CONTRIBUTING.md)和[仓库约定](AGENTS.md)。
+
+<details>
+<summary><b>提交 PR 前的检查</b></summary>
+
+~~~bash
+npx tsc --noEmit
+npx tsc -p packages/review-engine/tsconfig.json --noEmit
+node --check server.js
+node scripts/kb-compile.mjs --check
+npm run build
+npm test
+~~~
+
+</details>
 
 - **GitHub 开源仓库**：[https://github.com/qianhaoq/dota2.ai](https://github.com/qianhaoq/dota2.ai)
 - **问题反馈与功能建议**：[https://github.com/qianhaoq/dota2.ai/issues](https://github.com/qianhaoq/dota2.ai/issues)
@@ -281,4 +367,17 @@ npx tsc --noEmit && npx tsc -p packages/review-engine/tsconfig.json --noEmit && 
 - **联系邮箱**：[qianhao1229@gmail.com](mailto:qianhao1229@gmail.com)
 - **开源许可**：[Apache-2.0](LICENSE) — 可自由使用、修改、自部署和二次开发（含商用），保留许可文本与 [NOTICE](NOTICE) 即可。Valve 的游戏素材以及 `NOTICE` 列出的其他第三方数据不在许可范围内。
 
+## 致谢
+
+- **[OpenDota](https://www.opendota.com/)**（`odota/dotaconstants`、`odota/parser`）— 公开比赛元数据、录像地址发现、游戏常量与职业出装统计。
+- **[STRATZ](https://stratz.com/)** — 分段位英雄对位、分位置成装时间与版本前后胜率变动。
+- **[DOTA2 刀塔百科（`wiki.dota2.com.cn`）](https://wiki.dota2.com.cn/)** — 权威中文 Dota 2 技能、物品与交互机制资料来源。
+- **[Valve Corporation](https://www.dota2.com/) & [完美世界](https://www.dota2.com.cn/)** — 官方多语更新日志、`.dem` 录像服务器与 Steam CDN 资源。
+- **[Dotabuff 开源项目](https://github.com/dotabuff)**（`manta`、`d2vpkr`）与 **[SteamDatabase](https://steamdb.info/)** — Source 2 `.dem` 解析与逐版本脚本快照。
+
 <sub>粉丝项目，与 Valve Corporation 及完美世界无关，也未获其认可。Dota、Dota 2 和 Steam 是 Valve Corporation 的商标。</sub>
+
+[![CI](https://github.com/qianhaoq/dota2.ai/actions/workflows/ci.yml/badge.svg)](https://github.com/qianhaoq/dota2.ai/actions/workflows/ci.yml)
+[![Dota 2 7.42 / 7.42a 版本](https://img.shields.io/badge/Dota%202-7.42%20%2F%207.42a-c23c2a.svg)](https://www.dota2.com/patches/7.42)
+[![DeepSeek Harness 插件](https://img.shields.io/npm/v/%40qianhaoq%2Fdsh-dota2ai?label=DeepSeek%20Harness%20%E6%8F%92%E4%BB%B6&color=4d6bfe)](https://www.npmjs.com/package/@qianhaoq/dsh-dota2ai)
+[![许可: Apache-2.0](https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF-Apache--2.0-d6b46a.svg)](LICENSE)

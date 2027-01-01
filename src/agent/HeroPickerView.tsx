@@ -1,4 +1,5 @@
 import React from 'react';
+import { inkPortraitUrl } from '../studio/InkPortrait';
 import { InkScene } from '../coach/InkScene';
 import { ChevronRight } from '../coach/Icons';
 import { shareOrigin, useDota2AiRuntime } from '../runtime/dota2aiRuntime';
@@ -11,14 +12,16 @@ import { FactionCrest } from './DotaIcons';
 import { heroRenderPath, itemIconUrl } from './dotaAssets';
 import { posterVars } from './heroHue';
 import { heroLabel, MATCH_PAGE_COPY as T, type Bi, type Lang } from './useMatchReviewMachine';
+import './inkHeroPicker.css';
 
-// If the scoreboard has not arrived (or the CDN fails), show the bundled
-// portrait. Never take a player's numbers from another slot with a null ID.
+// An unrecognised key can still use its scoreboard portrait. Failed images fall back to the bundled render.
 const Portrait: React.FC<{ hero: AgentHero; src?: string | null }> = ({ hero, src }) => {
   const base = useDota2AiRuntime().surface === 'dsh' ? shareOrigin() : '';
+  const art = inkPortraitUrl(hero.hero);
+  const portrait = art || src;
   const [broken, setBroken] = React.useState<string>();
-  return src && src !== broken
-    ? <img className="ag-portrait" src={src} alt="" onError={() => setBroken(src)} />
+  return portrait && portrait !== broken
+    ? <img className={art ? 'ag-portrait ink-portrait' : 'ag-portrait'} src={portrait} alt="" decoding="async" onError={() => setBroken(portrait)} />
     : <SafeImg className="ag-portrait is-render" src={base + heroRenderPath(hero.hero)} alt="" />;
 };
 
@@ -50,7 +53,7 @@ export const HeroPickerView: React.FC<HeroPickerViewProps> = ({
   const players = Array.isArray(board?.players) ? board.players : [];
   return (
     <Shell wide>
-      <div className="ag-pick-page">
+      <div className="ag-pick-page ink-pick">
         <section className="ag-pick">
           <div className="ink-mast">
             <div className="ink-mast-copy">
@@ -76,6 +79,7 @@ export const HeroPickerView: React.FC<HeroPickerViewProps> = ({
                   </h2>
                   <div className="ag-pick-row">
                     {roster.filter((h) => h.team === team).map((h) => {
+                      // Never match a player's numbers to another slot with a null ID.
                       const pl = players.find((p) => (h.hero_id != null && p.hero?.id === h.hero_id) || p.hero?.slug === h.hero);
                       const kda = Array.isArray(pl?.kda) && pl.kda.length >= 3 && pl.kda.every(Number.isFinite) ? `${pl.kda[0]} / ${pl.kda[1]} / ${pl.kda[2]}` : null;
                       const nw = typeof pl?.net_worth === 'number' && Number.isFinite(pl.net_worth)

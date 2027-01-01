@@ -6,6 +6,7 @@ import { posterVars } from '../agent/heroHue';
 import { clockOf, verdictLines } from '../agent/posterText';
 import { shareOrigin, useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { fetchScoreboard } from './api';
+import { inkPortraitUrl } from '../studio/InkPortrait';
 import { useTheme } from './themeStore';
 import type { CoachReport } from './types';
 import { useLang, type Lang } from './ui';
@@ -44,7 +45,7 @@ export const PosterHomeLead: React.FC = () => {
   const src = `${base}/brand/duel${theme === 'dark' ? '-night' : ''}.webp`;
   return (
     <>
-      {missing !== src && (
+      {base && missing !== src && (
         <img className="hp-art" src={src} width={1536} height={1024} alt=""
           onError={() => setMissing(src)} />
       )}
@@ -100,7 +101,6 @@ async function loadSample(matchId: string, heroKey: string, lang: string, signal
 
 const SampleCard: React.FC<{ sample: Sample; lang: Lang }> = ({ sample, lang }) => {
   const { matchId, hero, board, verdict } = sample;
-  const surface = useDota2AiRuntime().surface;
   const theme = useTheme();
   const [renderFailed, setRenderFailed] = useState(false);
   const m = board?.match;
@@ -118,8 +118,7 @@ const SampleCard: React.FC<{ sample: Sample; lang: Lang }> = ({ sample, lang }) 
   const heroName = (hero[lang] ?? hero.en ?? hero.hero).trim();
   const lines = verdict ? verdictLines(verdict) : [];
   const hasVerdict = lines.length > 0;
-  const base = surface === 'dsh' ? shareOrigin() : '';
-  const imgSrc = `${base}/renders/${encodeURIComponent(hero.hero)}.webp`;
+  const imgSrc = inkPortraitUrl(hero.hero);
   const vars = posterVars(hero.hero, theme);
 
   return (
@@ -128,7 +127,7 @@ const SampleCard: React.FC<{ sample: Sample; lang: Lang }> = ({ sample, lang }) 
       data-hero={hero.hero}
       style={vars as React.CSSProperties}
     >
-      {!renderFailed && (
+      {imgSrc && !renderFailed && (
         <img
           src={imgSrc}
           alt=""
