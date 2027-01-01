@@ -39,6 +39,29 @@ describe('claim support in a finding’s own records (#623)', () => {
     expect(claimSupportOf([card('14:07 8943', 'fight:8')], summary)).toMatchObject({ supported_numbers: 1, supported_clocks: 1 });
   });
 
+  it('separates an overview’s own counts from IDs, durations, damage and child rows without changing verification', () => {
+    const summary = collectFacts([{
+      ref: 'overview', ref_scope: 'summary', game_mode: 22, my_deaths_total: 7, duration: 11,
+      gold_by_source: { kills: 31 }, fights_total: 13,
+      rows: [{ ref: 'fight:1', kills: 17 }, { assists: 9 }],
+    }]).refs;
+    const score = (n: number) => claimSupportOf([card(`You had ${n} deaths.`, 'overview')], summary)?.supported_numbers;
+    expect(score(22)).toBe(0);
+    for (const n of [11, 31, 17]) expect(score(n)).toBe(0);
+    for (const n of [7, 13, 2, 9]) expect(score(n)).toBe(1);
+    // Do not expand the verifier's count pool just to supply an offline diagnostic.
+    expect(summary.get('overview')?.counts).toEqual(new Set());
+  });
+
+  it('uses a summary’s original list size after truncation and honors typed counts', () => {
+    const summary = collectFacts([{
+      ref: 'casts', ref_scope: 'summary', entries: [{ ref: 'cast:1' }, { ref: 'cast:2' }],
+      truncated_list: { field: 'entries', kept: 2, total: 14 }, __facts: { counts: [19] },
+    }]).refs;
+    expect(claimSupportOf([card('2 次。14 次。19 次。', 'casts')], summary))
+      .toMatchObject({ numbers: 3, supported_numbers: 2 });
+  });
+
   it('cannot recover truncated records by looking them up in the original trace', () => {
     const rows = Array.from({ length: 30 }, (_, i) => ({ ref: `fight:${i}`, damage: 20000 + i, t: i * 60 }));
     const finding = card('29:00 20029', 'fight:29');
