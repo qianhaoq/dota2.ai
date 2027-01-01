@@ -37,6 +37,7 @@ import { pathToFileURL } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import OpenAI from 'openai';
 import { evalProvider } from '../lib/agent/evalProviders.js';
+import { claimSupportOf } from '../lib/agent/evalReview.js';
 import { openAiCompatible } from '../lib/agent/loop.js';
 import { DEEP_REVIEW_PROMPT_VERSION, runDeepReview } from '../lib/agent/deepReview.js';
 import { failedFileName, parseRunArgs, planRuns, resolveEvalExperimentFlags, reviewCostEstimate, reviewsAlreadyIn, runAll, serializeEvalReview, serializeFailedRun } from '../lib/agent/evalRun.js';
@@ -130,7 +131,7 @@ async function main(argv) {
     // The search is DeepSeek's and bills the DeepSeek account: a run on another provider's account does not use it.
     let r;
     try {
-      r = await runDeepReview({ complete, trace, match, hero: job.hero, lang: job.lang, translate: false, compactRepair: experiments.compactRepair, structuredSlots: experiments.structuredSlots, webSearch: o.provider === 'deepseek' ? webSearchFromEnv(env) : null });
+      r = await runDeepReview({ complete, trace, match, hero: job.hero, lang: job.lang, translate: false, measureClaims: claimSupportOf, compactRepair: experiments.compactRepair, structuredSlots: experiments.structuredSlots, webSearch: o.provider === 'deepseek' ? webSearchFromEnv(env) : null });
     } finally { meter?.charge(cost); }
     return { ...r, seconds: Math.round((Date.now() - started) / 1000) };
   };

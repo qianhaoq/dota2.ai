@@ -73,6 +73,7 @@ Tier-0 测试覆盖的关键不变量：
 - **核心脚本与实验开关**：
   - 批量重跑复盘：`node scripts/eval-run.mjs --traces <dir> --out <dir> [--budget 5] [--floor 10] [--compact-repair] [--structured-slots] [--dry-run]`（未显式传 CLI 开关时自动遵循 `AGENT_COMPACT_REPAIR=1` 与 `AGENT_STRUCTURED_SLOTS=1`，并在每条输出的 `provenance` 中落盘记录）。
   - 离线评分与语义 Judge：`node scripts/eval-review.mjs <out-dir> [--baseline before.json] [--judge --judge-max-must-not 0 --judge-min-hit-rate ... --judge-min-clarity ...]`。
+  - `eval-run` 从当次校验器的可见记录计算 `verification.claim_support`，只保留四项计数，不增调模型。`eval-review` 的 `claim_local_support_rate` 按最终展示的问题卡逐次统计 claim 里的数字和时间，仅当本卡保留的证据引用能支持该值时计入分子。时间沿用校验器的 ±3 秒容差，位置等简写不计入。总分母为 `claim_numbers + claim_clocks`，不按复盘平均。旧文件缺测时跳过并报告有效篇数 `claim_support_reviews`，无可测数字和时间时比率为空。这项读数只检查数值能否找到，不判定语义，也不阻断合并。
   - Chat / Wiki / KB 探针：`node scripts/probe-chat.mjs --budget <n> --min-pass-rate 0.9`。
 
 ---
