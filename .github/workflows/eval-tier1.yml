@@ -30,7 +30,7 @@ on:
         options: [deepseek]
         default: deepseek
       games:
-        description: 'Comma-separated <match>.<hero> subset (blank = all 15 approved rubrics)'
+        description: 'Comma-separated <match>.<hero> subset (blank = all rubric seats with GCS, Beastmaster only without GCS)'
         type: string
         default: ''
       runs:
@@ -130,7 +130,7 @@ jobs:
         if: steps.guard.outputs.has_key == 'true'
         run: npm ci
 
-      - name: Authenticate GCS (optional for full 15-rubric trace set)
+      - name: Authenticate GCS (optional for full paid run)
         id: gcs_auth
         if: steps.guard.outputs.has_key == 'true' && steps.guard.outputs.has_gcs_key == 'true'
         uses: google-github-actions/auth@v2
@@ -175,7 +175,7 @@ jobs:
             const runProbes = process.env.RUN_PROBES === "true" && Boolean(process.env.EVAL_DEEPSEEK_API_KEY);
             const lang = process.env.LANG_CODE || "zh";
 
-            // Restrict default game selection to the committed fixture when GCS creds are absent so eval-run never fails on 14 missing traces.
+            // Keep the paid fallback at one game, independent of free CI coverage.
             const effectiveGames = rawGames || (fallback ? "9100904020.beastmaster" : "");
             const rubricFiles = readdirSync("evals/reviews").filter((f) => f.endsWith(".json"));
             const selected = effectiveGames
@@ -207,6 +207,7 @@ jobs:
             }
             appendFileSync(process.env.GITHUB_OUTPUT, [
               `effective_games=${effectiveGames}`,
+              `facts_dir=${fallback ? "packages/review-engine/test/fixtures" : "/tmp/eval-traces"}`,
               `probe_players=${probePlayers}`,
               `review_budget=${reviewBudget}`,
               `judge_budget=${judgeBudget}`,
@@ -218,7 +219,8 @@ jobs:
         if: steps.guard.outputs.has_key == 'true'
         run: |
           node scripts/kb-compile.mjs --check
-          node scripts/eval-facts.mjs --traces /tmp/eval-traces --lang "$LANG_CODE"
+          # Check the full corpus even when generation and probes have only the single paid fallback game.
+          node scripts/eval-facts.mjs --traces "${{ steps.plan.outputs.facts_dir }}" --lang "$LANG_CODE"
 
       - name: Run Tier-1 review generation
         if: steps.guard.outputs.has_key == 'true'
