@@ -69,6 +69,8 @@ Open **Match notes and evidence** for the draft, gold graph, fights and scoreboa
 
 **What stays on this device?** Account links, saved reminders and recent reviews live in your browser. The server can cache a parsed match and a hosted review by match and hero. It does not persist Steam profile histories, personal coaching memory or your API key. BYOK sends the key in an HTTPS header for the request. By default it stays in the tab until you close it. You can opt in to remember it in this browser. Reviews made with your own key are cached only in this browser.
 
+**If a chat request fails** in a match review or the patch advisor, check which account the message names. If the site is out of credit, you can wait or use your own model. If your own account is out of credit, top it up or switch models. After a timeout or rate limit, wait a moment and retry the last question in place.
+
 <details>
 <summary><b>Browse all 23 lookup tools</b></summary>
 

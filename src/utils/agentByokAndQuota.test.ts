@@ -247,6 +247,52 @@ describe('dual-layer per-caller daily caps', () => {
     }
   });
 
+  it.each(['match', 'patch'])('reports safe %s chat failures, preserves key ownership and finishes each stream once', async surface => {
+    const cases = [
+      [{ status: 401 }, 'model_unavailable', 'byok_invalid_key'],
+      [{ status: 402 }, 'model_out_of_credit', 'byok_insufficient_balance'],
+      [{ status: 429 }, 'model_rate_limited', 'byok_rate_limited'],
+      [{ status: 429, code: 'insufficient_quota' }, 'model_out_of_credit', 'byok_insufficient_balance'],
+      [{ name: 'TimeoutError' }, 'timeout', 'timeout'],
+      [{}, 'failed', 'failed'],
+    ] as const;
+    const { service } = fakeQuickService();
+    const logs: string[] = [];
+    let failure: object | null = null;
+    const run = vi.fn(async () => {
+      if (failure) throw Object.assign(new Error('private provider details ' + VALID_BYOK_KEY), failure);
+      return { status: 'ok' as const, text: 'Recovered', unverified: [], tool_calls: [] };
+    });
+    const deps = {
+      resolveClientIp: ipOf, log: (msg: string) => logs.push(msg),
+      llm: { acquire: () => ({ ok: true }) }, byok: () => ({ complete: run }),
+    };
+    const match = surface === 'match';
+    const server = await serve(match
+      ? createAgentRouter({ ...deps, service: { ...service, chat: run } })
+      : createPatchRouter({ ...deps, complete: run, run }));
+    const route = match ? `/api/agent/${MATCH}/chat` : '/api/patch/chat';
+    const body = { question: 'What changed?', lang: 'en', ...(match ? { hero: 'beastmaster' } : {}) };
+    try {
+      for (const [cause, siteCode, byokCode] of cases) {
+        failure = cause;
+        for (const own of [false, true]) {
+          const r = await server.post(route, body, '10.9.0.1', own ? { [BYOK_HEADER]: VALID_BYOK_KEY } : {});
+          expect(r.status).toBe(200);
+          expect(parseSseFrames(r.text)).toEqual([{ error: own ? byokCode : siteCode }, { done: true }]);
+        }
+      }
+      failure = null;
+      const retry = await server.post(route, body, '10.9.0.1');
+      expect(parseSseFrames(retry.text)).toMatchObject([{ text: 'Recovered' }, { done: true }]);
+      expect(run).toHaveBeenCalledTimes(2 * cases.length + 1);
+      expect(logs.join(' ')).not.toContain(VALID_BYOK_KEY);
+      expect(logs.join(' ')).not.toContain('private provider details');
+    } finally {
+      await server.close();
+    }
+  });
+
   it('reports only the public credit reason and retry time for a paused chat model, leaving a slot for the next question',async()=>{
     const {service}=fakeQuickService();
     const complete=service.chat;

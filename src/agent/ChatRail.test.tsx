@@ -25,6 +25,28 @@ afterEach(() => {
 });
 
 describe('ChatRail PR-E upgrades', () => {
+  it.each([
+    ['timeout', 'timed out'],
+    ['byok_rate_limited', 'your API key (429)'],
+    ['model_rate_limited', 'model provider is rate limiting'],
+    ['model_unavailable', 'model is unavailable'],
+    ['byok_invalid_key', 'your API key (401/403)'],
+    ['byok_insufficient_balance', 'Your model account is out of credit'],
+    ['model_out_of_credit', "The site's model has insufficient credit"],
+  ])('explains %s without attributing it to another account and retries once', async (code, reason) => {
+    const ask = vi.fn().mockImplementationOnce(() => sse([{ error: code }, { done: true }]))
+      .mockImplementation(() => sse([{ text: 'Recovered' }, { done: true }]));
+    stubChatFetch(ask);
+    render(<ChatRail matchId="9100904020" hero="beastmaster" lang="en" suggestions={[]} open />);
+    const box = screen.getByRole('textbox');
+    fireEvent.change(box, { target: { value: 'What changed?' } });
+    fireEvent.submit(box.closest('form')!);
+    expect((await screen.findByRole('alert')).textContent).toContain(reason);
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+    await screen.findByText('Recovered');
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
   it('stopping a quota retry restores the blocked question at its original playhead and preserves the next draft',async()=>{
     const bodies:any[]=[];
     stubChatFetch((_u,init)=>{
