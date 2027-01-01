@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { moveSelection } from './selectionKeys';
 import { useLang } from './ui';
-import { accessSnippets, agentAsk, agentPrompt, dshDesktopPrompt, DSH_DOWNLOAD_URL, DSH_RELEASE_URL, DSH_SETUP, GROK_BOT_URL, type AccessMode } from './accessSnippets';
+import { accessSnippets, agentAsk, agentPrompt, dshDesktopPrompt, dshInstall, DSH_DOWNLOAD_URL, DSH_RELEASE_URL, GROK_BOT_URL, type AccessMode } from './accessSnippets';
+import { useDshVersion } from './useDshVersion';
 
 const T = {
   waysTitle: { en: 'Use it anywhere', zh: '选择接入方式', ru: 'Используйте где угодно', es: 'Úsalo donde quieras' },
@@ -37,10 +38,10 @@ const T = {
   dshStep1Btn: { en: 'Download DeepSeek Harness', zh: '前往官网下载 DeepSeek Harness', ru: 'Скачать DeepSeek Harness', es: 'Descargar DeepSeek Harness' },
   dshStep2Title: { en: 'Send this one install message in DeepSeek Harness', zh: '复制下面这句话，直接发给客户端聊天框', ru: 'Отправьте эту фразу в чат DeepSeek Harness', es: 'Envía este mensaje de instalación en DeepSeek Harness' },
   dshStep2Body: {
-    en: 'Paste into the chat box and press Enter — DeepSeek Harness downloads and installs the dota2.ai plugin automatically.',
-    zh: '粘贴到 DeepSeek Harness 对话框里回车发送，客户端会自动帮你下载并装好插件。',
-    ru: 'Вставьте сообщение в чат и нажмите Enter — DeepSeek Harness сам скачает и установит плагин dota2.ai.',
-    es: 'Pégalo en el chat y pulsa Enter: DeepSeek Harness descargará e instalará el plugin de dota2.ai automáticamente.',
+    en: 'Send this message to install the plugin or update an existing copy.',
+    zh: '首次安装和更新插件都可以用这条指令。',
+    ru: 'Отправьте это сообщение, чтобы установить или обновить плагин.',
+    es: 'Envía este mensaje para instalar o actualizar el plugin.',
   },
   dshCopyPrompt: { en: 'install message', zh: '安装指令', ru: 'команду установки', es: 'mensaje de instalación' },
   dshStep3Title: { en: 'Open dota2.ai in the sidebar & start reviewing', zh: '在左侧栏打开 dota2.ai，开始复盘', ru: 'Откройте dota2.ai в боковой панели', es: 'Abre dota2.ai en la barra lateral y empieza a analizar' },
@@ -50,13 +51,15 @@ const T = {
     ru: 'При необходимости перезагрузите окно и нажмите dota2.ai в левой панели для полной страницы разбора — или просто напишите в чат:',
     es: 'Recarga si te lo pide y haz clic en dota2.ai en la barra lateral izquierda para abrir la página completa de análisis (marcador, repetición en minimapa, tarjetas de pruebas, chat con el entrenador) — o pregunta directo en el chat:',
   },
-  dshCliToggle: { en: 'Linux or prefer terminal (dsh web CLI)?', zh: 'Linux 或习惯用命令行安装（dsh web）？', ru: 'Linux или предпочитаете терминал (dsh web CLI)?', es: '¿Usas Linux o prefieres terminal (dsh web CLI)?' },
+  dshCliToggle: { en: 'Install or update from the terminal (Linux / dsh web)', zh: '命令行安装与更新（Linux / dsh web）', ru: 'Установка и обновление в терминале (Linux / dsh web)', es: 'Instalar o actualizar desde la terminal (Linux / dsh web)' },
   dshCliNote: {
-    en: 'Needs Node 24.x ≥ 24.22.3 or Node ≥ 26.13.1. After dsh web starts, enter your DeepSeek key in DSH and open dota2.ai in the sidebar.',
-    zh: '需要 Node 24.x ≥ 24.22.3 或 Node ≥ 26.13.1。启动 dsh web 后在 DSH 中填入 DeepSeek Key，再从左侧栏打开 dota2.ai。',
+    en: 'Setup needs Node 24.x ≥ 24.22.3 or Node ≥ 26.13.1. After dsh web starts, enter your DeepSeek key in DSH and open dota2.ai in the sidebar.',
+    zh: '首次安装需要 Node 24.x ≥ 24.22.3 或 Node ≥ 26.13.1。启动 dsh web 后在 DSH 中填入 DeepSeek Key，再从左侧栏打开 dota2.ai。',
     ru: 'Нужен Node 24.x от 24.22.3 или Node от 26.13.1. После запуска dsh web введите ключ DeepSeek в DSH и откройте dota2.ai в боковой панели.',
-    es: 'Requiere Node 24.x desde 24.22.3 o Node ≥ 26.13.1. Tras iniciar dsh web, introduce tu clave de DeepSeek en DSH y abre dota2.ai en la barra lateral.',
+    es: 'Se requiere Node 24.x desde 24.22.3 o Node ≥ 26.13.1. Tras iniciar dsh web, introduce tu clave de DeepSeek en DSH y abre dota2.ai en la barra lateral.',
   },
+  dshUpdate: { en: 'Update only the plugin', zh: '只更新插件', ru: 'Обновить только плагин', es: 'Actualizar solo el plugin' },
+  dshUpdateCopy: { en: 'plugin update command', zh: '插件更新命令', ru: 'команду обновления плагина', es: 'comando de actualización del plugin' },
   dshCliCopy: { en: 'DSH CLI commands', zh: 'DSH 命令行安装', ru: 'команды DSH CLI', es: 'comandos DSH CLI' },
   dshReleases: { en: 'GitHub Releases', zh: 'GitHub Releases', ru: 'GitHub Releases', es: 'GitHub Releases' },
   localConfigCopy: { en: 'local stdio config', zh: '本地 stdio 配置', ru: 'локальную stdio-конфигурацию', es: 'configuración local stdio' },
@@ -102,7 +105,8 @@ export const AccessModes: React.FC<{ matchId: string; onWeb: () => void }> = ({ 
   const { hash, search } = useLocation();
   const navigate = useNavigate();
   const internalHash = useRef('');
-  const modes = accessSnippets(matchId, undefined, lang);
+  const version = useDshVersion();
+  const modes = accessSnippets(matchId, undefined, lang, version);
   const sectionRef = useRef<HTMLElement>(null);
   // DSH first by default; `#ways`, `#ways-dsh`, `#ways-mcp`, `#ways-cli`, `#ways-http`, `#ways-web` select the matching tab.
   const [mode, setMode] = useState<AccessMode>('dsh');
@@ -182,8 +186,8 @@ export const AccessModes: React.FC<{ matchId: string; onWeb: () => void }> = ({ 
                   <strong>{L(T.dshStep2Title)}</strong>
                   <p>{L(T.dshStep2Body)}</p>
                   <div className="hm-code">
-                    <pre tabIndex={0}><code>{dshDesktopPrompt(lang)}</code></pre>
-                    <CopyButton text={dshDesktopPrompt(lang)} label={L(T.dshCopyPrompt)} />
+                    <pre tabIndex={0}><code>{dshDesktopPrompt(lang, version)}</code></pre>
+                    <CopyButton text={dshDesktopPrompt(lang, version)} label={L(T.dshCopyPrompt)} />
                   </div>
                 </div>
               </li>
@@ -199,13 +203,18 @@ export const AccessModes: React.FC<{ matchId: string; onWeb: () => void }> = ({ 
             <details className="hm-dsh-cli">
               <summary>{L(T.dshCliToggle)}</summary>
               <div className="hm-code">
-                <pre tabIndex={0}><code>{DSH_SETUP.join('\n')}</code></pre>
-                <CopyButton text={DSH_SETUP.join('\n')} label={L(T.dshCliCopy)} />
+                <pre tabIndex={0}><code>{lines.join('\n')}</code></pre>
+                <CopyButton text={lines.join('\n')} label={L(T.dshCliCopy)} />
               </div>
               <p className="hm-ways-note">
                 {L(T.dshCliNote)}{' '}
                 <a href={DSH_RELEASE_URL} target="_blank" rel="noopener noreferrer">{L(T.dshReleases)} ↗</a>
               </p>
+              <strong className="hm-dsh-update">{L(T.dshUpdate)}</strong>
+              <div className="hm-code">
+                <pre tabIndex={0}><code>{dshInstall(version)}</code></pre>
+                <CopyButton text={dshInstall(version)} label={L(T.dshUpdateCopy)} />
+              </div>
             </details>
           </div>
         ) : (

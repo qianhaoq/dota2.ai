@@ -142,27 +142,35 @@ Abre la [web](https://dota2.ai/?lang=es) o [conecta tu modelo](https://dota2.ai/
 
 [DeepSeek Harness](https://www.deepseek.com/harness/) incluye el entrenador, grabaciones de Steam y caché local en `$DSH_HOME/dota2ai`. No usa la cola ni el cupo diario del sitio. Se aplican las condiciones de tu proveedor.
 
+**Al cambiar de sesión en DSH**, vuelve a abrir **dota2.ai** en la barra lateral para recuperar la partida, el héroe y el instante de la repetición. El panel consulta el estado del análisis en curso. El borrador permanece en memoria hasta que recargues el complemento o cambies de cuenta. Las tarjetas del chat abren su propio destino.
+
 1. **Descarga y abre [DeepSeek Harness](https://www.deepseek.com/harness/)** (macOS / Windows) e inicia sesión o añade tu **DeepSeek API Key**.
-2. **Pega este mensaje** en cualquier chat (instala automáticamente `@qianhaoq/dsh-dota2ai` desde npm / npmmirror):
+2. **Envía este mensaje en cualquier chat** para instalar o actualizar el plugin desde npm o npmmirror.
    ```text
-   Instala el plugin de coach de replays de Dota 2 @qianhaoq/dsh-dota2ai de dota2.ai en mi perfil activo de escritorio y luego dime cómo abrir dota2.ai en la barra lateral izquierda.
+   Instala o actualiza el plugin de análisis de Dota 2 a la versión @qianhaoq/dsh-dota2ai@0.2.304 en mi perfil de escritorio activo y dime cómo abrir dota2.ai en la barra lateral izquierda (usa lang: 'es' en los análisis).
    ```
 3. **Haz clic en `dota2.ai` en la barra lateral izquierda** para abrir la interfaz completa — o pregunta en el chat: *«Revisa mi partida de Dota 2 9100904020 — jugué Beastmaster.»* Las tarjetas del chat muestran vistas previas localizadas de la base de mecánicas (con insignias de parche y conflictos), veredictos de Player Coach (`#player-coach`) y enlaces directos a `/patch` y `/r/:matchId`.
 
 **¿Grabaste la partida con Steam?** Introduce el ID en el [panel local de DSH](packages/dsh/README.md#steam-game-recording). El entrenador elige las jugadas a partir de la repetición. Al iniciar el recorrido, la grabación de tu pantalla se detiene en cada decisión clave. Los tramos sin vídeo se muestran en el mapa táctico. La grabación se queda en tu dispositivo, fuera del modelo y de los enlaces compartidos. Pulsa Esc o arrastra la barra de tiempo para tomar el control.
 
 <details>
-<summary><b>Instalación en Linux y terminal</b></summary>
+<summary><b>Instalación y actualización desde la terminal (incluido Linux)</b></summary>
 
 Los comandos siguientes requieren **Node 24.x a partir de 24.22.3 o Node ≥ 26.13.1**. El complemento admite DSH 0.2.x desde `0.2.1-rc.3`, 0.3.x desde `0.3.0-rc.1` y 0.4.x desde `0.4.0-rc.1`.
 
 ```sh
 npm install -g pnpm @deepseek-ai/dsh@0.4.0-rc.2
-dsh plugin --profile web add @qianhaoq/dsh-dota2ai
+dsh plugin --profile web add @qianhaoq/dsh-dota2ai@0.2.304
 dsh web
 ```
 
 Introduce la clave en el cuadro de DSH y elige el modelo.
+
+**Actualizar solo el plugin.** Fijar la versión evita que pnpm elija una anterior por el tiempo mínimo desde la publicación. [Consulta el comando actual en la web](https://dota2.ai/developers?lang=es#ways-dsh).
+
+```sh
+dsh plugin --profile web add @qianhaoq/dsh-dota2ai@0.2.304
+```
 
 </details>
 

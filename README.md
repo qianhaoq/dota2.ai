@@ -142,27 +142,35 @@ Start in the [browser](https://dota2.ai/?lang=en) or [connect your model](https:
 
 Use [DeepSeek Harness](https://www.deepseek.com/harness/) for an embedded coach, Steam recordings and a local cache in `$DSH_HOME/dota2ai`. The site’s queue and daily review cap do not apply. Your provider’s terms still apply.
 
+**Switching DSH sessions?** Reopen **dota2.ai** in the sidebar to return to the match, hero and replay clock. The panel checks the existing review and keeps your draft in memory until the plugin reloads or you change accounts. Opening a tool card takes you to its own destination.
+
 1. **Download & open [DeepSeek Harness](https://www.deepseek.com/harness/)** (macOS / Windows) and sign in or add your **DeepSeek API Key**.
-2. **Paste this one message** into any chat (auto-installs `@qianhaoq/dsh-dota2ai` from npm / npmmirror):
+2. **Send this message in any chat** to install or update the plugin from npm or npmmirror.
    ```text
-   Install the dota2.ai Dota 2 replay coach plugin @qianhaoq/dsh-dota2ai into my active desktop profile, then tell me how to open dota2.ai in the left sidebar.
+   Install or update the Dota 2 replay coach in my active desktop profile using exactly @qianhaoq/dsh-dota2ai@0.2.304, then tell me how to open dota2.ai in the left sidebar.
    ```
 3. **Click `dota2.ai` in the left sidebar** to open the full match review UI — or ask in chat: *"Review my Dota 2 match 9100904020 — I played Beastmaster."* Chat tool cards render localized Mechanics KB previews (with patch/conflict badges), Player Coach verdicts & game counts (`#player-coach`), and deep links to `/patch` or `/r/:matchId`.
 
 **Have a Steam recording?** Enter the match ID in the [local DSH panel](packages/dsh/README.md#steam-game-recording). The coach picks plays from the replay. Start the guided playback to pause at each decision on your screen recording. Gaps play on the tactical map. Your video stays on this device, outside the model and shared links. Press Escape or scrub the timeline to take over.
 
 <details>
-<summary><b>Linux and terminal setup</b></summary>
+<summary><b>Install or update from the terminal (Linux and other platforms)</b></summary>
 
 The CLI below needs **Node 24.x ≥ 24.22.3 or Node ≥ 26.13.1**. The plugin supports DSH 0.2.x from `0.2.1-rc.3`, 0.3.x from `0.3.0-rc.1` and 0.4.x from `0.4.0-rc.1`.
 
 ```sh
 npm install -g pnpm @deepseek-ai/dsh@0.4.0-rc.2
-dsh plugin --profile web add @qianhaoq/dsh-dota2ai
+dsh plugin --profile web add @qianhaoq/dsh-dota2ai@0.2.304
 dsh web
 ```
 
 Enter your key in the DSH dialog and select your model.
+
+**Update only the plugin.** An exact version keeps pnpm’s release-age filter from selecting an older package. [Check the current command on dota2.ai](https://dota2.ai/developers#ways-dsh).
+
+```sh
+dsh plugin --profile web add @qianhaoq/dsh-dota2ai@0.2.304
+```
 
 </details>
 

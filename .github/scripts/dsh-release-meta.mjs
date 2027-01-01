@@ -10,9 +10,10 @@ import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DSH_PACKAGE_NAME as DEFAULT_PACKAGE_NAME } from '../../lib/dshRelease.js';
+import { PIN_FILES, renderCommandPins } from '../../packages/dsh/scripts/commandPins.mjs';
 
 const TAG_PREFIX = 'dsh-v';
-const DEFAULT_PACKAGE_NAME = '@qianhaoq/dsh-dota2ai';
 const MAX_COMMITS = 30;
 const SEMVER_RE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/;
 
@@ -30,6 +31,7 @@ export const DSH_BUNDLED_PATH_PATTERNS = Object.freeze([
   'lib/patch/**',
   'lib/data/**',
   'lib/matchReview/**',
+  'lib/dshRelease.js',
   'lib/aiLanguage.js',
   'lib/analyticsEvents.js',
   'lib/llmErrors.js',
@@ -266,7 +268,7 @@ export function checkReleaseFreshness({
 
 /**
  * Pure end-to-end release plan combining version selection with git freshness/resume checks
- * and optional bundled-path change gating (used on `workflow_run` after Auto Merge).
+ * and optional bundled-path change gating (used on branch pushes and after Auto Merge).
  * When `HEAD` is already tagged with `prevTag` but that version is not yet on npm (and no
  * strictly newer version is already on npm), resumes `prevTag` at the same version instead of
  * bumping to a new version or skipping permanently.
@@ -436,6 +438,7 @@ export function generateReleaseNotes({ version, prevTag = null, commits = [], ex
   }
 
   const tag = `${TAG_PREFIX}${version}`;
+  const spec = `${DEFAULT_PACKAGE_NAME}@${version}`;
   return [
     `**dota2.ai for DSH v${version}** — automated release of \`@qianhaoq/dsh-dota2ai\` from \`main\`.`,
     '',
@@ -448,17 +451,14 @@ export function generateReleaseNotes({ version, prevTag = null, commits = [], ex
     '### Update & Install / 更新与安装',
     '',
     '**DeepSeek Harness Desktop / 桌面客户端**',
-    '- Update / 更新: paste into chat / 粘贴到聊天框: `Update my @qianhaoq/dsh-dota2ai plugin to the latest version and reload if needed.` / `帮我把 @qianhaoq/dsh-dota2ai 插件更新到最新版本，如需刷新或重启请提示我。`',
-    '- Fresh install / 首次安装: paste into chat / 粘贴到聊天框: `Install the dota2.ai Dota 2 replay coach plugin @qianhaoq/dsh-dota2ai into my active desktop profile, then tell me how to open dota2.ai in the left sidebar.` / `帮我安装 dota2.ai 的 Dota 2 复盘插件 @qianhaoq/dsh-dota2ai 到当前桌面端 profile，装好后告诉我怎么在左侧栏打开 dota2.ai。`',
+    `- Paste into chat: \`Install or update the Dota 2 replay coach in my active desktop profile using exactly ${spec}, then tell me how to open dota2.ai in the left sidebar.\``,
+    `- 粘贴到聊天框：\`请在当前桌面端配置中安装或更新 Dota 2 复盘插件，指定版本为 ${spec}，完成后告诉我怎么从左侧栏打开 dota2.ai。\``,
     '',
-    '**CLI (`dsh web`) / 命令行** (Node ≥ 24.9, DSH 0.2.x ≥ 0.2.1-rc.3):',
+    '**CLI (`dsh web`) / 命令行**',
     '',
     '```sh',
-    '# Update existing installation / 更新已安装版本',
-    'dsh plugin --profile web update @qianhaoq/dsh-dota2ai',
-    '',
-    '# Fresh install / 首次安装',
-    'dsh plugin --profile web add @qianhaoq/dsh-dota2ai',
+    '# Install or update / 安装或更新',
+    `dsh plugin --profile web add ${spec}`,
     '```',
     '',
     `To verify the release archive directly, download \`qianhaoq-dsh-dota2ai-${version}.tgz\` and \`SHA256SUMS\` from release \`${tag}\` and run \`sha256sum -c SHA256SUMS\`.`,
@@ -812,6 +812,22 @@ export function readChangedFilesSinceTag(prevTag, cwd = process.cwd()) {
   return out.split('\0').filter(Boolean);
 }
 
+// Both a direct push and an Auto Merge sweep can see the generated pin commit.
+// Ignore exactly the rendered change, never an entire path or commit subject.
+export function releaseChangesSinceTag(prevTag, cwd = process.cwd()) {
+  return readChangedFilesSinceTag(prevTag, cwd).filter(file => {
+    if (!PIN_FILES.includes(file) || !hasBundledChanges([file])) return true;
+    const normalized = ref => renderCommandPins(file, execFileSync(
+      'git', ['show', `${ref}:${file}`], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+    ), '0.0.0');
+    try {
+      return normalized(prevTag) !== normalized('HEAD');
+    } catch {
+      return true; // Added, deleted or no longer a recognized pin.
+    }
+  });
+}
+
 function readGitCommits(prevTag, cwd = process.cwd()) {
   const cleanPrev = typeof prevTag === 'string' ? prevTag.trim() : '';
   let args = ['log', '-n', '10', '--pretty=format:%s'];
@@ -887,7 +903,7 @@ async function runCli(argv) {
     const ancestry = isForcedTag ? { headSha } : readGitAncestry(previewMeta.prevTag, headSha);
     const requireBundledChanges = Boolean(flags['require-bundled-changes']);
     const changedFilesSincePrevTag = (requireBundledChanges && !isForcedTag && previewMeta.prevTag)
-      ? readChangedFilesSinceTag(previewMeta.prevTag)
+      ? releaseChangesSinceTag(previewMeta.prevTag)
       : null;
     let plan = resolveReleasePlan({
       pkgVersion: pkg.version,

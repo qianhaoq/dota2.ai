@@ -11,6 +11,8 @@ A native [DSH](https://www.npmjs.com/package/@deepseek-ai/dsh) (DeepSeek Harness
 
 The panel's **PVE** tab covers Midway of Madness. Filter heroes by learning difficulty, plan Strange Exchange upgrades and compare skill and item orders from verified Puppet King (N5) wins. Step through eight boss attacks, mark local clears, ask your DSH model or review a four-player run by public ID or notes. Steam, YouTube and Midway Stats provide recent information. The optional souvenir lookup sends the match ID to Midway Stats only when requested. Broader searches require the web search setting below.
 
+**Switching DSH sessions?** Reopen **dota2.ai** in the sidebar to return to the match, hero and replay clock. The panel checks the existing review and keeps your draft in memory until the plugin reloads or you change accounts. Opening a tool card takes you to its own destination. If you leave while the coach is replying, the stream stops. The unanswered question returns as an editable draft unless you have already typed a new one.
+
 ## Install
 
 ### Desktop App (Recommended — no terminal needed)
@@ -19,23 +21,25 @@ The panel's **PVE** tab covers Midway of Madness. Filter heroes by learning diff
 2. Paste this one sentence into a chat in DeepSeek Harness and press Enter:
 
 ```text
-Install the dota2.ai Dota 2 replay coach plugin @qianhaoq/dsh-dota2ai into my active desktop profile, then tell me how to open dota2.ai in the left sidebar.
+Install or update the Dota 2 replay coach in my active desktop profile using exactly @qianhaoq/dsh-dota2ai@0.2.304, then tell me how to open dota2.ai in the left sidebar.
 ```
 
 3. Reload if prompted, then click **dota2.ai** in the left sidebar.
 
 ### Update
 
+Use the exact version for both installs and upgrades. To update from an older copy of this guide, get the [current command on dota2.ai](https://dota2.ai/developers#ways-dsh).
+
 - **Desktop App**: paste into a chat in DeepSeek Harness and press Enter:
 
 ```text
-Update my @qianhaoq/dsh-dota2ai plugin to the latest version and reload if needed.
+Update the Dota 2 replay coach in my active desktop profile to exactly @qianhaoq/dsh-dota2ai@0.2.304 and tell me if I need to reload.
 ```
 
 - **CLI (`dsh web`)**:
 
 ```sh
-dsh plugin --profile web update @qianhaoq/dsh-dota2ai --latest
+dsh plugin --profile web add @qianhaoq/dsh-dota2ai@0.2.304
 ```
 
 ### CLI / Linux (`dsh web`)
@@ -46,7 +50,7 @@ DSH installs plugins with pnpm, so pnpm must be on your PATH.
 
 ```sh
 npm install -g pnpm @deepseek-ai/dsh@0.4.0-rc.2
-dsh plugin --profile web add @qianhaoq/dsh-dota2ai
+dsh plugin --profile web add @qianhaoq/dsh-dota2ai@0.2.304
 DEEPSEEK_API_KEY=sk-... dsh web      # or start plain `dsh web` and enter the key in DSH's own API-key dialog
 ```
 
@@ -161,29 +165,33 @@ DEEPSEEK_API_KEY=… node packages/dsh/scripts/live-review.mjs packages/dsh/dist
 - **由你的 DSH 宿主模型驱动（`ctx.llm`）**：录像深度调查复盘（`runDeepReview` + `verifyReview` 事实核查）、录像查证追问（`runChat` + `verifyText`）与版本顾问均在本机调用你在 DSH 配置的模型——默认跟随 DSH 当前模型，同时保留页面内模型切换器，支持同一局用不同模型对比复盘。
 - **会话工具与卡片联动**：12 个 `dota2ai_*` 工具与独立页面共享本地 `$DSH_HOME/dota2ai` 缓存（覆盖深度复盘、追问、记分板、战绩、对位、百科、机制库、本地结构化历史、跨场习惯趋势、玩家维度跨场诊断、版本顾问与 PvE 复盘），聊天内的工具卡片可一键跳转到对应复盘页或玩家页。
 
+**切换 DSH 会话后**，从侧栏重新打开 **dota2.ai**，就能回到原来的比赛、英雄和录像时间点。面板会查询已有复盘的进度。草稿只保留在内存中，重载插件或切换账号后清空。点击聊天里的工具卡片会打开卡片指定的页面。 如果切走时教练正在回答，生成会中止。尚未回答的问题会回到输入框，已有的新草稿优先保留。
+
 **桌面客户端一键安装（推荐，免命令行）**：
 
 1. 前往 **[https://www.deepseek.com/harness/](https://www.deepseek.com/harness/)** 下载并安装 DeepSeek Harness 桌面客户端（macOS / Windows），打开后填入你的 DeepSeek API Key。
 2. 直接把下面这句话粘贴到桌面客户端的聊天框发送：
 
 ```text
-帮我安装 dota2.ai 的 Dota 2 复盘插件 @qianhaoq/dsh-dota2ai 到当前桌面端 profile，装好后告诉我怎么在左侧栏打开 dota2.ai。
+请在当前桌面端配置中安装或更新 Dota 2 复盘插件，指定版本为 @qianhaoq/dsh-dota2ai@0.2.304，完成后告诉我怎么从左侧栏打开 dota2.ai。
 ```
 
 3. 按提示刷新或重启后，点左侧栏 **dota2.ai** 即可使用。
 
-**更新插件**：
+**更新插件**
+
+安装和更新都用指定版本的命令。如果你在看旧版文档，请复制[官网当前命令](https://dota2.ai/developers?lang=zh#ways-dsh)。
 
 - **桌面客户端**：直接把下面这句话粘贴到聊天框发送：
 
 ```text
-帮我把 @qianhaoq/dsh-dota2ai 插件更新到最新版本，如需刷新或重启请提示我。
+请在当前桌面端配置中把 Dota 2 复盘插件更新到 @qianhaoq/dsh-dota2ai@0.2.304，如需刷新或重启请提示我。
 ```
 
 - **命令行（`dsh web`）**：
 
 ```sh
-dsh plugin --profile web update @qianhaoq/dsh-dota2ai --latest
+dsh plugin --profile web add @qianhaoq/dsh-dota2ai@0.2.304
 ```
 
 **命令行安装（Linux / `dsh web`）**
@@ -193,7 +201,7 @@ DSH 0.3 和 0.4 需要 **Node 24.x（≥ 24.22.3）或 Node ≥ 26.13.1**。继�
 
 ```sh
 npm install -g pnpm @deepseek-ai/dsh@0.4.0-rc.2
-dsh plugin --profile web add @qianhaoq/dsh-dota2ai
+dsh plugin --profile web add @qianhaoq/dsh-dota2ai@0.2.304
 DEEPSEEK_API_KEY=sk-... dsh web      # 或者直接 dsh web，在 DSH 弹出的 API Key 窗口里填
 ```
 
@@ -229,7 +237,7 @@ DEEPSEEK_API_KEY=sk-... dsh web      # 或者直接 dsh web，在 DSH 弹出的 
 2. Отправьте в чат одно сообщение:
 
 ```text
-Install the dota2.ai Dota 2 replay coach plugin @qianhaoq/dsh-dota2ai into my active desktop profile, then tell me how to open dota2.ai in the left sidebar.
+Установи или обнови плагин разбора матчей Dota 2 до версии @qianhaoq/dsh-dota2ai@0.2.304 в текущем профиле приложения и подскажи, как открыть dota2.ai на левой панели.
 ```
 
 3. Нажмите **dota2.ai** в левой боковой панели. Параметры конфигурации (`dota2ai` в `cordis.patch.yml`): `enabled`, `lang` (`en`/`zh`/`ru`/`es`), `apiBase`, `proxy` (необязательный HTTP/HTTPS-прокси; по умолчанию используются `HTTPS_PROXY` / `HTTP_PROXY` / `NO_PROXY`), `skillEnabled`, `homeDir`, `extractorBin`, `replaysDir`, `replayArchiveMaxGb`, `enableWebSearch` (по умолчанию не задано/выключено; `true` или `DOTA2AI_DSH_WEB_SEARCH=1` при незаданном параметре включает вызовы DeepSeek Search `web_search` через `DEEPSEEK_API_KEY` в локальных разборах и чате, явное `false` или `AGENT_WEB_SEARCH=0` отключают), `preArchive` (по умолчанию `false`, фоновое предварительное архивирование реплеев при заданном `extractorBin`).

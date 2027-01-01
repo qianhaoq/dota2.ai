@@ -23,7 +23,7 @@ const workspaceAliases = {
   'dota2ai/wiki': join(repoRoot, 'packages/cli/src/wiki.js'),
 };
 
-export async function buildPlugin({ outdir = join(root, 'lib'), outfile } = {}) {
+export async function buildPlugin({ outdir = join(root, 'lib'), outfile, version } = {}) {
   const targetDir = outfile ? dirname(outfile) : outdir;
   const hostOut = outfile ?? join(targetDir, 'index.js');
   mkdirSync(targetDir, { recursive: true });
@@ -87,6 +87,7 @@ export async function buildPlugin({ outdir = join(root, 'lib'), outfile } = {}) 
     loader: { '.css': 'text' },
     define: {
       'import.meta.env.DEV': 'false',
+      'import.meta.env.DSH_PACK_VERSION': JSON.stringify(version ?? ''),
       'import.meta.env.VITE_LANG_DETECT_BROWSER': '"0"',
       'import.meta.env': '{}',
     },
