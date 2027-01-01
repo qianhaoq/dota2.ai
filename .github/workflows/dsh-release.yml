@@ -1,6 +1,6 @@
 # Release the DSH plugin (packages/dsh) automatically on merges to `main` touching
 # plugin-bundled paths (both direct pushes via `push` and GITHUB_TOKEN squash-merges
-# via `workflow_run` on `Auto Merge`), or manually from a `dsh-v<version>` tag:
+# via `workflow_run` on `Auto Merge` or `DSH update`), or manually from a `dsh-v<version>` tag:
 # resolve version & bilingual release notes, test, pack one platform-independent
 # archive, install and smoke-test it in a clean DSH web profile with DSH's own CLI,
 # publish the archive and SHA256SUMS as a GitHub Release, and publish
@@ -36,10 +36,10 @@ on:
       - '.github/workflows/dsh-release.yml'
       - '.github/scripts/dsh-release-meta.mjs'
     tags: ['dsh-v*']
-  # Auto Merge squash-merges PRs with GITHUB_TOKEN, which suppresses `on: push` workflows.
-  # Triggering on Auto Merge completion and checking out `main` covers those merges too.
+  # Both mergers use GITHUB_TOKEN, which suppresses push events. Recheck main
+  # against the last tag even when the watcher found no new host.
   workflow_run:
-    workflows: ["Auto Merge"]
+    workflows: ["Auto Merge", "DSH update"]
     types: [completed]
   workflow_dispatch:
     inputs:
@@ -62,7 +62,17 @@ env:
 
 jobs:
   release:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       (github.event.workflow_run.name == 'Auto Merge' ||
+        (github.event.workflow_run.path == '.github/workflows/dsh-update.yml' &&
+         github.event.workflow_run.head_repository.full_name == github.repository &&
+         github.event.workflow_run.head_branch == 'main' &&
+         vars.DSH_UPDATES_PAUSED != 'true' &&
+         (github.event.workflow_run.event == 'schedule' ||
+          (github.event.workflow_run.event == 'workflow_dispatch' &&
+           github.event.workflow_run.display_title == 'Apply DSH update')))))
     runs-on: ubuntu-latest
     outputs:
       published: ${{ steps.meta.outputs.should_publish }}
