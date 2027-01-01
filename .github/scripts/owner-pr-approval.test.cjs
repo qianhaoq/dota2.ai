@@ -51,6 +51,23 @@ test('a main-branch trigger selects one specific PR only', () => {
     assert.equal(target({ ...event, payload: { repository, workflow_run: { ...workflow, ...change } } }), undefined);
 });
 
+test('a successful Codex gate on a live PR can re-evaluate a released hold on that head only', () => {
+  const gate = { ...workflow, event: 'pull_request_target', name: 'Codex Review Gate',
+    path: '.github/workflows/codex-gate.yml' };
+  const from = changes => target({ ...event, payload: { repository, workflow_run: { ...gate, ...changes } } });
+  assert.deepEqual(from({}), { number: 11, head });
+  for (const change of [
+    { name: 'Another workflow' }, { path: '.github/workflows/other.yml' }, { event: 'issue_comment' },
+    { conclusion: 'failure' }, { conclusion: 'cancelled' }, { conclusion: 'skipped' }, { head_sha: moved },
+    { head_repository: { ...repository, id: 4 } }, { pull_requests: [] },
+    { pull_requests: [...workflow.pull_requests, ...workflow.pull_requests] },
+  ]) assert.equal(from(change), undefined);
+  const listener = readFileSync(join(__dirname, '../workflows/auto-merge.yml'), 'utf8');
+  const gateIf = listener.split('\n  owner-review:\n')[1].split('\n    concurrency:')[0];
+  assert.match(gateIf, /github\.event\.workflow_run\.event == 'pull_request_target'/);
+  assert.match(gateIf, /github\.event\.workflow_run\.path == '\.github\/workflows\/codex-gate\.yml'/);
+});
+
 test('neither labels nor a matching login turn a fork, collaborator, automation or draft into an owner PR', () => {
   assert.ok(eligible(pr, 11, head));
   const invalid = [

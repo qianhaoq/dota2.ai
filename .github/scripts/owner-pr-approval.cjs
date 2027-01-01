@@ -26,7 +26,11 @@ function target(context) {
     return;
   }
   const run = e.workflow_run;
-  if (context.eventName !== 'workflow_run' || run?.event !== 'pull_request' ||
+  // Removing a hold can finish after every PR workflow. The trusted
+  // Codex gate evaluates that label event via pull_request_target.
+  const codexGate = run?.event === 'pull_request_target' && run.name === 'Codex Review Gate' &&
+    run.path === '.github/workflows/codex-gate.yml';
+  if (context.eventName !== 'workflow_run' || !(run?.event === 'pull_request' || codexGate) ||
       run.conclusion !== 'success' || !local(run.head_repository) || !sha(run.head_sha) ||
       run.pull_requests?.length !== 1) return;
   const pr = run.pull_requests[0];
