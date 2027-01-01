@@ -31,7 +31,7 @@ function steps(version) {
     { name: `Win and pick rates before and since ${version}`, cmd: ['scripts/coach-patch-meta.mjs'], source: 'STRATZ', stratz: true },
     { name: 'Public mid-game items by bracket and position', cmd: ['scripts/coach-bracket-items.mjs'], source: 'STRATZ', stratz: true, weeklyOutput: 'lib/data/reference/data/bracket-items.json' },
     { name: 'Hero & role benchmark snapshot', cmd: ['scripts/compile-benchmarks.mjs'], source: 'offline repo compiler' },
-    { name: 'Dota 2 Wiki mechanics, hero notes and item notes', cmd: ['scripts/coach-wiki.mjs'], source: 'wiki.dota2.com.cn', after: wikiStepSettles },
+    { name: 'Dota 2 Wiki mechanics, hero notes and item notes', cmd: ['scripts/coach-wiki.mjs'], source: 'wiki.dota2.com.cn', after: checkWikiSnapshot },
     { name: 'Compiled 2-layer structured Dota 2 Knowledge Base', cmd: ['scripts/kb-compile.mjs'], source: 'offline repo compiler' },
   ];
 }
@@ -75,6 +75,41 @@ function wikiShrink(before, after) {
     }
   }
   return null;
+}
+
+// #837 lost five of 158 pages, well below the shrink threshold. Reject a broken
+// snapshot before updating the skill or running the KB compiler. refresh() will
+// restore the previous wiki files without discarding unrelated data sources.
+function checkWikiSnapshot(root = '.') {
+  const read = name => JSON.parse(readFileSync(path.join(root, path.dirname(WIKI_META), name + '.json'), 'utf8'));
+  try {
+    const meta = read('meta');
+    const index = read('index');
+    const pages = read('mechanisms');
+    const tables = read('tables');
+    const targets = new Set(Object.values(index.en_aliases));
+    const walk = nodes => {
+      for (const node of nodes) {
+        if (node.target) targets.add(node.target);
+        if (node.children) walk(node.children);
+      }
+    };
+    for (const category of index.categories) walk(category.items);
+    for (const row of index.mechanisms) targets.add(row.name);
+    for (const [name, page] of Object.entries(pages)) {
+      for (const link of page.links ?? []) targets.add(link);
+      for (const { id } of page.tables ?? []) {
+        if (!Object.hasOwn(tables, id) || !tables[id]) return `missing wiki table ${id} referenced by ${name}`;
+      }
+    }
+    const missing = [...targets].filter(name => !Object.hasOwn(pages, name) || !pages[name]);
+    if (missing.length) return `missing wiki mechanisms: ${missing.slice(0, 10).join(', ')}`;
+    if (Object.keys(pages).length !== meta.counts.mechanisms || Object.keys(tables).length !== meta.counts.tables) {
+      return 'the refreshed wiki page or table counts disagree with its metadata';
+    }
+    if (meta.formula_image_drift?.length) return `wiki formula images changed: ${meta.formula_image_drift.length}`;
+  } catch { return 'the refreshed wiki references cannot be read'; }
+  return wikiStepSettles(root);
 }
 
 /** The skill's text with the snapshot's counts in the places it states them. A count that is not one leaves its place as it is. */
