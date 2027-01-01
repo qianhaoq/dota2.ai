@@ -92,6 +92,50 @@ afterEach(() => {
 });
 
 describe('HeroTrackMap', () => {
+  it('restores only applied filters in the same match and perspective', async () => {
+    const id = freshMatch();
+    const save = vi.fn();
+    const urls = stubFetch((url) => {
+      const q = new URL(url, 'http://localhost').searchParams;
+      const hero = q.get('hero')!;
+      return makeTrack({
+        hero, hero_name: hero === 'sven' ? 'Sven' : 'Beastmaster',
+        from: Number(q.get('from') ?? 0), to: Number(q.get('to') ?? 2400),
+      });
+    });
+    const first = render(<HeroTrackMap matchId={id} hero="beastmaster" lang="en" onViewChange={save} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Sven (Ally)' }));
+    await screen.findByRole('group', { name: 'Sven Path from 0:00 to 40:00' });
+    fireEvent.click(screen.getByRole('button', { name: 'Heatmap' }));
+    fireEvent.change(screen.getByLabelText('From (min)'), { target: { value: '3' } });
+    fireEvent.change(screen.getByLabelText('To (min)'), { target: { value: '9' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    await screen.findByRole('group', { name: 'Sven Heatmap from 3:00 to 9:00' });
+    fireEvent.change(screen.getByLabelText('From (min)'), { target: { value: '20' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    expect(screen.getByRole('alert')).toBeTruthy();
+    const view = save.mock.calls.at(-1)![0];
+    expect(view).toEqual({
+      viewer: 'beastmaster', matchId: id, activeHero: 'sven', mode: 'heat',
+      win: { preset: 'custom', from: 180, to: 540 },
+    });
+    first.unmount();
+    const reads = urls.length;
+    const back = render(<HeroTrackMap matchId={id} hero="beastmaster" lang="en" initialView={view} />);
+    await screen.findByRole('group', { name: 'Sven Heatmap from 3:00 to 9:00' });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect((screen.getByLabelText('From (min)') as HTMLInputElement).value).toBe('3');
+    expect(urls).toHaveLength(reads);
+    back.unmount();
+    for (const [matchId, hero, name] of [[freshMatch(), 'beastmaster', 'Beastmaster'], [id, 'sven', 'Sven']]) {
+      const other = render(<HeroTrackMap matchId={matchId} hero={hero} lang="en" initialView={view} />);
+      await screen.findByRole('group', { name: `${name} Path from 0:00 to 40:00` });
+      expect(urls.at(-1)).toContain(`viewer=${hero}`);
+      expect(urls.at(-1)).not.toContain('from=');
+      other.unmount();
+    }
+  });
+
   it('renders Path mode by default and toggles cleanly to Activity Heatmap mode', async () => {
     const id = freshMatch();
     stubFetch((u) => (u.includes('/track') ? makeTrack() : null));
