@@ -1,45 +1,75 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
-import { useLocation, useNavigationType } from 'react-router-dom';
+import React, { createContext, useContext, useLayoutEffect, useState } from 'react';
+import { useLocation, useNavigationType, type Location } from 'react-router-dom';
+import type { MatchConversation } from '../agent/ChatRail';
+import type { ReplayBookmark } from '../studio/useReplay';
 
+type Entry = Pick<Location, 'key'> & Partial<Pick<Location, 'pathname' | 'search' | 'hash'>> & {
+  state?: { reviewTicket: number };
+};
 interface PanelHistoryState {
-  stack: string[];
+  stack: Entry[];
   index: number;
 }
 
+/** In-memory state for one DSH main slot. It never goes into the profile,
+ * URL, or storage and holds no credentials, media or stream handles. */
+export interface PanelVisit {
+  history?: PanelHistoryState;
+  starting?: { selection: string; settled: Promise<void> };
+  match?: {
+    key: string;
+    guided: boolean;
+    seat: string | null;
+    lang: string;
+    model: string | null;
+    chat: MatchConversation;
+    bookmark: ReplayBookmark;
+  };
+}
+export const PanelVisitContext = createContext<PanelVisit | null>(null);
 const PanelHistoryContext = createContext<boolean | null>(null);
 
-/**
- * Tracks in-panel router history depth across route transitions (notably DSH's `MemoryRouter`,
- * which has no browser back button). Stays mounted at `AppRoutes` level while individual page
- * `<Shell>` instances mount and unmount.
- */
+function entryOf({ key, pathname, search, hash, state }: Location, panel: PanelVisit | null): Entry {
+  if (!panel) return { key };
+  // A switch can precede the lazy match page's first mount. Forward only
+  // the opaque number. useReviewIntent alone can consume it, exactly once.
+  const entry: Entry = { key, pathname, search, hash };
+  if (Number.isSafeInteger(state?.reviewTicket)) entry.state = { reviewTicket: state.reviewTicket };
+  return entry;
+}
+
+/** Mirror MemoryRouter navigation so the panel's Back button and restored
+ * router agree, including after a replace, a back, or a forward branch. */
 export const PanelHistoryProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const location = useLocation();
   const navType = useNavigationType();
-  const [history, setHistory] = useState<PanelHistoryState>(() => ({
-    stack: [location.key],
-    index: 0,
-  }));
+  const panel = useContext(PanelVisitContext);
+  const [history, setHistory] = useState<PanelHistoryState>(() => panel?.history ?? {
+    stack: [entryOf(location, panel)], index: 0,
+  });
 
-  useEffect(() => {
-    const key = location.key;
-    setHistory((prev) => {
-      if (prev.stack[prev.index] === key) return prev;
+  useLayoutEffect(() => {
+    const entry = entryOf(location, panel);
+    if (history.stack[history.index].key !== entry.key) {
       if (navType === 'PUSH') {
-        const nextStack = [...prev.stack.slice(0, prev.index + 1), key];
-        return { stack: nextStack, index: nextStack.length - 1 };
+        const stack = [...history.stack.slice(0, history.index + 1), entry];
+        setHistory({ stack, index: stack.length - 1 });
+      } else if (navType === 'REPLACE') {
+        const stack = history.stack.slice();
+        stack[history.index] = entry;
+        setHistory({ stack, index: history.index });
+      } else {
+        const found = history.stack.findIndex(item => item.key === entry.key);
+        const index = found >= 0 ? found : Math.max(0, history.index - 1);
+        const stack = history.stack.slice();
+        stack[index] = entry;
+        setHistory({ stack, index });
       }
-      if (navType === 'REPLACE') {
-        const nextStack = [...prev.stack];
-        nextStack[prev.index] = key;
-        return { stack: nextStack, index: prev.index };
-      }
-      // POP (back / forward): find matching entry in known stack, or step back by 1 if unknown.
-      const found = prev.stack.lastIndexOf(key);
-      if (found >= 0) return { stack: prev.stack, index: found };
-      return { stack: prev.stack, index: Math.max(0, prev.index - 1) };
-    });
-  }, [location.key, navType]);
+    } else if (panel) {
+      panel.history = history;
+      if (panel.match?.key !== entry.key) panel.match = undefined;
+    }
+  }, [location, navType, panel, history]);
 
   return (
     <PanelHistoryContext.Provider value={history.index > 0}>

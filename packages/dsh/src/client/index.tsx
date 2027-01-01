@@ -36,7 +36,7 @@ import statsCss from '../../../../src/stats/stats.css';
 import dshOverridesCss from './dsh-overrides.css';
 import remoteInfo from '../typert.js';
 import { TOOL_NAMES } from '../toolNames.js';
-import { Dota2AiPanel, type PanelNavigationState } from './Dota2AiPanel';
+import { Dota2AiPanel, type PanelNavigationState, type PanelResume } from './Dota2AiPanel';
 import { NavIcon, ToolCard } from './ToolCard';
 import { en, es, ru, zh, type LocaleKey } from './locales';
 import { createDshApiFetch, mountProfileSync, type Dota2AiClientRemote } from './transport';
@@ -79,6 +79,7 @@ export async function apply(ctx: any): Promise<void> {
   ctx.inject(['remote.dota2ai'], (scope: any) => {
     const remote = scope.remote.dota2ai as Dota2AiClientRemote;
     const t = scope.locale.bind('dota2ai') as (key: LocaleKey) => string;
+    const resume: PanelResume = {};
     const navStore = createSnapshotStore<PanelNavigationState>({ path: '', revision: 0 });
 
     const openPath = (path: string, sessionId?: string, submitId?:string) => {
@@ -132,6 +133,7 @@ export async function apply(ctx: any): Promise<void> {
 
     scope.effect(() => () => {
       disposed = true;
+      resume.current = undefined;
       disposeProfile();
       disposeRuntime();
       clearAgentCaches();
@@ -143,7 +145,7 @@ export async function apply(ctx: any): Promise<void> {
           name: 'main',
           key: PANEL_ID,
           locale: 'dota2ai',
-          inject: () => ({ hooks: { nav: navStore } }),
+          inject: () => ({ hooks: { nav: navStore }, resume }),
         },
         Dota2AiPanel,
       ),
