@@ -206,8 +206,9 @@ describe('generateReleaseNotes', () => {
     expect(notes).toContain('- feat: change #30');
     expect(notes).not.toContain('- feat: change #31');
     expect(notes).toContain('5 more commits');
-    expect(notes).toContain('dsh plugin --profile web update @qianhaoq/dsh-dota2ai');
-    expect(notes).toContain('dsh plugin --profile web add @qianhaoq/dsh-dota2ai');
+    expect(notes).toContain('dsh plugin --profile web add @qianhaoq/dsh-dota2ai@0.2.4\n');
+    expect(notes).not.toContain('dsh plugin --profile web update');
+    expect(notes.match(/@qianhaoq\/dsh-dota2ai@0\.2\.4/g)).toHaveLength(3);
     expect(notes).toContain('DeepSeek Harness Desktop');
     expect(notes).toContain('桌面客户端');
   });

@@ -865,6 +865,7 @@
   margin-top: 2px; padding: 12px 14px; border-radius: 12px;
   border: 1px solid var(--line); background: var(--panel-2);
 }
+.hm-dsh-update { display: block; margin: 16px 0 8px; font-size: 14px; }
 .hm-dsh-cli summary {
   cursor: pointer; font-size: 14px; font-weight: 700; color: var(--text); list-style: none;
 }

@@ -12,7 +12,8 @@ import {
   isValidByokModel,
   useByokKey,
 } from '../agent/byokStore';
-import { DSH_DOWNLOAD_URL, DSH_PACKAGE_NAME, GROK_BOT_URL, dshDesktopPrompt } from './accessSnippets';
+import { DSH_DOWNLOAD_URL, dshPackage, GROK_BOT_URL, dshDesktopPrompt } from './accessSnippets';
+import { useDshVersion } from './useDshVersion';
 import { useTheme } from './themeStore';
 import { useLang } from './ui';
 import { LimitNotice, modelLimit, type Limit } from './ModelLimit';
@@ -358,9 +359,10 @@ export const ModelRuntimeControl: React.FC = () => {
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
+  const version = useDshVersion(open);
   if (runtime.surface === 'dsh') return null;
 
-  const promptText = dshDesktopPrompt(lang);
+  const promptText = dshDesktopPrompt(lang, version);
   const copyDshPrompt = async () => {
     try {
       await navigator.clipboard.writeText(promptText);
@@ -390,7 +392,7 @@ export const ModelRuntimeControl: React.FC = () => {
         <section className="om-modal-dsh">
           <div className="om-modal-dsh-top">
             <span className="om-modal-badge">{L(T.dshRecBadge)}</span>
-            <code>{DSH_PACKAGE_NAME}</code>
+            <code>{dshPackage(version)}</code>
           </div>
           <h3>{L(T.dshRecTitle)}</h3>
           <p>{L(T.dshRecDesc)}</p>

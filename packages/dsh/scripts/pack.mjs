@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildPlugin } from './build.mjs';
+import { renderCommandPins } from './commandPins.mjs';
 
 const pkgDir = fileURLToPath(new URL('..', import.meta.url));
 const repo = resolve(pkgDir, '../..');
@@ -158,9 +159,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   try {
     const source = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8'));
     const manifest = releaseManifest(source, versionOverride);
-    await buildPlugin({ outdir: join(stage, 'lib') });
+    await buildPlugin({ outdir: join(stage, 'lib'), version: versionOverride });
     stageDshData({ repoRoot: repo, stageDir: stage });
-    for (const entry of ['skills', 'icon.svg', 'cordis.patch.yml', 'README.md']) {
+    const readme = readFileSync(join(pkgDir, 'README.md'), 'utf8');
+    writeFileSync(join(stage, 'README.md'), versionOverride
+      ? renderCommandPins('packages/dsh/README.md', readme, manifest.version) : readme);
+    for (const entry of ['skills', 'icon.svg', 'cordis.patch.yml']) {
       cpSync(join(pkgDir, entry), join(stage, entry), { recursive: true });
     }
     // Apache-2.0 §4(d): a copy that is passed on carries the NOTICE as well as the License.
