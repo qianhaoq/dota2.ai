@@ -146,6 +146,8 @@ test('owner review is opt-in on trusted main with narrow permissions; the origin
   assert.match(gate, /ref: \$\{\{ github\.sha \}\}/);
   assert.match(gate, /persist-credentials: false/);
   assert.match(gate, /pull-requests: write/);
+  assert.match(gate, /group: owner-review-.*pull_requests\[0\]\.number.*inputs\.pr_number/);
+  assert.match(gate, /cancel-in-progress: false/);
   assert.doesNotMatch(gate, /secrets\.|contents: write|actions: write|check(s)?: write/);
   assert.match(text, /needs: owner-review/);
   assert.match(text, /uses: qianhaoq\/devflow-gates\/\.github\/workflows\/auto-merge\.yml@[0-9a-f]{40}/);
