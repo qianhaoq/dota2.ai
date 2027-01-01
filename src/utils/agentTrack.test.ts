@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { MAP_BOUNDS, MAP_WORLD_MIN, MAP_WORLD_SIZE } from '../../lib/agent/mapBounds.js';
+import { playbackOf } from '../../lib/agent/playback.js';
 import {
   TRACK_GRID_SIZE,
   TRACK_MAX_STEP_DIST,
@@ -53,22 +54,33 @@ describe('heroTrackData (lib/agent/track.js)', () => {
     const raw = loadRaw();
     const out: any = heroTrackData(raw, { hero: 'beastmaster' });
     expect(out.error).toBeUndefined();
+    // The extract ends 145 seconds after the actual match. These are real samples, but post-game.
+    expect(raw.t0 + raw.n - 1).toBe(2696);
+    const board: any = playbackOf(raw, 'beastmaster');
+    expect(board).toMatchObject({ to: 2551.2, end: 'ancient' });
+    expect(out.to).toBe(Math.floor(board.to));
     expect(out).toMatchObject({
       hero: 'beastmaster',
       side: 'me',
       from: 0,
-      to: 2696,
+      to: 2551,
       trace_start: 0,
-      duration: 2696,
+      duration: 2551,
     });
     expect(out.heroes).toHaveLength(10);
     expect(out.heat.grid_size).toBe(TRACK_GRID_SIZE);
     expect(out.heat.bounds).toEqual(MAP_BOUNDS);
-    expect(out.stats.total_seconds).toBe(2697);
+    expect(out.stats.total_seconds).toBe(2552);
     expect(out.stats.alive_sampled_seconds + out.stats.dead_seconds + out.stats.missing_seconds).toBe(out.stats.total_seconds);
-    expect(out.stats.alive_sampled_seconds).toBe(2187);
-    expect(out.stats.dead_seconds).toBe(510);
+    expect(out.stats.alive_sampled_seconds).toBe(2089);
+    expect(out.stats.dead_seconds).toBe(463);
     expect(out.stats.missing_seconds).toBe(0);
+    // Without end evidence the very same trace still accounts for all 2697 samples.
+    const fallback: any = heroTrackData({ ...raw, buildings: undefined }, { hero: 'beastmaster' });
+    expect(fallback).toMatchObject({
+      to: 2696, duration: 2696,
+      stats: { total_seconds: 2697, alive_sampled_seconds: 2187, dead_seconds: 510, missing_seconds: 0 },
+    });
 
     // Every heatmap cell sum equals exact alive_sampled_seconds.
     const heatSum = out.heat.cells.reduce((sum: number, c: any) => sum + c.seconds, 0);
@@ -81,6 +93,7 @@ describe('heroTrackData (lib/agent/track.js)', () => {
       expect(seg.points.length).toBeGreaterThanOrEqual(1);
       expect(seg.from).toBe(seg.points[0][0]);
       expect(seg.to).toBe(seg.points.at(-1)[0]);
+      expect(seg.to).toBeLessThanOrEqual(board.to);
       totalSegPoints += seg.points.length;
       for (let i = 1; i < seg.points.length; i += 1) {
         const [t0, x0, y0] = seg.points[i - 1];
@@ -105,6 +118,37 @@ describe('heroTrackData (lib/agent/track.js)', () => {
       expect(d.y).toBeGreaterThanOrEqual(MAP_BOUNDS.min_y);
       expect(d.y).toBeLessThanOrEqual(MAP_BOUNDS.max_y);
     }
+  });
+
+  it('clips a requested window at the Ancient, including combat only through its fractional time', () => {
+    const trace: any = makeTrace({ deaths: [[7.1, 0, 1, 1], [7.6, 0, 1, 2]] });
+    trace.names.push('npc_dota_goodguys_fort');
+    trace.buildings = [[7.2, 2]];
+    const out: any = heroTrackData(trace, { hero: 'queen_of_pain', from: 5, to: 18 });
+    expect(out).toMatchObject({ from: 5, to: 7, duration: 7, stats: { total_seconds: 3, alive_sampled_seconds: 3 } });
+    expect(out.heat.cells).toEqual([expect.objectContaining({ seconds: 3 })]);
+    expect(out.deaths.map((d: any) => d.t)).toEqual([7.1]);
+    expect(heroTrackData(trace, { hero: 'queen_of_pain', from: 8 })).toEqual({ error: 'no_such_time' });
+  });
+
+  it('keeps the recorded horizon for missing, invalid or out-of-range Ancient records', () => {
+    const trace: any = makeTrace({ deaths: [[19.8, 0, 1, 1]] });
+    trace.names.push('npc_dota_badguys_fort', 'fake_fort');
+    for (const buildings of [undefined, [], [null, [NaN, 2], [2, 3], [-2, 2], [20, 2]]]) {
+      const out: any = heroTrackData({ ...trace, buildings }, { hero: 'queen_of_pain' });
+      expect(out).toMatchObject({ to: 19, duration: 19, stats: { total_seconds: 20 } });
+      expect(out.deaths.map((d: any) => d.t)).toEqual([19.8]);
+    }
+  });
+
+  it('keeps either order of missing and dead samples a gap and never joins a clipped final segment to postgame', () => {
+    const trace: any = makeTrace({ n: 10, alive: [0, 1, null, 0, 1, 0, null, 1, 0, 1] });
+    trace.names.push('npc_dota_badguys_fort');
+    trace.buildings = [[8, 2]];
+    const out: any = heroTrackData(trace, { hero: 'queen_of_pain' });
+    expect(out.segments.map((s: any) => [s.from, s.to])).toEqual([[1, 1], [4, 4], [7, 7]]);
+    expect(out.breaks.map((b: any) => [b.from_t, b.to_t, b.reason])).toEqual([[1, 4, 'missing'], [4, 7, 'missing']]);
+    expect(out.stats).toEqual({ total_seconds: 9, alive_sampled_seconds: 3, dead_seconds: 4, missing_seconds: 2 });
   });
 
   it('respects viewer perspective (me / ally / enemy) and window bounds [from, to]', () => {

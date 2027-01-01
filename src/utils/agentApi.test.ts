@@ -479,13 +479,15 @@ describe('agent API', () => {
       hero_name: '兽王',
       side: 'me',
       from: 0,
-      to: 2696,
-      duration: 2696,
+      to: 2551,
+      duration: 2551,
+      stats: { total_seconds: 2552, alive_sampled_seconds: 2089, dead_seconds: 463, missing_seconds: 0 },
     });
     expect(full.body.segments.length).toBeGreaterThan(5);
     expect(full.body.heat.grid_size).toBe(24);
     expect(full.body.heat.cells.length).toBeGreaterThan(10);
     expect(full.body.deaths).toHaveLength(11);
+    expect((await at('hero=beastmaster&from=2552')).status).toBe(404);
     expect(full.body.stats.alive_sampled_seconds + full.body.stats.dead_seconds + full.body.stats.missing_seconds).toBe(full.body.stats.total_seconds);
 
     // Windowed query with viewer perspective and English names.
