@@ -1,6 +1,6 @@
 # Release the DSH plugin (packages/dsh) automatically on merges to `main` touching
 # plugin-bundled paths (both direct pushes via `push` and GITHUB_TOKEN squash-merges
-# via `workflow_run` on `Auto Merge` or `DSH update`), or manually from a `dsh-v<version>` tag:
+# via Auto Merge or DSH update), or manually from a `dsh-v<version>` tag:
 # resolve version & bilingual release notes, test, pack one platform-independent
 # archive, install and smoke-test it in a clean DSH web profile with DSH's own CLI,
 # publish the archive and SHA256SUMS as a GitHub Release, and publish
@@ -36,11 +36,13 @@ on:
       - '.github/workflows/dsh-release.yml'
       - '.github/scripts/dsh-release-meta.mjs'
     tags: ['dsh-v*']
-  # Both mergers use GITHUB_TOKEN, which suppresses push events. Recheck main
-  # against the last tag even when the watcher found no new host.
+  # Both mergers use GITHUB_TOKEN, which suppresses push events. Manual DSH
+  # applies use workflow_run. The scheduled watcher requests its own check.
   workflow_run:
     workflows: ["Auto Merge", "DSH update"]
     types: [completed]
+  repository_dispatch:
+    types: [dsh-scheduled-release-check]
   workflow_dispatch:
     inputs:
       publish:
@@ -63,16 +65,18 @@ env:
 jobs:
   release:
     if: >-
-      github.event_name != 'workflow_run' ||
-      (github.event.workflow_run.conclusion == 'success' &&
+      github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'repository_dispatch' &&
+       github.actor == 'github-actions[bot]' && github.ref == 'refs/heads/main' &&
+       vars.DSH_UPDATES_PAUSED != 'true') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
        (github.event.workflow_run.name == 'Auto Merge' ||
         (github.event.workflow_run.path == '.github/workflows/dsh-update.yml' &&
          github.event.workflow_run.head_repository.full_name == github.repository &&
          github.event.workflow_run.head_branch == 'main' &&
          vars.DSH_UPDATES_PAUSED != 'true' &&
-         (github.event.workflow_run.event == 'schedule' ||
-          (github.event.workflow_run.event == 'workflow_dispatch' &&
-           github.event.workflow_run.display_title == 'Apply DSH update')))))
+         github.event.workflow_run.event == 'workflow_dispatch' &&
+         github.event.workflow_run.display_title == 'Apply DSH update')))
     runs-on: ubuntu-latest
     outputs:
       published: ${{ steps.meta.outputs.should_publish }}
@@ -83,7 +87,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'workflow_run' && 'main' || '' }}
+          ref: ${{ (github.event_name == 'workflow_run' || github.event_name == 'repository_dispatch') && 'main' || '' }}
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
@@ -103,7 +107,7 @@ jobs:
           fi
 
           would_publish="false"
-          if [ "${EVENT_NAME}" = "push" ] || [ "${EVENT_NAME}" = "workflow_run" ]; then
+          if [ "${EVENT_NAME}" = "push" ] || [ "${EVENT_NAME}" = "workflow_run" ] || [ "${EVENT_NAME}" = "repository_dispatch" ]; then
             would_publish="true"
           elif [ "${EVENT_NAME}" = "workflow_dispatch" ] && [ "${DISPATCH_PUBLISH}" = "true" ]; then
             would_publish="true"
@@ -113,7 +117,7 @@ jobs:
           if [ "${EVENT_NAME}" = "push" ] && [ "${REF_TYPE}" = "tag" ]; then
             test -s ".github/release-notes/${GITHUB_REF_NAME}.md" || { echo "missing or empty .github/release-notes/${GITHUB_REF_NAME}.md"; exit 1; }
             meta_args+=(--tag "${GITHUB_REF_NAME}")
-          elif [ "${EVENT_NAME}" = "workflow_run" ] || [ "${EVENT_NAME}" = "push" ]; then
+          elif [ "${EVENT_NAME}" = "workflow_run" ] || [ "${EVENT_NAME}" = "push" ] || [ "${EVENT_NAME}" = "repository_dispatch" ]; then
             meta_args+=(--require-bundled-changes)
           elif [ "${would_publish}" != "true" ]; then
             meta_args+=(--allow-registry-fallback)
