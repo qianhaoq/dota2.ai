@@ -16,7 +16,7 @@
  *   cut list would not add up.
  *
  * From OpenDota's SQL explorer (its `matches` are professional matches),
- * about 70 queries. The coach engine is pure and never fetches; run this
+ * 33 queries for 128 heroes. The coach engine is pure and never fetches; run this
  * after a release:  node scripts/coach-pro-items-by-release.mjs
  */
 import { readFileSync, writeFileSync } from 'node:fs';

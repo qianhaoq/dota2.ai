@@ -18,7 +18,7 @@
  * patch (same rule as coach-pro-items-by-release.mjs), so an item a patch removed —
  * still in names.json and in older games — is never suggested.
  *
- * Up to 146 queries, about 27 minutes of them. A run that is stopped goes on
+ * Up to 66 queries for 128 heroes. A run that is stopped goes on
  * from the answers it already has when it is tried again the same day
  * (scripts/opendota-explorer.mjs): the daily refresh gives a step 25 minutes,
  * three times. The coach engine is pure and never fetches; run this after a
@@ -27,6 +27,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { ALWAYS_KEY_ITEMS, KEY_ITEM_MIN_COST } from '../lib/data/reference/knowledge.js';
 import { explorer, resumable } from './opendota-explorer.mjs';
+import { itemVsBatches } from './item-vs-batches.mjs';
 import { opendotaPatches } from './opendota-patches.mjs';
 
 const NAMES = JSON.parse(readFileSync(new URL('../lib/data/reference/data/names.json', import.meta.url)));
@@ -72,21 +73,10 @@ process.stdout.write('\n');
 
 const out = {};
 let kept = 0;
-for (let i = 0; i < heroIds.length; i += 2) {
-  const batch = heroIds.slice(i, i + 2).join(',');
-  const pairs = {};
-  for (const r of await sql(`select pm.hero_id h, b.hero_id v, count(distinct pm.match_id) n
-    from matches m join player_matches pm on pm.match_id = m.match_id
-    join player_matches b on b.match_id = m.match_id and (pm.player_slot < 128) <> (b.player_slot < 128)
-    where m.start_time >= ${since} and pm.hero_id in (${batch}) and pm.purchase_log is not null
-    group by 1, 2 having count(distinct pm.match_id) >= ${MIN_GAMES}`)) pairs[`${r.h}:${r.v}`] = Number(r.n);
-  if (Object.keys(pairs).length) {
-    const rows = await sql(`select pm.hero_id h, b.hero_id v, e->>'key' k, count(distinct pm.match_id) c
-      from matches m join player_matches pm on pm.match_id = m.match_id
-      join player_matches b on b.match_id = m.match_id and (pm.player_slot < 128) <> (b.player_slot < 128),
-      unnest(pm.purchase_log) e
-      where m.start_time >= ${since} and pm.hero_id in (${batch}) and e->>'key' in (${inList})
-      group by 1, 2, 3 having count(distinct pm.match_id) >= 5`);
+for await (const { pairs, rows, processed } of itemVsBatches({
+  heroIds, since, inList, minGames: MIN_GAMES, answers, explorer,
+})) {
+  if (rows.length) {
     const lifts = {};
     for (const r of rows) {
       const n = pairs[`${r.h}:${r.v}`];
@@ -106,7 +96,7 @@ for (let i = 0; i < heroIds.length; i += 2) {
       kept += Math.min(TOP, list.length);
     }
   }
-  process.stdout.write(`pairs ${Math.min(i + 2, heroIds.length)}/${heroIds.length}\r`);
+  process.stdout.write(`pairs ${processed}/${heroIds.length}\r`);
 }
 process.stdout.write('\n');
 
