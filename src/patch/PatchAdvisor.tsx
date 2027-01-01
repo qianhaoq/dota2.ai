@@ -5,6 +5,7 @@ import { heroMiniIconUrl } from '../agent/dotaAssets';
 import { SafeImg } from '../coach/ui';
 import { CoachProse } from '../coach/CoachProse';
 import { OwnModelCallout } from '../coach/OwnModel';
+import { chatFailure } from '../coach/chatFailure';
 import { modelLimit } from '../coach/ModelLimit';
 import type { AgentChatTurn } from '../studio/AgentChatEngine';
 import { askAdvisor, fetchPatchOverview, type MoverRow, type PatchOverview } from './api';
@@ -57,9 +58,6 @@ const T = {
   own: { en: 'Ask your own question…', zh: '自己提问…', ru: 'Задать свой вопрос…', es: 'Haz tu propia pregunta…' },
   tooLong: { en: 'Keep the question under 500 characters.', zh: '问题请控制在 500 字以内。', ru: 'Сократите вопрос до 500 символов.', es: 'Mantén la pregunta por debajo de 500 caracteres.' },
   rate: { en: 'Too many questions — wait a minute and try again.', zh: '提问太频繁了，请稍等一分钟再试。', ru: 'Слишком много вопросов — подождите минуту и попробуйте снова.', es: 'Demasiadas preguntas — espera un minuto e inténtalo de nuevo.' },
-  byokInvalidKey: { en: 'DeepSeek rejected your API key (401/403). Check or replace it below.', zh: 'DeepSeek 拒绝了你的 API Key（401/403），请在下方检查或更换。', ru: 'DeepSeek отклонил ваш ключ API (401/403). Проверьте или замените его ниже.', es: 'DeepSeek rechazó tu clave API (401/403). Revísala o cámbiala abajo.' },
-  byokRateLimited: { en: 'DeepSeek rate-limited your API key (429). Wait a moment and retry.', zh: '你的 DeepSeek Key 触发了上游限流（429），请稍等片刻后重试。', ru: 'DeepSeek ограничил частоту запросов для вашего ключа (429). Повторите чуть позже.', es: 'DeepSeek limitó la frecuencia de tu clave API (429). Espera un momento e inténtalo de nuevo.' },
-  byokUnavailable: { en: 'DeepSeek API is temporarily unavailable. Try again shortly.', zh: 'DeepSeek 官方接口暂时不可用，请稍后重试。', ru: 'API DeepSeek временно недоступен. Попробуйте чуть позже.', es: 'La API de DeepSeek no está disponible temporalmente. Inténtalo en breve.' },
   busy: { en: 'The advisor is at capacity right now. Try again in a few minutes.', zh: '顾问现在忙不过来，过几分钟再试。', ru: 'Советник сейчас перегружен. Попробуйте через пару минут.', es: 'El asesor está al límite ahora mismo. Inténtalo en unos minutos.' },
   off: { en: 'The advisor cannot answer right now. The numbers on the left are still current.', zh: '顾问暂时无法回答。左侧的数字仍然是最新的。', ru: 'Советник сейчас недоступен. Статистика слева по-прежнему актуальна.', es: 'El asesor no puede responder ahora mismo. Los datos de la izquierda siguen actualizados.' },
   failed: { en: 'No answer came back. Try again.', zh: '没有拿到回答，请重试。', ru: 'Ответ не пришёл. Попробуйте снова.', es: 'No llegó respuesta. Inténtalo de nuevo.' },
@@ -187,9 +185,8 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
   const patch = (fn: (last: Turn) => Turn) => setTurns((prev) => prev.map((x, i) => (i === prev.length - 1 ? fn(x) : x)));
 
   const errorCopy = (code?: string, status?: number) => {
-    if (code === 'byok_invalid_key') return T.byokInvalidKey;
-    if (code === 'byok_rate_limited') return T.byokRateLimited;
-    if (code === 'byok_unavailable') return T.byokUnavailable;
+    const message = chatFailure(code);
+    if (message) return message;
     if (code === 'unavailable') return T.off;
     if (status === 429) return T.rate;
     if (status === 503) return T.busy;
@@ -403,7 +400,7 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
                       onByokReady={() => void send(turn.q,i)}
                     />
                   )}
-                  {turn.limit && i===turns.length-1 && (
+                  {turn.error && !turn.pending && i === turns.length - 1 && (
                     <button type="button" className="pa-btn" disabled={busy} onClick={()=>void send(turn.q,i)}>{t(T.resend)}</button>
                   )}
                 </div>

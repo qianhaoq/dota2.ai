@@ -25,6 +25,29 @@ const show = (lang: 'en' | 'zh' = 'en') => render(<PatchAdvisor lang={lang} vers
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe('PatchAdvisor', () => {
+  it.each([
+    ['timeout', 502, 'timed out'],
+    ['byok_rate_limited', 429, 'your API key (429)'],
+    ['model_rate_limited', 200, 'model provider is rate limiting'],
+    ['model_unavailable', 200, 'model is unavailable'],
+    ['byok_invalid_key', 401, 'your API key (401/403)'],
+    ['byok_insufficient_balance', 200, 'Your model account is out of credit'],
+    ['model_out_of_credit', 200, "The site's model has insufficient credit"],
+  ] as const)('explains %s and retries the failed question once', async (code, status, reason) => {
+    const ask = vi.fn().mockImplementationOnce(() => status === 200
+      ? sse([{ error: code }, { done: true }]) : refuse(status, code))
+      .mockImplementation(() => sse([{ text: 'Recovered' }, { done: true }]));
+    mockFetch({ '/api/patch?': overview('en'), '/api/patch/chat': ask });
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Ask your own question…' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Ask the advisor' }), { target: { value: 'What changed?' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ask' }));
+    expect((await screen.findByRole('alert')).textContent).toContain(reason);
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry question' }));
+    await screen.findByText('Recovered');
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
   it('retries a capped question in its own row without sending or losing the next draft',async()=>{
     const questions: string[]=[];
     mockFetch({

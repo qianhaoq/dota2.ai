@@ -69,6 +69,8 @@ Abre «Análisis y pruebas» para ver composiciones, gráfica de oro, peleas y m
 
 **¿Qué se queda en el dispositivo?** El navegador guarda las cuentas vinculadas, los recordatorios y los análisis recientes. El servidor puede almacenar en caché la partida procesada y el análisis público por héroe. No guarda el historial de Steam, la memoria personal entre partidas ni tu clave de API. Con BYOK la clave viaja en una cabecera HTTPS. Se borra al cerrar la pestaña salvo que decidas recordarla en el navegador.Los análisis que generes con tu clave se guardan en caché solo en este navegador.
 
+**Si falla una consulta al entrenador o al asesor del parche**, comprueba a qué cuenta se refiere el aviso. Si el sitio se quedó sin saldo, puedes esperar o usar tu propio modelo. Si se agotó tu saldo, recarga la cuenta o cambia de modelo. Si se agota el tiempo de espera o se alcanza el límite de solicitudes, espera un momento y vuelve a intentarlo desde la última pregunta.
+
 <details>
 <summary><b>Ver las 23 herramientas de consulta</b></summary>
 

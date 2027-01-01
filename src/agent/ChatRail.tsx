@@ -3,6 +3,7 @@ import { AgentApiError, askAgent, type ChatTurn, type DeepReview, type ToolStep 
 import { trackEvent } from '../services/analytics';
 import { CoachProse } from '../coach/CoachProse';
 import { OwnModelCallout } from '../coach/OwnModel';
+import { chatFailure } from '../coach/chatFailure';
 import { modelLimit, type Limit } from '../coach/ModelLimit';
 import { SafeImg } from '../coach/ui';
 import { useCoachPreferences } from '../coach/coachStore';
@@ -58,9 +59,6 @@ const T = {
   charsLeft: { en: '{n} chars left', zh: '还可输入 {n} 字', ru: 'Осталось {n}', es: 'Quedan {n}' },
   charsOver: { en: '{n} chars over limit', zh: '超出 {n} 字', ru: 'Превышено на {n}', es: 'Te pasas por {n}' },
   rate: { en: 'Too many questions — wait a minute and try again.', zh: '提问太频繁了，请稍等一分钟再试。', ru: 'Слишком много вопросов — подождите минуту и попробуйте снова.', es: 'Demasiadas preguntas; espera un minuto e inténtalo de nuevo.' },
-  byokInvalidKey: { en: 'DeepSeek rejected your API key (401/403). Check or replace it below.', zh: 'DeepSeek 拒绝了你的 API Key（401/403），请在下方检查或更换。', ru: 'DeepSeek отклонил ваш ключ API (401/403). Проверьте или замените его ниже.', es: 'DeepSeek rechazó tu clave API (401/403). Revísala o cámbiala abajo.' },
-  byokRateLimited: { en: 'DeepSeek rate-limited your API key (429). Wait a moment and retry.', zh: '你的 DeepSeek Key 触发了上游限流（429），请稍等片刻后重试。', ru: 'DeepSeek ограничил частоту запросов для вашего ключа (429). Повторите чуть позже.', es: 'DeepSeek limitó la frecuencia de tu clave API (429). Espera un momento e inténtalo de nuevo.' },
-  byokUnavailable: { en: 'DeepSeek API is temporarily unavailable. Try again shortly.', zh: 'DeepSeek 官方接口暂时不可用，请稍后重试。', ru: 'API DeepSeek временно недоступен. Попробуйте чуть позже.', es: 'La API de DeepSeek no está disponible temporalmente. Inténtalo en breve.' },
   busy: { en: 'The coach is at capacity right now. Try again in a few minutes.', zh: '教练现在忙不过来，过几分钟再试。', ru: 'Тренер сейчас перегружен. Попробуйте через пару минут.', es: 'El entrenador está saturado ahora mismo. Inténtalo en unos minutos.' },
   failed: { en: 'No answer came back. Try again.', zh: '没有拿到回答，请重试。', ru: 'Ответ не пришёл. Попробуйте снова.', es: 'No llegó ninguna respuesta. Inténtalo de nuevo.' },
   unverified: { en: 'Not found in the replay data, treat with care:', zh: '以下内容在录像数据里没有查到，请谨慎看待：', ru: 'Не найдено в данных реплея, отнеситесь с осторожностью:', es: 'No encontrado en los datos de la repetición; tómalo con cautela:' },
@@ -400,9 +398,8 @@ export const ChatRail = forwardRef<ChatHandle, {
   };
 
   const errorCopy = (code?: string, status?: number) => {
-    if (code === 'byok_invalid_key') return T.byokInvalidKey;
-    if (code === 'byok_rate_limited') return T.byokRateLimited;
-    if (code === 'byok_unavailable') return T.byokUnavailable;
+    const message = chatFailure(code);
+    if (message) return message;
     if (status === 429) return T.rate;
     if (status === 503) return T.busy;
     return T.failed;
