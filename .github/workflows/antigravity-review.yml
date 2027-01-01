@@ -1,0 +1,219 @@
+# Antigravity Code Review (complementary to codex / Codex Review Gate).
+#
+# Uses the Google Antigravity Python SDK (`google-antigravity`) in a strictly
+# read-only, zero-shell configuration:
+#   - Built-in shell, filesystem, and web tools are removed (`BuiltinTools.none()`)
+#     and runtime-denied (`policy.deny_all()`).
+#   - PR diffs and repository files are inspected solely through scoped, read-only
+#     GitHub REST API tools; untrusted fork PR code is NEVER checked out or run.
+#   - Same-repo PRs run automatically; external fork PRs run ONLY when a
+#     maintainer (OWNER / MEMBER / COLLABORATOR) comments `/agy-review`
+#     (or `/agy-review --deep`).
+#   - Dual auth: prefers `GEMINI_API_KEY` (Google AI Studio), falls back to
+#     `VERTEX_API_KEY` (Express) or Google Cloud Vertex AI ADC (Workload Identity
+#     Federation or `GCP_VERTEX_SA_KEY`), and skips cleanly when unconfigured.
+#   - Non-blocking by default: posts P0/P1 inline review threads and a collapsible
+#     Summary comment (P2 stays in Summary so it never blocks auto-merge).
+
+name: Antigravity Code Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    # Complementary optional check; skip docs-only edits on automatic PR triggers.
+    paths-ignore: ['**/*.md', 'docs/**']
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: 'Pull request number to review (for example 873)'
+        required: true
+        type: string
+      deep:
+        description: 'Enable deeper thinking and higher tool budget'
+        required: false
+        type: boolean
+        default: false
+      model:
+        description: 'Optional Gemini model slug override (blank uses SDK default)'
+        required: false
+        type: string
+        default: ''
+      dry_run:
+        description: 'Run review and write step summary without posting PR comments'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  id-token: write
+
+concurrency:
+  group: antigravity-review-${{ github.event.pull_request.number || github.event.issue.number || inputs.pr_number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  antigravity-review:
+    name: Antigravity Review (Optional)
+    if: >-
+      (github.event_name == 'pull_request' &&
+        github.event.pull_request.draft == false &&
+        github.event.pull_request.head.repo.full_name == github.repository) ||
+      (github.event_name == 'issue_comment' &&
+        github.event.issue.pull_request &&
+        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) &&
+        startsWith(github.event.comment.body, '/agy-review')) ||
+      github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Guard trigger and resolve auth mode
+        id: guard
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          COMMENT_BODY: ${{ github.event.comment.body }}
+          INPUT_PR_NUMBER: ${{ inputs.pr_number }}
+          PR_EVENT_NUMBER: ${{ github.event.pull_request.number }}
+          ISSUE_EVENT_NUMBER: ${{ github.event.issue.number }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          VERTEX_API_KEY: ${{ secrets.VERTEX_API_KEY }}
+          GCP_VERTEX_SA_KEY: ${{ secrets.GCP_VERTEX_SA_KEY }}
+          GCP_WIF_PROVIDER: ${{ vars.GCP_WIF_PROVIDER || secrets.GCP_WIF_PROVIDER }}
+          GCP_WIF_SERVICE_ACCOUNT: ${{ vars.GCP_WIF_SERVICE_ACCOUNT || secrets.GCP_WIF_SERVICE_ACCOUNT }}
+          GCP_VERTEX_PROJECT: ${{ vars.GCP_VERTEX_PROJECT || secrets.GCP_VERTEX_PROJECT }}
+        run: |
+          python3 - <<'PY'
+          import os
+
+          out_path = os.environ["GITHUB_OUTPUT"]
+          event = os.environ.get("EVENT_NAME", "")
+
+          def emit(key: str, value: str) -> None:
+              with open(out_path, "a", encoding="utf-8") as fh:
+                  fh.write(f"{key}={value}\n")
+
+          # Enforce exact `/agy-review` command boundary on issue_comment.
+          if event == "issue_comment":
+              body = os.environ.get("COMMENT_BODY", "")
+              first = next((line.strip() for line in body.splitlines() if line.strip()), "")
+              tokens = first.split()
+              if not tokens or tokens[0] != "/agy-review":
+                  emit("should_run", "false")
+                  emit("auth_mode", "none")
+                  emit("skip_reason", "comment_prefix_mismatch")
+                  raise SystemExit(0)
+
+          pr_number = (
+              os.environ.get("PR_EVENT_NUMBER")
+              or os.environ.get("ISSUE_EVENT_NUMBER")
+              or os.environ.get("INPUT_PR_NUMBER")
+              or ""
+          ).strip()
+          if not pr_number.isdigit():
+              raise SystemExit(f"Expected numeric PR number, got {pr_number!r}")
+
+          if os.environ.get("GEMINI_API_KEY", "").strip():
+              auth_mode = "gemini_api_key"
+          elif os.environ.get("VERTEX_API_KEY", "").strip():
+              auth_mode = "vertex_api_key"
+          elif (
+              os.environ.get("GCP_WIF_PROVIDER", "").strip()
+              and os.environ.get("GCP_WIF_SERVICE_ACCOUNT", "").strip()
+              and os.environ.get("GCP_VERTEX_PROJECT", "").strip()
+          ):
+              auth_mode = "vertex_wif"
+          elif os.environ.get("GCP_VERTEX_SA_KEY", "").strip():
+              auth_mode = "vertex_sa_key"
+          else:
+              auth_mode = "none"
+
+          emit("pr_number", pr_number)
+          emit("auth_mode", auth_mode)
+          emit("should_run", "true" if auth_mode != "none" else "false")
+          emit("skip_reason", "" if auth_mode != "none" else "no_credentials")
+          PY
+
+      - name: Skip Notice
+        if: steps.guard.outputs.should_run != 'true'
+        env:
+          SKIP_REASON: ${{ steps.guard.outputs.skip_reason }}
+        run: |
+          {
+            echo "## Antigravity Code Review — Skipped"
+            echo ""
+            if [ "$SKIP_REASON" = "comment_prefix_mismatch" ]; then
+              echo "Comment did not start with exact \`/agy-review\` command."
+            else
+              echo "No Antigravity credentials configured. Configure one of the following to enable:"
+              echo "- Secret \`GEMINI_API_KEY\` (Google AI Studio)"
+              echo "- Secret \`VERTEX_API_KEY\` (Gemini Platform API Express Mode)"
+              echo "- Google Cloud Vertex AI ADC via \`GCP_WIF_PROVIDER\` + \`GCP_WIF_SERVICE_ACCOUNT\` + \`GCP_VERTEX_PROJECT\`, or secret \`GCP_VERTEX_SA_KEY\`"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Checkout trusted review scripts and repo rules
+        if: steps.guard.outputs.should_run == 'true'
+        uses: actions/checkout@v4
+        with:
+          # Security: on issue_comment (including external fork PRs), ALWAYS check out
+          # the trusted default branch (`main`). Never check out or execute fork PR code.
+          ref: ${{ github.event_name == 'issue_comment' && github.event.repository.default_branch || github.sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            .github/scripts/antigravity-review
+            AGENTS.md
+            docs/MERGE_GATES.md
+
+      - name: Authenticate Google Cloud Vertex AI via Workload Identity
+        id: gcp_auth_wif
+        if: steps.guard.outputs.should_run == 'true' && steps.guard.outputs.auth_mode == 'vertex_wif'
+        uses: google-github-actions/auth@v2
+        with:
+          project_id: ${{ vars.GCP_VERTEX_PROJECT || secrets.GCP_VERTEX_PROJECT }}
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER || secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_WIF_SERVICE_ACCOUNT || secrets.GCP_WIF_SERVICE_ACCOUNT }}
+
+      - name: Authenticate Google Cloud Vertex AI via Service Account Key
+        id: gcp_auth_sa
+        if: steps.guard.outputs.should_run == 'true' && steps.guard.outputs.auth_mode == 'vertex_sa_key'
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_VERTEX_SA_KEY }}
+
+      - name: Set up Python 3.12
+        if: steps.guard.outputs.should_run == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: .github/scripts/antigravity-review/requirements.txt
+
+      - name: Install Antigravity SDK dependencies
+        if: steps.guard.outputs.should_run == 'true'
+        run: python3 -m pip install --disable-pip-version-check -r .github/scripts/antigravity-review/requirements.txt
+
+      - name: Run read-only Antigravity SDK PR review
+        if: steps.guard.outputs.should_run == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          TRIGGER_SOURCE: ${{ github.event_name }}
+          PR_NUMBER: ${{ steps.guard.outputs.pr_number }}
+          AUTH_MODE: ${{ steps.guard.outputs.auth_mode }}
+          COMMENT_ID: ${{ github.event.comment.id }}
+          COMMENT_BODY: ${{ github.event.comment.body }}
+          DEEP_MODE: ${{ inputs.deep || 'false' }}
+          DRY_RUN: ${{ inputs.dry_run || 'false' }}
+          MODEL_OVERRIDE: ${{ inputs.model || vars.ANTIGRAVITY_REVIEW_MODEL || '' }}
+          ANTIGRAVITY_INLINE_SEVERITIES: ${{ vars.ANTIGRAVITY_INLINE_SEVERITIES || 'P0,P1' }}
+          FAIL_ON_BLOCKING: ${{ vars.ANTIGRAVITY_FAIL_ON_BLOCKING || 'false' }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          VERTEX_API_KEY: ${{ secrets.VERTEX_API_KEY }}
+          GCP_VERTEX_PROJECT: ${{ vars.GCP_VERTEX_PROJECT || secrets.GCP_VERTEX_PROJECT || steps.gcp_auth_sa.outputs.project_id || steps.gcp_auth_wif.outputs.project_id }}
+          GCP_VERTEX_LOCATION: ${{ vars.GCP_VERTEX_LOCATION || 'global' }}
+        run: python3 .github/scripts/antigravity-review/review_pr.py
