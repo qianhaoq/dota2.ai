@@ -65,7 +65,7 @@ Tier-0 测试覆盖的关键不变量：
 - **触发方式**：
   - 同仓 PR 打上 `run-eval` 标签（fork PR 永不接触 secrets）；
   - 手动 `workflow_dispatch`（可配置 `provider`、`games`、`runs`、`budget <= 5`、`lang`、`with_judge`、`run_probes`、`baseline_path`）；
-  - 每周一 04:00 UTC 定时巡检（未配置隔离 Eval Key 时安全跳过）。
+  - 每周一 04:00 UTC 定时巡检。缺少独立评测密钥时会跳过评测，在 Actions 注解和运行摘要中显示原因。此时绿色状态只表示凭证检查正常结束，未生成评测报告。手动运行及带 `run-eval` 标签的同仓 PR 缺密钥时仍会失败。
 - **凭证隔离与预算硬顶**：
   - 仅使用独立评估密钥 `EVAL_DEEPSEEK_API_KEY`（**绝不使用**线上生产 `DEEPSEEK_API_KEY`）。
   - 无 GCS 凭据时，免费预检仍覆盖全部仓库轨迹，付费回退默认只跑 9100904020 的兽王。使用 GCS 时预检直接读取本次下载的轨迹。

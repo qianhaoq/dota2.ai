@@ -7,7 +7,7 @@
 # Triggers:
 #   - `pull_request` labeled `run-eval` (same-repo PRs only; fork PRs never receive secrets)
 #   - `workflow_dispatch` (manual run with configurable games, provider, budget <= 5, judge/probes)
-#   - Weekly schedule (Mondays 04:00 UTC; skips cleanly when isolated Eval Key / GCS creds are unset)
+#   - Weekly schedule (Mondays 04:00 UTC; warns and skips without an eval key, falls back to a local trace without GCS)
 #
 # Hard-blocking failures:
 #   - Tier-0 `eval-facts.mjs` failure (stops before spending $0.01)
@@ -115,6 +115,13 @@ jobs:
               echo "::error::Set EVAL_DEEPSEEK_API_KEY to run Tier-1 eval."
               exit 1
             fi
+            echo "::warning title=Weekly Tier-1 evaluation skipped::EVAL_DEEPSEEK_API_KEY is missing. No model evaluation ran or report was generated."
+            {
+              echo '### Weekly Tier-1 evaluation skipped'
+              echo
+              echo 'No model calls were made and no evaluation report was generated. A green check here only means the credential guard ran.'
+              echo 'Configure the isolated `EVAL_DEEPSEEK_API_KEY` Actions secret to enable evaluation. Keep production credentials separate.'
+            } >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - uses: actions/checkout@v4
