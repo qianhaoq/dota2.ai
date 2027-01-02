@@ -129,9 +129,10 @@ export const activeControl = (u: Unit, t: number) =>
   u.controls?.filter(([a,b])=> a<=t && b>t).map(row => row[2]) ?? null;
 export const sampleAt = (b: Playback, i: number, t: number) =>
   t >= b.from && t <= b.to ? b.heroes[i]?.samples[Math.floor(t) - b.from] ?? null : null;
+export const wholeReadingAt = (b:Playback,i:number,t:number) => ({time:Math.floor(t),sample:sampleAt(b,i,t)});
 export function readingAt(b:Playback,i:number,t:number) {
   const frame=observedFrame(b,i,t);
-  if (frame === undefined) return {time:Math.floor(t),sample:sampleAt(b,i,t)};
+  if (frame === undefined) return wholeReadingAt(b,i,t);
   return {time:frame?.current[0] ?? null,sample:frame ? frame.current.slice(1) as Sample : null};
 }
 export const slotsAt = (u:Unit,t:number) => u.slots?.find(([a,z])=>a<=t && t<z)?.[2] ?? null;
@@ -141,9 +142,9 @@ export const slotsAt = (u:Unit,t:number) => u.slots?.find(([a,z])=>a<=t && t<z)?
 export function distanceFromPlayer(b:Playback, focus:number, t:number) {
   return distanceBetween(b,b.heroes.findIndex(u=>u.side==='me'),focus,t);
 }
-export function distanceBetween(b:Playback,me:number,focus:number,t:number) {
+export function distanceBetween(b:Playback,me:number,focus:number,t:number,read=readingAt) {
   if (me===focus || !b.heroes[me]?.singleBody || !b.heroes[focus]?.singleBody) return null;
-  const {sample:a,time}=readingAt(b,me,t), {sample:c,time:other}=readingAt(b,focus,t);
+  const {sample:a,time}=read(b,me,t), {sample:c,time:other}=read(b,focus,t);
   if (time==null || time!==other) return null;
   if (a?.[2]!==1 || c?.[2]!==1 || recentDeath(b,me,t) || recentDeath(b,focus,t) ||
       ![a[0],a[1],c[0],c[1]].every(Number.isFinite)) return null;
@@ -341,8 +342,8 @@ export function recentDeath(b: Playback, i: number, t: number) {
   return null;
 }
 
-export function healthRatio(b: Playback, i: number, time: number) {
-  const p = readingAt(b, i, time).sample;
+export function healthRatio(b: Playback, i: number, time: number, read=readingAt) {
+  const p = read(b, i, time).sample;
   return p && p[2] === 1 && p[3] != null && p[4] != null && p[4] > 0 && !recentDeath(b,i,time)
     ? limit(p[3] / p[4], 0, 1) : null;
 }

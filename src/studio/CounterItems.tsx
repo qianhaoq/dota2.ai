@@ -2,13 +2,14 @@ import React, { useEffect, useId, useState } from 'react';
 import { fetchEvidence } from '../agent/api';
 import { useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { CLOCK_ONLY, fmt, type Playback, type ReplayEvent, type Lang } from './playback';
+import { CounterOrder, type OrderPick } from './CounterOrder';
 import { CounterExample } from './CounterExample';
 import { Face, Item } from './MatchItems';
 import { attackAnswers, type Defense, type Matchup } from './attackAnswers';
 import { answerText, explainItem } from './answerCopy';
 import './counterItems.css';
 
-type Props={board:Playback;lang:Lang;death?:ReplayEvent;onTime:(t:number,ref:string)=>void};
+type Props={board:Playback;lang:Lang;death?:ReplayEvent;onTime:(t:number,ref:string)=>void;onStep:(step:OrderPick)=>void};
 export function CounterItems(props:Props) {
   const {board:b,lang,death}=props;
   const surface=useDota2AiRuntime().surface;
@@ -17,7 +18,7 @@ export function CounterItems(props:Props) {
   return <FromEvidence key={[b.match_id,b.me,lang,death?.ref].join('/')} {...props}/>;
 }
 
-function FromEvidence({board:b,lang,death,onTime}:Props) {
+function FromEvidence({board:b,lang,death,onTime,onStep}:Props) {
   const [sheet,setSheet]=useState<{source:Playback;rows:Matchup[]}>();
   const [selected,select]=useState<string>();
   const [item,show]=useState<Defense>();
@@ -108,6 +109,8 @@ function FromEvidence({board:b,lang,death,onTime}:Props) {
             </tr>)}</tbody>
           </table>
         </details>}
+        <CounterOrder key={row.enemy+active.id} b={b} lang={lang} deaths={seen.map(w=>w.death)}
+          jump={at=>onTime(at,CLOCK_ONLY)} pick={onStep}/>
         {active.dispel && !!casts.length && <>
           <div className="cc-times">
             <b>{active.dispel}</b><span>{t('window')} {casts.length}/{seen.length}</span>

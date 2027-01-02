@@ -116,3 +116,53 @@
 @container answers (max-width:480px){
   .rd-desk a.cc-example{font-size:12px;gap:3px 6px}
 }
+.cc-order{font-size:13px;margin:6px 0}
+.cc-order summary{padding-block:5px;color:var(--rd-ally);font-weight:650;cursor:pointer}
+.cc-order label{display:flex;align-items:center;gap:8px;margin:4px 0}
+.cc-order select{background:var(--rd-paper);border:1px solid var(--rd-line);border-radius:4px;min-height:34px;padding:3px 6px;font:inherit;color:var(--rd-ink)}
+.cc-order ol{list-style:none;padding:0;margin:6px 0;max-height:28rem;overflow-y:auto}
+.cc-compare{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;max-width:39rem}
+@container answers (min-width:790px){
+  .cc-compare{grid-template-columns: minmax(0,1fr) minmax(0,1.12fr);gap:5%;max-width:none}
+}
+.cc-readings{table-layout:fixed;margin:10px 0;width:100%;font-variant-numeric:tabular-nums}
+.cc-readings caption{text-align:left;font-weight:650}
+.cc-readings :is(td,th){padding:5px 0;text-align:center;font-size:13px;font-weight:550}
+.cc-readings :is(td,th):first-child{text-align:start}
+.cc-readings .tb-face{display:block}
+.cc-readings tr[data-seat=own]{--hp:var(--rd-ally)}
+.cc-readings tr[data-seat=other]{--hp:var(--rd-red)}
+.cc-hp{display:block;height:6px;background:var(--rd-line);margin:5px 3% 0}
+.cc-hp i{display:block;background:var(--hp);height:100%}
+.rd-desk .cc-readings button{
+  min-width:0;width:100%;min-height:34px;display:block;padding:0;
+  font:inherit;font-weight:650;color:var(--rd-ally);border:0;border-radius:3px;background:var(--rd-paper)
+}
+@container answers (max-width:390px){.cc-readings :is(td,th){font-size:11px}}
+.rd-desk .cc-order li button{
+  display:grid;grid-template-columns:4.6em 34px 29px minmax(0,1fr);gap:9px;align-items:center;
+  border:0;border-bottom:1px solid var(--rd-line);border-radius:0;width:100%;min-height:40px;
+  font:inherit;background:transparent;color:var(--rd-ink);padding:4px 1px;text-align:start
+}
+.cc-order time{font-weight:650}
+.cc-order button[data-own] time{color:var(--rd-ally)}
+.cc-order .tb-face{width:34px;border-radius:2px}
+.cc-order .tb-skill{width:23px;justify-self:center}
+.cc-order .tb-item{width:29px}
+.cc-order b{color:var(--rd-red);font-size:20px;text-align:center}
+.cc-order small{font-size:12px;color:var(--rd-muted)}
+.rd-desk .cc-stepper{
+  display:flex;align-items:center;justify-content:space-between;gap:6px;
+  font-size:13px;font-variant-numeric:tabular-nums;border-block:1px solid var(--rd-line);
+  margin:8px 0;min-width:0;text-align:center;overflow-wrap:anywhere
+}
+.rd-desk .cc-stepper button{
+  display:inline-flex;align-items:center;justify-content:center;color:var(--rd-ally);
+  min-height:38px;background:none;padding:3px;border:0;font:inherit;font-weight:650;gap:2px
+}
+.cc-stepper button:disabled{opacity:.4}
+.cc-stepper button:enabled:is(:hover,:focus-visible){text-decoration:underline}
+.cc-stepper button svg{flex:none}
+.cc-stepper button:focus-visible{outline:2px solid var(--rd-ally)}
+@container answers (max-width:365px){.rd-desk .cc-order li button{gap:5px;font-size:12px;min-height:44px}}
+@media(max-width:580px){.rd-desk .cc-stepper button{min-width:44px;min-height:44px}.cc-stepper button span{display:none}}

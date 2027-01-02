@@ -85,6 +85,70 @@ test('ten end builds, independent support purchases and one exact Pudge clip',as
   await check();
 });
 
+test('step through the last five seconds from an item, including simultaneous casts and a third attacker', async({page})=>{
+  const check=readOnly(page);
+  await page.goto(tide);
+  const answer=page.locator('.cc-answers:not([data-frame])');
+  await answer.locator('[data-defense="heavens_halberd"]').click();
+  const order=answer.locator('.cc-order');
+  await expect(order.locator('summary')).toHaveText('阵亡前 5 秒');
+  await order.locator('summary').click();
+  await expect(order.locator('option')).toHaveCount(8);
+  await expect(order.locator('select')).toHaveValue('log:death:110');
+  const chart=order.locator('.cc-readings');
+  await expect(chart.locator('button')).toHaveText(['45:16','45:17','45:18','45:19','45:20']);
+  await expect(chart.locator('tr[data-seat="own"] td')).toHaveText(['2911','2949','2921','1325','286']);
+  await expect(chart.locator('tr').last().locator('td')).toHaveText(['1063','922','595','219','325']);
+  const steps=order.locator('button[data-step]');
+  await expect(steps).toHaveCount(9);
+  await expect(steps.nth(5)).toHaveAccessibleName('45:19.2 破晓辰星 深渊之刃 → 潮汐猎人');
+  await expect(order).not.toContainText('激怒');
+  await order.locator('select').selectOption('log:death:96');
+  await expect(steps).toHaveCount(8);
+  await expect(chart.locator('button').last()).toHaveText('40:06');
+  await expect(steps.nth(5)).toHaveAccessibleName('40:05.2 熊战士 深渊之刃 → 潮汐猎人');
+  await expect(steps.nth(6)).toHaveAccessibleName('40:05.6 熊战士 激怒');
+  await order.locator('select').selectOption('log:death:110');
+  await steps.nth(3).click();
+  const nav=page.locator('.cc-stepper');
+  const prev=nav.getByRole('button',{name:'上个动作'}),next=nav.getByRole('button',{name:'下个动作'});
+  const verify=async(t:string,name:string)=>{
+    await expect(transport(page)).toHaveValue(t);
+    await expect(page.locator('.rd-chapter h1')).toContainText(name);
+    await expect(page.locator('.rd-depth canvas')).toBeVisible();
+  };
+  await verify('2718.5','重如铁锚');
+  await expect(nav).toContainText('4/9');
+  await next.click();
+  await verify('2718.5','震撼大地');
+  await next.click();
+  await verify('2719.2','深渊之刃');
+  await prev.click();
+  await verify('2718.5','震撼大地');
+  for(let i=0;i<4;i++) await next.click();
+  await verify('2720.3','熊战士击杀潮汐猎人');
+  await expect(next).toBeDisabled();
+  await page.locator('.rd-chapter .rd-back').first().click();
+  await expect(page.locator('.tb-cue h1')).toBeVisible();
+  await expect(nav).toHaveCount(0);
+  await check();
+});
+
+test('a health column opens its sampled instant without attributing the change to a nearby cast',async({page})=>{
+  const check=readOnly(page);
+  await page.goto(tide);
+  const answer=page.locator('.cc-answers:not([data-frame])');
+  await answer.locator('[data-defense=cyclone]').click();
+  const order=answer.locator('.cc-order');
+  await order.locator('summary').click();
+  await order.locator('.cc-readings').getByRole('button',{name:'45:19'}).click();
+  await expect(transport(page)).toHaveValue('2719');
+  await expect(page.locator('.rd-depth canvas')).toBeVisible();
+  await expect(page.locator('.cc-stepper,.cc-answers')).toHaveCount(0);
+  await expect(page.locator('.rd-chapter h1')).not.toContainText('深渊之刃');
+  await check();
+});
+
 test('Ursa counters link to the nearest Overpower, the last death and the earlier Ghost use',async({page})=>{
   const check=readOnly(page);
   const builds:string[]=[];
@@ -593,6 +657,24 @@ test('each ability has its own cast timeline and player, including the opponent 
   await done();
 });
 
+test('back from a sequence restores the exact personal clip even inside its five-second range',async({page})=>{
+  const done=readOnly(page);
+  await page.goto(tide+'&t=2720.3&event=log%3Adeath%3A110&read_as=tidehunter');
+  const frame=page.locator('.cc-answers[data-frame]');
+  await frame.locator('[data-defense=ghost]').click();
+  await frame.locator('.cc-order summary').click();
+  await frame.locator('[data-step="log:cast:2071"]').click();
+  await expect(transport(page)).toHaveValue('2718.5');
+  await page.locator('.cc-stepper button').last().click();
+  await expect(page.locator('.rd-chapter h1')).toContainText('震撼大地');
+  await page.locator('.rd-chapter .rd-back').first().click();
+  await expect(transport(page)).toHaveValue('2720.3');
+  await expect(frame).toBeVisible();
+  await expect(page.locator('.cc-stepper')).toHaveCount(0);
+  await expect(page.locator('.rd-chapter h1')).toContainText('熊战士击杀潮汐猎人');
+  await done();
+});
+
 test('the logged Ursa item comparison works without a written review or a model request',async({page})=>{
   const done=readOnly(page);
   await page.route('**/api/agent/9091400302/review?*',route=>route.fulfill({json:{status:'none'}}));
@@ -606,5 +688,14 @@ test('the logged Ursa item comparison works without a written review or a model 
   await expect(transport(page)).toHaveValue('2720.3');
   await expect(page.locator('.rd-depth canvas')).toBeVisible();
   await expect(page.locator('.cc-prices')).toHaveCount(0);
+  const frame=page.locator('.cc-answers[data-frame]');
+  await frame.locator('[data-defense="ghost"]').click();
+  await expect(frame.locator('.cc-cd')).toContainText('45:00.1');
+  await frame.locator('.cc-order summary').click();
+  await expect(frame.locator('.cc-order select')).toHaveCount(0);
+  await frame.locator('[data-step="log:item_use:1606"]').click();
+  await expect(transport(page)).toHaveValue('2719.2');
+  await expect(page.locator('.cc-stepper')).toContainText('6/9');
+  await expect(page.locator('.cc-answers')).toHaveCount(0);
   await done();
 });
