@@ -52,6 +52,15 @@ const words={
     'Если враг прыгнул на союзника, наложи на врага бессилие. Он сможет колдовать. Дождись конца невосприимчивости к эффектам.',
     'Si salta sobre un aliado, desarma al atacante. Aún podrá lanzar hechizos. Espera a que termine su inmunidad a efectos negativos.'],
   cleanses:['{x} can remove the disarm.','「{x}」能解缴械。','{x} снимает бессилие.','{x} puede disipar el desarme.'],
+  readings:['Health and distance','双方血量与间距','Здоровье и расстояние','Salud y distancia'],
+  apart:['Gap','间距','Между','Dist.'],
+  lastFive:['Last 5s before death','阵亡前 5 秒','За 5 с до гибели','5 s antes de morir'],
+  actions:['Your casts, the killer’s and enemy spells or items targeting you. Times can tie.',
+    '看双方出手，也列出其他敌人对你用的技能和物品。同一时刻不分先后。',
+    'Ваши действия, действия убийцы и направленные на вас умения и предметы врагов. Порядок в один момент неизвестен.',
+    'Tus acciones, las de quien te mató y hechizos u objetos enemigos dirigidos a ti. Sin orden entre tiempos iguales.'],
+  previous:['Previous action','上个动作','Назад','Acción anterior'],
+  following:['Next action','下个动作','Вперёд','Acción siguiente'],
   window:['Cast in the 15s before death','阵亡前 15 秒内施放','Применение за 15 с до гибели','Uso en los 15 s antes de morir'],
 } as const;
 export const answerText=(lang:Lang)=>(k:keyof typeof words,x='',n=0)=>
