@@ -59,10 +59,15 @@ jobs:
           github-token: ${{ secrets.PIPELINE_TOKEN || github.token }}
           script: |
             const watchdog = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/pipeline-watchdog.cjs`);
-            const prs = await watchdog.run({ github, context, core });
-            const { candidate } = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/dsh-command-approval.cjs`);
+            const checkSnapshots = new Map();
+            const prs = await watchdog.run({ github, context, core, checkSnapshots });
+            const { candidate, deferForBuild } = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/dsh-command-approval.cjs`);
             const sync = prs.find(pr => candidate(pr, context.repo));
-            if (sync) core.setOutput('sync_pr', sync.number);
+            if (sync && deferForBuild(sync, context, checkSnapshots.get(sync.number))) {
+              core.info(`#${sync.number}: DSH command approval deferred while CI or E2E is running`);
+            } else if (sync) {
+              core.setOutput('sync_pr', sync.number);
+            }
 
   # A separate bot identity supplies the required approval, never the owner
   # PAT used by the publisher and watchdog. No branch protection changes.
