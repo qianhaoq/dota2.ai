@@ -159,7 +159,7 @@ Use [DeepSeek Harness](https://www.deepseek.com/harness/) for an embedded coach,
 1. **Download & open [DeepSeek Harness](https://www.deepseek.com/harness/)** (macOS / Windows) and sign in or add your **DeepSeek API Key**.
 2. **Send this message in any chat** to install or update the plugin from npm or npmmirror.
    ```text
-   Install or update the Dota 2 replay coach in my active desktop profile using exactly @qianhaoq/dsh-dota2ai@0.2.322, then tell me how to open dota2.ai in the left sidebar.
+   Install or update the Dota 2 replay coach in my active desktop profile using exactly @qianhaoq/dsh-dota2ai@0.2.323, then tell me how to open dota2.ai in the left sidebar.
    ```
 3. **Click `dota2.ai` in the left sidebar** to open the full match review UI — or ask in chat: *"Review my Dota 2 match 9100904020 — I played Beastmaster."* Chat tool cards render localized Mechanics KB previews (with patch/conflict badges), Player Coach verdicts & game counts (`#player-coach`), and deep links to `/patch` or `/r/:matchId`.
 
@@ -172,7 +172,7 @@ The CLI below needs **Node 24.x ≥ 24.22.3 or Node ≥ 26.13.1**. The plugin su
 
 ```sh
 npm install -g pnpm @deepseek-ai/dsh@0.4.0-rc.2
-dsh plugin --profile web add @qianhaoq/dsh-dota2ai@0.2.322
+dsh plugin --profile web add @qianhaoq/dsh-dota2ai@0.2.323
 dsh web
 ```
 
@@ -181,7 +181,7 @@ Enter your key in the DSH dialog and select your model.
 **Update only the plugin.** An exact version keeps pnpm’s release-age filter from selecting an older package. [Check the current command on dota2.ai](https://dota2.ai/developers#ways-dsh).
 
 ```sh
-dsh plugin --profile web add @qianhaoq/dsh-dota2ai@0.2.322
+dsh plugin --profile web add @qianhaoq/dsh-dota2ai@0.2.323
 ```
 
 </details>
