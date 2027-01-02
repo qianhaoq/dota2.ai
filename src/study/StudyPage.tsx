@@ -125,7 +125,7 @@ function Edition({book,lang,match,select}:{book:Book;lang:Lang;match:string|null
       </div>
       <HeroPicker book={book} lang={lang} pick={hero=>select(hero)}/>
     </div>
-    {lang==='zh'&&book.question&&row?.study&&(!moment||moment===row.study.clock)&&
+    {!params.has('item')&&lang==='zh'&&book.question&&row?.study&&(!moment||moment===row.study.clock)&&
       <p className="hg-question">{book.question}</p>}
     <div className="hg-grid">
       <Choices book={book} lang={lang} active={row} pick={pick}/>

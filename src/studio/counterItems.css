@@ -105,3 +105,14 @@
   .cc-prices th>span{gap:3px}
   .rd-desk .cc-prices button{padding-inline:4px;min-height:36px}
 }
+.rd-desk a.cc-example{
+  display:flex;align-items:center;flex-wrap:wrap;gap:4px 9px;width:fit-content;max-width:100%;
+  margin-top:6px;padding:6px 0;color:var(--rd-ally);font-size:13px;
+  font-variant-numeric:tabular-nums;text-decoration:none
+}
+.cc-example .tb-face{width:32px;border-radius:3px}
+.cc-example span[data-other]{color:var(--rd-muted)}
+.cc-example:is(:hover,:focus-visible) b{text-decoration:underline}
+@container answers (max-width:480px){
+  .rd-desk a.cc-example{font-size:12px;gap:3px 6px}
+}

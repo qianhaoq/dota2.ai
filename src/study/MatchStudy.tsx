@@ -2,6 +2,7 @@ import React, { lazy, Suspense, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { unobservedLevels } from '../studio/openingLevels';
 import type { Lang } from '../coach/ui';
+import { answerText } from '../studio/answerCopy';
 import { Face, Item, Skill } from '../studio/MatchItems';
 import { LaneChart, Laners } from './LaneChart';
 import { CaseMap } from '../studio/CaseMap';
@@ -10,7 +11,7 @@ import { studyName, signed, PointStrip } from '../studio/StudyProgress';
 import { fmt } from '../studio/playback';
 import { timeText } from '../studio/tenData';
 import { ten, val } from '../studio/tenCopy';
-import { words, type Book, type Match } from './read';
+import { words, type Book, type DefenseLesson, type Match } from './read';
 import '../studio/casePanel.css';
 
 type Props = {book:Book; row:Match; lang:Lang};
@@ -137,19 +138,35 @@ export function MatchStudy(props:Props) {
   const [query,update]=useSearchParams();
   const [tab,change]=useState<Section>('lane');
   const main=row.study?.clock;
-  const clock=main?query.get('play'):null;
+  const it=answerText(lang);
+  const itemMode=query.has('item');
+  const defense=itemMode&&query.get('edition')===book.snapshot?row.defenses?.find(d=>
+    d.item===query.get('item')&&d.enemy===query.get('vs')):undefined;
+  const selected=defense&&query.get('at');
+  const clock=!itemMode&&main?query.get('play'):null;
   const view=clock?'play':tab;
   const Part=section[view];
+  function itemPlay(d:DefenseLesson,at=d.clocks[0]){
+    const q=new URLSearchParams(query);
+    q.delete('play');
+    q.set('match',String(row.match));
+    q.set('item',d.item);
+    q.set('vs',d.enemy);
+    q.set('at',at);
+    q.set('edition',book.snapshot);
+    update(q,{replace:itemMode});
+  }
   function show(next:Section,at?:string){
+    const q=new URLSearchParams(query);
+    for(const k of ['item','vs','at','edition'])q.delete(k);
     if(next==='play'&&main){
-      const q=new URLSearchParams(query);
       q.set('match',String(row.match));
       q.set('play',at||main);
       update(q,{replace:!!clock});
     }else{
       change(next);
-      if(query.has('play')){
-        const q=new URLSearchParams(query);q.delete('play');update(q);
+      if(query.has('play')||itemMode){
+        q.delete('play');update(q);
       }
     }
   }
@@ -168,7 +185,7 @@ export function MatchStudy(props:Props) {
         <time>{fmt(row.duration)}</time>
         <span>#{row.match}</span>
       </div>
-      <h2>{lang==='zh'&&note?note.headline:name(row.hero)+(fallback?'　vs. '+fallback:'')}</h2>
+      <h2>{defense?<>{name(row.hero)} · {name('item_'+defense.item)}　vs. {name(defense.enemy)}</>:lang==='zh'&&note?note.headline:name(row.hero)+(fallback?'　vs. '+fallback:'')}</h2>
       <div className="hg-meta">
         <b data-win={row.won}>{row.won==null?'—':t(row.won?'won':'lost')}</b>
         <span>{row.kda?.join(' / ')}</span>
@@ -182,8 +199,24 @@ export function MatchStudy(props:Props) {
     </header>
     <div className="hg-nav" role="group" aria-label={t('heroStudies')}>
       {(Object.keys(section) as Section[]).filter(k=>k==='example'?compare:k!=='play'||note).map(k=>
-        <button type="button" key={k} data-section={k} aria-pressed={view===k} onClick={()=>show(k)}>{w(k)}{k==='play'&&main?' · '+main:''}</button>)}
+        <button type="button" key={k} data-section={k} aria-pressed={!itemMode&&view===k} onClick={()=>show(k)}>{w(k)}{k==='play'&&main?' · '+main:''}</button>)}
+      {!!row.defenses?.length&&<button type="button" data-section="items" aria-pressed={itemMode}
+        onClick={()=>itemPlay(row.defenses![0])}>{it('action')}</button>}
     </div>
+    {itemMode&&!!row.defenses?.length&&<div className="hg-trials" role="group" aria-label={it('action')}>
+      {row.defenses.map(d=><button type="button" key={d.item+'/'+d.enemy}
+        aria-pressed={defense===d} onClick={()=>itemPlay(d)}>
+        <Item id={d.item} name={name('item_'+d.item)} lang={lang}/>
+        <span>{name(d.enemy)}</span>
+        <small>{it('uses','',d.clocks.length)}</small>
+      </button>)}
+    </div>}
+    {itemMode?defense&&selected&&defense.clocks.includes(selected)?
+      <Suspense fallback={<p role="status">{w('loading')}</p>}>
+        <StudyFilm key={[book.snapshot,row.match,lang,defense.item,defense.enemy].join('/')} hero={book.hero}
+          lang={lang} defense={defense} match={row.match} snapshot={book.snapshot} main={defense.clocks[0]}
+          clock={selected} choose={s=>itemPlay(defense,s)}/>
+      </Suspense>:<p role="status">{w('noClip')}</p>:<>
     {lang==='zh'&&reading&&<p className="hg-copy">{view==='play'&&<b>{w('question')}　</b>}{linked(reading)}</p>}
     {view==='play'&&clock&&main?<><Suspense fallback={<p role="status">{w('loading')}</p>}>
       <StudyFilm key={[book.snapshot,row.match,lang].join('/')} main={main} clock={clock} hero={book.hero} lang={lang}
@@ -195,5 +228,6 @@ export function MatchStudy(props:Props) {
     {note&&lang!=='zh'&&<details className="hg-original"><summary>{w('original')}</summary>
       <div lang="zh"><b>{note.headline}</b><p>{linked(note.lane)}</p><p>{linked(note.mid)}</p><p>{linked(note.test)}</p></div>
     </details>}
+    </>}
   </article>;
 }

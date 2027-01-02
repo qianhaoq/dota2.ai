@@ -2,6 +2,7 @@ import React, { useEffect, useId, useState } from 'react';
 import { fetchEvidence } from '../agent/api';
 import { useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { CLOCK_ONLY, fmt, type Playback, type ReplayEvent, type Lang } from './playback';
+import { CounterExample } from './CounterExample';
 import { Face, Item } from './MatchItems';
 import { attackAnswers, type Defense, type Matchup } from './attackAnswers';
 import { answerText, explainItem } from './answerCopy';
@@ -88,6 +89,8 @@ function FromEvidence({board:b,lang,death,onTime}:Props) {
           <small>{row.patch}</small>
         </div>
         <p>{explainItem(active,lang)}</p>
+        {!death && <CounterExample key={row.enemy} board={b} lang={lang} enemy={row.enemy}
+          patch={row.patch} item={active.id}/>}
         {!death && row.milestones.length>0 && <details key={row.enemy+active.id} className="cc-prices">
           <summary>{t('compare')}{same && <> · {t('same',same.name)}</>}</summary>
           <table>

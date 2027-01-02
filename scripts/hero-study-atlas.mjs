@@ -31,7 +31,7 @@ export function opposingLaners(row) {
   return keys.length?keys:null;
 }
 
-function compactRow(r) {
+export function compactRow(r) {
   const {match,tier,checked,ended,role,lane,won,kda,duration,farm,skills,held,stats,purchases,wards,uses}=r;
   const patch=r.hero==='lone_druid' ? patchForGame(match,{start_time:r.start,game_build:r.build}) : null;
   const purchasePath=patch?.exact?r.development?.orders?.filter(([,key])=>

@@ -19,6 +19,8 @@ docs/*
 docs/research/*
 !docs/research/hero-notes-7.42a.json
 !docs/research/hero-frames-7.42a.json.gz
+!docs/research/hero-defenses-7.42a.json.gz
+!docs/research/defense-notes-7.42a.json
 e2e
 tests
 eval
