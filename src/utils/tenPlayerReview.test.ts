@@ -15,6 +15,31 @@ const entries=(lang='zh')=>tideStudy(lang).review.players;
 const zh=bindPlayers(entries(),d,'zh');
 const signal=()=>new AbortController().signal;
 describe('actor-bound personal cues',()=>{
+  it('preserves the map without inventing placement counts when item uses are missing',()=>{
+    for (const item_uses of [undefined,null,[]]) {
+      const rows=playerDossier({...t,item_uses})!.rows;
+      expect(rows).toHaveLength(10);
+      for (const row of rows) {
+        expect(row.placed).toBeNull();
+        expect(row).not.toHaveProperty('placed_at_least');
+      }
+    }
+    expect(playerDossier({...t,wards:undefined})!.rows.map((r:{placed:number|null})=>r.placed)).toEqual(Array(10).fill(null));
+  });
+  it('keeps confirmed lower bounds and localizes missing owners to their own side',()=>{
+    // This game includes an end-only ward on each team.
+    expect(d.rows[0]).toMatchObject({placed:null,placed_at_least:4});
+    expect(d.rows[5].placed).toBeNull();
+    expect(d.rows[5]).not.toHaveProperty('placed_at_least');
+    const timed=t.wards.filter((w:any[])=>Number.isFinite(w[0]));
+    const counts=playerDossier({...t,wards:timed})!.rows.map((r:{placed:number|null})=>r.placed);
+    expect(counts).toEqual([4,11,24,3,7,0,7,16,19,7]);
+    const partial=t.wards.filter((w:any[])=>Number.isFinite(w[0])||w[2]===2);
+    const rows=playerDossier({...t,wards:partial})!.rows;
+    expect(rows.map((r:{placed:number|null})=>r.placed)).toEqual([null,null,null,null,null,0,7,16,19,7]);
+    expect(rows[1].placed_at_least).toBe(11);
+    expect(rows[5]).not.toHaveProperty('placed_at_least');
+  });
   it('can disable new player batches without invalidating a previously verified cue',async()=>{
     const read=vi.fn(),acquire=vi.fn();
     const start=createPlayerBatch({read,write:vi.fn(),acquire,release:vi.fn()});

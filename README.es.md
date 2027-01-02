@@ -266,7 +266,7 @@ Canal dedicado de Grok Bot: al configurar `GROK_CHANNEL_SECRET` (cabecera `X-Dot
 
 ## Cómo se comprueban los hechos
 
-El agente de análisis (`v182`) empieza con `match_brief`, consulta la repetición y los datos del parche y elige las jugadas. La [verificación](lib/agent/review/verify.js) contrasta referencias, horas y cifras con las consultas de esa ejecución. Los datos sin respaldo pueden corregirse o descartarse. Las [pruebas](lib/agent/evidence.js) se recalculan a partir de la repetición. Los datos ausentes quedan como `null` o en `gaps`.
+El agente de análisis (`v183`) empieza con `match_brief`, consulta la repetición y los datos del parche y elige las jugadas. La [verificación](lib/agent/review/verify.js) contrasta referencias, horas y cifras con las consultas de esa ejecución. Los datos sin respaldo pueden corregirse o descartarse. Las [pruebas](lib/agent/evidence.js) se recalculan a partir de la repetición. Los datos ausentes quedan como `null` o en `gaps`.
 
 El análisis principal puede incluir diez notas individuales, cada una con su propia verificación. Para comparar, `match_baselines` con `kind=situations` busca en una [biblioteca de repeticiones](docs/HERO_STUDY.md) por versión, héroe, posición y condiciones previas a la acción. Cada héroe cuenta con 10–20 partidas, tres de ellas estudiadas de principio a fin. Despliega una referencia del entrenador para comparar los dos relojes. Los datos de otra partida no demuestran lo ocurrido en la tuya. Si falta un ejemplo compatible, la repetición sigue disponible. Abre la partida citada para ver los rivales de línea, los últimos golpes a los 5 y 10 minutos, las fuentes de ingresos, las primeras habilidades y los objetos usados antes de la jugada.
 

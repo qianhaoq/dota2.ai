@@ -34,6 +34,7 @@ export type ReplayFacts = {
   players: {
     id:number|null; hero:string; worth:(number|null)[]|null;
     buys:Purchase[]|null; support:SupportLedger|null; taken:Incoming|null;
+    placed?:[number|null,number|null]|null;
     skills:[number,string,number|null,number|null,'ultimate'|'innate'|'granted'|'linked'|'ability'|'talent'][]|null;
   }[];
   wards: [number,number|null,'ally'|'enemy','o'|'s',number,number,number|null,number][]|null;

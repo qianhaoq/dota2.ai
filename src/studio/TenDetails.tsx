@@ -12,6 +12,9 @@ type Props={row:Seat;seats:Seat[];view:View;large?:boolean;jump?:Jump;ceiling:nu
 const percentage=(at:number,duration:number)=>Math.max(0,Math.min(100,100*at/Math.max(1,duration)))+'%';
 export function Detail({row,seats,view,jump,large=false,ceiling}:Props) {
   const {txt:t,p,lang,game,f,taken,ledger,timeSpan,itemName,unit,wardTimes,placed}=row;
+  const wardTotal=(j:number)=>p.detail?.vision.placed[j]??f?.placed?.[j];
+  const wardCount=(j:number)=>wardTotal(j)==null && wardTimes[j]?.length
+    ? '≥'+val(wardTimes[j]?.length) : val(wardTotal(j));
   const unknown=<small className="tb-gap">{t('unknown')}</small>;
   const link=(at:number,body:React.ReactNode,id:React.Key,title:string,ev?:ReplayEvent)=>
     large && jump && at>=(game?.from??0) && at<=(game?.to??timeSpan)
@@ -86,14 +89,14 @@ export function Detail({row,seats,view,jump,large=false,ceiling}:Props) {
         {supportKeys.map((k,j)=>{
           const entry=ledger?.orders.find(o=>o.key===k);
           const order=entry??reported?.find(o=>o.key===k);
-          const count=j<2 ? p.detail?.vision.placed[j]??wardTimes[j]?.length : null;
+          const count=j<2 ? wardTotal(j)??wardTimes[j]?.length : null;
           const n=j===2||j===3 ? row.used(k):null;
           const buys=entry?.times;
           if (!large && !buys?.length && !order?.quantity && !count && !n) return null;
           return <React.Fragment key={k}>
             <div>
               <span><Item id={k} name={t(k)} lang={lang}/> {t(k)}</span>
-              <b>{val(order?.quantity)}</b><span>{val(n)}</span><span>{val(count)}</span>
+              <b>{val(order?.quantity)}</b><span>{val(n)}</span><span>{j<2?wardCount(j):'—'}</span>
               <span>{val(order?.estimate)}</span>
             </div>
             {large && buys && buys.length>0 && <section className="tb-times" aria-label={t('bought')+' · '+t(k)}>
@@ -107,13 +110,13 @@ export function Detail({row,seats,view,jump,large=false,ceiling}:Props) {
     </>;
   }
   if(view==='vision') {
-    if (!wardTimes.some(a=>a?.length) && !p.detail?.vision.placed.some(n=>n!=null)) return unknown;
+    if (!wardTimes.some(a=>a?.length) && ![0,1].some(j=>wardTotal(j)!=null)) return unknown;
     const start=Math.min(0,...wardTimes.flatMap(s=>s??[]));
     return <>
       {head(t('placed'),t('deward')+' '+(p.detail?.vision.killed.map(val).join(' / ')??'—'))}
       <div className="tb-wards">{(['ward_observer','ward_sentry'] as const).map((k,j)=>
         <div key={k} data-kind={j===0?'o':'s'}>
-          <span><Item id={k} lang={lang} name={t(k)}/>{val(p.detail?.vision.placed[j]??wardTimes[j]?.length)}</span>
+          <span><Item id={k} lang={lang} name={t(k)}/>{wardCount(j)}</span>
           <div className="tb-line">{wardTimes[j]?.map((at,i)=><i key={i} style={{left:percentage(at-start,timeSpan-start)}}>
             {link(at,'',i,t(k)+' · '+timeText(at))}</i>)}</div>
         </div>)}</div>

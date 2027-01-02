@@ -14,6 +14,15 @@ const match=()=>JSON.parse(readFileSync(new URL('../fixtures/coach/match90914003
 const board=readerScoreboard(match()) as unknown as CoachReport;
 const replay=playbackOf(read(),'tidehunter','zh') as Playback;
 describe('ten-player projections',()=>{
+  it('keeps unowned ward points on the map and withholds exact totals',()=>{
+    const trace=read();
+    const facts=(playbackOf({...trace,item_uses:undefined},'tidehunter','en') as Playback).facts!;
+    expect(facts.wards).toHaveLength(98);
+    expect(facts.wards!.every((w:any[])=>w[6]===null)).toBe(true);
+    expect(facts.players.map(p=>p.placed)).toEqual(Array(10).fill(null));
+    expect(replay.facts!.players[0].placed).toEqual([null,4]);
+    expect(replay.facts!.players[5].placed).toEqual([0,null]);
+  });
   it('records both Dark Willow upgrades but only three ultimate skill points',()=>{
     const trace=linkHeroNames(JSON.parse(gunzipSync(readFileSync(
       new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz',import.meta.url))).toString()));
