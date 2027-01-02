@@ -56,6 +56,15 @@ The match page is a review written by a tool-calling agent over a parsed replay 
 - **Mark your own runs on the live site.** The funnel (`scripts/funnel.mjs`) and the logs are how we know whether a visitor who asked for a review got one, and our own checks used to be counted as visitors. A browser of ours: open any page once with `?internal=1` (it sticks in that browser's storage; `?internal=0` clears it) — a Playwright check opens its first page that way. A script or `curl` that starts a parse or a review on production: send `X-Dota2ai-Internal: 1`. The mark only labels: nothing is served differently.
 - **Zero server-side account PII persistence (ADR-003).** The web server, GCS buckets, and cloud queues never persist personal account PII, Steam profile histories, per-user cross-match memory, or user-supplied API keys (BYOK keys remain browser-local and are sent over HTTPS headers for stateless streaming only, never written to logs, caches, queues, or LLM context). Personal cross-match memory lives strictly on local-first DSH disk or user browser storage (`dota2ai.user.v1`).
 
+## UI 评审记录
+
+2027-01-02，使用 `humanize-ui`（UI 去 AI 味）的 18 项标准完整走查了本地项目（`main` 的 `502d7369` 加当时的未提交改动）。初次走查发现 **3 个 P1、7 个 P2**。以下编号沿用评审报告，数量记录的是当时的发现。
+
+- **P1**　01 录像状态标签遮住等级和血量，02 版本顾问快捷提问清空草稿，03 手机 PVE 选人列表裁掉英雄名。
+- **P2**　04 追问时刻与镜头不明确，05 同局附加问题误切后无法恢复，06 版本与统计口径混淆，07 键盘焦点留在榜单，08 两处 N5 排名不一致，09 查询模式提示像已核实身份，10 复盘片段只显示时间。
+
+复验时用相同样本、语言和视口核对实际操作。新结果附对应提交和测试证据，保留上述初始记录。
+
 ## Handoff
 
 - When handing work to the next bot, DM it and wake it by name. A mention in a group chat alone does not count as a handoff.

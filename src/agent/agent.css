@@ -2250,6 +2250,46 @@
   font-family: var(--mono);
 }
 
+/* Keep each hero in view while the reader scrolls to cooldowns and items. */
+.ag-state-record th:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  min-width: 5em;
+  white-space: normal;
+  background: var(--inset);
+  box-shadow: 1px 0 var(--line);
+}
+
+.ag-state-record .ag-state-activity {
+  min-width: clamp(9em, 45cqi, 14em);
+  font-family: inherit;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.ag-state-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 3px;
+}
+
+.ag-state-controls .ag-chip {
+  white-space: normal;
+  max-width: 100%;
+}
+
+@container (max-width: 440px) {
+  .ag-state-record :is(th, td) { padding-inline-end: 5px; }
+  .ag-state-record :is(th, td):last-child { padding-inline-end: 0; }
+}
+
+@container (max-width: 300px) {
+  .ag-state-record :is(th, td) { padding-inline-end: 4px; }
+  .ag-state-record :is(th, td):last-child { padding-inline-end: 0; }
+}
+
 .ag-lane-sum th,
 .ag-lane-sum td {
   color: var(--text-2);

@@ -467,6 +467,8 @@
 .rd-record section {display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:16px clamp(12px,3vw,20px) 22px}
 .rd-record section>p {font-size:15px;margin:0;line-height:1.65;overflow-wrap:anywhere}
 .rd-record .ag-rec {border-color:var(--rd-line);background:transparent;box-shadow:none;border-radius:6px;overflow:auto;font-size:14px}
+.rd-record .ag-state-record {padding-inline:clamp(4px,1.5vw,16px)}
+.rd-record .ag-state-record th:first-child {background:var(--rd-paper)}
 .rd-record .ag-chip {white-space:normal;overflow-wrap:anywhere;font-size:13px;background:transparent;border:0;padding:2px 4px}
 .rd-record .ag-chip:is(.is-me,.is-ally) {color:var(--rd-ally)}
 .rd-record .ag-chip.is-enemy {color:var(--rd-red)}
