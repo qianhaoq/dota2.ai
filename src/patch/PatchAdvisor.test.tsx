@@ -305,3 +305,265 @@ describe('PatchAdvisor', () => {
     expect(document.activeElement).toBe(screen.getByRole('textbox', { name: '问顾问' }));
   });
 });
+
+describe('PatchAdvisor draft preservation and send-source isolation (UI-02)', () => {
+  it.each(['hero', 'suggestion'] as const)('keeps untrimmed multiline draft verbatim on %s quick send without leaking it', async (source) => {
+    localStorage.clear();
+    sessionStorage.clear();
+    const o = overview('zh');
+    const posts: string[] = [];
+    mockFetch({
+      '/api/patch?': o,
+      '/api/patch/chat': (_u: string, init?: RequestInit) => {
+        posts.push(String(init?.body ?? ''));
+        return sse([{ text: '快捷回答。' }, { done: true }]);
+      },
+    });
+    show('zh');
+    await screen.findByRole('table', { name: '胜率上升' });
+    fireEvent.click(screen.getByRole('button', { name: '自己提问…' }));
+    const box = screen.getByRole('textbox', { name: '问顾问' }) as HTMLTextAreaElement;
+    const draft = '  DRAFT_SENTINEL_7Q2\n第二行比较陈和全能骑士  ';
+    fireEvent.change(box, { target: { value: draft } });
+
+    const trigger = source === 'hero'
+      ? within(screen.getByRole('table', { name: '胜率上升' })).getAllByRole('button')[0]
+      : document.querySelector<HTMLButtonElement>('.pa-suggest button')!;
+    fireEvent.click(trigger);
+
+    expect(await screen.findByText('快捷回答。')).toBeTruthy();
+    expect(posts).toHaveLength(1);
+    expect(posts[0]).not.toContain('DRAFT_SENTINEL_7Q2');
+    expect(document.querySelector('.pa-log')?.textContent).not.toContain('DRAFT_SENTINEL_7Q2');
+    expect(box.value).toBe(draft);
+    expect(JSON.stringify(localStorage)).not.toContain('DRAFT_SENTINEL_7Q2');
+    expect(JSON.stringify(sessionStorage)).not.toContain('DRAFT_SENTINEL_7Q2');
+  });
+
+  it('preserves draft even when its text matches the clicked preset verbatim', async () => {
+    const o = overview('en');
+    const posts: string[] = [];
+    mockFetch({
+      '/api/patch?': o,
+      '/api/patch/chat': (_u: string, init?: RequestInit) => {
+        posts.push(String(init?.body ?? ''));
+        return sse([{ text: 'Preset reply.' }, { done: true }]);
+      },
+    });
+    show('en');
+    await screen.findByRole('table', { name: 'Win rate up' });
+    fireEvent.click(screen.getByRole('button', { name: 'Ask your own question…' }));
+    const box = screen.getByRole('textbox', { name: 'Ask the advisor' }) as HTMLTextAreaElement;
+    const suggestBtn = document.querySelector<HTMLButtonElement>('.pa-suggest button')!;
+    const exactPreset = suggestBtn.textContent!;
+    fireEvent.change(box, { target: { value: exactPreset } });
+    fireEvent.click(suggestBtn);
+
+    expect(await screen.findByText('Preset reply.')).toBeTruthy();
+    expect(posts).toHaveLength(1);
+    expect(box.value).toBe(exactPreset);
+
+    // Same check when draft equals a hero preset question verbatim.
+    const heroName = o.win_rate_rose_most[0].name;
+    const heroQuestion = `What did ${o.patch} change for ${heroName}, and how did its win rate and pick rate move?`;
+    fireEvent.change(box, { target: { value: heroQuestion } });
+    fireEvent.click(within(screen.getByRole('table', { name: 'Win rate up' })).getByRole('button', { name: heroName }));
+    await waitFor(() => expect(posts).toHaveLength(2));
+    expect(box.value).toBe(heroQuestion);
+  });
+
+  it('restores exact untrimmed raw draft on manual Stop only if unedited, and never overwrites newer edits or explicit clear', async () => {
+    const o = overview('en');
+    const abortable = (_u: string, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => {
+        const err = new Error('Aborted');
+        err.name = 'AbortError';
+        reject(err);
+      });
+    });
+    mockFetch({ '/api/patch?': o, '/api/patch/chat': abortable });
+    show('en');
+    fireEvent.click(await screen.findByRole('button', { name: 'Ask your own question…' }));
+    const box = screen.getByRole('textbox', { name: 'Ask the advisor' }) as HTMLTextAreaElement;
+
+    // 1. Unedited manual Stop restores exact untrimmed raw text (leading/trailing spaces + newline).
+    const rawDraft = '  Line one\n  Line two  ';
+    fireEvent.change(box, { target: { value: rawDraft } });
+    fireEvent.click(screen.getByRole('button', { name: 'Ask' }));
+    expect(box.value).toBe('');
+    fireEvent.click(await screen.findByRole('button', { name: 'Stop' }));
+    await waitFor(() => expect(box.value).toBe(rawDraft));
+    expect(document.activeElement).toBe(box);
+
+    // 2. Typing new text after manual submit -> Stop keeps the new text.
+    fireEvent.click(screen.getByRole('button', { name: 'Ask' }));
+    expect(box.value).toBe('');
+    fireEvent.change(box, { target: { value: 'Newer thought' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Stop' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull());
+    expect(box.value).toBe('Newer thought');
+
+    // 3. Typing then explicitly clearing to "" after manual submit -> Stop keeps "".
+    fireEvent.click(screen.getByRole('button', { name: 'Ask' }));
+    expect(box.value).toBe('');
+    fireEvent.change(box, { target: { value: 'temp' } });
+    fireEvent.change(box, { target: { value: '' } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Stop' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull());
+    expect(box.value).toBe('');
+  });
+
+  it('never writes preset text to draft when stopping a hero or suggestion request, and ignores late stream events after Stop', async () => {
+    const o = overview('en');
+    let controllerRef: ReadableStreamDefaultController<Uint8Array> | null = null;
+    const encoder = new TextEncoder();
+    let mode: 'abort' | 'late' = 'abort';
+    mockFetch({
+      '/api/patch?': o,
+      '/api/patch/chat': (_u: string, init?: RequestInit) => {
+        if (mode === 'late') {
+          const stream = new ReadableStream<Uint8Array>({
+            start(ctrl) {
+              controllerRef = ctrl;
+              ctrl.enqueue(encoder.encode(`data: ${JSON.stringify({ delta: 'Partial ' })}\n\n`));
+            },
+          });
+          return new Response(stream, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+        }
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+        });
+      },
+    });
+    show('en');
+    await screen.findByRole('table', { name: 'Win rate up' });
+    fireEvent.click(screen.getByRole('button', { name: 'Ask your own question…' }));
+    const box = screen.getByRole('textbox', { name: 'Ask the advisor' }) as HTMLTextAreaElement;
+
+    // Stopping a hero quick question with empty box leaves box empty (does NOT write hero preset into box).
+    fireEvent.click(within(screen.getByRole('table', { name: 'Win rate up' })).getAllByRole('button')[0]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Stop' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull());
+    expect(box.value).toBe('');
+    expect(document.querySelectorAll('.pa-turn')).toHaveLength(0);
+
+    // Stopping a suggestion with an existing draft keeps the draft untouched.
+    fireEvent.change(box, { target: { value: '  My own question  ' } });
+    fireEvent.click(document.querySelector<HTMLButtonElement>('.pa-suggest button')!);
+    fireEvent.click(await screen.findByRole('button', { name: 'Stop' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull());
+    expect(box.value).toBe('  My own question  ');
+
+    // Late stream events pushed after Stop must not modify turns or draft.
+    mode = 'late';
+    fireEvent.click(within(screen.getByRole('table', { name: 'Win rate up' })).getAllByRole('button')[0]);
+    await screen.findByText('Partial');
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    controllerRef!.enqueue(encoder.encode(`data: ${JSON.stringify({ text: 'Late overwrite', done: true })}\n\n`));
+    controllerRef!.close();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull());
+    expect(document.querySelectorAll('.pa-turn')).toHaveLength(0);
+    expect(document.querySelector('.pa-log')?.textContent).not.toContain('Late overwrite');
+    expect(box.value).toBe('  My own question  ');
+  });
+
+  it('guards IME composition, whitespace, >500 chars, busy clicks, and rapid double-clicks without sending twice or wiping draft', async () => {
+    const o = overview('en');
+    const posts: string[] = [];
+    let release!: () => void;
+    mockFetch({
+      '/api/patch?': o,
+      '/api/patch/chat': (_u: string, init?: RequestInit) => {
+        posts.push(String(init?.body ?? ''));
+        return new Promise<Response>((resolve) => {
+          release = () => resolve(sse([{ text: 'Single answer.' }, { done: true }]));
+        });
+      },
+    });
+    show('en');
+    await screen.findByRole('table', { name: 'Win rate up' });
+    fireEvent.click(screen.getByRole('button', { name: 'Ask your own question…' }));
+    const box = screen.getByRole('textbox', { name: 'Ask the advisor' }) as HTMLTextAreaElement;
+
+    // Whitespace-only draft does not send or clear.
+    fireEvent.change(box, { target: { value: '   \n  ' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(posts).toHaveLength(0);
+    expect(box.value).toBe('   \n  ');
+
+    // Oversized draft (>500 chars) shows warning and preserves draft.
+    const tooLong = 'a'.repeat(501);
+    fireEvent.change(box, { target: { value: tooLong } });
+    fireEvent.submit(box.closest('form')!);
+    expect(screen.getByRole('alert').textContent).toContain('500');
+    expect(posts).toHaveLength(0);
+    expect(box.value).toBe(tooLong);
+
+    // IME composition Enter (isComposing or keyCode 229) does not submit or clear draft.
+    fireEvent.change(box, { target: { value: 'Chen laning' } });
+    fireEvent.keyDown(box, { key: 'Enter', isComposing: true });
+    fireEvent.keyDown(box, { key: 'Enter', keyCode: 229 });
+    expect(posts).toHaveLength(0);
+    expect(box.value).toBe('Chen laning');
+
+    // Rapid synchronous double-click on a hero button fires only ONE request and preserves draft.
+    const heroBtn = within(screen.getByRole('table', { name: 'Win rate up' })).getAllByRole('button')[0];
+    fireEvent.click(heroBtn);
+    fireEvent.click(heroBtn);
+    // Additional click while busy also does nothing and preserves draft.
+    fireEvent.click(within(screen.getByRole('table', { name: 'Win rate down' })).getAllByRole('button')[0]);
+    expect(posts).toHaveLength(1);
+    expect(box.value).toBe('Chen laning');
+
+    release();
+    expect(await screen.findByText('Single answer.')).toBeTruthy();
+    expect(box.value).toBe('Chen laning');
+  });
+
+  it('preserves unsent draft across 429, 503, stream drop before done, and Retry', async () => {
+    const o = overview('en');
+    const posts: string[] = [];
+    const responses: Array<() => Response> = [
+      () => refuse(429, 'rate_limited'),
+      () => refuse(503, 'busy'),
+      () => sse([{ delta: 'Cut off without done' }]),
+      () => sse([{ text: 'Final recovered answer.' }, { done: true }]),
+    ];
+    let idx = 0;
+    mockFetch({
+      '/api/patch?': o,
+      '/api/patch/chat': (_u: string, init?: RequestInit) => {
+        posts.push(String(init?.body ?? ''));
+        return responses[Math.min(idx++, responses.length - 1)]();
+      },
+    });
+    show('en');
+    await screen.findByRole('table', { name: 'Win rate up' });
+    fireEvent.click(screen.getByRole('button', { name: 'Ask your own question…' }));
+    const box = screen.getByRole('textbox', { name: 'Ask the advisor' }) as HTMLTextAreaElement;
+    const myDraft = '  KEEP_ME_429_503_DROP  ';
+    fireEvent.change(box, { target: { value: myDraft } });
+
+    // 1. 429 on quick hero send -> draft preserved.
+    fireEvent.click(within(screen.getByRole('table', { name: 'Win rate up' })).getAllByRole('button')[0]);
+    expect((await screen.findByRole('alert')).textContent).toContain('Too many questions');
+    expect(box.value).toBe(myDraft);
+
+    // 2. Retry -> 503 -> draft still preserved.
+    fireEvent.click(screen.getByRole('button', { name: 'Retry question' }));
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('at capacity'));
+    expect(box.value).toBe(myDraft);
+
+    // 3. Retry -> stream drops before {done} -> draft still preserved.
+    fireEvent.click(screen.getByRole('button', { name: 'Retry question' }));
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('No answer came back'));
+    expect(box.value).toBe(myDraft);
+
+    // 4. Retry -> succeeds -> draft STILL preserved and never sent.
+    fireEvent.click(screen.getByRole('button', { name: 'Retry question' }));
+    expect(await screen.findByText('Final recovered answer.')).toBeTruthy();
+    expect(box.value).toBe(myDraft);
+    expect(posts).toHaveLength(4);
+    expect(posts.every((body) => !body.includes('KEEP_ME_429_503_DROP'))).toBe(true);
+  });
+});

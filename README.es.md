@@ -136,7 +136,7 @@ Usa **Código de amigo** para consultar partidas públicas. Pregunta «¿Suelo e
 
 Pega el ID de una partida de Midway of Madness o abre el [análisis PvE](https://dota2.ai/pve?lang=es&tab=review). Elige un jefe o una muerte. Si hay datos, verás equipo, engarces, fuentes de daño directo y objetos defensivos. La comparación entre peleas usa tu propio daño directo a cada jefe. El registro de bajas no identifica por sí solo la habilidad letal. Los datos pendientes aparecen como «valores en revisión».
 
-[Parche](https://dota2.ai/patch?lang=es) muestra cambios de héroes y objetos. En [Comunidad](https://dota2.ai/community?lang=es) se comentan las jugadas. El menú Más lleva a la guía de integración y las estadísticas. Hay modos claro y oscuro en español, inglés, chino y ruso.
+[Parche](https://dota2.ai/patch?lang=es) muestra cambios de héroes y objetos; las preguntas rápidas de héroes o ejemplos conservan intacto cualquier borrador sin enviar. En [Comunidad](https://dota2.ai/community?lang=es) se comentan las jugadas. El menú Más lleva a la guía de integración y las estadísticas. Hay modos claro y oscuro en español, inglés, chino y ruso.
 
 <a id="ways"></a>
 
