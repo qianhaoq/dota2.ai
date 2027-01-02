@@ -20,6 +20,7 @@ import {
   BRACKET_GROUPS,
   MIN_BENCHMARK_SAMPLE,
   aggregateBenchmarks,
+  benchmarkSampleExclusion,
   bracketGroupOf,
   collectCohortSampleCounts,
   extractHeroBenchmarkSample,
@@ -158,7 +159,8 @@ async function readManifestSourceMap(manifestFile) {
   return map;
 }
 
-function summarizeSources(sourceList, forceEmit) {
+function summarizeSources(sourcesByMatch, forceEmit) {
+  const sourceList = [...sourcesByMatch.values()];
   const hasKnown = sourceList.some((s) => s === 'pro' || s === 'public');
   if (!forceEmit && !hasKnown) return null;
   let pro = 0;
@@ -206,9 +208,9 @@ export async function runCorpusBenchmarks({
     .sort();
 
   const samples = [];
-  const matchSources = [];
+  const matchSources = new Map();
   const from60Samples = [];
-  const from60MatchSources = [];
+  const from60MatchSources = new Map();
   const seenMatchIds = new Set();
   let readableTraces = 0;
   let skippedDuplicate = 0;
@@ -249,12 +251,15 @@ export async function runCorpusBenchmarks({
       if (!sample.error) extracted.push(sample);
     }
 
+    // games_scanned counts distinct eligible match IDs, even if position is unknown.
+    // Keep excluded samples in the input so each snapshot can report why they were skipped.
+    const countedId = extracted.find((s) => s.match_id != null && !benchmarkSampleExclusion(s))?.match_id;
     if (inPrimary) {
-      matchSources.push(matchSource);
+      if (countedId != null && !matchSources.has(countedId)) matchSources.set(countedId, matchSource);
       samples.push(...extracted);
     }
     if (inFrom60) {
-      from60MatchSources.push(matchSource);
+      if (countedId != null && !from60MatchSources.has(countedId)) from60MatchSources.set(countedId, matchSource);
       from60Samples.push(...extracted);
     }
   }
