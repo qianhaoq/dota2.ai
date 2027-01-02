@@ -13,6 +13,95 @@ async function accessible(page: Page, scope: string) {
   expect(results.violations.map(rule => [rule.id, rule.nodes.map(node => node.target)])).toEqual([]);
 }
 
+for (const lang of ['en', 'zh', 'ru', 'es']) {
+  test(`replay state keeps all four controls separate from level and HP (${lang})`, async ({page}) => {
+    // Pin the opening sentence only. The server still reads the ten heroes from the replay.
+    const evidence = [{clock:'30:25', refs:['state:beastmaster:1825'], fact:'30:25'}];
+    const review = {match_id:9100904020, hero:'beastmaster', lang, verdict:'30:25',
+      story:[{title:'30:25', detail:'30:25', evidence}], findings:[], highlights:[], blind_spots:[]};
+    await page.route('**/api/agent/9100904020/review?*', route => route.fulfill({json:{status:'ready', review}}));
+    await page.goto('/r/9100904020?internal=1&hero=beastmaster&lang='+lang);
+    const layouts = test.info().project.name === 'mobile-390'
+      ? [[320, 568], [375, 667], [390, 844]] : [[768, 1024], [1280, 800]];
+    const open = page.locator('.rd-inline-log');
+    for (const theme of ['light', 'dark'] as const) {
+      if (theme === 'dark') {
+        await page.locator('.cx-theme-btn').click();
+        await expect(page.locator('.cx')).toHaveAttribute('data-theme', 'dark');
+      }
+      await open.click();
+      const scroll = page.locator('.rd-record .ag-lane-scroll');
+      const row = scroll.getByRole('row').filter({hasText: lang === 'zh' ? '瘟疫法师' : 'Necrophos'});
+      const cells = row.getByRole('cell');
+      await expect(cells.nth(1)).toHaveText('18');
+      await expect(cells.nth(2)).toHaveText('78%');
+      await expect(cells.first().locator('.ag-chip')).toHaveCount(4);
+      await page.evaluate(() => document.fonts.ready);
+      const checkRow = async (edge: 'start' | 'end', width: number) => {
+        const bounds = await row.evaluate(tr => {
+          const textRect = (el: Element) => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            return range.getBoundingClientRect();
+          };
+          const [heroEl, activityEl, levelEl, hpEl, ultimateEl] = Array.from(tr.children);
+          const [hero, activity, level, hp, ultimate] = [heroEl, activityEl, levelEl, hpEl, ultimateEl].map(el => el.getBoundingClientRect());
+          const chips = Array.from(tr.querySelectorAll('.ag-chip'), el => el.getBoundingClientRect());
+          const levelText = textRect(levelEl);
+          const hpText = textRect(hpEl);
+          const scrollBox = tr.closest('.ag-lane-scroll')!.getBoundingClientRect();
+          const heroBg = getComputedStyle(heroEl).backgroundColor;
+          return {
+            beyond: Math.max(...chips.map(box => box.right)) - Math.min(activity.right, level.left),
+            heroOffset: hero.left - scrollBox.left,
+            heroBg,
+            overlap: Math.max(level.right - hp.left, hp.right - ultimate.left),
+            levelClearOfHero: levelText.left - hero.right,
+            hpClearOfHero: hpText.left - hero.right,
+            hpGapFromLevel: hpText.left - levelText.right,
+            levelRightInScroll: scrollBox.right - levelText.right,
+            hpRightInScroll: scrollBox.right - hpText.right,
+          };
+        });
+        const ctx = `${lang}/${theme}/${width}px/${edge}`;
+        expect(bounds.beyond, `${ctx} chip right beyond activity`).toBeLessThanOrEqual(1);
+        expect(Math.abs(bounds.heroOffset), `${ctx} sticky hero offset`).toBeLessThanOrEqual(1);
+        expect(bounds.heroBg, `${ctx} sticky hero background opaque`).not.toBe('rgba(0, 0, 0, 0)');
+        expect(bounds.overlap, `${ctx} cell overlap`).toBeLessThanOrEqual(1);
+        expect(bounds.levelClearOfHero, `${ctx} "18" clipped by sticky hero`).toBeGreaterThanOrEqual(0);
+        expect(bounds.hpClearOfHero, `${ctx} "78%" clipped by sticky hero`).toBeGreaterThanOrEqual(0);
+        expect(bounds.hpGapFromLevel, `${ctx} gap between "18" and "78%"`).toBeGreaterThanOrEqual(2);
+        if (edge === 'end') {
+          expect(bounds.levelRightInScroll, `${ctx} "18" right edge in scroll`).toBeGreaterThanOrEqual(-1);
+          expect(bounds.hpRightInScroll, `${ctx} "78%" right edge in scroll`).toBeGreaterThanOrEqual(-1);
+        }
+      };
+      for (const [width, height] of layouts) {
+        await page.setViewportSize({width, height});
+        await scroll.evaluate(el => { el.scrollLeft = 0; });
+        await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+        await checkRow('start', width);
+        await scroll.focus();
+        if (await scroll.evaluate(el => el.scrollWidth > el.clientWidth)) {
+          await scroll.press('ArrowRight');
+          await expect.poll(() => scroll.evaluate(el => el.scrollLeft)).toBeGreaterThan(0);
+          await scroll.evaluate(el => { el.scrollLeft = el.scrollWidth; });
+          await checkRow('end', width);
+          if (process.env.UI_SHOT_DIR && lang === 'ru' && width === 320) {
+            await row.scrollIntoViewIfNeeded();
+            await page.screenshot({ path: `${process.env.UI_SHOT_DIR}/ui01-ru-320-${theme}-end.png` });
+          }
+        } else {
+          await checkRow('end', width);
+        }
+        await fits(page);
+      }
+      await page.keyboard.press('Escape');
+      await expect(open).toBeFocused();
+    }
+  });
+}
+
 test('a cited second opens its own map and coaching context, then a pinned cue returns home', async ({ page }) => {
   await page.goto('/r/9100904020?internal=1&hero=beastmaster&lang=zh&view=report');
   const start = page.getByRole('button', { name: '开始复盘' });
