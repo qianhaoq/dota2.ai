@@ -223,7 +223,14 @@ describe('dota2ai matchup', () => {
     const code = await run(['matchup', 'tidehunter', '熊战士', '--lang', 'zh'], { stdout: out, stderr: err, env });
     expect(code).toBe(0);
     expect(out.text).toContain('潮汐猎人 对 熊战士（职业比赛，7.41 以来）');
-    expect(out.text).toContain('职业潮汐猎人对上熊战士时更常出：Eul的神圣法杖 37%（平时 8%）');
+    // Read the rolling pro snapshot directly, independently of the router and CLI formatter.
+    const snapshot = JSON.parse(readFileSync(new URL('../../../lib/data/reference/data/item-vs.json', import.meta.url), 'utf8'));
+    const [item, against, usual, games] = snapshot.item_vs[29][70][0]; // Tidehunter vs Ursa
+    expect(item).toBe('cyclone');
+    expect(games).toBeGreaterThanOrEqual(30);
+    expect(against).toBeGreaterThan(usual);
+    expect(usual).toBeGreaterThan(0);
+    expect(out.text).toContain(`职业潮汐猎人对上熊战士时更常出：Eul的神圣法杖 ${Math.round(against * 100)}%（平时 ${Math.round(usual * 100)}%）`);
     expect(out.text).toContain('怒意狂击: 物理伤害，无视技能免疫');
   });
 

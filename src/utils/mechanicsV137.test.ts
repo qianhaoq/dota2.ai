@@ -81,7 +81,7 @@ describe('PR A (Prompt v137): cross-patch filtered KB mechanics, dual-mode item 
     expect(ursaKit?.breakable_passives).toContain('fury_swipes');
     expect(ursaKit?.counter_archetypes).toContain('undispellable_attack_stacker');
 
-    // 2. Ursa in answers_to_top_killers has counter_mechanics, dual-mode cyclone active_mechanics, lift_ratio 4.4, and killer_built_bkb: false.
+    // 2. Ursa has counter mechanics, dual-mode cyclone mechanics and the current pro lift, without BKB.
     const ursaBrief = buildBrief.answers_to_top_killers.find((k: any) => k.killer === 'ursa');
     expect(ursaBrief).toBeTruthy();
     expect(ursaBrief.killer_built_bkb).toBe(false);
@@ -98,7 +98,19 @@ describe('PR A (Prompt v137): cross-patch filtered KB mechanics, dual-mode item 
 
     const proCyclone = ursaBrief.pro_items_against_this_killer?.find((x: any) => x.item === 'cyclone');
     expect(proCyclone).toBeTruthy();
-    expect(proCyclone.lift_ratio).toBe(4.4);
+    // The replay is fixed, but the independent pro sample is refreshed on schedule.
+    const snapshot = JSON.parse(readFileSync(new URL('../../lib/data/reference/data/item-vs.json', import.meta.url), 'utf8'));
+    const [item, against, usual, games] = snapshot.item_vs[29][70][0]; // Tidehunter vs Ursa
+    expect(item).toBe('cyclone');
+    expect(games).toBeGreaterThanOrEqual(30);
+    expect(against).toBeGreaterThan(usual);
+    expect(usual).toBeGreaterThan(0);
+    expect(proCyclone).toMatchObject({
+      share_of_pro_games_against_this_hero: against,
+      share_usually: usual,
+      pro_games: games,
+      lift_ratio: Math.round((against / usual) * 10) / 10,
+    });
     expect(proCyclone.active_mechanics).toMatch(/on enemy/i);
     expect(proCyclone.active_mechanics).toMatch(/on self/i);
     expect(proCyclone.active_mechanics).toMatch(/Blink/i);
@@ -250,7 +262,7 @@ describe('PR A (Prompt v137): cross-patch filtered KB mechanics, dual-mode item 
   });
 
   it('Prompt v160 keeps next_game_focus and legacy chapters removed from SUBMIT_REVIEW and stays within all hard caps', () => {
-    expect(DEEP_REVIEW_PROMPT_VERSION).toBe(187);
+    expect(DEEP_REVIEW_PROMPT_VERSION).toBe(188);
     const props = SUBMIT_REVIEW.input_schema.properties as Record<string, any>;
     expect(props.next_game_focus).toBeUndefined();
     expect(props.chapters).toBeUndefined();
