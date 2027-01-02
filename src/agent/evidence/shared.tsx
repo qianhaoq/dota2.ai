@@ -745,8 +745,9 @@ export const TOTALS: Record<string, Tri> = {
   casts_on_spell_immune_target: { en: 'Cast on a spell-immune target', zh: '施放在技能免疫目标上', ru: 'Применений по невосприимчивой к магии цели', es: 'Lanzada sobre objetivo inmune a hechizos' },
   of_those_target_was_stunned: { en: 'of those, the target was stunned', zh: '其中目标仍被眩晕', ru: 'из них цель была оглушена', es: 'de esos, el objetivo quedó aturdido' },
   seconds_alive_since_learned: { en: 'Seconds alive since learned', zh: '学会后存活秒数', ru: 'Секунд в живых после изучения', es: 'Segundos vivo desde que se aprendió' },
-  seconds_alive_and_ready: { en: 'Seconds alive with it ready', zh: '存活且技能就绪秒数', ru: 'Секунд в живых с готовой способностью', es: 'Segundos vivo con ella lista' },
-  deaths_with_it_ready_and_not_cast_total: { en: 'Deaths with it ready and not cast', zh: '技能就绪未放就阵亡', ru: 'Смертей с готовой и неиспользованной способностью', es: 'Muertes con ella lista y sin lanzar' },
+  seconds_alive_and_ready: { en: 'Seconds alive and off cooldown', zh: '存活且技能不在冷却的秒数', ru: 'Секунд в живых без перезарядки', es: 'Segundos con vida y sin recarga' },
+  deaths_with_it_ready_and_not_cast_total: { en: 'Deaths off cooldown, no cast logged', zh: '阵亡前冷却已好，未记录施放', ru: 'Смертей без перезарядки и записи о применении', es: 'Muertes sin recarga ni lanzamiento registrado' },
+  ready_unused_deaths_by_killer: { en: 'Killer in these deaths', zh: '这些阵亡的击杀者', ru: 'Кто убил в этих случаях', es: 'Quién te mató en estas muertes' },
   triggered_on_death_total: { en: 'Triggered on death', zh: '阵亡触发次数', ru: 'Срабатываний при смерти', es: 'Activaciones al morir' },
   window: { en: 'Seconds before each death', zh: '每次阵亡前秒数', ru: 'Секунд до каждой смерти', es: 'Segundos antes de cada muerte' },
   deaths_total: { en: 'Deaths', zh: '阵亡次数', ru: 'Смертей', es: 'Muertes' },
@@ -880,7 +881,7 @@ export const Bar: React.FC<{ label: string; value: number; max: number; suffix?:
 );
 
 export interface EvidenceRenderCtx {
-  clockLink?: (clock: string, record?: { t?: number; row?: number; sample?: true }) => React.ReactNode;
+  clockLink?: (clock: string, record?: { t?: number; row?: number; sample?: true; deathRef?: string }) => React.ReactNode;
   data: EvidenceRecord;
   r: any;
   lang: Lang;
