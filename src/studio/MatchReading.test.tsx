@@ -2,7 +2,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { DeepReview } from '../agent/api';
-import { MatchNotes, MatchReading, matchLead, matchNotes, openingPause } from './MatchReading';
+import { MatchNotes, MatchReading, matchLead, matchNotes, openingPause, reportCue } from './MatchReading';
 import { coachStops, type Playback } from './playback';
 
 const board = { me:'beastmaster', match_id:'9100904020', from:0, to:2551, events:[] } as unknown as Playback;
@@ -21,6 +21,20 @@ const stops = coachStops(review, board);
 const html = (r:DeepReview) => renderToStaticMarkup(<MatchReading review={r} lang={r.lang} pause={stops[openingPause(r,stops)]}/>);
 
 describe('what the player learns before touching the recording', () => {
+  it('keeps a short lead or the exact play beside the selected clock, with the complete thought one tap away',()=>{
+    const verdict='拿塔后你还想逼对面接团，斯温却在另一条路上补经济，等他赶回来后再决定要不要回头接团，否则斧王只要跳进来，你们就缺一个能跟上的人。';
+    const r={...review,verdict};
+    const [a,b]=stops;
+    expect(reportCue(review,b)).toBe(review.verdict);
+    expect(reportCue(r,a)).toBe(early.title);
+    expect(reportCue(r,b)).toBe(tower.title);
+    expect(reportCue(r)).toBe(verdict);
+    expect(reportCue(r,{...b,anchors:[]})).toBe(verdict);
+    expect(reportCue(r,{...b,t:NaN})).toBe(verdict);
+    expect(reportCue(r,{...a,title:verdict})).toBe(verdict);
+    const expanded=renderToStaticMarkup(<MatchReading review={r} lang="zh" ink pause={b} summaryLine={reportCue(r,b)}/>);
+    expect(expanded).toContain(verdict);
+  });
   it('surfaces the measured distance only for the same ally, clock and reading in the opening explanation',()=>{
     const sample={hero:'斯温',from:1510,at:1519,actual:12484,field:14151};
     const show=(why:string)=>renderToStaticMarkup(<MatchReading lang="zh" measurements={[null,sample]}

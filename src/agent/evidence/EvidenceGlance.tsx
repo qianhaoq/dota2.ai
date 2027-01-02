@@ -59,7 +59,7 @@ const G = {
   laneCreeps: { en: 'Creeps', zh: '兵线', ru: 'Крипы', es: 'Creeps' },
   laneKills: { en: 'Kills/Assists', zh: '击杀助攻', ru: 'Убийства', es: 'Asesinatos/Asist.' },
   castsTotal: { en: 'Casts', zh: '施放', ru: 'Применения', es: 'Lanzamientos' },
-  diedReady: { en: 'Died holding it', zh: '就绪未交阵亡', ru: 'Смертей с готовым', es: 'Murió sin lanzarla' },
+  diedReady: { en: 'Deaths off cooldown, no cast logged', zh: '阵亡前冷却已好，未记录施放', ru: 'Без перезарядки и записи о применении', es: 'Muertes sin recarga ni lanzamiento registrado' },
   controlSec: { en: 'Controlled', zh: '吃控', ru: 'В контроле', es: 'Incapacitado' },
   killer: { en: 'Killed by', zh: '击杀者', ru: 'Убийца', es: 'Eliminado por' },
   readyUnused: { en: 'No cast logged', zh: '未记录施放', ru: 'Нет применения в логе', es: 'Sin lanzamiento registrado' },
@@ -413,7 +413,7 @@ export const EvidenceGlance: React.FC<{ data: EvidenceRecord; lang: Lang }> = ({
     if (total != null) parts.push(<span key="total" className="pz-glance-seg">{t(G.castsTotal)} <em>{total}</em></span>);
     if (readyDeaths != null) {
       parts.push(
-        <span key="ready" className={`pz-glance-seg ${readyDeaths > 0 ? 'is-warn' : 'is-good'}`}>
+        <span key="ready" className="pz-glance-seg">
           {t(G.diedReady)} <em>{readyDeaths}</em>
         </span>,
       );

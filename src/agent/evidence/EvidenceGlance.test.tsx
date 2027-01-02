@@ -156,7 +156,9 @@ describe('EvidenceGlance', () => {
     rerender(<EvidenceGlance data={auditRec} lang="zh" />);
     expect(container.textContent).toContain('毁灭');
     expect(container.textContent).toContain('11');
-    expect(container.textContent).toContain('就绪未交阵亡');
+    expect(container.textContent).toContain('阵亡前冷却已好，未记录施放');
+    expect(container.textContent).not.toContain('就绪未交阵亡');
+    expect(container.querySelector('.pz-glance-seg.is-warn')).toBeNull();
     expect(container.textContent).toContain('2');
 
     const proItemsRec: EvidenceRecord = {

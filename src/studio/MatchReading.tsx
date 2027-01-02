@@ -52,6 +52,18 @@ export function matchLead(review: DeepReview) {
   return { sentence, local: !first || (local && !path && !why) };
 }
 
+// For a dense opening, the button and the line beside it can present the
+// same verified pause. Keep all qualifications in the expanded reading.
+// Never borrow a headline from a different play or split at punctuation.
+export function reportCue(review: DeepReview, pause?: Stop|null) {
+  const { sentence } = matchLead(review);
+  const title = pause?.title?.trim();
+  if (!title || width(sentence) <= 116 || width(title) > 96 ||
+      !distinct(title, sentence) || !Number.isFinite(pause?.t) ||
+      !(pause?.anchors ?? pause?.evidence)?.some(e => e.refs?.length && e.fact?.trim())) return sentence;
+  return title;
+}
+
 function actionLine(action: FindingAction, lang: Lang) {
   return [action.when, action.do].filter(Boolean).join(lang === 'zh' ? '，' : ' — ');
 }

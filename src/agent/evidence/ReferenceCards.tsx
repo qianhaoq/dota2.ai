@@ -213,7 +213,11 @@ export function renderReferenceCard({ data, r, lang, t, N, clockLink }: Evidence
 }
 
 /** A tool's totals (audit:…, deaths:…, immunity:…): the counts themselves. */
-export function renderTotalsFallback({ r, t, N }: EvidenceRenderCtx): React.ReactElement {
+export function renderTotalsFallback({ data, r, t, N, clockLink }: EvidenceRenderCtx): React.ReactElement {
+  const checks: {ref:string; clock:string; t:number; row?:number; killer?:string}[] | undefined =
+    data.kind === 'audit' && typeof r.hero === 'string' && Array.isArray(r.deaths_with_it_ready_and_not_cast)
+    && r.deaths_with_it_ready_and_not_cast.length === r.deaths_with_it_ready_and_not_cast_total
+      ? r.deaths_with_it_ready_and_not_cast : undefined;
   const HIDDEN_DEATH_BUCKETS = new Set(['health_below_half_at_window_start', 'health_below_half_at_window_start_outside_fights']);
   const flat: [string, string][] = [];
   const late: [string, unknown][] = [];
@@ -248,6 +252,18 @@ export function renderTotalsFallback({ r, t, N }: EvidenceRenderCtx): React.Reac
       <p className="ag-rec-head">{r.clock ?? [r.hero, r.ability].filter(Boolean).map((x: string) => N(x)).join(' · ')}{r.watching ? `${r.hero ? ' · ' : ''}${t(T.watching)} ${N(r.watching.hero)} · ${N(r.watching.ability)}` : ''}</p>
       {trades.length > 0 && <p className="ag-rec-line">{trades.map(([k, v]) => <span key={k} className="ag-chip">{k} <em>{v}</em></span>)}</p>}
       {flat.length > 0 && <p className="ag-rec-line">{flat.slice(0, 18).map(([k, v]) => <span key={k} className="ag-chip">{k} <em>{v}</em></span>)}</p>}
+      {data.kind === 'audit' && r.deaths_with_it_ready_and_not_cast_total > 0 && <>
+        <p className="ag-rec-line">{t({
+          en:'Off cooldown 0.5s before death, no cast logged in the last 12s. Check mana and disables at the moment you wanted to act.',
+          zh:'阵亡前半秒冷却已好，最后 12 秒未记录施放。当时能否出手，还要看蓝量和控制。',
+          ru:'За 0,5 с до смерти не было перезарядки. За последние 12 с нет записи о применении. Проверь ману и контроль в момент попытки.',
+          es:'Sin recarga 0,5 s antes de morir. No hay lanzamiento registrado en los últimos 12 s. Revisa el maná y el control en el momento de actuar.',
+        })}</p>
+        {!!checks?.length && <p className="ag-rec-line" data-audit-clocks="">{checks.map(d=>
+          <span key={d.ref} className="ag-chip">
+            {clockLink ? clockLink(d.clock,{t:d.t,row:d.row,deathRef:d.ref}) : d.clock} {N(d.killer)}
+          </span>)}</p>}
+      </>}
     </div>
   );
 }

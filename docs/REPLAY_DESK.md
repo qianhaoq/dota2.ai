@@ -79,6 +79,14 @@ Open a spell in the event list to inspect its remaining cooldown one second befo
 - Expand a hero to check ordered skills, a time-aligned net-worth plot, support purchases and ward placements. Estimated support cost uses exact-version prices. Timed orders, holdings, uses, ward placements and dewards have separate sources. Transferred items need not be used by their buyer. Two purchases with the same timestamp and distinct log indices remain separate.
 - A verified player cue travels with a matching local event from the report. Its link keeps `hero` for the primary review and uses `read_as` for the subject. A regular player note requires the exact same game, language, slot, actor or target, event reference and time. The earlier decision view hides the outcome. A changed event cannot borrow the previous cue. Previously published camera lessons keep their own edit identity.
 
+### From a skill point to a cast
+
+Expand a player in the ten-player report and open skills. Vertical marks show logged casts inside the displayed playback interval. A learning event, a cooldown start or a passive activation by itself never supplies a mark. Only single-body heroes with a confirmed ability and cast log can show it. The row expands to exact cast clocks and any observed hero targets. Selecting one follows that hero and preserves the reviewed seat. When a paused hero sample is older than the selected event it has a separate sample label.
+
+A full board can fetch the spell summary on demand when all its casts carry the same verified hero and spell prefix. This reads the same `audit` evidence as a cited summary. The whole-match count may include actions before the horn. The chart shows the marked interval. A clock in the death count requires the observed target, death citation, log row when known and fractional time all to agree with one board event. It follows that player to the death. A missing or ambiguous record has no jump. A cooldown check half a second before death and no logged cast in the prior twelve seconds do not establish castability or a missed save.
+
+A long review can open with the title of the selected verified play beside its own clock. Expand the reading under the teams to see the complete opening sentence. If a personal note shares an event with a published lesson, both appear at the same frame.
+
 ### Read this game's opening
 
 Open a row and select **Lane and rotations in this match**. This on-demand read uses `GET /api/agent/:id/cases?hero=…&lang=…&view=opening` on web and DSH. No knowledge snapshot or language-model call is needed. It stays outside the model's decision-time evidence. The client checks the match, seat and period before displaying the result.
@@ -99,7 +107,7 @@ On [Beastmaster's page](http://127.0.0.1:4180/r/9184670298?hero=beastmaster&lang
 
 ### Checking counter items
 
-The website reads `build:<hero>` with `snapshot=live` when a full match review opens. The normal evidence cache deduplicates this across the overview and selected deaths. This one read includes the live record's patch gaps. Archived citations still use their stored baseline. DSH and local footage do not request this web feature.
+The website reads `build:<hero>` with `snapshot=live` when a full match report opens, even if no coach text is available yet. The normal evidence cache deduplicates this across the overview and selected deaths. This one read includes the live record's patch gaps. Archived citations still use their stored baseline. DSH and local footage do not request this web feature.
 
 For attack damage, the UI shows only supported choices among Ghost Scepter, Eul's Scepter and Heaven's Halberd in the record's `stop_it` list. It matches the exact enemy and perspective to every logged death. A patch fallback or disagreement about the kill count hides the comparison. The first observed usable slot has to agree with the build clock. The crosses are in event order, with equal spacing. The selected death shows its own window only. An activation does not establish what it blocked.
 
