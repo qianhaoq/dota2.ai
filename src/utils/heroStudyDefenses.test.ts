@@ -26,10 +26,14 @@ describe('separate training footage for counter items',()=>{
     checkPublicFields(notes);
     const unique=new Set(),actors=new Set(),enemies=new Set();
     let links=0,attached=0;
-    for(const p of archive.pages){
-      const d=reader(p);
+    // Process a hero-grouped copy so the 24-entry shard cache opens each of the
+    // 75 heroes once instead of evicting and re-decompressing 139 times.
+    const pagesByHero=[...archive.pages].sort((a:any,b:any)=>a.hero.localeCompare(b.hero));
+    for(const p of pagesByHero){
+      const book=library.open(p.hero,archive.snapshot)!;
+      const d={...checkedDefense(p,book),names:{}} as DefenseExcerpt;
       const b=studyBoard(d.game,d.match,d.seat,d.names);
-      expect(library.open(d.hero).reads).toHaveLength(3);
+      expect(book.reads).toHaveLength(3);
       const meta={item:d.lesson.item,enemy:d.lesson.enemy,clocks:Object.keys(d.cues)};
       expect(matchesDefense(d,d.hero,d.snapshot,d.match,meta)).toBe(true);
       actors.add(d.hero);enemies.add(meta.enemy);
@@ -100,5 +104,52 @@ describe('separate training footage for counter items',()=>{
     expect(()=>compile({...p,game:r.game})).toThrow();
     r.lesson.times[0].at+=0.1;
     expect(fits(r)).toBe(false);
+  });
+  it('populates sparse studyBoard samples and fronts identically to dense indexing across edge cases',()=>{
+    const radiant=archive.pages.find((p:any)=>p.game.teams[p.seat]===2&&p.game.fronts);
+    const dire=archive.pages.find((p:any)=>p.game.teams[p.seat]===3&&p.game.fronts);
+    expect(radiant&&dire).toBeTruthy();
+    for(const p of [radiant,dire]){
+      const g=p.game, len=1+Math.floor(g.end);
+      const board=studyBoard(g,p.match,p.seat,{});
+      const denseFronts=Array.from({length:len},(_,s)=>{
+        const pair=g.fronts?.[s];
+        return pair&&g.teams[p.seat]===3?pair.map((_:unknown,i:number)=>pair[i^1]):pair??null;
+      });
+      expect(board.fronts).toEqual(denseFronts);
+      for(let i=0;i<g.keys.length;i++){
+        const denseSamples=Array.from({length:len},(_,s)=>{
+          const v=g.frames[s]?.[i];
+          if(!v||v[0]==='dead')return null;
+          return [v[0],v[1],1,v[2],v[3],v[4],v[5]];
+        });
+        expect(board.heroes[i].samples).toEqual(denseSamples);
+      }
+    }
+    const synthetic:any={
+      half:8000,end:3.7,teams:[2,3],keys:['axe','ursa'],
+      frames:{
+        0:[[10,20,100,100,50,50],['dead']],
+        2:[null,[30,40,80,100,20,40]],
+        '':[[99,99,1,1,1,1],['dead']],
+        '01':[[88,88,1,1,1,1],['dead']],
+        '-1':[[77,77,1,1,1,1],['dead']],
+        '1.5':[[66,66,1,1,1,1],['dead']],
+        4:[[55,55,1,1,1,1],['dead']],
+      },
+      fronts:{
+        1:[[1,2,3],[4,5,6]],
+        '':[[9,9,9],[8,8,8]],
+        '01':[[7,7,7],[6,6,6]],
+        4:[[5,5,5],[4,4,4]],
+      },
+      windows:[null,null],actions:[],towers:[],wards:null,
+    };
+    const radBoard=studyBoard(synthetic,1,0,{});
+    expect(radBoard.heroes[0].samples).toEqual([[10,20,1,100,100,50,50],null,null,null]);
+    expect(radBoard.heroes[1].samples).toEqual([null,null,[30,40,1,80,100,20,40],null]);
+    expect(radBoard.fronts).toEqual([null,[[1,2,3],[4,5,6]],null,null]);
+    const direBoard=studyBoard(synthetic,1,1,{});
+    expect(direBoard.fronts).toEqual([null,[[4,5,6],[1,2,3]],null,null]);
   });
 });
