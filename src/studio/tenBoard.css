@@ -12,7 +12,7 @@
 .tb strong,.tb b{font-weight:680}
 .tb small{font-size:11px}
 .tb h2,.tb h3,.tb p{margin:0;line-height:1.5;letter-spacing:normal}
-.tb-nav,.tb-switch,.tb-name,.tb-orders,.tb-orders>span,.tb-team>header,.tb-team h3,.tb-legend,.tb-legend span,.tb-sub,.tb-actions,.tb-sources,.tb-sources>span,.tb-extra,.tb-times,.tb-wards>div,.tb-wards span{display:flex;align-items:center}
+.tb-nav,.tb-switch,.tb-name,.tb-orders,.tb-orders>span,.tb-team>header,.tb-team>header h3,.tb-legend,.tb-legend span,.tb-sub,.tb-actions,.tb-sources,.tb-sources>span,.tb-extra,.tb-times,.tb-wards>div,.tb-wards span{display:flex;align-items:center}
 .tb-nav{gap:10px 16px;flex-wrap:wrap;margin-bottom:10px}
 .tb h2{font-size:18px;font-weight:750}
 .tb-switch{gap:6px;flex-wrap:wrap}
@@ -30,11 +30,11 @@
 .tb-team[data-side=enemy]{--side:var(--rd-red);--flag:#b03823}
 .tb-team>header{font-size:12px;color:var(--side);gap:10px;padding-inline-end:12px;
   background:linear-gradient(90deg,color-mix(in srgb,var(--side) 12%,transparent),transparent)}
-.tb-team h3{font:750 14px/1.45 var(--font-sans,system-ui,sans-serif);gap:12px;padding:7px 22px 7px 12px;background:var(--flag);
+.tb-team>header h3{font:750 14px/1.45 var(--font-sans,system-ui,sans-serif);gap:12px;padding:7px 22px 7px 12px;background:var(--flag);
   color:#fff;margin-inline-end:auto;clip-path:polygon(0 0,100% 0,calc(100% - 14px) 100%,0% 100%)}
-.tb-team header span{white-space:nowrap}
-.tb-team header b{font-size:14px}
-.tb-team header small{font-size:12px;color:#fff}
+.tb-team>header span{white-space:nowrap}
+.tb-team>header b{font-size:14px}
+.tb-team>header small{font-size:12px;color:#fff}
 .tb-team>ul.pz-five,.tb-team>ul.pz-five>li{display:block;margin:0;padding:0;list-style:none;min-width:0}
 .tb-seat{border-top:1px solid var(--tb-line);color:inherit;margin:0;padding:0}
 .tb-seat>summary{padding:10px 12px;display:grid;grid-template-columns:16% minmax(0,1fr) 29% 12px;gap:10px;list-style:none;align-items:center;
@@ -153,12 +153,12 @@
   .tb-num{gap:3px;font-size:11px;grid-template-columns:14px minmax(0,1fr) auto}
   .tb-team>header{font-size:11px;gap:7px;padding-inline-end:9px}
   .tb-team>header b{font-size:12px}
-  .tb-team h3{font-size:13px;padding-left:9px;gap:5px;padding-right:17px}
+  .tb-team>header h3{font-size:13px;padding-left:9px;gap:5px;padding-right:17px}
   .tb-portrait .tb-face{aspect-ratio:1.26}
   .tb-name>strong{font-size:14px}
   .tb-detail{padding:10px}
   .tb-detail .tb-switch button{flex:1;padding-inline:3px}
-  .tb-team:not(:lang(zh)) h3{display:grid;gap:0;font-size:12px}
+  .tb-team:not(:lang(zh))>header h3{display:grid;gap:0;font-size:12px}
 }
 @container side (max-width:350px){
   .tb-seat>summary{grid-template-columns:17% minmax(0,1fr) 8px;padding:8px;gap:6px}
@@ -167,7 +167,7 @@
   .tb-name>small{font-size:9px}
   .tb-nums{gap:6px;grid-template-columns:minmax(64px,24%) 1fr 1fr}
   .tb-team>header span{font-size:10px}
-  .tb-team h3 small{font-size:10px}
+  .tb-team>header h3 small{font-size:10px}
   .tb-extra>span:last-child{margin-inline-start:0}
   .tb-ledger>div>span:first-child{gap:2px}
   .tb-detail .tb-switch button{flex:auto}
@@ -186,3 +186,5 @@
   .rd-desk .tb-cue{gap:9px;margin:10px 0}
   .rd-desk .tb-cue>button{font-size:12px;padding:8px 10px}
 }
+.tb .tb-opening{min-width:0;border-top:1px solid var(--tb-line);padding-top:8px}
+.tb .tb-opening>summary{font-size:14px;font-weight:660;color:var(--rd-ally);padding:4px 0}

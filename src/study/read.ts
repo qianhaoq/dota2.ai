@@ -67,6 +67,7 @@ export const headings = {
   order: ['Items & skills','出装与加点','Предметы и умения','Objetos y habilidades'],
   play: ['Key play','关键操作','Ключевой момент','Jugada clave'],
   example: ['Compare lanes','对比两局','Сравнить линии','Comparar líneas'],
+  sumTen: ['Total to 10:00','累计至 10:00','Всего до 10:00','Total hasta 10:00'],
   minute: ['Minute by minute','每分钟收入差','По минутам','Minuto a minuto'],
   difference: ['Each bar shows that minute’s income gap between the two lane groups across the map. Passive gold is excluded.',
     '柱形表示这一分钟两组英雄在全图的收入差，正数表示己方多赚。不含自然增长。',

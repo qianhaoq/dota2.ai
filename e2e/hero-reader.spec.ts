@@ -54,12 +54,17 @@ test('an editorial clock pauses before the play, reaches the exact action, then 
   await page.goto(tide);
   await page.locator('.hg-link').filter({hasText:'9:25'}).first().click();
   await expect(page.locator('.hg-ask')).toContainText('还有谁能跟');
+  await expect(page.locator('.hg-question')).toContainText('毁灭留给谁跟');
+  await expect(page.locator('.hg-question')).not.toContainText('满血');
   const clock=page.locator('.hg-scrub time');
   await expect(clock).toHaveText('09:24.6');
   await expect(page.locator('.hg-logged')).not.toContainText('毁灭');
   await expect(page.locator('.hg-answer')).toHaveCount(0);
   await expect(page.locator('.rd-scene[data-mode=depth] canvas')).toBeVisible();
   await expect(page.locator('.hg-roster button')).toHaveCount(10);
+  await expect(page.locator('.rd-tags img')).toHaveCount(10);
+  await expect.poll(()=>page.locator('.rd-tags img').evaluateAll(imgs=>
+    imgs.filter(el=>(el as HTMLImageElement).naturalWidth>0).length)).toBe(10);
   await page.locator('.hg-run').click();
   await expect(clock).toHaveText('09:25.6');
   await expect(page.locator('.hg-logged')).toContainText('毁灭');
@@ -76,6 +81,7 @@ test('an editorial clock pauses before the play, reaches the exact action, then 
   await page.locator('.hg-jump button').nth(1).click();
   await expect(page.locator('.hg-answer')).toHaveCount(0);
   await page.locator('.hg-ribbon select').selectOption('13:57');
+  await expect(page.locator('.hg-question,.hg-ask,.hg-answer')).toHaveCount(0);
   await page.locator('.hg-jump button').last().click();
   await expect(page.locator('.hg-logged')).toContainText('祭品');
   expect(watch.calls).toEqual(['/api/agent/study/tidehunter/plays/9184640052']);

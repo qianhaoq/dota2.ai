@@ -3,9 +3,10 @@ import { useSearchParams } from 'react-router-dom';
 import { unobservedLevels } from '../studio/openingLevels';
 import type { Lang } from '../coach/ui';
 import { Face, Item, Skill } from '../studio/MatchItems';
+import { LaneChart, Laners } from './LaneChart';
 import { CaseMap } from '../studio/CaseMap';
-import { MinuteComparison, Routes, type Lane } from '../studio/LaneCompare';
-import { studyName, signed, Trading, Skirmish, PointStrip } from '../studio/StudyProgress';
+import { MinuteComparison, Routes } from '../studio/LaneCompare';
+import { studyName, signed, PointStrip } from '../studio/StudyProgress';
 import { fmt } from '../studio/playback';
 import { timeText } from '../studio/tenData';
 import { ten, val } from '../studio/tenCopy';
@@ -16,60 +17,8 @@ type Props = {book:Book; row:Match; lang:Lang};
 type Section = 'lane'|'mid'|'order'|'play'|'example';
 const StudyFilm=lazy(()=>import('./StudyFilm'));
 
-function Laners({group,book,lang}:{group:Lane['lane']['ally'];book:Book;lang:Lang}) {
-  const name=studyName(book.names),t=ten(lang);
-  return <div className="hg-group">
-    <div><span/><small>5′</small><small>10′</small><small>{t('denyHit')}</small><small>Lv.</small></div>
-    {group.map(([k,a,b,d,l])=><div key={k} data-focus={k===book.hero}>
-      <span><span className="hg-face"><Face hero={k} name={name(k)}/></span>{name(k)}</span>
-      <b>{val(a)}</b><b>{val(b)}</b><b>{val(d)}</b><b>{val(l)}</b>
-    </div>)}
-  </div>;
-}
-
 function Laning({row,book,lang}:Props) {
-  const t=ten(lang),s=row.laning;
-  const [minute,select]=useState(10);
-  if(!s)return <p className="hg-muted">{words(lang)('uncertain')}</p>;
-  const columns=s.minutes?.map(a=>a.reduce((n,x)=>n+x,0));
-  const bound=columns&&Math.max(1,...columns.map(Math.abs));
-  const labels=['creepMoney','neutralMoney','heroMoney','towerMoney','bossMoney','runeMoney','otherMoney'] as const;
-  const current=s.minutes?.[minute];
-  return <>
-    <div className="hg-sub"><h3>{t('openingLane')}</h3>
-      <span>05:00　<b data-win={s.lane.gain5>=0}>{signed(s.lane.gain5)}</b></span>
-      <span>10:00　<b data-win={s.lane.gain10>=0}>{signed(s.lane.gain10)}</b></span>
-    </div>
-    <div className="hg-pair">
-      <Laners group={s.lane.ally} book={book} lang={lang}/>
-      <Laners group={s.lane.enemy} book={book} lang={lang}/>
-    </div>
-    <small>{t('lanerCs')} {s.lane.ally.length!==s.lane.enemy.length&&t('unequalLane')}</small>
-    {columns&&bound&&current&&<div className="hg-minute">
-      <div className="hg-sub"><h3>{words(lang)('minute')}</h3>
-        <span>{minute?fmt((minute-1)*60)+' – '+fmt(minute*60):t('preHornPeriod')}</span>
-        <b data-win={columns[minute]>=0}>{signed(columns[minute])}</b>
-      </div>
-      <div className="hg-bars">
-        {columns.map((n,i)=><button type="button" key={i} aria-pressed={i===minute} data-win={n>=0}
-          aria-label={(i?fmt(i*60):t('preHornPeriod'))+' · '+signed(n)} onClick={()=>select(i)}>
-          <i><em style={{height:Math.abs(n)*49/bound+'%'}}/></i>{i?i+'′':'⏱'}
-        </button>)}
-      </div>
-      <div className="hg-contrib">{labels.map((k,i)=>current[i]!==0&&<span key={k}>
-        {t(k)} <b data-win={current[i]>0}>{signed(current[i])}</b></span>)}</div>
-      <small>{words(lang)('difference')}</small>
-    </div>}
-    <h3>{t('startOrder')}</h3>
-    <PointStrip step={s} lang={lang} names={book.names}/>
-    {!!s.trades?.length&&<>
-      <h3>{t('tradeTitle')}</h3>
-      <Trading step={s} lang={lang} names={book.names}/>
-      <small>{t('tradeNote')}</small>
-    </>}
-    {s.exchange&&<details><summary>{t('deathLog')} · {fmt(s.exchange.at,true)}</summary>
-      <Skirmish step={s} lang={lang} names={book.names}/></details>}
-  </>;
+  return <LaneChart step={row.laning} book={book} lang={lang}/>;
 }
 
 function Middle({row,lang,book}:Props) {
@@ -240,7 +189,7 @@ export function MatchStudy(props:Props) {
       <StudyFilm key={[book.snapshot,row.match,lang].join('/')} main={main} clock={clock} hero={book.hero} lang={lang}
         match={row.match} snapshot={book.snapshot} choose={s=>show('play',s)}/>
     </Suspense>
-      {lang==='zh'&&note&&<details><summary>{w('question')}</summary><p className="hg-copy">{linked(note.test)}</p></details>}
+      {lang==='zh'&&note&&clock===main&&<details><summary>{w('question')}</summary><p className="hg-copy">{linked(note.test)}</p></details>}
       <details className="hg-also"><summary>{w('extra')} · {fmt(row.study!.play.at,true)}</summary><Play {...props}/></details>
     </>:<Part {...props}/>}
     {note&&lang!=='zh'&&<details className="hg-original"><summary>{w('original')}</summary>

@@ -1,4 +1,5 @@
 import React,{lazy,Suspense,useEffect,useMemo,useState} from 'react';
+import { heroByKey } from '../../packages/review-engine/src/staticHeroes.js';
 import { InkMap } from '../studio/InkMap';
 import { Face, Item } from '../studio/MatchItems';
 import { replayTicks } from '../studio/motion';
@@ -20,7 +21,13 @@ type Props=Omit<PlayerProps,'data'> & {match:number;hero:string;snapshot:string;
 
 function Recording({data,clock,lang,choose}:PlayerProps) {
   const w=words(lang),t=label(lang),say=ten(lang);
-  const b=useMemo(()=>studyBoard(data.game,data.match,data.seat,data.names),[data]);
+  const b=useMemo(()=>{
+    // Use the web app's local standees. The standalone study adapter also
+    // supports an offline viewer, which must never depend on these URLs.
+    const board=studyBoard(data.game,data.match,data.seat,data.names);
+    for(const unit of board.heroes) unit.icon=heroByKey(unit.hero)?.internalSlug??null;
+    return board;
+  },[data]);
   const name=studyName(b.names);
   const window=useMemo(()=>cueWindow(data,clock),[data,clock]);
   const log=useMemo(()=>window?localLog(b,window,lang):[],[window,b,lang]);

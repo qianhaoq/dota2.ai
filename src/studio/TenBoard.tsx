@@ -1,4 +1,4 @@
-import React,{useMemo,useState} from 'react';
+import React,{lazy,Suspense,useMemo,useState} from 'react';
 import { shareOrigin, useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import type {DeepReview} from '../agent/api';
 import type {CoachReport} from '../coach/types';
@@ -13,6 +13,8 @@ import {Detail,Moments} from './TenDetails';
 import {LaneCompare} from './LaneCompare';
 import {ten,val,supportKeys} from './tenCopy';
 import './tenBoard.css';
+
+const LocalOpening=lazy(()=>import('../study/LocalOpening'));
 
 type Props={
   report:TenReport;lang:Lang;hero?:string|null;board?:Playback|null;review?:DeepReview|null;
@@ -58,6 +60,7 @@ function PlayerPanel({row,all,view,opts,ceiling}:{row:Seat;all:Seat[];view:View;
   const {review,board,jump,ask,onHero}=opts;
   const [local,setLocal]=useState<View|null>(null);
   const tab=local??(view==='overview'?'taken':view);
+  const [readLane,openLane]=useState(false);
   const {txt:t,lang,i,key,name,p}=row;
   const gear=p.detail?.gear;
   const clip=board?.heroes[i]?.hero===key?personalClip(board,review,lang,i):undefined;
@@ -74,6 +77,13 @@ function PlayerPanel({row,all,view,opts,ceiling}:{row:Seat;all:Seat[];view:View;
     <div className="tb-switch" role="group" aria-label={name}>{views.slice(1).map(k=>
       <button type="button" key={k} aria-pressed={k===tab} onClick={()=>setLocal(k)}>{t(k)}</button>)}</div>
     <Detail row={row} seats={all} view={tab} jump={jump} large ceiling={ceiling}/>
+    {board&&board.to>600.5&&board.from<=0&&board.heroes[i]?.hero===key&&
+      <details className="tb-opening" onToggle={e=>openLane(e.currentTarget.open)}>
+        <summary>{t(['arc_warden','meepo'].includes(key)?'individualGold':'localLane')}</summary>
+        {readLane&&<Suspense fallback={<small>{t('loading')}</small>}>
+          <LocalOpening key={[board.match_id,key,lang].join('/')} board={board} seat={i} lang={lang} jump={jump}/>
+        </Suspense>}
+      </details>}
     {board?.study&&board.to>600.5&&board.heroes[i]?.hero===key&&!['arc_warden','meepo'].includes(key)&&
       <LaneCompare key={[board.match_id,key,lang].join('/')} hero={key} game={board.match_id} lang={lang} jump={jump}/>}
     <div className="tb-actions">

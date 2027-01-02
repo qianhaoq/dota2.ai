@@ -104,6 +104,8 @@ function Choices({book,lang,active,pick}:{book:Book;lang:Lang;active?:Match;pick
 
 function Edition({book,lang,match,select}:{book:Book;lang:Lang;match:string|null;select:(key:string,m?:number)=>void}){
   const t=ten(lang),w=words(lang);
+  const [params]=useSearchParams();
+  const moment=params.get('play');
   const id=match??String(book.reads[0]??book.rows[0].match);
   const row=book.rows.find(r=>String(r.match)===id);
   const article=useRef<HTMLDivElement>(null);
@@ -123,7 +125,8 @@ function Edition({book,lang,match,select}:{book:Book;lang:Lang;match:string|null
       </div>
       <HeroPicker book={book} lang={lang} pick={hero=>select(hero)}/>
     </div>
-    {lang==='zh'&&book.question&&<p className="hg-question">{book.question}</p>}
+    {lang==='zh'&&book.question&&row?.study&&(!moment||moment===row.study.clock)&&
+      <p className="hg-question">{book.question}</p>}
     <div className="hg-grid">
       <Choices book={book} lang={lang} active={row} pick={pick}/>
       <div className="hg-main" ref={article}>

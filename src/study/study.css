@@ -19,11 +19,11 @@
 .hero-guide button:focus-visible,.hero-guide :is(select,input,summary):focus-visible{outline:2px solid var(--rd-ally);outline-offset:3px}
 .hero-guide small,.hero-guide .hg-muted{color:var(--rd-muted);font-size:12px;line-height:1.6}
 .hero-guide :is(h1,h2){font-family:var(--hg-title);line-height:1.32;letter-spacing:.01em}
-.hero-guide [data-win=true]{color:var(--rd-ally)}
-.hero-guide [data-win=false]{color:var(--rd-red)}
+.tb .hero-guide .hg-bars button[data-win=true],.hero-guide [data-win=true]{color:var(--rd-ally)}
+.tb .hero-guide .hg-bars button[data-win=false],.hero-guide [data-win=false]{color:var(--rd-red)}
 .hero-guide .hg-face{position:relative;display:inline-grid;place-items:center;vertical-align:middle;flex:none;background:var(--line);border-radius:4px;overflow:hidden;width:42px;aspect-ratio:1.75}
 .hg-face>img{width:100%;height:100%;position:absolute;inset:0;object-fit:cover}
-.hg-title,.hg-meta,.hg-sub,.hg-search,.hg-line,.hg-nav,.hg-contrib,.hg-lineups,.hg-lineups>div,.hg-foes{display:flex;align-items:center;gap:10px}
+.hg-title,.hg-meta,.hg-sub,.hg-search,.hg-line,.hg-nav,.hg-lineups,.hg-lineups>div,.hg-foes{display:flex;align-items:center;gap:10px}
 .hg-title{gap:18px}
 .hg-title .hg-face{width:115px}
 .hg-title h1{font-size:clamp(24px,3vw,35px)}
@@ -89,7 +89,16 @@
 .hg-bars i:before{content:"";position:absolute;inset:50% 0 auto;height:1px;background:var(--line-strong)}
 .hg-bars em{position:absolute;inset:auto 12% 50%;background:currentColor;border-radius:2px 2px 0 0}
 .hg-bars [data-win=false] em{inset:50% 12% auto;border-radius:0 0 2px 2px}
-.hg-contrib{gap:4px 17px;margin:7px 0 3px;min-height:21px;flex-wrap:wrap;font-size:13px}
+.hero-guide .hg-sub .hg-total{border:1px solid var(--rd-line);border-radius:6px;padding:5px 9px;font-size:12px;line-height:1.4}
+.hero-guide .hg-sub .hg-total[aria-pressed=true]{border-color:var(--rd-ally);background:var(--hg-tint);color:var(--rd-ally)}
+.hg-income{margin:8px 0;font-size:13px;display:grid;gap:4px}
+.hg-income>div{display:grid;grid-template-columns:minmax(0,30%) 1fr 5em;gap:8px;align-items:center}
+.hg-income strong{grid-column:span 2;font-size:12px;color:var(--rd-muted)}
+.hg-income b{text-align:right}
+.hg-income i{height:7px;position:relative;background:color-mix(in srgb,var(--rd-muted) 7%,transparent)}
+.hg-income i:before{content:"";position:absolute;left:50%;inset-block:-3px;width:1px;background:var(--line-strong)}
+.hg-income em{position:absolute;inset:0 auto 0 50%;background:currentColor;border-radius:0 2px 2px 0}
+.hg-income [data-win=false] em{inset:0 50% 0 auto;border-radius:2px 0 0 2px}
 .hg-line,.hg-skills,.hg-items,.hg-items>span,.hg-action{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
 .hg-line{font-size:12px}
 .hg-skills{align-items:flex-end;gap:6px}
@@ -178,3 +187,49 @@ body:has(.hg-dialog[open]){overflow:hidden}
 }
 
 .hero-guide .hg-link{display:inline;padding:0 .1em;font-weight:690;color:var(--rd-red);text-decoration:underline;text-underline-offset:3px}
+
+/* Reuse the lane ledger inside a single, narrow scoreboard column. */
+.tb .hero-guide.hg-local{padding:0 0 8px;min-width:0;color:inherit}
+.tb .hg-local .hg-pair{grid-template-columns:minmax(0,1fr);gap:4px;margin-bottom:5px}
+.tb .hg-local .hg-bars button{font-size:11px;text-align:center;padding:2px}
+.tb .hg-local h3{font-size:14px;line-height:1.45;margin:12px 0 5px}
+.tb .hg-local .hg-sub h3{margin:0 auto 0 0}
+.tb .hg-local .hg-group>div{grid-template-columns:minmax(0,1fr) 26px 27px minmax(29px,auto) 21px}
+.tb .hg-local .hg-group .hg-face{width:29px}
+.tb .hg-local :is(.hg-period, .hg-losses, .sp-trades+small){display:block;margin-top:8px}
+.tb .hg-local details{margin-top:10px}
+.tb .hg-local summary{font-size:13px;font-weight:650;line-height:1.6}
+.tb .hg-local .hg-loss{display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:5px;align-items:start;
+  border-top:1px solid var(--rd-line);padding:8px 0;font-variant-numeric:tabular-nums}
+.tb .hg-local .hg-loss>div{display:grid;gap:3px;min-width:0}
+.tb .hg-local .hg-loss>div:nth-child(3){text-align:right;color:var(--rd-red)}
+.tb .hg-local .hg-loss button,.tb .hg-local .hg-loss time{font-size:12px;font-weight:650;text-align:inherit}
+.tb .hg-local .hg-loss button:hover{text-decoration:underline}
+.tb .hg-local .sp-points .tb-skill{width:28px}
+.tb .hg-local .lc-step span>small,.lc-step[data-kind=objective] small{display:block}
+.tb .hg-local .hg-leadup{grid-column:1/-1;margin:1px 0 3px}
+.tb .hg-local .hg-leadup summary{font-size:12px;color:var(--rd-ally);padding-block:3px}
+.tb .hg-local .hg-ends{display:flex;justify-content:space-between;gap:6px;font-size:12px;margin-top:5px}
+.hg-pulse{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));align-items:center;gap:2px;margin:4px 0 7px}
+.tb .hg-pulse button,.hg-pulse>span{display:grid;place-items:center;align-content:end;text-align:center;gap:2px;padding:2px 0}
+.hg-pulse i{display:block;background:var(--tb-fill);height:40px;width:90%;position:relative}
+.hg-pulse em{display:block;position:absolute;inset:auto 0 0;background:var(--rd-ally)}
+.tb .hg-pulse small{font-size:10px;line-height:1.2}
+.tb .hg-sequence button{display:grid;grid-template-columns:65px 28px minmax(0,1fr);gap:6px;align-items:center;line-height:1.5;
+  padding:5px 0;width:100%;border-top:1px solid var(--rd-line)}
+.tb .hg-sequence button>time{color:var(--rd-ally);white-space:nowrap}
+.tb .hg-sequence .tb-skill,.tb .hg-sequence .tb-item{width:26px}
+.tb .hg-sequence button>span:last-child{font-weight:450}
+.tb .hg-local .hg-hp{position:relative;font-size:11px;line-height:1.7;isolation:isolate;width:70px;max-width:100%;text-align:center;background:var(--line)}
+.tb .hg-local .hg-hp i{position:absolute;inset:0 auto 0 0;z-index:-1;background:color-mix(in srgb,var(--rd-ally) 23%,transparent)}
+.hg-money{width:100%;font-size:12px;text-align:right;line-height:1.35;border-collapse:collapse;margin-block:8px}
+.hg-money :is(td,th){padding:4px 3px;font-weight:500;position:relative}
+.hg-money th:first-child{text-align:left;max-width:10em}
+.hg-money :is(td,th:not(:first-child)){white-space:nowrap}
+.hg-money td{isolation:isolate;min-width:3em}
+.hg-money td i{background:color-mix(in srgb,var(--tb-gold) 22%,transparent);position:absolute;inset:2px auto 2px 0;z-index:-1}
+.hg-money tfoot :is(td,th){font-weight:700;border-top:1px solid var(--rd-line)}
+@container side (max-width:370px){
+  .hg-money{font-size:11px}
+  .hg-money :is(td,th){padding:4px 2px}
+}
