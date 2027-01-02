@@ -355,13 +355,13 @@ describe('the daily Midway update job', () => {
   });
 
   it('moves every place that states the pin, the day or the version, and nothing it cannot find exactly once', () => {
-    for (const file of ['scripts/midway-data.mjs', 'lib/agent/midway/guide.js', 'lib/agent/midway/advisor.js', 'src/utils/agentPromptPin.test.ts', 'docs/MIDWAY.md', 'docs/MIDWAY_RUNS.md']) {
+    for (const file of ['scripts/midway-data.mjs', 'lib/agent/midway/guide.js', 'lib/agent/midway/advisorCore.js', 'src/utils/agentPromptPin.test.ts', 'docs/MIDWAY.md', 'docs/MIDWAY_RUNS.md']) {
       expect(script, file).toContain("'" + file + "'");
     }
     const pin = JSON.parse(read('lib/data/midway/catalog.json')).revision;
     expect(read('scripts/midway-data.mjs').split("const revision = '" + pin + "';")).toHaveLength(2);
     expect(read('lib/agent/midway/guide.js').match(/export const CHECKED_ON = '(\d{4}-\d\d-\d\d)';/g)).toHaveLength(1);
-    const version = read('lib/agent/midway/advisor.js').match(/export const MIDWAY_ADVISOR_VERSION = (\d+);/)![1];
+    const version = read('lib/agent/midway/advisorCore.js').match(/export const MIDWAY_ADVISOR_VERSION = (\d+);/)![1];
     expect(read('src/utils/agentPromptPin.test.ts').match(/midwayVersion: \d+,\n(\s*)midway: '[0-9a-f]{64}',/g)).toHaveLength(1);
     expect(read('docs/MIDWAY.md')).toContain('The separate event advisor is at version ' + version + '.');
     // No link in the docs is left at another revision of the game files.
