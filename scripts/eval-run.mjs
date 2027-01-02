@@ -45,6 +45,7 @@ import { estimatedBalance, hasBalanceEndpoint, readBalance } from '../lib/agent/
 import { webSearchFromEnv } from '../lib/agent/webSearch.js';
 import { linkHeroNames } from '../packages/review-engine/src/trace/build.js';
 import { loadRubrics } from './eval-review.mjs';
+import { promptHash } from './review-pin.mjs';
 
 const USAGE = 'Usage: node scripts/eval-run.mjs --traces <dir> --out <dir> [--matches <dir>] [--rubrics <dir>] [--games <match>.<hero>,…] [--runs N] [--first-run N] [--concurrency N] [--lang en|zh] [--provider deepseek|glm] [--budget N] [--floor N] [--compact-repair] [--structured-slots] [--dry-run]';
 const readJson = async (file) => { const b = await readFile(file); return JSON.parse((b[0] === 0x1f && b[1] === 0x8b ? gunzipSync(b) : b).toString('utf8')); };
@@ -55,6 +56,33 @@ function codeState() {
   try { return { commit: git('rev-parse', 'HEAD'), dirty: git('status', '--porcelain', '--untracked-files=no') !== '' }; } catch { return null; }
 }
 const said = (b) => (b.known ? `${b.currency} ${b.total.toFixed(2)}` : `not known (${b.reason})`);
+
+export function makeEvalProvenance({ traceOf, rubrics, cfg, searching, experiments }) {
+  // Where each review comes from: enough to tell later which code, trace, rubric and settings a stored result belongs to.
+  const code = codeState();
+  const promptSha256 = promptHash();
+  const traceHash = new Map();
+  return async (job) => {
+    if (!traceHash.has(job.match_id)) traceHash.set(job.match_id, sha256(await readFile(traceOf(job.match_id))));
+    const rubric = rubrics.get(`${job.match_id}.${job.hero}`) ?? null;
+    return {
+      at: new Date().toISOString(),
+      prompt_version: DEEP_REVIEW_PROMPT_VERSION,
+      prompt_sha256: promptSha256,
+      commit: code?.commit ?? null,
+      dirty: code?.dirty ?? null,
+      provider: cfg.provider,
+      model: cfg.model,
+      thinking: cfg.thinking,
+      compact_repair: experiments.compactRepair,
+      structured_slots: experiments.structuredSlots,
+      web_search: searching,
+      match_record: job.match_record,
+      trace_sha256: traceHash.get(job.match_id),
+      rubric_sha256: rubric ? sha256(JSON.stringify(rubric)) : null,
+    };
+  };
+}
 
 async function main(argv) {
   const o = parseRunArgs(argv);
@@ -97,30 +125,9 @@ async function main(argv) {
 
   const client = new OpenAI({ baseURL: cfg.baseURL, apiKey: cfg.apiKey });
   const complete = openAiCompatible({ client, model: cfg.model, extraBody: cfg.extraBody });
-  // Where each review comes from: enough to tell later which code, trace, rubric and settings a stored result belongs to.
-  const code = codeState();
-  const traceHash = new Map();
   const searching = o.provider === 'deepseek' && env.AGENT_WEB_SEARCH !== '0' && Boolean(env.DEEPSEEK_API_KEY);
   const experiments = resolveEvalExperimentFlags(o, env);
-  const provenanceOf = async (job) => {
-    if (!traceHash.has(job.match_id)) traceHash.set(job.match_id, sha256(await readFile(traceOf(job.match_id))));
-    const rubric = rubrics.get(`${job.match_id}.${job.hero}`) ?? null;
-    return {
-      at: new Date().toISOString(),
-      prompt_version: DEEP_REVIEW_PROMPT_VERSION,
-      commit: code?.commit ?? null,
-      dirty: code?.dirty ?? null,
-      provider: cfg.provider,
-      model: cfg.model,
-      thinking: cfg.thinking,
-      compact_repair: experiments.compactRepair,
-      structured_slots: experiments.structuredSlots,
-      web_search: searching,
-      match_record: job.match_record,
-      trace_sha256: traceHash.get(job.match_id),
-      rubric_sha256: rubric ? sha256(JSON.stringify(rubric)) : null,
-    };
-  };
+  const provenanceOf = makeEvalProvenance({ traceOf, rubrics, cfg, searching, experiments });
   const generate = async (job) => {
     const trace = linkHeroNames(await readJson(traceOf(job.match_id)));
     const match = job.match_record ? await readJson(matchOf(job.match_id)) : null;
