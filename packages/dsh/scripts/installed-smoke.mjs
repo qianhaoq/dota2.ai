@@ -14,7 +14,8 @@
 //      authenticates via the startup URL (redacting tokens & cookies from logs), verifies
 //      the client bootstrap includes `@qianhaoq/dsh-dota2ai`, calls real authenticated
 //      HTTP RPCs (`dota2ai/getProfile`, `dota2ai/saveProfile`, `dota2ai/request` -> `/api/patch`),
-//      optionally switches DSH sessions twice and checks PA's stun at 27:27.4 (`--browser`), then verifies plugin
+//      optionally switches DSH sessions on the replay and report, checking PA's stun at 27:27.4
+//      and the verified verdict and findings (`--browser`), then verifies plugin
 //      remove + re-add (`unmount/remount`) restores RPC capability cleanly.
 //
 // Usage:
@@ -269,15 +270,35 @@ try {
   const Typert = TypertMod.default ?? TypertMod.TypertRegistryService;
   const plugin = await import(pathToFileURL(installedMain).href);
 
+  // The web process looks up reviews by provider and model. Give the mock the
+  // same cache key as this fresh DSH profile, without evaluating any !!js.
+  function webSelection() {
+    const yaml = host('js-yaml');
+    const schema = yaml.CORE_SCHEMA.extend([
+      new yaml.Type('tag:yaml.org,2002:js', { kind: 'scalar', construct: () => null }),
+    ]);
+    let entries;
+    try {
+      entries = yaml.load(composed, { schema });
+    } catch {
+      throw new Error('Could not read the temporary DSH web profile');
+    }
+    const selected = entries.find(entry => entry?.id === 'agent-default-model')?.config;
+    assert.ok(typeof selected?.provider === 'string' && selected.provider &&
+      typeof selected.model === 'string' && selected.model, 'web profile default model');
+    return { provider: selected.provider, model: selected.model };
+  }
+  const { provider, model } = browserCheck ? webSelection() : { provider: 'deepseek', model: 'deepseek-chat' };
+
   class MockLlm extends Service {
     constructor(c) {
       super(c, 'llm', true);
     }
     listProviders() {
-      return [{ id: 'deepseek', name: 'DeepSeek' }];
+      return [{ id: provider, name: provider }];
     }
     async listModels() {
-      return [{ id: 'deepseek-chat', name: 'DeepSeek V3' }];
+      return [{ id: model, name: model }];
     }
     async resolveModelInfo() {
       return { defaultMaxTokens: 8192 };
@@ -339,7 +360,7 @@ try {
       super(c, 'agentDefaultModel', true);
     }
     currentSelection() {
-      return { provider: 'deepseek', model: 'deepseek-chat' };
+      return { provider, model };
     }
   }
 
@@ -620,11 +641,14 @@ try {
         const desk = panel.locator('.rd-desk');
         const perspective = desk.locator('.rd-perspective select');
         assert.equal(await perspective.inputValue({timeout:15000}), 'beastmaster');
-        const switchSessions = async () => {
+        const reopenPanel = async () => {
           await page.getByRole('button', { name: /^New Session$/i }).first().click({ timeout: 5_000 });
           await panel.waitFor({ state: 'detached', timeout: 5_000 });
           await navBtn.click();
           await panel.waitFor({ state: 'visible', timeout: 10_000 });
+        };
+        const switchSessions = async () => {
+          await reopenPanel();
           assert.equal(await perspective.inputValue({timeout:15000}), 'beastmaster', 'return to the same match and seat');
         };
         await switchSessions(); // Bare match number, without a hero in the URL.
@@ -646,6 +670,20 @@ try {
         await unit.waitFor({ state: 'visible', timeout: 5_000 });
         assert.match(await unit.innerText(), /27:27\.4 · Stun/i);
         assert.equal(await desk.getByRole('slider').inputValue(), '1647.4');
+        // A working replay can still have no written review. Compare the actual
+        // installed tool's verified output before and after leaving the report.
+        const checkReport = async () => {
+          const verdict = panel.locator('.pz-verdict:not(.is-name)');
+          await verdict.waitFor({ state: 'visible', timeout: 10_000 });
+          assert.equal(await verdict.textContent(), reviewRes.value.verdict, 'restored the local verdict');
+          const claims = panel.locator('.pz-claim');
+          await claims.first().waitFor({ state: 'visible', timeout: 5_000 });
+          assert.deepEqual(await claims.allTextContents(), reviewRes.value.findings.map(f => f.claim), 'restored the verified findings');
+        };
+        await panel.locator('.rd-details button').click({ timeout: 5_000 });
+        await checkReport();
+        await reopenPanel();
+        await checkReport();
         assert.deepEqual(pageErrors, [], `no browser pageerror:\n${pageErrors.join('\n')}`);
       } finally {
         await browser.close();
@@ -681,7 +719,7 @@ try {
   });
 
   console.log(
-    `DSH install, typert-loader manifest validation, ${names.length} tools, skill, real dsh web RPCs (getProfile/saveProfile/request), unmount+remount${live ? ', live calls' : ''}${browserCheck ? ', Playwright UI (two session switches, Beastmaster, PA stun at 27:27.4)' : ''} passed`,
+    `DSH install, typert-loader manifest validation, ${names.length} tools, skill, real dsh web RPCs (getProfile/saveProfile/request), unmount+remount${live ? ', live calls' : ''}${browserCheck ? ', Playwright UI (three session switches, Beastmaster, PA stun at 27:27.4, verdict and findings)' : ''} passed`,
   );
 } finally {
   await fiber?.dispose();
