@@ -32,6 +32,8 @@ describe('DSH trusted publishing', () => {
 
   it('routes tags to main without authorizing a tag checkout to publish', () => {
     const relay = job('relay-tag');
+    expect(workflow).toContain("github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && !inputs.publish)");
+    expect(workflow).toContain("format('dsh-preview-{0}', github.run_id) || 'dsh-release'");
     expect(relay).toContain('--ref main');
     expect(relay).not.toMatch(/checkout|secrets\.|id-token:/);
     expect(job('release')).toContain('git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}")" = "$(git rev-parse HEAD)"');

@@ -56,7 +56,10 @@ on:
         required: false
 
 concurrency:
-  group: ${{ github.ref_type == 'tag' && format('dsh-tag-{0}', github.run_id) || 'dsh-release' }}
+  # A dry run or a tag relay must never replace a pending production release.
+  group: >-
+    ${{ (github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && !inputs.publish))
+        && format('dsh-preview-{0}', github.run_id) || 'dsh-release' }}
   cancel-in-progress: false
 
 permissions:
