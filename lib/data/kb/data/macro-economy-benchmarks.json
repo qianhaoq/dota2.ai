@@ -244,855 +244,855 @@
     "patch": "7.42",
     "window": "finished between 10:00 and 24:59",
     "weeks": {
-      "from": "2026-12-03",
-      "to": "2026-12-16",
+      "from": "2026-12-17",
+      "to": "2026-12-30",
       "count": 2
     },
     "by_bracket_and_role": {
       "hg": {
         "pos_1": {
-          "sample_n": 379120,
+          "sample_n": 455931,
           "avg_big_item_minute": 18.5,
           "top_midgame_items": [
             {
               "item": "yasha",
-              "purchases": 124549,
+              "purchases": 154406,
               "avg_median_minute": 18.3,
-              "win_rate_pct": 55
+              "win_rate_pct": 54.8
             },
             {
               "item": "bfury",
-              "purchases": 90590,
+              "purchases": 112355,
               "avg_median_minute": 16.5,
               "win_rate_pct": 51.2
             },
             {
               "item": "manta",
-              "purchases": 68447,
-              "avg_median_minute": 21,
-              "win_rate_pct": 60.4
+              "purchases": 84537,
+              "avg_median_minute": 21.1,
+              "win_rate_pct": 60.6
             },
             {
               "item": "dragon_lance",
-              "purchases": 47174,
-              "avg_median_minute": 17.1,
+              "purchases": 57529,
+              "avg_median_minute": 17,
               "win_rate_pct": 53.6
             },
             {
-              "item": "maelstrom",
-              "purchases": 46986,
-              "avg_median_minute": 15.9,
-              "win_rate_pct": 50.1
+              "item": "blink",
+              "purchases": 55221,
+              "avg_median_minute": 19.3,
+              "win_rate_pct": 54.6
             },
             {
-              "item": "blink",
-              "purchases": 45057,
-              "avg_median_minute": 19.3,
-              "win_rate_pct": 54.8
+              "item": "maelstrom",
+              "purchases": 52458,
+              "avg_median_minute": 15.9,
+              "win_rate_pct": 50
             }
           ]
         },
         "pos_2": {
-          "sample_n": 385377,
+          "sample_n": 463419,
           "avg_big_item_minute": 17.6,
           "top_midgame_items": [
             {
               "item": "blink",
-              "purchases": 79834,
-              "avg_median_minute": 16.1,
-              "win_rate_pct": 53.9
+              "purchases": 99816,
+              "avg_median_minute": 15.9,
+              "win_rate_pct": 53.4
             },
             {
               "item": "kaya",
-              "purchases": 61368,
-              "avg_median_minute": 15.5,
-              "win_rate_pct": 50.6
+              "purchases": 73651,
+              "avg_median_minute": 15.6,
+              "win_rate_pct": 50.4
             },
             {
               "item": "dragon_lance",
-              "purchases": 56337,
+              "purchases": 66316,
               "avg_median_minute": 16.2,
               "win_rate_pct": 54.8
             },
             {
               "item": "maelstrom",
-              "purchases": 52014,
+              "purchases": 61989,
               "avg_median_minute": 15.7,
-              "win_rate_pct": 51.2
+              "win_rate_pct": 50.9
             },
             {
               "item": "yasha",
-              "purchases": 48748,
-              "avg_median_minute": 17.8,
-              "win_rate_pct": 56.9
+              "purchases": 60436,
+              "avg_median_minute": 18,
+              "win_rate_pct": 56.8
             },
             {
               "item": "ultimate_scepter",
-              "purchases": 40784,
+              "purchases": 50747,
               "avg_median_minute": 20.4,
-              "win_rate_pct": 62.6
+              "win_rate_pct": 62.1
             }
           ]
         },
         "pos_3": {
-          "sample_n": 407807,
-          "avg_big_item_minute": 18.1,
+          "sample_n": 491259,
+          "avg_big_item_minute": 18,
           "top_midgame_items": [
             {
               "item": "blink",
-              "purchases": 154064,
-              "avg_median_minute": 16.8,
+              "purchases": 189031,
+              "avg_median_minute": 16.7,
               "win_rate_pct": 53.4
             },
             {
               "item": "blade_mail",
-              "purchases": 79622,
+              "purchases": 96430,
               "avg_median_minute": 16.8,
               "win_rate_pct": 52.8
             },
             {
               "item": "echo_sabre",
-              "purchases": 50540,
-              "avg_median_minute": 17.2,
-              "win_rate_pct": 54.1
+              "purchases": 65784,
+              "avg_median_minute": 17,
+              "win_rate_pct": 54.4
             },
             {
               "item": "ultimate_scepter",
-              "purchases": 35140,
-              "avg_median_minute": 20.4,
-              "win_rate_pct": 59.8
+              "purchases": 44544,
+              "avg_median_minute": 20.2,
+              "win_rate_pct": 60
             },
             {
               "item": "radiance",
-              "purchases": 28756,
-              "avg_median_minute": 19.2,
-              "win_rate_pct": 59.5
+              "purchases": 34483,
+              "avg_median_minute": 19,
+              "win_rate_pct": 59.1
             },
             {
               "item": "yasha",
-              "purchases": 27272,
-              "avg_median_minute": 19.1,
-              "win_rate_pct": 57.4
+              "purchases": 33273,
+              "avg_median_minute": 19,
+              "win_rate_pct": 57.1
             }
           ]
         },
         "pos_4": {
-          "sample_n": 442514,
-          "avg_big_item_minute": 19.3,
+          "sample_n": 528350,
+          "avg_big_item_minute": 19.2,
           "top_midgame_items": [
             {
               "item": "blink",
-              "purchases": 88223,
-              "avg_median_minute": 18.3,
-              "win_rate_pct": 54.8
-            },
-            {
-              "item": "glimmer_cape",
-              "purchases": 39624,
-              "avg_median_minute": 19.3,
-              "win_rate_pct": 54.6
-            },
-            {
-              "item": "aether_lens",
-              "purchases": 37439,
-              "avg_median_minute": 18.3,
-              "win_rate_pct": 54.8
-            },
-            {
-              "item": "aghanims_shard",
-              "purchases": 23607,
-              "avg_median_minute": 19.6,
-              "win_rate_pct": 55.8
-            },
-            {
-              "item": "rod_of_atos",
-              "purchases": 22035,
-              "avg_median_minute": 19.6,
+              "purchases": 113122,
+              "avg_median_minute": 18.2,
               "win_rate_pct": 54.9
             },
             {
+              "item": "glimmer_cape",
+              "purchases": 46564,
+              "avg_median_minute": 19.4,
+              "win_rate_pct": 55
+            },
+            {
+              "item": "aether_lens",
+              "purchases": 42511,
+              "avg_median_minute": 18.2,
+              "win_rate_pct": 54
+            },
+            {
+              "item": "aghanims_shard",
+              "purchases": 28927,
+              "avg_median_minute": 19.7,
+              "win_rate_pct": 56
+            },
+            {
+              "item": "rod_of_atos",
+              "purchases": 26935,
+              "avg_median_minute": 19.4,
+              "win_rate_pct": 54.5
+            },
+            {
               "item": "force_staff",
-              "purchases": 20166,
-              "avg_median_minute": 20,
-              "win_rate_pct": 54.6
+              "purchases": 23484,
+              "avg_median_minute": 19.8,
+              "win_rate_pct": 55.2
             }
           ]
         },
         "pos_5": {
-          "sample_n": 450616,
+          "sample_n": 537874,
           "avg_big_item_minute": 19.3,
           "top_midgame_items": [
             {
               "item": "blink",
-              "purchases": 99677,
-              "avg_median_minute": 18.6,
+              "purchases": 127980,
+              "avg_median_minute": 18.5,
               "win_rate_pct": 55.7
             },
             {
               "item": "glimmer_cape",
-              "purchases": 59696,
-              "avg_median_minute": 19.4,
-              "win_rate_pct": 55.1
+              "purchases": 72126,
+              "avg_median_minute": 19.5,
+              "win_rate_pct": 55
             },
             {
               "item": "aether_lens",
-              "purchases": 40688,
-              "avg_median_minute": 18.6,
-              "win_rate_pct": 55.3
+              "purchases": 46712,
+              "avg_median_minute": 18.5,
+              "win_rate_pct": 55
             },
             {
               "item": "aghanims_shard",
-              "purchases": 25266,
-              "avg_median_minute": 19.6,
-              "win_rate_pct": 55.1
-            },
-            {
-              "item": "force_staff",
-              "purchases": 21670,
-              "avg_median_minute": 20,
-              "win_rate_pct": 55.2
+              "purchases": 30676,
+              "avg_median_minute": 19.8,
+              "win_rate_pct": 56.4
             },
             {
               "item": "rod_of_atos",
-              "purchases": 20743,
-              "avg_median_minute": 19.9,
+              "purchases": 25561,
+              "avg_median_minute": 19.7,
               "win_rate_pct": 54.2
+            },
+            {
+              "item": "force_staff",
+              "purchases": 25182,
+              "avg_median_minute": 20,
+              "win_rate_pct": 54.7
             }
           ]
         }
       },
       "ca": {
         "pos_1": {
-          "sample_n": 1712524,
-          "avg_big_item_minute": 18.4,
+          "sample_n": 1829827,
+          "avg_big_item_minute": 18.3,
           "top_midgame_items": [
             {
               "item": "yasha",
-              "purchases": 677307,
-              "avg_median_minute": 17.9,
+              "purchases": 728652,
+              "avg_median_minute": 18,
               "win_rate_pct": 53.2
             },
             {
               "item": "bfury",
-              "purchases": 429033,
+              "purchases": 465263,
               "avg_median_minute": 15.5,
-              "win_rate_pct": 50.3
+              "win_rate_pct": 50.4
             },
             {
               "item": "manta",
-              "purchases": 406992,
-              "avg_median_minute": 20.8,
+              "purchases": 434667,
+              "avg_median_minute": 20.9,
               "win_rate_pct": 57.7
             },
             {
               "item": "blink",
-              "purchases": 248213,
-              "avg_median_minute": 19.2,
-              "win_rate_pct": 54.4
+              "purchases": 272756,
+              "avg_median_minute": 19.1,
+              "win_rate_pct": 54.3
             },
             {
               "item": "radiance",
-              "purchases": 243346,
+              "purchases": 253358,
               "avg_median_minute": 18.1,
-              "win_rate_pct": 55.7
+              "win_rate_pct": 55.8
             },
             {
               "item": "dragon_lance",
-              "purchases": 228510,
-              "avg_median_minute": 17.6,
-              "win_rate_pct": 52.6
+              "purchases": 248083,
+              "avg_median_minute": 17.7,
+              "win_rate_pct": 52.9
             }
           ]
         },
         "pos_2": {
-          "sample_n": 1729998,
+          "sample_n": 1842042,
           "avg_big_item_minute": 17.5,
           "top_midgame_items": [
             {
               "item": "blink",
-              "purchases": 455736,
+              "purchases": 503204,
               "avg_median_minute": 15.7,
               "win_rate_pct": 51.7
             },
             {
               "item": "kaya",
-              "purchases": 314511,
+              "purchases": 329023,
               "avg_median_minute": 15.4,
-              "win_rate_pct": 49.5
+              "win_rate_pct": 49.4
             },
             {
               "item": "ultimate_scepter",
-              "purchases": 244652,
-              "avg_median_minute": 20.4,
+              "purchases": 263455,
+              "avg_median_minute": 20.3,
               "win_rate_pct": 59.6
             },
             {
               "item": "dragon_lance",
-              "purchases": 224036,
+              "purchases": 231929,
               "avg_median_minute": 17.2,
-              "win_rate_pct": 55
+              "win_rate_pct": 54.8
             },
             {
               "item": "yasha",
-              "purchases": 207811,
+              "purchases": 229610,
               "avg_median_minute": 17.8,
-              "win_rate_pct": 55.6
+              "win_rate_pct": 55.4
             },
             {
               "item": "maelstrom",
-              "purchases": 204864,
-              "avg_median_minute": 15.6,
-              "win_rate_pct": 50.3
+              "purchases": 211884,
+              "avg_median_minute": 15.3,
+              "win_rate_pct": 50.2
             }
           ]
         },
         "pos_3": {
-          "sample_n": 1774000,
-          "avg_big_item_minute": 17.9,
+          "sample_n": 1881788,
+          "avg_big_item_minute": 17.8,
           "top_midgame_items": [
             {
               "item": "blink",
-              "purchases": 843050,
+              "purchases": 908102,
               "avg_median_minute": 16.1,
               "win_rate_pct": 52
             },
             {
               "item": "blade_mail",
-              "purchases": 348287,
-              "avg_median_minute": 17.1,
-              "win_rate_pct": 51.5
+              "purchases": 374368,
+              "avg_median_minute": 16.7,
+              "win_rate_pct": 51.3
             },
             {
               "item": "echo_sabre",
-              "purchases": 258197,
-              "avg_median_minute": 16.8,
-              "win_rate_pct": 53.9
+              "purchases": 295082,
+              "avg_median_minute": 16.5,
+              "win_rate_pct": 54.2
             },
             {
               "item": "ultimate_scepter",
-              "purchases": 220994,
-              "avg_median_minute": 19.9,
+              "purchases": 240713,
+              "avg_median_minute": 19.7,
               "win_rate_pct": 58.3
             },
             {
               "item": "radiance",
-              "purchases": 164218,
+              "purchases": 165566,
               "avg_median_minute": 18.2,
-              "win_rate_pct": 56.3
+              "win_rate_pct": 56.2
             },
             {
               "item": "dragon_lance",
-              "purchases": 118366,
-              "avg_median_minute": 19.3,
-              "win_rate_pct": 58.6
+              "purchases": 140312,
+              "avg_median_minute": 19.2,
+              "win_rate_pct": 58.9
             }
           ]
         },
         "pos_4": {
-          "sample_n": 1850307,
+          "sample_n": 1955053,
           "avg_big_item_minute": 19.3,
           "top_midgame_items": [
             {
               "item": "blink",
-              "purchases": 433022,
+              "purchases": 506346,
               "avg_median_minute": 18.1,
-              "win_rate_pct": 53.5
+              "win_rate_pct": 53.6
             },
             {
               "item": "glimmer_cape",
-              "purchases": 170518,
+              "purchases": 175764,
               "avg_median_minute": 19.6,
-              "win_rate_pct": 53.9
+              "win_rate_pct": 53.7
             },
             {
               "item": "aether_lens",
-              "purchases": 136950,
+              "purchases": 138295,
               "avg_median_minute": 18.7,
-              "win_rate_pct": 53.8
-            },
-            {
-              "item": "force_staff",
-              "purchases": 106342,
-              "avg_median_minute": 20.1,
-              "win_rate_pct": 53.9
+              "win_rate_pct": 54
             },
             {
               "item": "rod_of_atos",
-              "purchases": 101519,
-              "avg_median_minute": 19.5,
-              "win_rate_pct": 54.1
+              "purchases": 109099,
+              "avg_median_minute": 19.3,
+              "win_rate_pct": 53.7
             },
             {
-              "item": "spirit_vessel",
-              "purchases": 96335,
-              "avg_median_minute": 18.4,
-              "win_rate_pct": 54
+              "item": "force_staff",
+              "purchases": 108278,
+              "avg_median_minute": 20.1,
+              "win_rate_pct": 53.5
+            },
+            {
+              "item": "aghanims_shard",
+              "purchases": 106059,
+              "avg_median_minute": 19.8,
+              "win_rate_pct": 55.5
             }
           ]
         },
         "pos_5": {
-          "sample_n": 1856157,
+          "sample_n": 1958461,
           "avg_big_item_minute": 19.4,
           "top_midgame_items": [
             {
               "item": "blink",
-              "purchases": 478727,
+              "purchases": 554958,
               "avg_median_minute": 18.5,
-              "win_rate_pct": 54.3
+              "win_rate_pct": 54.2
             },
             {
               "item": "glimmer_cape",
-              "purchases": 273732,
+              "purchases": 283475,
               "avg_median_minute": 19.9,
-              "win_rate_pct": 54
+              "win_rate_pct": 53.8
             },
             {
               "item": "aether_lens",
-              "purchases": 147116,
-              "avg_median_minute": 19,
-              "win_rate_pct": 54.6
-            },
-            {
-              "item": "force_staff",
-              "purchases": 112846,
-              "avg_median_minute": 20.2,
-              "win_rate_pct": 53.2
+              "purchases": 149400,
+              "avg_median_minute": 19.1,
+              "win_rate_pct": 54.4
             },
             {
               "item": "aghanims_shard",
-              "purchases": 100690,
+              "purchases": 114555,
               "avg_median_minute": 19.6,
-              "win_rate_pct": 55.1
+              "win_rate_pct": 55.3
+            },
+            {
+              "item": "force_staff",
+              "purchases": 113860,
+              "avg_median_minute": 20.2,
+              "win_rate_pct": 53.5
             },
             {
               "item": "rod_of_atos",
-              "purchases": 89778,
-              "avg_median_minute": 19.6,
-              "win_rate_pct": 53.1
+              "purchases": 96823,
+              "avg_median_minute": 19.5,
+              "win_rate_pct": 53.3
             }
           ]
         }
       },
       "la": {
         "pos_1": {
-          "sample_n": 2166733,
+          "sample_n": 2189530,
           "avg_big_item_minute": 18.2,
           "top_midgame_items": [
             {
               "item": "yasha",
-              "purchases": 898474,
-              "avg_median_minute": 17.3,
-              "win_rate_pct": 52.8
+              "purchases": 903554,
+              "avg_median_minute": 17.5,
+              "win_rate_pct": 52.9
             },
             {
               "item": "manta",
-              "purchases": 564326,
+              "purchases": 556979,
               "avg_median_minute": 20.4,
-              "win_rate_pct": 56.6
+              "win_rate_pct": 56.7
             },
             {
               "item": "bfury",
-              "purchases": 518663,
+              "purchases": 518947,
               "avg_median_minute": 15.2,
-              "win_rate_pct": 50.3
-            },
-            {
-              "item": "radiance",
-              "purchases": 377674,
-              "avg_median_minute": 17.1,
-              "win_rate_pct": 54.5
+              "win_rate_pct": 50.2
             },
             {
               "item": "blink",
-              "purchases": 373189,
-              "avg_median_minute": 18.9,
-              "win_rate_pct": 55
+              "purchases": 392028,
+              "avg_median_minute": 18.7,
+              "win_rate_pct": 54.6
+            },
+            {
+              "item": "radiance",
+              "purchases": 363512,
+              "avg_median_minute": 17.1,
+              "win_rate_pct": 54.8
             },
             {
               "item": "dragon_lance",
-              "purchases": 311681,
-              "avg_median_minute": 18,
-              "win_rate_pct": 54.1
+              "purchases": 329740,
+              "avg_median_minute": 18.2,
+              "win_rate_pct": 54.4
             }
           ]
         },
         "pos_2": {
-          "sample_n": 2142962,
-          "avg_big_item_minute": 17.3,
+          "sample_n": 2156992,
+          "avg_big_item_minute": 17.4,
           "top_midgame_items": [
             {
               "item": "blink",
-              "purchases": 670774,
-              "avg_median_minute": 15.6,
-              "win_rate_pct": 51.7
+              "purchases": 704689,
+              "avg_median_minute": 15.5,
+              "win_rate_pct": 51.8
             },
             {
               "item": "kaya",
-              "purchases": 438097,
-              "avg_median_minute": 14.6,
+              "purchases": 426872,
+              "avg_median_minute": 15,
               "win_rate_pct": 49.7
             },
             {
               "item": "ultimate_scepter",
-              "purchases": 407421,
+              "purchases": 407325,
               "avg_median_minute": 19.9,
-              "win_rate_pct": 58.3
+              "win_rate_pct": 58.5
             },
             {
               "item": "yasha",
-              "purchases": 248641,
-              "avg_median_minute": 18,
-              "win_rate_pct": 55.7
+              "purchases": 250888,
+              "avg_median_minute": 17.9,
+              "win_rate_pct": 55.3
             },
             {
               "item": "dragon_lance",
-              "purchases": 235768,
-              "avg_median_minute": 18.2,
-              "win_rate_pct": 56.6
+              "purchases": 238742,
+              "avg_median_minute": 18.3,
+              "win_rate_pct": 56.4
             },
             {
               "item": "witch_blade",
-              "purchases": 199961,
-              "avg_median_minute": 15.2,
-              "win_rate_pct": 52.6
+              "purchases": 210398,
+              "avg_median_minute": 15.1,
+              "win_rate_pct": 52.2
             }
           ]
         },
         "pos_3": {
-          "sample_n": 2084938,
+          "sample_n": 2093030,
           "avg_big_item_minute": 17.7,
           "top_midgame_items": [
             {
               "item": "blink",
-              "purchases": 1084239,
+              "purchases": 1103152,
               "avg_median_minute": 15.9,
-              "win_rate_pct": 51.9
+              "win_rate_pct": 51.8
             },
             {
               "item": "ultimate_scepter",
-              "purchases": 363942,
-              "avg_median_minute": 19.1,
-              "win_rate_pct": 57.2
-            },
-            {
-              "item": "blade_mail",
-              "purchases": 334554,
-              "avg_median_minute": 17,
-              "win_rate_pct": 50.7
+              "purchases": 368900,
+              "avg_median_minute": 19.2,
+              "win_rate_pct": 57.4
             },
             {
               "item": "echo_sabre",
-              "purchases": 331827,
-              "avg_median_minute": 16.1,
-              "win_rate_pct": 55.1
+              "purchases": 359880,
+              "avg_median_minute": 15.9,
+              "win_rate_pct": 55.2
+            },
+            {
+              "item": "blade_mail",
+              "purchases": 338297,
+              "avg_median_minute": 17,
+              "win_rate_pct": 50.6
             },
             {
               "item": "dragon_lance",
-              "purchases": 182960,
-              "avg_median_minute": 19.4,
+              "purchases": 202762,
+              "avg_median_minute": 19.3,
               "win_rate_pct": 60.3
             },
             {
               "item": "radiance",
-              "purchases": 181894,
-              "avg_median_minute": 17.3,
-              "win_rate_pct": 55.2
+              "purchases": 169191,
+              "avg_median_minute": 17.2,
+              "win_rate_pct": 54.9
             }
           ]
         },
         "pos_4": {
-          "sample_n": 2029786,
-          "avg_big_item_minute": 19.2,
+          "sample_n": 2045841,
+          "avg_big_item_minute": 19.1,
           "top_midgame_items": [
             {
               "item": "blink",
-              "purchases": 534822,
+              "purchases": 610630,
               "avg_median_minute": 18,
               "win_rate_pct": 53.8
             },
             {
               "item": "glimmer_cape",
-              "purchases": 178385,
+              "purchases": 172113,
               "avg_median_minute": 20.1,
-              "win_rate_pct": 53.3
+              "win_rate_pct": 53.1
             },
             {
               "item": "spirit_vessel",
-              "purchases": 157267,
-              "avg_median_minute": 17.8,
-              "win_rate_pct": 53.6
+              "purchases": 156434,
+              "avg_median_minute": 17.6,
+              "win_rate_pct": 53.4
             },
             {
               "item": "aether_lens",
-              "purchases": 146485,
-              "avg_median_minute": 18.6,
-              "win_rate_pct": 54.5
+              "purchases": 140572,
+              "avg_median_minute": 18.5,
+              "win_rate_pct": 54
             },
             {
               "item": "force_staff",
-              "purchases": 127351,
-              "avg_median_minute": 20.3,
+              "purchases": 120589,
+              "avg_median_minute": 20.2,
               "win_rate_pct": 53.1
             },
             {
               "item": "cyclone",
-              "purchases": 109283,
-              "avg_median_minute": 20.5,
-              "win_rate_pct": 54.7
+              "purchases": 113482,
+              "avg_median_minute": 20.4,
+              "win_rate_pct": 54.4
             }
           ]
         },
         "pos_5": {
-          "sample_n": 2008127,
-          "avg_big_item_minute": 19.4,
+          "sample_n": 2024760,
+          "avg_big_item_minute": 19.3,
           "top_midgame_items": [
             {
               "item": "blink",
-              "purchases": 557326,
-              "avg_median_minute": 18.4,
+              "purchases": 628537,
+              "avg_median_minute": 18.3,
               "win_rate_pct": 54.3
             },
             {
               "item": "glimmer_cape",
-              "purchases": 294197,
+              "purchases": 287669,
               "avg_median_minute": 20.1,
-              "win_rate_pct": 53.8
+              "win_rate_pct": 53.6
             },
             {
               "item": "aether_lens",
-              "purchases": 148892,
-              "avg_median_minute": 19.1,
-              "win_rate_pct": 55.1
+              "purchases": 142638,
+              "avg_median_minute": 19.2,
+              "win_rate_pct": 54.9
             },
             {
               "item": "force_staff",
-              "purchases": 136723,
+              "purchases": 129112,
               "avg_median_minute": 20.4,
-              "win_rate_pct": 53.4
+              "win_rate_pct": 53.3
             },
             {
               "item": "aghanims_shard",
-              "purchases": 99737,
+              "purchases": 108772,
               "avg_median_minute": 19.6,
-              "win_rate_pct": 55.1
+              "win_rate_pct": 55.4
             },
             {
               "item": "spirit_vessel",
-              "purchases": 94542,
+              "purchases": 92785,
               "avg_median_minute": 18.2,
-              "win_rate_pct": 53.6
+              "win_rate_pct": 53.7
             }
           ]
         }
       },
       "di": {
         "pos_1": {
-          "sample_n": 715468,
+          "sample_n": 752075,
           "avg_big_item_minute": 18,
           "top_midgame_items": [
             {
               "item": "yasha",
-              "purchases": 296334,
-              "avg_median_minute": 16.9,
-              "win_rate_pct": 52.2
+              "purchases": 306158,
+              "avg_median_minute": 17.3,
+              "win_rate_pct": 52.6
             },
             {
               "item": "manta",
-              "purchases": 198654,
-              "avg_median_minute": 19.9,
-              "win_rate_pct": 55.5
-            },
-            {
-              "item": "bfury",
-              "purchases": 154453,
-              "avg_median_minute": 14.4,
-              "win_rate_pct": 49.7
+              "purchases": 193672,
+              "avg_median_minute": 20.1,
+              "win_rate_pct": 55.7
             },
             {
               "item": "blink",
-              "purchases": 142315,
-              "avg_median_minute": 18.3,
-              "win_rate_pct": 55
+              "purchases": 163366,
+              "avg_median_minute": 17.9,
+              "win_rate_pct": 54.6
             },
             {
-              "item": "radiance",
-              "purchases": 132469,
-              "avg_median_minute": 16.6,
-              "win_rate_pct": 53.8
+              "item": "bfury",
+              "purchases": 149016,
+              "avg_median_minute": 14.4,
+              "win_rate_pct": 49.4
             },
             {
               "item": "dragon_lance",
-              "purchases": 114632,
-              "avg_median_minute": 18.5,
-              "win_rate_pct": 55.5
+              "purchases": 137740,
+              "avg_median_minute": 18.9,
+              "win_rate_pct": 56.7
+            },
+            {
+              "item": "radiance",
+              "purchases": 129602,
+              "avg_median_minute": 16.5,
+              "win_rate_pct": 53.6
             }
           ]
         },
         "pos_2": {
-          "sample_n": 705043,
+          "sample_n": 741354,
           "avg_big_item_minute": 17.2,
           "top_midgame_items": [
             {
               "item": "blink",
-              "purchases": 244653,
-              "avg_median_minute": 15.3,
-              "win_rate_pct": 52.3
+              "purchases": 268629,
+              "avg_median_minute": 15.2,
+              "win_rate_pct": 52.2
             },
             {
               "item": "ultimate_scepter",
-              "purchases": 167077,
+              "purchases": 177219,
               "avg_median_minute": 19.3,
               "win_rate_pct": 57.5
             },
             {
               "item": "kaya",
-              "purchases": 151164,
+              "purchases": 148152,
               "avg_median_minute": 14.6,
-              "win_rate_pct": 50.3
-            },
-            {
-              "item": "yasha",
-              "purchases": 79689,
-              "avg_median_minute": 17.9,
-              "win_rate_pct": 55.5
+              "win_rate_pct": 50
             },
             {
               "item": "black_king_bar",
-              "purchases": 78152,
-              "avg_median_minute": 22.1,
+              "purchases": 83796,
+              "avg_median_minute": 22.2,
               "win_rate_pct": 59.3
             },
             {
+              "item": "yasha",
+              "purchases": 79817,
+              "avg_median_minute": 18.1,
+              "win_rate_pct": 55.4
+            },
+            {
               "item": "witch_blade",
-              "purchases": 72466,
-              "avg_median_minute": 14.8,
-              "win_rate_pct": 53
+              "purchases": 77505,
+              "avg_median_minute": 14.7,
+              "win_rate_pct": 52.4
             }
           ]
         },
         "pos_3": {
-          "sample_n": 685199,
-          "avg_big_item_minute": 17.4,
+          "sample_n": 724119,
+          "avg_big_item_minute": 17.5,
           "top_midgame_items": [
             {
               "item": "blink",
-              "purchases": 358082,
-              "avg_median_minute": 16,
-              "win_rate_pct": 52
+              "purchases": 380341,
+              "avg_median_minute": 16.1,
+              "win_rate_pct": 51.9
             },
             {
               "item": "ultimate_scepter",
-              "purchases": 155056,
-              "avg_median_minute": 18.3,
-              "win_rate_pct": 56.6
+              "purchases": 167017,
+              "avg_median_minute": 18.2,
+              "win_rate_pct": 56.5
             },
             {
               "item": "echo_sabre",
-              "purchases": 113448,
-              "avg_median_minute": 15.4,
+              "purchases": 132056,
+              "avg_median_minute": 15.2,
               "win_rate_pct": 55.4
             },
             {
               "item": "dragon_lance",
-              "purchases": 76275,
+              "purchases": 91925,
               "avg_median_minute": 18.8,
-              "win_rate_pct": 60.7
-            },
-            {
-              "item": "blade_mail",
-              "purchases": 75680,
-              "avg_median_minute": 15.9,
-              "win_rate_pct": 49
+              "win_rate_pct": 60.2
             },
             {
               "item": "black_king_bar",
-              "purchases": 74069,
-              "avg_median_minute": 22.3,
+              "purchases": 77785,
+              "avg_median_minute": 22.4,
               "win_rate_pct": 61.3
+            },
+            {
+              "item": "blade_mail",
+              "purchases": 77702,
+              "avg_median_minute": 15.9,
+              "win_rate_pct": 48.8
             }
           ]
         },
         "pos_4": {
-          "sample_n": 630083,
-          "avg_big_item_minute": 19.2,
+          "sample_n": 669273,
+          "avg_big_item_minute": 19.1,
           "top_midgame_items": [
             {
               "item": "blink",
-              "purchases": 182822,
+              "purchases": 220410,
               "avg_median_minute": 18.1,
-              "win_rate_pct": 54.5
+              "win_rate_pct": 54.2
             },
             {
               "item": "spirit_vessel",
-              "purchases": 52390,
+              "purchases": 55056,
               "avg_median_minute": 17.1,
-              "win_rate_pct": 53
+              "win_rate_pct": 53.1
             },
             {
               "item": "cyclone",
-              "purchases": 46662,
-              "avg_median_minute": 20.5,
-              "win_rate_pct": 56.8
+              "purchases": 48698,
+              "avg_median_minute": 20.4,
+              "win_rate_pct": 56.4
             },
             {
               "item": "glimmer_cape",
-              "purchases": 42680,
+              "purchases": 42221,
               "avg_median_minute": 20.4,
-              "win_rate_pct": 53.4
+              "win_rate_pct": 53.3
             },
             {
               "item": "aether_lens",
-              "purchases": 41573,
-              "avg_median_minute": 18.6,
-              "win_rate_pct": 55.6
+              "purchases": 40457,
+              "avg_median_minute": 18.4,
+              "win_rate_pct": 54.9
             },
             {
-              "item": "force_staff",
-              "purchases": 37835,
-              "avg_median_minute": 20.6,
-              "win_rate_pct": 53.4
+              "item": "consecrated_wraps",
+              "purchases": 36124,
+              "avg_median_minute": 20.4,
+              "win_rate_pct": 60.1
             }
           ]
         },
         "pos_5": {
-          "sample_n": 624933,
-          "avg_big_item_minute": 19.4,
+          "sample_n": 662819,
+          "avg_big_item_minute": 19.3,
           "top_midgame_items": [
             {
               "item": "blink",
-              "purchases": 180535,
+              "purchases": 213180,
               "avg_median_minute": 18.5,
-              "win_rate_pct": 55.4
+              "win_rate_pct": 54.9
             },
             {
               "item": "glimmer_cape",
-              "purchases": 75942,
+              "purchases": 76454,
               "avg_median_minute": 20.3,
-              "win_rate_pct": 53.6
+              "win_rate_pct": 53.9
             },
             {
               "item": "force_staff",
-              "purchases": 41935,
+              "purchases": 40577,
               "avg_median_minute": 20.5,
               "win_rate_pct": 54.1
             },
             {
               "item": "aether_lens",
-              "purchases": 37375,
+              "purchases": 36157,
               "avg_median_minute": 19.2,
-              "win_rate_pct": 55.7
+              "win_rate_pct": 55.8
             },
             {
               "item": "cyclone",
-              "purchases": 29286,
-              "avg_median_minute": 20.7,
-              "win_rate_pct": 56.3
+              "purchases": 30765,
+              "avg_median_minute": 20.6,
+              "win_rate_pct": 56.2
             },
             {
               "item": "spirit_vessel",
-              "purchases": 26619,
-              "avg_median_minute": 17.5,
-              "win_rate_pct": 53
+              "purchases": 28269,
+              "avg_median_minute": 17.4,
+              "win_rate_pct": 52.9
             }
           ]
         }
