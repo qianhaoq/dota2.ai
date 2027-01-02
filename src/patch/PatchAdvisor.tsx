@@ -126,6 +126,7 @@ const Movers: React.FC<{ title: string; rows: MoverRow[]; by: 'win' | 'pick'; la
 );
 
 type Turn = AgentChatTurn;
+type SendSource = 'manual' | 'hero' | 'suggestion' | 'retry';
 
 export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: string; pageHeading?: boolean }> = ({
   lang, version: shipped, notesUrl: shippedNotes, pageHeading = false,
@@ -149,10 +150,16 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
   const abort = useRef<AbortController | null>(null);
   const abortReason = useRef<'stop' | 'reset' | null>(null);
   const reqIdRef = useRef(0);
+  const draftVersionRef = useRef(0);
+  const inFlightRef = useRef(false);
   const input = useRef<HTMLTextAreaElement>(null);
   const chatRef = useRef<HTMLDivElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
   const busy = turns.some((x) => x.pending);
+  const updateDraft = (next: string) => {
+    draftVersionRef.current += 1;
+    setDraft(next);
+  };
 
   useEffect(() => {
     const ac = new AbortController();
@@ -165,11 +172,13 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
   // Leaving the page (or switching language, which starts another conversation) cancels the answer being worked on.
   useEffect(() => () => {
     reqIdRef.current += 1;
+    inFlightRef.current = false;
     abortReason.current = 'reset';
     abort.current?.abort();
   }, []);
   useEffect(() => {
     reqIdRef.current += 1;
+    inFlightRef.current = false;
     abortReason.current = 'reset';
     abort.current?.abort();
     abort.current = null;
@@ -193,11 +202,14 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
     return T.failed;
   };
 
-  async function send(text: string, retryIndex?: number) {
+  async function send(text: string, options: { source: SendSource; retryIndex?: number }) {
+    const { source, retryIndex } = options;
     const question = text.trim();
-    if (!question || busy) return;
+    if (!question || busy || inFlightRef.current) return;
     if (question.length > 500) { setNote(t(T.tooLong)); return; }
     setNote(null);
+    const rawManualDraft = source === 'manual' ? text : null;
+    let clearedDraftVersion: number | null = null;
     const history: ChatTurn[] = turns.slice(0, retryIndex)
       .filter((x) => x.a && !x.error)
       .slice(-6)
@@ -207,41 +219,46 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
         clean: (x.unverified ?? []).length === 0,
         ...(x.turn_manifest ? { turn_manifest: x.turn_manifest } : {}),
       }));
+    inFlightRef.current = true;
     // The stream writer owns the last row. Replace a blocked last question
     // in place. An earlier question must not discard newer answers or drafts.
     setTurns((prev) => [
-      ...(retryIndex===prev.length-1 ? prev.slice(0,-1) : prev),
+      ...(retryIndex === prev.length - 1 ? prev.slice(0, -1) : prev),
       { q: question, a: '', steps: [], pending: true },
     ]);
-    if (retryIndex==null) setDraft('');
+    if (source === 'manual') {
+      draftVersionRef.current += 1;
+      clearedDraftVersion = draftVersionRef.current;
+      setDraft('');
+    }
     const myReqId = ++reqIdRef.current;
     abortReason.current = null;
     const ac = new AbortController(); abort.current = ac;
+    const isLive = () => reqIdRef.current === myReqId && !ac.signal.aborted;
     let sawDone = false;
     let sawError = false;
     try {
       await askAdvisor({ lang, question, history }, {
-        onStep: (step) => { if (reqIdRef.current === myReqId) patch((x) => ({ ...x, steps: [...x.steps, step] })); },
-        onDelta: (delta) => { if (reqIdRef.current === myReqId) patch((x) => ({ ...x, a: x.a + delta })); },
-        onReplace: (a, unverified) => { if (reqIdRef.current === myReqId) patch((x) => ({ ...x, a, unverified: unverified.map((u) => u.text) })); },
-        onText: (a, unverified) => { if (reqIdRef.current === myReqId) patch((x) => ({ ...x, a, unverified: unverified.map((u) => u.text) })); },
-        onManifest: (turn_manifest) => { if (reqIdRef.current === myReqId) patch((x) => ({ ...x, turn_manifest })); },
-        onDone: () => { sawDone = true; },
-        onError: (errCode,retryAfterSec) => {
+        onStep: (step) => { if (isLive()) patch((x) => ({ ...x, steps: [...x.steps, step] })); },
+        onDelta: (delta) => { if (isLive()) patch((x) => ({ ...x, a: x.a + delta })); },
+        onReplace: (a, unverified) => { if (isLive()) patch((x) => ({ ...x, a, unverified: unverified.map((u) => u.text) })); },
+        onText: (a, unverified) => { if (isLive()) patch((x) => ({ ...x, a, unverified: unverified.map((u) => u.text) })); },
+        onManifest: (turn_manifest) => { if (isLive()) patch((x) => ({ ...x, turn_manifest })); },
+        onDone: () => { if (isLive()) sawDone = true; },
+        onError: (errCode, retryAfterSec) => {
+          if (!isLive()) return;
           sawError = true;
           const isByokErr = typeof errCode === 'string' && errCode.startsWith('byok_');
-          if (reqIdRef.current === myReqId) {
-            patch((x) => ({
-              ...x,
-              error: t(errorCopy(errCode)),
-              limit: modelLimit(errCode,retryAfterSec),
-              ...(isByokErr ? { refused: 'refused' as const } : {}),
-            }));
-          }
+          patch((x) => ({
+            ...x,
+            error: t(errorCopy(errCode)),
+            limit: modelLimit(errCode, retryAfterSec),
+            ...(isByokErr ? { refused: 'refused' as const } : {}),
+          }));
         },
       }, ac.signal, { allowByok: byokSupported });
       if (reqIdRef.current !== myReqId) return;
-      if(ac.signal.aborted) throw new DOMException('Aborted','AbortError');
+      if (ac.signal.aborted) throw new DOMException('Aborted', 'AbortError');
       if (!sawDone && !sawError) {
         // Stream terminated before `{done}`: never persist an unverified half-streamed draft as a final answer.
         patch((x) => ({ ...x, a: '', unverified: undefined, pending: false, error: t(T.failed) }));
@@ -254,15 +271,21 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
       if (aborted) {
         const reason = abortReason.current;
         abortReason.current = null;
-        const previous=retryIndex!=null && retryIndex===turns.length-1 ? turns[retryIndex] : null;
-        if(previous) patch(()=>previous);
+        const previous = source === 'retry' && retryIndex != null && retryIndex === turns.length - 1 ? turns[retryIndex] : null;
+        if (previous) patch(() => previous);
         else setTurns((prev) => prev.filter((x, i) => i !== prev.length - 1 || !x.pending));
         if (reason === 'stop') {
-          setOpen(true);
-          if(retryIndex==null) setDraft((cur) => (cur.trim() ? cur : question));
-          setNote(null);
-          requestAnimationFrame(() => input.current?.focus());
-          input.current?.focus();
+          if (source === 'manual') {
+            setOpen(true);
+            if (rawManualDraft != null && draftVersionRef.current === clearedDraftVersion) {
+              updateDraft(rawManualDraft);
+            }
+            setNote(null);
+            requestAnimationFrame(() => input.current?.focus());
+            input.current?.focus();
+          } else {
+            setNote(null);
+          }
         }
         return;
       }
@@ -273,8 +296,13 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
       const refused = e instanceof AgentApiError && (e.status === 429 || e.status === 503 || isByokErr || e.code === 'unavailable')
         ? (e.code === 'caller_daily_cap' ? 'caller_daily' as const : e.code === 'daily_cap' ? 'daily' as const : 'refused' as const)
         : undefined;
-      const limit=modelLimit(errCode,e instanceof AgentApiError ? e.retryAfterSec : undefined);
-      patch((x) => ({ ...x, pending: false, error: t(copy), refused,limit }));
+      const limit = modelLimit(errCode, e instanceof AgentApiError ? e.retryAfterSec : undefined);
+      patch((x) => ({ ...x, pending: false, error: t(copy), refused, limit }));
+    } finally {
+      if (abort.current === ac) {
+        abort.current = null;
+        inFlightRef.current = false;
+      }
     }
   }
   const stop = () => {
@@ -290,14 +318,14 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
     input.current?.focus({ preventScroll: true });
     scrollToChat();
   };
-  const ask = (q: string, fromMover = false) => {
-    if (fromMover && typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 960px)').matches) {
+  const ask = (q: string, source: 'hero' | 'suggestion') => {
+    if (source === 'hero' && typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 960px)').matches) {
       scrollToChat();
     }
-    if (busy) { input.current?.focus(); return; }
-    void send(q);
+    if (busy || inFlightRef.current) { input.current?.focus(); return; }
+    void send(q, { source });
   };
-  const askMover = (q: string) => ask(q, true);
+  const askMover = (q: string) => ask(q, 'hero');
   const showForm = open || turns.length > 0;
 
   const ready = overview;
@@ -373,7 +401,7 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
             {turns.length === 0 && (
               <div className="pa-suggest">
                 <p>{t(T.suggest)}</p>
-                {SUGGEST.map((s) => <button key={s.en} type="button" onClick={() => ask(s[lang])}>{s[lang]}</button>)}
+                {SUGGEST.map((s) => <button key={s.en} type="button" onClick={() => ask(s[lang], 'suggestion')}>{s[lang]}</button>)}
               </div>
             )}
             {turns.map((turn, i) => (
@@ -397,11 +425,11 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
                       daily={turn.refused === 'daily'}
                       callerDaily={turn.refused === 'caller_daily'}
                       byokSupported={byokSupported}
-                      onByokReady={() => void send(turn.q,i)}
+                      onByokReady={() => void send(turn.q, { source: 'retry', retryIndex: i })}
                     />
                   )}
                   {turn.error && !turn.pending && i === turns.length - 1 && (
-                    <button type="button" className="pa-btn" disabled={busy} onClick={()=>void send(turn.q,i)}>{t(T.resend)}</button>
+                    <button type="button" className="pa-btn" disabled={busy} onClick={() => void send(turn.q, { source: 'retry', retryIndex: i })}>{t(T.resend)}</button>
                   )}
                 </div>
               </div>
@@ -415,14 +443,14 @@ export const PatchAdvisor: React.FC<{ lang: Lang; version: string; notesUrl: str
               </button>
             </div>
           )}
-          {showForm && <form className="pa-form" onSubmit={(e) => { e.preventDefault(); void send(draft); }}>
+          {showForm && <form className="pa-form" onSubmit={(e) => { e.preventDefault(); void send(draft, { source: 'manual' }); }}>
             <textarea ref={input} value={draft} rows={2} maxLength={600} placeholder={t(T.placeholder)} aria-label={t(T.chat)}
-              onChange={(e) => { setDraft(e.target.value); if (note) setNote(null); }}
-              onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(draft); } }} />
+              onChange={(e) => { updateDraft(e.target.value); if (note) setNote(null); }}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) { e.preventDefault(); void send(draft, { source: 'manual' }); } }} />
             {note && <p className="pa-warn" role="alert">{note}</p>}
             {busy
-              ? <button type="button" className="pa-btn" onClick={stop}>{t(T.stop)}</button>
-              : <button type="submit" className="pa-btn is-primary" disabled={!draft.trim()}>{t(T.send)}</button>}
+              ? <button key="stop" type="button" className="pa-btn" onClick={stop}>{t(T.stop)}</button>
+              : <button key="send" type="submit" className="pa-btn is-primary" disabled={!draft.trim()}>{t(T.send)}</button>}
           </form>}
         </div>
       </div>

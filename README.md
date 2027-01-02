@@ -136,7 +136,7 @@ Use **Friend code** to open public match history. Ask “Do I tend to go in too 
 
 Paste a Midway of Madness match ID or open [PvE review](https://dota2.ai/pve?lang=en&tab=review). Choose a boss or death to ask about. When recorded, you can inspect equipment, sockets, sources of direct damage and defensive items. The two-fight comparison uses your own direct damage to each boss. A kill credit alone cannot identify the killing spell. Unconfirmed encounter data is marked “values being rechecked”.
 
-[Patch](https://dota2.ai/patch?lang=en) covers hero and item changes. [Community](https://dota2.ai/community?lang=en) hosts discussions. The More menu links to the developer guide and site stats. The UI supports English, Chinese, Russian and Spanish in light and dark themes.
+[Patch](https://dota2.ai/patch?lang=en) covers hero and item changes; quick hero and example questions keep any unsent draft in your composer intact. [Community](https://dota2.ai/community?lang=en) hosts discussions. The More menu links to the developer guide and site stats. The UI supports English, Chinese, Russian and Spanish in light and dark themes.
 
 <a id="ways"></a>
 
