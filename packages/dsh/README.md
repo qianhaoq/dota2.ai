@@ -182,7 +182,7 @@ DEEPSEEK_API_KEY=… node packages/dsh/scripts/live-review.mjs packages/dsh/dist
 
 **更新插件**
 
-**在 DSH 内更新。** 如果通过 npm 安装，在 **插件** 页刷新，选择 **dota2.ai → 更新到…** 并确认。只会列出兼容当前宿主的新版本。源码或本地压缩包用户先在同一配置中用下面的 npm 包名重新安装一次。
+**在 DSH 内更新。** 如果通过 npm 安装，在 **插件** 页刷新，选择 **dota2.ai → 升级到…**，在弹窗中点 **更新**。只会列出兼容当前宿主的新版本。源码或本地压缩包用户先在同一配置中用下面的 npm 包名重新安装一次。
 
 安装和更新都用指定版本的命令。如果你在看旧版文档，请复制[官网当前命令](https://dota2.ai/developers?lang=zh#ways-dsh)。
 
