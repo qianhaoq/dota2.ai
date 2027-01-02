@@ -1,19 +1,9 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { DEEP_REVIEW_PROMPT_VERSION, REPAIR_HELP, SUBMIT_REVIEW, TRANSLATE_SYSTEM, deepReviewSystem } from '../../lib/agent/deepReview.js';
-import { EARLY_LOOKUP } from '../../lib/agent/matchBrief.js';
-import { playerSystem, SUBMIT_PLAYERS, PLAYER_CONTEXT } from '../../lib/agent/review/playerPass.js';
-import { playerInstructions } from '../../lib/agent/review/players.js';
-import { STUDY_HINT } from '../../lib/agent/study/lookup.js';
-import { SUBMIT_REVIEW_WITH_SLOTS } from '../../lib/agent/review/schema.js';
-import { STRUCTURED_SLOT_PROMPT_ADDENDUM } from '../../lib/agent/review/slotRender.js';
-import { COMPACT_REPAIR_INSTRUCTION } from '../../lib/agent/review/compactRepair.js';
-import { TOOL_MARKUP_RETRY_INSTRUCTION, TRUNCATION_RETRY_INSTRUCTION } from '../../lib/agent/loop.js';
-import { AGENT_TOOLS } from '../../lib/agent/consolidatedTools.js';
-import { DEGRADED_TOOL_SPECS, degradedSystemAddendum } from '../../lib/agent/matchJsonAdapter.js';
-import { trendsPromptNote } from '../../lib/agent/playerTrends.js';
-import { playerHistoryPromptNote } from '../../lib/agent/playerHistory.js';
-import { WEB_SEARCH_TOOL } from '../../lib/agent/webSearch.js';
+import { makeEvalProvenance } from '../../scripts/eval-run.mjs';
+import { serializeEvalReview, serializeFailedRun } from '../../lib/agent/evalRun.js';
+import { DEEP_REVIEW_PROMPT_VERSION } from '../../lib/agent/deepReview.js';
+import { promptHash } from '../../scripts/review-pin.mjs';
 import { CHAT_PROMPT_VERSION, chatSystem } from '../../lib/agent/chat.js';
 import { ALL_COACH_IDS, coachPersonaPromptAddendum } from '../../lib/agent/coachPersonaCore.js';
 import { ADVISOR_PROMPT_VERSION, advisorSystem } from '../../lib/patch/advisor.js';
@@ -66,40 +56,6 @@ const SURFACE_PINS = {
   coachPersona: '03fa8f4cbd390b6fda3520b81364d4d17733d8375e5fc16d09532d44b354c7a9',
   externalToolDocs: 'c35eb44d962d410c67fd34addbb6cf4730a81ef55314486c28b90c0eab7cc3cb',
 };
-
-function promptHash() {
-  return sha256({
-    en: deepReviewSystem('en'),
-    zh: deepReviewSystem('zh'),
-    ru: deepReviewSystem('ru'),
-    es: deepReviewSystem('es'),
-    degradedEn: degradedSystemAddendum('en'),
-    degradedZh: degradedSystemAddendum('zh'),
-    degradedRu: degradedSystemAddendum('ru'),
-    degradedEs: degradedSystemAddendum('es'),
-    translate: TRANSLATE_SYSTEM,
-    submit: SUBMIT_REVIEW,
-    submitWithSlots: SUBMIT_REVIEW_WITH_SLOTS,
-    structuredSlotAddendum: STRUCTURED_SLOT_PROMPT_ADDENDUM,
-    truncationRetry: TRUNCATION_RETRY_INSTRUCTION,
-    toolMarkupRetry: TOOL_MARKUP_RETRY_INSTRUCTION,
-    compactRepairInstruction: COMPACT_REPAIR_INSTRUCTION,
-    trendsNotes: {
-      general: trendsPromptNote(null),
-      core: trendsPromptNote('core'),
-      support: trendsPromptNote('support'),
-    },
-    playerHistoryNote: playerHistoryPromptNote(),
-    playerInstructions: playerInstructions({rows:[]}),
-    earlyLookup: EARLY_LOOKUP,
-    playerPass: { context: PLAYER_CONTEXT, prompts: ['en', 'zh', 'ru', 'es'].map(playerSystem), submit: SUBMIT_PLAYERS },
-    studyHint: STUDY_HINT,
-    tools: AGENT_TOOLS.map(stripTool),
-    degradedTools: DEGRADED_TOOL_SPECS.map(stripTool),
-    webSearchTool: stripTool(WEB_SEARCH_TOOL),
-    repairHelp: REPAIR_HELP,
-  });
-}
 
 function chatHash() {
   return sha256({
@@ -161,6 +117,27 @@ function playerCoachHash() {
 }
 
 describe('deep review prompt pin', () => {
+  it('records the same pin in successful and failed evals, separately from the trace and rubric hashes', async () => {
+    const job = { match_id: 9100904020, hero: 'beastmaster', match_record: false };
+    const trace = new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url);
+    const rubric = { hero: job.hero };
+    const provenanceOf = makeEvalProvenance({
+      traceOf: () => trace, rubrics: new Map([['9100904020.beastmaster', rubric]]),
+      cfg: { provider: 'local', model: 'test', thinking: false }, searching: false,
+      experiments: { compactRepair: false, structuredSlots: false },
+    });
+    const options = { job, model: 'test', provenance: await provenanceOf(job) };
+    const success = serializeEvalReview({ ...options, result: { status: 'ok', review: {}, verification: {} } });
+    const failure = serializeFailedRun({ ...options, result: { status: 'unverified' } });
+    for (const record of [success, failure]) {
+      expect(record).toMatchObject({ provenance: {
+        prompt_version: PIN.version, prompt_sha256: PIN.hash,
+        trace_sha256: expect.stringMatching(/^[a-f0-9]{64}$/), rubric_sha256: sha256(rubric),
+        provider: 'local', model: 'test', web_search: false,
+      } });
+    }
+  });
+
   it('the prompt version is the pinned one', () => {
     expect(DEEP_REVIEW_PROMPT_VERSION).toBe(PIN.version);
   });
