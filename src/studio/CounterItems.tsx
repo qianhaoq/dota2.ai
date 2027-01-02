@@ -92,7 +92,7 @@ function FromEvidence({board:b,lang,death,onTime,onStep}:Props) {
         <p>{explainItem(active,lang)}</p>
         {!death && <CounterExample key={row.enemy} board={b} lang={lang} enemy={row.enemy}
           patch={row.patch} item={active.id}/>}
-        {!death && row.milestones.length>0 && <details key={row.enemy+active.id} className="cc-prices">
+        {!death && row.milestones.length>0 && <details key={'prices/'+row.enemy+'/'+active.id} className="cc-prices">
           <summary>{t('compare')}{same && <> · {t('same',same.name)}</>}</summary>
           <table>
             <caption>{t('detail',name)}</caption>
@@ -109,7 +109,7 @@ function FromEvidence({board:b,lang,death,onTime,onStep}:Props) {
             </tr>)}</tbody>
           </table>
         </details>}
-        <CounterOrder key={row.enemy+active.id} b={b} lang={lang} deaths={seen.map(w=>w.death)}
+        <CounterOrder key={'order/'+row.enemy+'/'+active.id} b={b} lang={lang} deaths={seen.map(w=>w.death)}
           jump={at=>onTime(at,CLOCK_ONLY)} pick={onStep}/>
         {active.dispel && !!casts.length && <>
           <div className="cc-times">
