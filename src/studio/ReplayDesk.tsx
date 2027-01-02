@@ -17,6 +17,7 @@ import { useGuidedReel } from './useGuidedReel';
 import { useFigures } from './useFigures';
 import { MatchNotes, MatchReading, openingPause, matchLead, reportCue } from './MatchReading';
 import { CounterItems } from './CounterItems';
+import { OrderSteps, type OrderPick } from './CounterOrder';
 import { TenBoard,hasTen } from './TenBoard';
 import { personalClip, replayReport } from './tenData';
 import { ten } from './tenCopy';
@@ -184,6 +185,10 @@ const ReplayField=forwardRef<DeskHandle,Props>(function ReplayField({
   const activeEvent=selectedEvent(b,shot);
   const selected=pinnedAction(b,shot,guided);
   const action=guided ? null : selected;
+  const [order,setOrder]=useState<OrderPick|null>(null);
+  const readingOrder=order && action===order.at && !shot.playing && shot.time===order.at.t &&
+    !player.chatting && !shot.readAs ? order : null;
+  useEffect(()=>{if (order && !readingOrder) setOrder(null);},[order,readingOrder]);
   const note=useMemo(()=>shot.readAs===focused.hero && action
     ? personalClip(b,review,lang,shot.focus) : undefined,[b,review,lang,shot.focus,shot.readAs,focused.hero,action]);
   const personal=note && note.event.ref===action?.ref && note.event.t===action.t ? note : undefined;
@@ -219,6 +224,15 @@ const ReplayField=forwardRef<DeskHandle,Props>(function ReplayField({
   const itemTime=(time:number,ref:string)=>{
     goTo(time,ref);
     if (!noDepth && shot.mode!=='video') patch({mode:'depth',focus:player.me});
+  };
+  // One entry on the back stack for the whole sequence. A step can
+  // share a timestamp with another event, so carry the exact log ref.
+  const openStep=(step:OrderPick)=>{
+    const {t:time,ref}=step.at;
+    if (readingOrder) player.cue(time,ref);
+    else goTo(time,ref);
+    patch({stop:null,range:null,focus:player.me,...(!readingOrder && !noDepth && {mode:'depth'})});
+    setOrder(step);
   };
   // Follow a cited pause without throwing away its explanation. A manual
   // scrub or chat jump still owns the playhead independently of the coach.
@@ -479,7 +493,7 @@ const ReplayField=forwardRef<DeskHandle,Props>(function ReplayField({
       }}>{chapterFirst && <span>{captions('firstLook')}</span>}▶ {fmt(current.t)}</button>}
       <h1>{cue}</h1>
     </div>}
-    {reportVisible && !preparing && <CounterItems board={b} lang={lang} onTime={itemTime}/>}
+    {reportVisible && !preparing && <CounterItems board={b} lang={lang} onTime={itemTime} onStep={openStep}/>}
     {reportData && <div hidden={!reportVisible}>
       {endReport}
     </div>}
@@ -539,6 +553,7 @@ const ReplayField=forwardRef<DeskHandle,Props>(function ReplayField({
             {shot.stop==null && !lesson && <span>{b.names[focused.hero]}{edited && ' · '+t('editor')}</span>}
           </div>
           <h1>{preparing?captions('lookFirst'):title}</h1>
+          {!preparing && readingOrder && <OrderSteps lang={lang} order={readingOrder} pick={openStep}/>}
           {!preparing && alongside && <aside className="tb-personal">
             <strong>{captions('seatNote')}</strong>
             <CoachProse text={personal.text} onJumpTime={at=>readAt(at)} lang={lang}/>
@@ -630,8 +645,8 @@ const ReplayField=forwardRef<DeskHandle,Props>(function ReplayField({
           {!preparing && !lesson && selected && <CastOrder board={b} lang={lang} action={selected} select={e=>player.cue(e.t,e.ref)}/>}
           {!preparing && !lesson && selected && deathRef && <PinnedDeath key={[b.match_id,b.me,lang,selected.ref,selected.t,deathRef].join('/')}
             board={b} lang={lang} event={selected} cite={deathRef} desk={root}/>}
-          {review && !preparing && !lesson && selected?.kind==='death' && shot.time===selected.t && !shot.playing &&
-            <CounterItems board={b} lang={lang} death={selected} onTime={itemTime}/>}
+          {!reportVisible && !preparing && !lesson && selected?.kind==='death' && shot.time===selected.t && !shot.playing &&
+            <CounterItems board={b} lang={lang} death={selected} onTime={itemTime} onStep={openStep}/>}
           </div>
         </div>}
         {active}
