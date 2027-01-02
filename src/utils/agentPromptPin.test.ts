@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { DEEP_REVIEW_PROMPT_VERSION, REPAIR_HELP, SUBMIT_REVIEW, TRANSLATE_SYSTEM, deepReviewSystem } from '../../lib/agent/deepReview.js';
+import { EARLY_LOOKUP } from '../../lib/agent/matchBrief.js';
+import { playerSystem, SUBMIT_PLAYERS } from '../../lib/agent/review/playerPass.js';
 import { playerInstructions } from '../../lib/agent/review/players.js';
 import { STUDY_HINT } from '../../lib/agent/study/lookup.js';
 import { SUBMIT_REVIEW_WITH_SLOTS } from '../../lib/agent/review/schema.js';
@@ -42,7 +44,7 @@ const stripTool = ({ name, description, input_schema }: { name: string; descript
  *
  * Changing any of these requires raising `DEEP_REVIEW_PROMPT_VERSION` and updating `PIN`.
  */
-const PIN = { version: 184, hash: '5275023d2720395abed91afe768bf4c0a65672c8c0a95017ebcd5963e0c3c78b' };
+const PIN = { version: 185, hash: '826175557e800840a575b277170612ebee05cfa7e507518cdbb5123c679e6b05' };
 
 /**
  * Layer 2 — Independent Surface Change-Detection Pins (DECOUPLED from `DEEP_REVIEW_PROMPT_VERSION`).
@@ -89,6 +91,8 @@ function promptHash() {
     },
     playerHistoryNote: playerHistoryPromptNote(),
     playerInstructions: playerInstructions({rows:[]}),
+    earlyLookup: EARLY_LOOKUP,
+    playerPass: { prompts: ['en', 'zh', 'ru', 'es'].map(playerSystem), submit: SUBMIT_PLAYERS },
     studyHint: STUDY_HINT,
     tools: AGENT_TOOLS.map(stripTool),
     degradedTools: DEGRADED_TOOL_SPECS.map(stripTool),

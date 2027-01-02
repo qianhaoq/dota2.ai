@@ -172,8 +172,9 @@ const ReplayField=forwardRef<DeskHandle,Props>(function ReplayField({
     }}
     onHero={key=>nav.current.onPlayer(key)}/>,[reportData,b,review,lang]);
   const captions=ten(lang);
-  const headline=review ? matchLead(review).sentence : '';
-  const lead=Array.from(headline).length>(lang==='zh'?38:110) && current?.title ? current.title : headline;
+  // A chapter title can name the setup well before its evidence anchor.
+  // Keep the complete verdict here, even when it needs a second line.
+  const lead=review ? matchLead(review).sentence : '';
   // Preserve direct clock links in a short explanation. Longer coaching
   // and detailed evidence stay one disclosure away below the ten players.
   const why=review?.game_plan?.why;

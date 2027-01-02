@@ -823,6 +823,7 @@ const agentDemUpload = (() => {
 const agentModelDown = new Map();
 const chatManifestSecret = resolveChatManifestSecret(process.env) ?? undefined;
 const agentService = createAgentService({
+  fillPlayerNotes: process.env.DOTA2AI_FILL_PLAYER_NOTES !== '0',
   traces: agentTraces,
   pipeline: agentPipeline,
   archive: agentReplayArchive,
