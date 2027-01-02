@@ -18,6 +18,17 @@ function candidate(pr, { owner, repo }) {
     !pr.labels.some(l => [DEFAULTS.holdLabel, 'skip-codex-gate'].includes(l.name.toLowerCase()));
 }
 
+// Scheduling hint only (#928). CI and E2E each wake the watchdog when done.
+// Never suppress that head's own completion, even if the rollup is stale.
+// The separate approval job must still fetch and validate everything afresh.
+function deferForBuild(pr, context, snapshot) {
+  const source = context.payload?.workflow_run;
+  if (context.eventName !== 'workflow_run' || !source?.head_sha || source.head_sha === pr.head.sha) return false;
+  if (source.pull_requests?.some(p => p.number === pr.number)) return false;
+  if (!snapshot || snapshot.headSha !== pr.head.sha) return false;
+  return ['ci / Build & Test', 'e2e'].some(name => snapshot.checks?.[name]?.status === 'in_progress');
+}
+
 async function checksPassed(github, repo, number, sha) {
   const runs = await github.paginate(github.rest.checks.listForRef,
     { ...repo, ref: sha, filter: 'all', per_page: 100 });
@@ -135,4 +146,4 @@ async function run({ github, context, core, number }, { cwd = process.cwd(), rea
   core.info('Approved generated commands for ' + tag + ' at ' + sha + ' and requested Auto Merge for #' + number);
 }
 
-module.exports = { candidate, checksPassed, reviewReady, dismissStale, run };
+module.exports = { candidate, deferForBuild, checksPassed, reviewReady, dismissStale, run };

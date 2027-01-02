@@ -348,7 +348,7 @@ async function apply(github, core, owner, repo, pr, action, defaultBranch) {
   }
 }
 
-async function run({ github, context, core }, cfg = DEFAULTS, { dryRun = false, hasToken = process.env.HAS_PIPELINE_TOKEN === 'true' } = {}) {
+async function run({ github, context, core, checkSnapshots }, cfg = DEFAULTS, { dryRun = false, hasToken = process.env.HAS_PIPELINE_TOKEN === 'true' } = {}) {
   const { owner, repo } = context.repo;
   if (Number.isFinite(cfg.retryMs)) cfgRetryMs = cfg.retryMs;
   const { data: repoInfo } = await github.rest.repos.get({ owner, repo });
@@ -366,6 +366,7 @@ async function run({ github, context, core }, cfg = DEFAULTS, { dryRun = false, 
     if (draft) continue;
     try {
       const pr = { ...(await gather(github, owner, repo, number, cfg)), lastAutoMergeDispatchAt, hasToken, trusted: trustedLogins(owner) };
+      checkSnapshots?.set(number, { headSha: pr.headSha, checks: pr.checks });
       const { actions, stuck } = plan(pr, now, cfg);
       core.info(`#${number} ${pr.headSha.slice(0, 7)} ${pr.mergeableState}: ${actions.map((a) => a.type).join(', ') || 'no action'}${stuck.length ? ` | stuck: ${stuck.join('; ')}` : ''}`);
       for (const a of dryRun ? [] : actions) {
