@@ -30,7 +30,7 @@ const words={
     'Подними врага, пока действует {x}, чтобы снять эффект.','Eleva al rival mientras dura {x} para disipar el efecto.'],
   lift:['Lift the enemy to interrupt their attacks.','吹起对方，打断连续普攻。','Подними врага, чтобы прервать серию атак.','Eleva al rival para interrumpir sus ataques.'],
   cycloneLimit:['Debuff immunity blocks the lift. You can lift yourself to buy time, but that won’t strip enemy buffs.',
-    '他有减益免疫时吹不起来。自吹只能帮你拖时间。',
+    '他有减益免疫时吹不起来。自吹能拖时间，驱不掉他的增益。',
     'Невосприимчивость к эффектам блокирует подъём. Подняв себя, ты выиграешь время, но не снимешь усиления врага.',
     'La inmunidad a efectos negativos impide elevar al rival. Elevarte te da tiempo, pero no elimina sus mejoras.'],
   disable:['If they jump a teammate, disarm the attacker. They can still cast spells. Check for debuff immunity first.',

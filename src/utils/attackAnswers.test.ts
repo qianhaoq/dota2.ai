@@ -63,6 +63,12 @@ describe('the defensive options come from a particular fight and the patch of th
     for (const board of [{...b,gaps:['casts']},{...b,events:withoutLast.events.filter(e=>e.t!==1941.9)}]) {
       expect(find('cyclone',zh,board).dispel).toBeUndefined();
     }
+    const noRemovals=blank(s=>{killer(s).items_acting_on_their_damage.stop_it[1].their_effects_it_removes=null;});
+    expect(find('cyclone',noRemovals).dispel).toBeUndefined();
+    const otherSide=blank(s=>{killer(s).their_abilities.find((a:any)=>a.ability==='ursa_overpower').observed_on='enemy_heroes';});
+    expect(find('cyclone',otherSide).dispel).toBeUndefined();
+    const otherTarget={...b,events:b.events.map(e=>e.ref==='log:cast:144'?{...e,target:me}:e)};
+    expect(find('cyclone',zh,otherTarget).dispel).toBeUndefined();
     const noWiki=blank(s=>{killer(s).wiki_mechanics={};killer(s).items_acting_on_their_damage.stop_it[1].dispellable_enemy_buffs=null;});
     expect(find('heavens_halberd',noWiki).strong).toBeUndefined();
     expect(find('cyclone',noWiki).dispel).toBeUndefined();
@@ -76,6 +82,8 @@ describe('the defensive options come from a particular fight and the patch of th
       blank(s=>{killer(s).items_acting_on_their_damage.stop_it=null;}),
     ])expect(rows(data)).toEqual([]);
     expect(rows(zh,{...b,gaps:['deaths']})).toEqual([]);
+    expect(rows(zh,withMe({singleBody:undefined}))).toEqual([]);
+    expect(rows(zh,{...b,heroes:b.heroes.map(h=>h.hero==='ursa'?{...h,singleBody:undefined}:h)})).toEqual([]);
     expect(rows(zh,{...b,events:b.events.filter(e=>e.t!==2720.3)})).toEqual([]);
     expect(rows(zh,{...b,heroes:b.heroes.map(h=>h.hero==='ursa'?{...h,side:'ally'}:h)})).toEqual([]);
   });

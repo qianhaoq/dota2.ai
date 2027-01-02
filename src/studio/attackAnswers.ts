@@ -6,10 +6,11 @@ type ItemFact = {
   item:string; name:string; cost?:number; how:string[]; active_mechanics?:string;
   player_first_held?:string|null; lasts_seconds?:number;
   applies_dispel?:string; dispel_lands_on?:string; dispellable_enemy_buffs?:Buff[];
+  their_effects_it_removes?:{name:string;removed:number}[];
 };
 type Killer = {
   killer:string; kills_of_me:number;
-  their_abilities?:{ability:string;name:string;dispelled_by:string}[];
+  their_abilities?:{ability:string;name:string;dispelled_by:string;observed_on?:string}[];
   wiki_mechanics?:{dispel_applied?:Record<string,string>};
   items_acting_on_their_damage?:{against_their:string;stop_it:ItemFact[]};
 };
@@ -47,12 +48,18 @@ function option(b:Playback, me:number, foe:number, k:Killer, deaths:ReplayEvent[
   // A cast in the preceding 15 s is not evidence that the buff was still running at the kill.
   // The build record must agree with the replay count, even for an unpurchased counter.
   let dispel:string|undefined;
+  // A spell can have several modifiers. Only name a self buff if we also
+  // have independent observations of this item removing it from an enemy.
   if (id==='cyclone' && item.applies_dispel==='basic' && item.dispel_lands_on==='an_enemy_target' &&
       Array.isArray(item.dispellable_enemy_buffs) && !b.gaps.includes('casts')) {
+    const removals=item.their_effects_it_removes;
     const candidates=item.dispellable_enemy_buffs.filter(v=>v?.dispelled_by==='basic' && v.name &&
-      v.of_kills===deaths.length && v.cast_in_kills && kit.some(a=>a.ability===v.ability && a.dispelled_by==='basic'));
+      v.of_kills===deaths.length && v.cast_in_kills && Array.isArray(removals) &&
+      removals.some(r=>r.name===v.name && r.removed>0) &&
+      kit.some(a=>a.ability===v.ability && a.dispelled_by==='basic' && a.observed_on==='them'));
     for (const buff of candidates.sort((a,z)=>(z.cast_in_kills??0)-(a.cast_in_kills??0))) {
-      const casts=b.events.filter(e=>e.actor===foe && e.kind==='cast' && e.key===buff.ability);
+      const casts=b.events.filter(e=>e.actor===foe && e.kind==='cast' && e.key===buff.ability &&
+        (e.target==null || e.target===foe));
       const prior=deaths.map(d=>casts.filter(c=>c.t>=d.t-15 && c.t<d.t).at(-1));
       if (prior.filter(Boolean).length!==buff.cast_in_kills) continue;
       dispel=buff.name;
@@ -76,13 +83,13 @@ export function attackAnswers(b:Playback, data?:Evidence|null):Matchup[] {
       !Array.isArray(data.gaps) || data.gaps.some(g=>g?.topic==='item_and_ability_data_of_this_game_patch' ||
         g?.topic==='killer_ability_data_of_this_game_patch')) return [];
   const me=b.heroes.findIndex(h=>h.hero===b.me && h.side==='me');
-  if (me===-1) return [];
+  if (me===-1 || !b.heroes[me].singleBody) return [];
   const rows:Matchup[]=[];
   for (const k of record.answers_to_top_killers as Killer[]) {
     const acting=k?.items_acting_on_their_damage;
     if (acting?.against_their!=='attacks' || !Array.isArray(acting.stop_it)) continue;
     const foe=b.heroes.findIndex(h=>h.hero===k.killer && h.side==='enemy');
-    if (foe===-1 || !b.names[k.killer]) continue;
+    if (foe===-1 || !b.heroes[foe].singleBody || !b.names[k.killer]) continue;
     const deaths=b.events.filter(e=>e.kind==='death' && e.actor===foe && e.target===me && e.t>=b.from && e.t<=b.to);
     if (!deaths.length || deaths.length!==k.kills_of_me || new Set(deaths.map(d=>d.ref)).size!==deaths.length) continue;
     const options=acting.stop_it.map(i=>option(b,me,foe,k,deaths,i)).filter((a):a is Answer=>!!a);
