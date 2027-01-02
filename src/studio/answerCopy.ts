@@ -2,6 +2,10 @@ import type { Lang } from './playback';
 import type { Answer } from './attackAnswers';
 
 const words={
+  action:['Item in play','实战用装','Предмет в игре','Objeto en acción'],
+  another:['Other patch','其他版本','Другой патч','Otro parche'],
+  watch:['Watch a separate match','另看一局','Смотреть другой матч','Ver otra partida'],
+  uses:['{n} uses','{n} 次','Применений · {n}','{n} usos'],
   options:['Counter items','克制装备','Предметы против','Objetos contra'],
   compare:['Compare your build','对照本局出装','Сравнить со сборкой','Comparar tu equipo'],
   same:['Same price as {x}','与{x}同价','Цена как у {x}','Mismo precio que {x}'],

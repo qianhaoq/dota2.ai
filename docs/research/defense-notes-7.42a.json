@@ -1,0 +1,264 @@
+{
+  "snapshot": "s1-f42d571d089623bbf28d",
+  "notes": [
+    {
+      "match": 9184713200,
+      "hero": "tidehunter",
+      "item": "item_heavens_halberd",
+      "enemy": "ursa",
+      "rows": [
+        ["item_use:1201",1931.4,"tidehunter","item_heavens_halberd","ursa"],
+        ["cast:1129",1927.8,"ursa","ursa_enrage",null],
+        ["item_use:1199",1929.6,"ursa","item_black_king_bar",null],
+        ["death:56",1931.4,"ursa",null,"tidehunter"]
+      ],
+      "en": [
+        "When Ursa closes in, which of his defensive buttons has he already pressed?",
+        "Enrage came first, then BKB. Halberd and Tide’s death share a timestamp. Rewind to BKB and look for a way out."
+      ],
+      "zh": [
+        "看熊战士贴上来时，激怒和黑皇杖已经交了几个？",
+        "熊战士先开激怒，再开黑皇杖。潮汐按天堂和阵亡在同一时刻。退回开黑皇杖那一秒，找一条能撤的路线。"
+      ],
+      "ru": [
+        "Что Ursa уже успел нажать, пока сближался?",
+        "Сначала Enrage, затем БКБ. Алебарда и гибель Tidehunter записаны одновременно. Вернись к БКБ и найди путь отхода."
+      ],
+      "es": [
+        "¿Qué defensas había usado Ursa al acercarse?",
+        "Ursa usó Enrage y luego BKB. La alabarda y la muerte de Tidehunter coinciden en el registro. Vuelve a la BKB y busca una salida."
+      ]
+    },
+    {
+      "match": 9184713200,
+      "hero": "tidehunter",
+      "item": "item_heavens_halberd",
+      "enemy": "ursa",
+      "rows": [
+        ["item_use:1286",2098.8,"tidehunter","item_heavens_halberd","ursa"],
+        ["cast:1251",2098.5,"ursa","ursa_earthshock",null],
+        ["cast:1252",2098.7,"tidehunter","tidehunter_anchor_smash",null],
+        ["cast:1255",2099.5,"sven","sven_storm_bolt","ursa"],
+        ["cast:1256",2099.7,"ursa","ursa_enrage",null]
+      ],
+      "en": [
+        "After Earthshock, what can Sven do to help?",
+        "Tide used Anchor Smash and Halberd. Sven cast Storm Hammer at Ursa, who then used Enrage. Watch the order before judging the disarm."
+      ],
+      "zh": [
+        "震撼大地落下后，斯温能接什么？",
+        "潮汐先锚击再用天堂，斯温接风暴之拳，随后熊战士开了激怒。核对这几个动作的顺序，再判断缴械能争取多久。"
+      ],
+      "ru": [
+        "Чем может помочь Sven после Earthshock?",
+        "Tidehunter применил Anchor Smash и алебарду. Sven бросил молот в Ursa, затем тот включил Enrage. Сверь порядок действий."
+      ],
+      "es": [
+        "¿Qué puede hacer Sven después de Earthshock?",
+        "Tidehunter usó Anchor Smash y la alabarda. Sven lanzó su martillo a Ursa, que activó Enrage. Fíjate en ese orden."
+      ]
+    },
+    {
+      "match": 9184713200,
+      "hero": "tidehunter",
+      "item": "item_heavens_halberd",
+      "enemy": "ursa",
+      "rows": [
+        ["item_use:1398",2256,"tidehunter","item_heavens_halberd","ursa"],
+        ["item_use:1394",2254,"ursa","item_blink",null],
+        ["item_use:1397",2255,"ursa","item_abyssal_blade","sven"],
+        ["cast:1384",2256.4,"ursa","ursa_enrage",null]
+      ],
+      "en": [
+        "Who takes the Abyssal Blade when Ursa jumps?",
+        "Ursa used Abyssal on Sven. Tide used Halberd on Ursa, then Ursa cast Enrage 0.4 s later. Follow Sven’s position."
+      ],
+      "zh": [
+        "熊战士跳进来，深渊之刃给了谁？",
+        "深渊之刃给了斯温。潮汐把天堂给熊战士，0.4 秒后熊战士就开了激怒。切到斯温，看他往哪边走。"
+      ],
+      "ru": [
+        "В кого Ursa применяет Abyssal Blade после прыжка?",
+        "Абиссал пришёлся в Sven. Tidehunter применил алебарду на Ursa, через 0,4 с Ursa включил Enrage. Проследи за Sven."
+      ],
+      "es": [
+        "¿A quién le cae el Abisal tras el salto de Ursa?",
+        "El Abisal fue para Sven. Tidehunter usó la alabarda sobre Ursa y 0,4 s después llegó Enrage. Sigue a Sven."
+      ]
+    },
+    {
+      "match": 9184713200,
+      "hero": "tidehunter",
+      "item": "item_heavens_halberd",
+      "enemy": "ursa",
+      "rows": [
+        ["item_use:1472",2385.1,"tidehunter","item_heavens_halberd","ursa"],
+        ["cast:1464",2384.2,"crystal_maiden","crystal_maiden_frostbite","tidehunter"],
+        ["item_use:1470",2384.2,"ursa","item_black_king_bar",null],
+        ["death:76",2384.4,"ursa",null,"sven"]
+      ],
+      "en": [
+        "Check Tide’s position as Sven comes under pressure.",
+        "Frostbite on Tide and BKB on Ursa share a timestamp. Sven died before Halberd was used. Step back to the start of the chase."
+      ],
+      "zh": [
+        "斯温被追时，先看潮汐在哪儿。",
+        "冰女对潮汐施放冰封禁制时，熊战士也开了黑皇杖。斯温先倒，天堂才交。往前拖，看两人从哪里开始分开。"
+      ],
+      "ru": [
+        "Где Tidehunter, когда атакуют Sven?",
+        "Одновременно с Frostbite в Tidehunter Ursa активировал БКБ. Sven погиб до алебарды. Отмотай к началу погони."
+      ],
+      "es": [
+        "¿Dónde está Tidehunter cuando atacan a Sven?",
+        "Frostbite sobre Tidehunter coincide con la BKB de Ursa. Sven murió antes de la alabarda. Vuelve al comienzo de la persecución."
+      ]
+    },
+    {
+      "match": 9184713200,
+      "hero": "tidehunter",
+      "item": "item_heavens_halberd",
+      "enemy": "ursa",
+      "rows": [
+        ["item_use:1485",2405.1,"tidehunter","item_heavens_halberd","ursa"],
+        ["item_use:1483",2402.6,"ursa","item_blink",null],
+        ["cast:1487",2404.3,"ursa","ursa_overpower",null],
+        ["death:80",2404.7,"ursa",null,"snapfire"]
+      ],
+      "en": [
+        "When Ursa jumps, which ally needs help first?",
+        "Ursa blinked in and cast Overpower. Snapfire died 0.4 s before Halberd. Watch where she stood at the jump."
+      ],
+      "zh": [
+        "熊战士一跳，谁最先需要保护？",
+        "熊战士跳刀进场，开超强力量。电炎绝手先倒，0.4 秒后潮汐才交天堂。回到跳刀那一刻看她的站位。"
+      ],
+      "ru": [
+        "Кому нужна помощь сразу после прыжка Ursa?",
+        "Ursa прыгнул и включил Overpower. Snapfire погибла за 0,4 с до алебарды. Где она стояла в момент прыжка?"
+      ],
+      "es": [
+        "¿Quién necesita ayuda en cuanto salta Ursa?",
+        "Ursa entró con Blink y activó Overpower. Snapfire cayó 0,4 s antes de la alabarda. Mira su posición en el salto."
+      ]
+    },
+    {
+      "match": 9184695881,
+      "hero": "jakiro",
+      "item": "item_cyclone",
+      "enemy": "ursa",
+      "rows": [
+        ["item_use:658",1149.6,"jakiro","item_cyclone","ursa"],
+        ["item_use:656",1147.9,"ursa","item_blink",null],
+        ["cast:631",1149.5,"ursa","ursa_earthshock",null],
+        ["item_use:659",1150.7,"jakiro","item_magic_wand",null],
+        ["cast:635",1152.6,"ursa","ursa_overpower",null],
+        ["cast:636",1152.7,"jakiro","jakiro_ice_path",null]
+      ],
+      "en": [
+        "Ursa jumps onto Jakiro. Who gets lifted? What does Jakiro cast next?",
+        "Jakiro used Eul’s on Ursa, used Magic Wand and cast Ice Path. Ursa cast Overpower after the lift began. This sequence does not prove a dispel."
+      ],
+      "zh": [
+        "熊战士跳到双头龙身边。吹谁？落地前后还能接什么？",
+        "双头龙把吹风给了熊战士，接着用魔杖，再放冰封路径。这次超强力量在吹风之后才施放，不能算作吹风驱散成功的例子。"
+      ],
+      "ru": [
+        "Ursa прыгнул на Jakiro. Кого поднять? Что нажать следом?",
+        "Jakiro применил Еул на Ursa, нажал стики и применил Ice Path. Запись Overpower идёт после Еула. Здесь нет подтверждения развеивания."
+      ],
+      "es": [
+        "Ursa salta sobre Jakiro. ¿A quién levantarías? ¿Qué sigue después?",
+        "Jakiro usó Eul sobre Ursa, usó la varita y lanzó Ice Path. Overpower se registró después del ciclón. No demuestra una disipación."
+      ]
+    },
+    {
+      "match": 9184724126,
+      "hero": "abyssal_underlord",
+      "item": "item_ghost",
+      "enemy": "ursa",
+      "rows": [
+        ["item_use:656",1179.1,"abyssal_underlord","item_ghost",null],
+        ["cast:669",1178.2,"ursa","ursa_earthshock",null],
+        ["cast:670",1180.2,"abyssal_underlord","abyssal_underlord_pit_of_malice",null],
+        ["cast:671",1180.8,"ursa","ursa_overpower",null],
+        ["death:49",1183.6,"ursa",null,"abyssal_underlord"]
+      ],
+      "en": [
+        "When Ursa jumps in, where can Underlord retreat after using Ghost?",
+        "Underlord used Ghost and cast Pit of Malice. Ursa used Overpower and killed him 4.5 s after Ghost. Check the route after the pit."
+      ],
+      "zh": [
+        "熊战士踩上来。孽主开绿杖以后能往哪儿退？",
+        "孽主开绿杖后放怨念深渊，熊战士接超强力量。开杖 4.5 秒后孽主还是死在熊战士手里。回看放完深渊后他往哪儿走。"
+      ],
+      "ru": [
+        "Куда отступать Underlord после Госта?",
+        "Underlord нажал Гост и поставил Pit of Malice. Ursa включил Overpower и убил его через 4,5 с после Госта. Посмотри путь отхода."
+      ],
+      "es": [
+        "¿Por dónde puede salir Underlord después del Cetro Fantasmal?",
+        "Underlord activó el cetro y lanzó Pit of Malice. Ursa usó Overpower y lo mató 4,5 s después del cetro. Revisa la ruta de salida."
+      ]
+    },
+    {
+      "match": 9184724126,
+      "hero": "abyssal_underlord",
+      "item": "item_ghost",
+      "enemy": "ursa",
+      "rows": [
+        ["item_use:816",1398.4,"abyssal_underlord","item_ghost",null],
+        ["cast:831",1395.5,"ursa","ursa_enrage",null],
+        ["cast:833",1396.1,"gyrocopter","gyrocopter_homing_missile","abyssal_underlord"],
+        ["cast:834",1396.4,"ursa","ursa_overpower",null],
+        ["death:55",1400.2,"gyrocopter",null,"abyssal_underlord"]
+      ],
+      "en": [
+        "Besides Ursa, who is already targeting Underlord?",
+        "Gyrocopter targeted Underlord with Homing Missile before Ghost and got the kill afterward. Check both threats. The log alone cannot identify the killing spell."
+      ],
+      "zh": [
+        "除了熊战士，还有谁已经把技能给了孽主？",
+        "开杖前，矮人直升机已经对孽主放了追踪导弹。最后拿到击杀的也是飞机。把两边的威胁一起看，不能只凭这一条就认定导弹打死了他。"
+      ],
+      "ru": [
+        "Кто ещё выбрал Underlord целью?",
+        "До Госта Gyrocopter нацелил Homing Missile на Underlord. Убийство тоже его. По одному применению нельзя определить, чем он добил цель."
+      ],
+      "es": [
+        "Además de Ursa, ¿quién ya apuntaba a Underlord?",
+        "Gyrocopter apuntó su misil a Underlord antes del cetro y se llevó la baja. El registro del lanzamiento no dice qué dio el golpe final."
+      ]
+    },
+    {
+      "match": 9184724126,
+      "hero": "abyssal_underlord",
+      "item": "item_ghost",
+      "enemy": "ursa",
+      "rows": [
+        ["item_use:1193",1839.9,"abyssal_underlord","item_ghost",null],
+        ["item_use:1190",1838.1,"ursa","item_blink",null],
+        ["item_use:1194",1840.6,"ursa","item_disperser","abyssal_underlord"],
+        ["cast:1181",1842.4,"ursa","ursa_overpower",null],
+        ["cast:1183",1844.2,"abyssal_underlord","abyssal_underlord_pit_of_malice",null],
+        ["death:71",1844.4,"ursa",null,"abyssal_underlord"]
+      ],
+      "en": [
+        "After Ghost, what does Ursa use on Underlord?",
+        "Ursa used Disperser on Underlord and then Overpower. Watch when Underlord casts Pit of Malice relative to his death."
+      ],
+      "zh": [
+        "孽主开杖后，熊战士把哪件装备给了他？",
+        "熊战士对孽主用了散魂剑，随后开超强力量。孽主放出怨念深渊后 0.2 秒就阵亡了。倒回去看，深渊想封住哪条路？"
+      ],
+      "ru": [
+        "Какой предмет Ursa применит на Underlord после Госта?",
+        "Ursa применил Disperser на Underlord, затем Overpower. Между Pit of Malice и гибелью Underlord прошло 0,2 с."
+      ],
+      "es": [
+        "¿Qué objeto usa Ursa sobre Underlord tras el cetro?",
+        "Ursa usó Disperser sobre Underlord y luego Overpower. Solo pasaron 0,2 s entre Pit of Malice y la muerte de Underlord."
+      ]
+    }
+  ]
+}
