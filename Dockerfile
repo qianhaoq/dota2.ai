@@ -41,8 +41,10 @@ RUN npm ci --omit=dev
 
 # Copy built frontend and server runtime (kept root-owned & read-only for USER node)
 COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/study.local ./study.local
 COPY server.js ./
 COPY lib ./lib
+COPY docs/research/hero-notes-7.42a.json ./docs/research/
 COPY lessons ./lessons
 COPY packages/review-engine/src ./packages/review-engine/src
 COPY packages/review-engine/data ./packages/review-engine/data

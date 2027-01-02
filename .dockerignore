@@ -2,6 +2,7 @@
 node_modules
 dist
 dist-dsh
+study.local
 
 # VCS & local env
 .git
@@ -13,7 +14,11 @@ dist-dsh
 
 # Docs & non-runtime directories (~45+ MB excluded from image context)
 *.md
-docs
+docs/*
+!docs/research
+docs/research/*
+!docs/research/hero-notes-7.42a.json
+!docs/research/hero-frames-7.42a.json.gz
 e2e
 tests
 eval
@@ -23,9 +28,12 @@ playwright-report
 test-results
 coverage
 
-# Scripts (keep only trace-worker.mjs for Dockerfile.trace-worker)
+# Private trace worker and the three scripts for building public study excerpts
 scripts/*
 !scripts/trace-worker.mjs
+!scripts/hero-study-web.mjs
+!scripts/hero-study-fields.mjs
+!scripts/hero-study-cues.mjs
 
 # Non-runtime workspace files (keep packages/dsh/package.json for npm ci workspaces)
 packages/*/test

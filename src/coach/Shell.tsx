@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { Activity, ArrowUpRight, ChevronDown, CodeXml, Globe, Menu, Moon, Sun, X } from './Icons';
+import { Activity, ArrowUpRight, ChevronDown, CodeXml, Globe, Menu, Moon, Sun, Swords, X } from './Icons';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { HomeFeedback, AUTHOR_EMAIL, AUTHOR_X_URL, GITHUB_ISSUES_URL, GITHUB_REPO_URL } from './HomeFeedback';
 import { QuickJump } from './QuickJump';
@@ -24,6 +24,7 @@ const SHELL_UI = {
   review: { en: 'Match review', zh: '比赛复盘', ru: 'Разбор матча', es: 'Analizar partida' },
   cockpit: { en: 'My games', zh: '我的比赛', ru: 'Мои игры', es: 'Mis partidas' },
   more: { en: 'More', zh: '更多', ru: 'Ещё', es: 'Más' },
+  study: { en: 'Hero studies', zh: '英雄复盘库', ru: 'Разборы героев', es: 'Estudios de héroes' },
   skip: { en: 'Skip to content', zh: '跳至正文', ru: 'Перейти к содержанию', es: 'Saltar al contenido' },
   advisor: { en: 'Patch advisor', zh: '版本顾问', ru: 'Советник по патчу', es: 'Asesor del parche' },
   navPatch: { en: 'Patch {v}', zh: '{v} 版本顾问', ru: 'Патч {v}', es: 'Parche {v}' },
@@ -122,12 +123,13 @@ const PrimaryNavigation: React.FC = () => {
           <>
             {destination('/community', L(SHELL_UI.navCommunity), pathname === '/community' || pathname.startsWith('/community/'))}
             <div className="cx-more">
-              <button type="button" ref={more} className={`cx-top-nav-link${['/developers', '/stats'].includes(pathname) ? ' is-active' : ''}`}
+              <button type="button" ref={more} className={`cx-top-nav-link${['/developers', '/stats', '/study'].includes(pathname) ? ' is-active' : ''}`}
                 aria-expanded={open === 'more'} aria-controls={`${id}-more`}
                 onClick={() => setOpen(open === 'more' ? null : 'more')}>
                 {L(SHELL_UI.more)} <ChevronDown size={14} />
               </button>
               <div className="cx-more-list" id={`${id}-more`}>
+                {destination('/study', <><Swords size={17} />{L(SHELL_UI.study)}</>)}
                 {destination('/developers', <><CodeXml size={17} />{L(SHELL_UI.navDev)}</>, pathname === '/developers', 'is-dev')}
                 {destination('/stats', <><Activity size={17} />{L(SHELL_UI.navStats)}</>)}
                 <a href={GITHUB_REPO_URL} target="_blank" rel="noopener noreferrer" className="cx-top-nav-link cx-top-gh"

@@ -59,6 +59,8 @@ Compare the two lineups. What does each side need to do to win? Which enemy can 
 
 **Start with all ten heroes.** One coaching cue sits above the end-of-match loadouts. Compare damage dealt and taken on a shared scale. Open any hero for ability order, economy, support purchases, item activations and ward placements. A verified note takes you to that player's action. Browsing the board and changing the camera do not start another review.
 
+[Hero studies](https://dota2.ai/study?hero=tidehunter&lang=en) opens from any expanded scorecard row. Filter by lane opponent, compare two games in the same role or pause a featured example just before the decision. The 7.42a edition covers 128 heroes with three deep reads per hero. Controls and charts follow your language. The original Chinese notes expand on demand. The excerpts use one-second position samples around cited times.
+
 <a id="evidence"></a>
 
 ## Replay evidence and privacy

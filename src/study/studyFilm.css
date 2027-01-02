@@ -1,0 +1,46 @@
+.hg-record{margin-top:6px;font-size:14px}
+.hg-record .rd-stage{display:block;margin:8px 0;overflow:hidden;border:1px solid var(--rd-line);border-radius:6px}
+.hg-record .rd-scene{min-height:0;height:clamp(270px,61cqw,445px);background:var(--paper)}
+.hg-record .rd-depth{background:color-mix(in srgb,var(--rd-route) 7%,transparent)}
+.hg-record .rd-space{mask-image:none}
+.hg-record .rd-inset{bottom:8px;right:8px;width:clamp(55px,15cqw,100px)}
+.hg-record .hg-reset{position:absolute;right:8px;top:8px;border:1px solid var(--rd-line);border-radius:4px;padding:7px;font-size:12px;background:var(--paper)}
+.hg-ribbon,.hg-views,.hg-scrub,.hg-jump,.hg-roster,.hg-inspect,.hg-logged button,.hg-inspect>div{display:flex;align-items:center;gap:10px}
+.hg-ribbon,.hg-jump{justify-content:space-between;flex-wrap:wrap}
+.hg-views{gap:0;border:1px solid var(--rd-line);border-radius:5px;overflow:hidden}
+.hg-ribbon select{min-width:78px;width:auto;max-width:100%;padding:5px;border-radius:5px;color:var(--rd-ink);border:1px solid var(--rd-line);background:var(--paper)}
+.hg-views button{font-size:13px;min-height:32px;padding:6px 12px;text-align:center}
+.hg-views button[aria-pressed=true]{color:var(--paper);background:var(--rd-ink);font-weight:680}
+.hg-record .hg-ask,.hg-record .hg-answer{margin:10px 0;font-size:15px;line-height:1.75}
+.hg-record .hg-ask{font-weight:620}
+.hg-record .hg-answer{padding:10px 13px;background:var(--hg-tint)}
+.hg-answer b,.hg-logged time{color:var(--rd-ally)}
+.hg-scrub time{color:var(--rd-red);font-size:16px;font-weight:740}
+.hg-scrub input{min-width:40px;margin:0;height:30px;flex:1;accent-color:var(--rd-red)}
+.hg-scrub button{min-width:42px;text-align:center}
+.hg-jump{gap:4px;margin-block:5px 14px}
+.hg-jump button{min-height:36px;text-align:center;padding:6px 8px;font-size:13px}
+.hg-jump button:hover,.hg-logged button:hover{background:var(--hg-tint)}
+.hg-jump .hg-run,.hg-jump .hg-run:hover{font-weight:680;color:var(--paper);background:var(--rd-red);border-radius:5px;padding:6px 12px}
+.hg-roster{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:5px}
+.hg-roster button{display:flex;position:relative;border-bottom:3px solid var(--line);padding-bottom:2px;color:var(--rd-ally)}
+.hg-roster button[data-enemy=true]{color:var(--rd-red)}
+.hg-roster button[aria-pressed=true]{outline:2px solid currentColor;outline-offset:1px;border-radius:3px}
+.hg-roster button>i{position:absolute;height:3px;bottom:-3px;background:currentColor}
+.hg-roster button>.hg-face{width:100%;border-radius:2px}
+.hg-inspect{flex-wrap:wrap;gap:5px 11px;padding:13px 0 7px;font-size:13px;min-height:35px}
+.hg-inspect>div{display:flex;flex-wrap:wrap;gap:4px}
+.hg-logged{margin-block:6px 8px;border-top:1px solid var(--rd-line);padding-top:4px}
+.hg-logged button{padding:6px 8px;width:100%;border-radius:4px}
+.hg-logged button[aria-pressed=true]{background:var(--hg-tint);font-weight:680}
+.hg-logged time{width:65px;flex:none;font-size:13px;font-weight:670}
+.hg-record>small{display:block}
+@container replay (width<460px){
+  .hg-record .rd-scene{height:clamp(265px,91cqw,355px)}
+  .hg-record .hg-jump button{font-size:12px;padding:4px 3px}
+  .hg-record .hg-jump .hg-run{padding:6px 8px}
+  .hg-roster{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px 7px}
+  .hg-roster button>.hg-face{max-height:35px}
+  .hg-views button{font-size:12px;padding:6px}
+  .hg-record .rd-tags img{display:none}
+}

@@ -8,11 +8,11 @@ export {studyMinute} from './studyMinute';
 export {studySide,studyGroups} from './studyPair';
 
 type Point=[number,number,number|null,number|null,number|null,number|null]|['dead']|null;
-type Game={
+export type StudyGame={
   half:number;end:number;teams:number[];keys:string[];
   frames:Record<number,Point[]>;
   fronts?:Record<number,Wave[]>|null;farm?:Harvest[]|null;
-  windows:({controls:[number,number,string][]|null}|null)[];
+  windows:({controls:[number,number,string][]|null;items?:[number,number,string][]|null}|null)[];
   actions:[number,'cast'|'item_use'|'death',number|null,string|null,number|null,number][];
   towers:[number,number,string,string,number][];
   wards:[number,number|null,number,'o'|'s',number,number,number|null,number][]|null;
@@ -25,7 +25,7 @@ export function unpack(el:HTMLElement) {
   return JSON.parse(new TextDecoder().decode(gunzipSync(bytes)));
 }
 
-export function studyBoard(game:Game,id:number,seat:number,names:Record<string,string>):Playback {
+export function studyBoard(game:StudyGame,id:number,seat:number,names:Record<string,string>):Playback {
   const {teams,keys,frames,windows,actions,towers,end}=game;
   const ally=(team:number)=>team===teams[seat]?'ally' as const:'enemy' as const;
   const events:ReplayEvent[]=actions.map(([t,k,actor,key,target,j])=>({
@@ -51,7 +51,7 @@ export function studyBoard(game:Game,id:number,seat:number,names:Record<string,s
   };
 }
 
-type Props={game:Game;id:number;seat:number;names:Record<string,string>;art:(string|null)[];
+type Props={game:StudyGame;id:number;seat:number;names:Record<string,string>;art:(string|null)[];
   lost:()=>void;select:(index:number)=>void};
 
 export function build(parent:HTMLElement,props:Props) {

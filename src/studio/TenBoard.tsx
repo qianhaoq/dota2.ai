@@ -1,4 +1,5 @@
 import React,{useMemo,useState} from 'react';
+import { shareOrigin, useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import type {DeepReview} from '../agent/api';
 import type {CoachReport} from '../coach/types';
 import {ChevronDown} from '../coach/Icons';
@@ -53,6 +54,7 @@ function SupportIcons({row}:{row:Seat}) {
 }
 
 function PlayerPanel({row,all,view,opts,ceiling}:{row:Seat;all:Seat[];view:View;opts:Props;ceiling:number}) {
+  const site=useDota2AiRuntime().surface==='dsh'?shareOrigin():'';
   const {review,board,jump,ask,onHero}=opts;
   const [local,setLocal]=useState<View|null>(null);
   const tab=local??(view==='overview'?'taken':view);
@@ -75,6 +77,8 @@ function PlayerPanel({row,all,view,opts,ceiling}:{row:Seat;all:Seat[];view:View;
     {board?.study&&board.to>600.5&&board.heroes[i]?.hero===key&&!['arc_warden','meepo'].includes(key)&&
       <LaneCompare key={[board.match_id,key,lang].join('/')} hero={key} game={board.match_id} lang={lang} jump={jump}/>}
     <div className="tb-actions">
+      {key && <a className="tb-book" href={site+'/study?'+new URLSearchParams({hero:key,lang})}
+        target="_blank" rel="noopener noreferrer">{t('heroStudies')} ↗</a>}
       {ask && <button type="button" onClick={()=>ask(key,name)}>{t('ask')} ↗</button>}
       {onHero && key!==opts.hero && <button type="button" onClick={()=>onHero(key)}>{t('main')} ↗</button>}
     </div>

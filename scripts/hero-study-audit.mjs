@@ -9,6 +9,8 @@ import {parseArgs} from 'node:util';
 import {pathToFileURL} from 'node:url';
 import {AUTO_TRIGGERED_ACTIVE_ABILITIES,isNonCombatAbility} from '../packages/review-engine/src/trace/index.js';
 import {STATIC_HEROES,heroByKey} from '../packages/review-engine/src/staticHeroes.js';
+import {checkPublicFields} from './hero-study-fields.mjs';
+export {checkPublicFields};
 import {studyLibrary,caseId,examples} from '../lib/agent/study/library.js';
 import {economicObservation,hasMultipleBodies} from '../lib/agent/study/context.js';
 import {prefixScore} from '../lib/agent/study/lookup.js';
@@ -22,44 +24,6 @@ const tiers=['leaderboard','immortal','pro'];
 const allowedSources=['opendota.player.leaderboard_rank','opendota.match.rank_tier','opendota.league'];
 const bump=(values,key,n=1)=>{ values[key]=(values[key]??0)+n; };
 const count=(rows,tier)=>rows.filter(r=>r.tier===tier).length;
-
-// Walk the JSON once. Serializing the entire corpus again to match quoted
-// keys kept a second large copy alive while scanning millions of coordinates.
-// Check decoded keys, including escaped punctuation, separately from values.
-const privateKey=/account|personaname|playername|nickname|realname|email|steam|avatar|profile|history|api_?key|password|authorization|token|credential|address|replay_?salt|signed_url|chat|auth_key/i;
-const unapproved=/^(?:name|player|players|user|url|salt|ip|trace|raw|headers|persona|cookie|logs|prompts|dem|playback|recording)$/i;
-const privateValue=/https?:\/\/|7656119\d{10}|Bearer\s+|\.dem(?:\.bz2)?(?:"|$)/i;
-
-export function checkPublicFields(data) {
-  const checked=new Set();
-  function visit(v) {
-    if (v==null) return;
-    if (typeof v==='string') {
-      if (privateValue.test(v)) assert.fail('Private value in publication');
-      return;
-    }
-    if (typeof v==='number') {
-      if (Math.abs(v)>=1e16 && privateValue.test(String(v))) assert.fail('Private value in publication');
-      return;
-    }
-    if (typeof v==='boolean') return;
-    if (typeof v!=='object' || typeof v.toJSON==='function') assert.fail('Unapproved field in publication');
-    if (Array.isArray(v)) {
-      for (let i=0; i<v.length; i++) visit(v[i]);
-      return;
-    }
-    for (const key of Object.keys(v)) {
-      if (!checked.has(key)) {
-        if (privateKey.test(key)) assert.fail('Private keys in publication');
-        if (unapproved.test(key)) assert.fail('Unapproved field in publication');
-        if (privateValue.test(key)) assert.fail('Private value in publication');
-        checked.add(key);
-      }
-      visit(v[key]);
-    }
-  }
-  visit(data);
-}
 
 function checkStageCoverage(r,row) {
   assert(validRead(r,row),'Incomplete deep study');
