@@ -408,6 +408,68 @@ describe('PR-16 (#362): hero×position corpus benchmarks & strict sample gate', 
     ]);
   });
 
+  it('distinguishes Turbo from other excluded modes without excluding unknown modes or changing metric counts', () => {
+    const hero = { hero: 'axe', position: 3, metrics: { lh_10m: 44 } };
+    const samples = [
+      { ...hero, match_id: 1, standard_benchmarks_apply: null },
+      { ...hero, match_id: 2, is_turbo: true, standard_benchmarks_apply: false },
+      { ...hero, match_id: 3, game_mode: 23 },
+      { ...hero, match_id: 4, game_mode: 22, standard_benchmarks_apply: false },
+    ];
+    const result: any = aggregateBenchmarks(samples, { minSample: 1 });
+    expect(result.turbo_samples_skipped).toBe(2);
+    expect(result.non_standard_samples_skipped).toBe(1);
+    expect(result.games_scanned).toBe(1);
+    expect(result.samples_scanned).toBe(1);
+    expect(result.cohorts['axe:pos3'].metrics.lh_10m.n).toBe(1);
+    expect(collectCohortSampleCounts(samples)['axe:pos3'].games).toBe(1);
+  });
+
+  it('counts only games represented in each benchmark snapshot and coverage report by source', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'corpus-bench-sources-'));
+    try {
+      const { mkdirSync } = await import('node:fs');
+      const matches = join(dir, 'matches');
+      const outDir = join(dir, 'out');
+      const manifest = join(dir, 'manifest.json');
+      mkdirSync(matches);
+      const collected: Record<string, { source: string }> = {};
+      const games = [
+        [9100905101, 'public', 65, 22, 7],
+        [9100905102, 'pro', 78, 1, 1], // practice lobby
+        [9100905103, 'pro', 78, 22, 1], // same game mode as ranked, still practice
+        [9100905104, 'public', 65, 23, 0], // Turbo
+        [9100905105, 'pro', 35, 22, 7],
+        [9100905106, 'public', 65, 22, 7], // readable trace without samples
+      ] as const;
+      for (const [match_id, source, avg_rank_tier, game_mode, lobby_type] of games) {
+        const data = match_id === 9100905106 ? { heroes: [] } : trace;
+        writeFileSync(join(dir, match_id + '.trace.json'), JSON.stringify({ ...data, match_id }));
+        writeFileSync(join(matches, match_id + '.json'), JSON.stringify({ ...match, match_id, avg_rank_tier, game_mode, lobby_type }));
+        collected[match_id] = { source };
+      }
+      writeFileSync(manifest, JSON.stringify({ collected }));
+      const res: any = await runCorpusBenchmarks({ dir, matches, outDir, manifest });
+      expect(res.readable_traces).toBe(6);
+      for (const snapshot of [res.snapshot, res.coverage]) {
+        expect(snapshot.source_breakdown).toEqual({ pro: 1, public: 1, unknown: 0 });
+        expect(snapshot.games_scanned).toBe(2);
+      }
+      for (const snapshot of [res.from_60_snapshot, res.from_60_coverage]) {
+        expect(snapshot.source_breakdown).toEqual({ pro: 0, public: 1, unknown: 0 });
+        expect(snapshot.games_scanned).toBe(1);
+      }
+      for (const snapshot of [res.snapshot, res.from_60_snapshot]) {
+        expect(snapshot.turbo_samples_skipped).toBe(10);
+        expect(snapshot.non_standard_samples_skipped).toBe(20);
+        expect(snapshot.samples_scanned).toBe(snapshot.games_scanned * 10);
+        expect(snapshot.cohorts_emitted).toBe(0);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('supports --coverage, --manifest source breakdown, and --out-dir multi-snapshot generation compatible with checkupForHero & CheckupCardView', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'corpus-bench-cov-'));
     const tracesDir = join(dir, 'traces');
