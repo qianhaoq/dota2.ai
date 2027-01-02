@@ -134,6 +134,31 @@ test('unsupported excerpts do not swap in a different game or a live match',asyn
   await watch.done();
 });
 
+test('a read limit on the book or its recording keeps the selected match and time',async({page})=>{
+  const watch=inspect(page);
+  let book=0,clip=0;
+  await page.route('**/api/agent/study/tidehunter?*',route=>++book===1?
+    route.fulfill({status:429,headers:{'Retry-After':'1'},body:'Busy'}):route.continue());
+  await page.route('**/api/agent/study/tidehunter/plays/*',route=>++clip===1?
+    route.fulfill({status:429,json:{retryAfterSec:1}}):route.continue());
+  await page.goto(tide+'&play=9%3A25');
+  const open=page.locator('.hero-guide > .rd-limited button');
+  await expect(open).toBeDisabled();
+  await expect(open).toBeEnabled();
+  expect([book,clip]).toEqual([1,0]);
+  await open.click();
+  const retry=page.locator('.hg-card .rd-limited button');
+  await expect(retry).toBeDisabled();
+  await expect(page.locator('.hg-card')).not.toContainText('暂时打不开');
+  await expect(retry).toBeEnabled();
+  expect([book,clip]).toEqual([2,1]);
+  await retry.click();
+  await expect(page.locator('.hg-record')).toHaveAttribute('data-match-id','9184640052');
+  await expect(page.locator('.hg-record time[data-at]')).toHaveText('09:24.6');
+  expect([book,clip]).toEqual([2,2]);
+  await watch.done();
+});
+
 test('a counter opens its own edition and clock, never an invented fourth deep review',async({page})=>{
   const watch=inspect(page);
   const calls:string[]=[];

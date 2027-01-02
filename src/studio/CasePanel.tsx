@@ -2,7 +2,8 @@ import React,{useEffect,useState} from 'react';
 import type {DeepReview} from '../agent/api';
 import {runtimeFetch} from '../runtime/dota2aiRuntime';
 import {Item,Skill} from './MatchItems';
-import {fmt,type Lang,type Playback,type Stop} from './playback';
+import {LimitedRead} from './PlaybackRetry';
+import {fmt,replayLimit,PlaybackBusy,type Lang,type Playback,type Stop} from './playback';
 import {label,type Label} from './replayCopy';
 import {ten,val} from './tenCopy';
 import {CaseMap,type ExampleScene} from './CaseMap';
@@ -177,7 +178,7 @@ function CaseReader({data,lang}:{data:Answer;lang:Lang}) {
 
 function Source({board:b,at,lang,citation:c,pause,hero=b.me}:Props & {citation?:Citation}) {
   const [open,toggle]=useState(false);
-  const [result,accept]=useState<Answer|null>();
+  const [result,accept]=useState<Answer|PlaybackBusy|null>();
   useEffect(()=>{
     if(!open || result!==undefined)return;
     const controller=new AbortController();
@@ -190,6 +191,11 @@ function Source({board:b,at,lang,citation:c,pause,hero=b.me}:Props & {citation?:
     const load=async()=>{
       try {
         const r=await runtimeFetch('/api/agent/'+encodeURIComponent(b.match_id)+'/cases?'+query,{signal:controller.signal});
+        if(r.status===429){
+          const busy=await replayLimit(r);
+          if(!controller.signal.aborted)accept(busy);
+          return;
+        }
         const next=r.ok ? await r.json() : null;
         if(!controller.signal.aborted)accept(next && matchesCase(next,b,at,c,hero)?next:null);
       }catch{if(!controller.signal.aborted)accept(null);}
@@ -207,7 +213,9 @@ function Source({board:b,at,lang,citation:c,pause,hero=b.me}:Props & {citation?:
       {c?.source?.action && b.names[c.source.action] && <span> · {b.names[c.source.action]}</span>}
       {!c && <span> · {b.names[hero]??hero}</span>}
     </summary>
-    {open && (result?<CaseReader data={result} lang={lang}/>:<small role="status">{t(result===null?'unavailable':'loading')}</small>)}
+    {open && (result instanceof PlaybackBusy?
+      <LimitedRead lang={lang} topic="caseRead" until={result.until} retry={()=>accept(undefined)}/>:
+      result?<CaseReader data={result} lang={lang}/>:<small role="status">{t(result===null?'unavailable':'loading')}</small>)}
   </details>;
 }
 

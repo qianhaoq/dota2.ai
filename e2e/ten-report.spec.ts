@@ -257,6 +257,113 @@ test('a death before delivery exposes no future Ghost or whole-game totals',asyn
   await check();
 });
 
+test('a read limit keeps the ten seats and counter choice while waiting for a manual retry',async({page})=>{
+  const check=readOnly(page);
+  let builds=0,menus=0;
+  await page.route('**/api/agent/9091400302/evidence?*',route=>{
+    const params=new URL(route.request().url()).searchParams;
+    if(params.get('ref')==='build:tidehunter' && params.get('snapshot')==='live' && ++builds===1)
+      return route.fulfill({status:429,headers:{'Retry-After':'2'},json:{retryAfterSec:120}});
+    return route.continue();
+  });
+  await page.route('**/api/agent/study/tidehunter/counters/ursa?*',route=>++menus===1?
+    route.fulfill({status:429,json:{retryAfterSec:1}}):route.continue());
+  await page.goto(tide);
+  const button=page.locator('.rd-limited[data-read=counterRead] button');
+  await expect(button).toBeDisabled();
+  await expect(page.locator('.tb-seat')).toHaveCount(10);
+  await expect(button).toBeEnabled();
+  expect(builds).toBe(1);
+  await button.click();
+  const answers=page.locator('.cc-answers');
+  await expect(answers.locator('[data-defense]')).toHaveCount(3);
+  await answers.locator('[data-defense=ghost]').click();
+  const example=answers.locator('.rd-limited button');
+  await expect(example).toBeDisabled();
+  await answers.locator('[data-defense=cyclone]').click();
+  await expect(example).toBeEnabled();
+  expect(menus).toBe(1);
+  await example.click();
+  await expect(answers.locator('.cc-example')).toContainText('杰奇洛');
+  await expect(answers.locator('.cc-example')).toContainText('19:09.6');
+  expect([builds,menus]).toEqual([2,2]);
+  await check();
+});
+
+test('a read limit keeps the cited case on the selected Roar and respects closing it',async({page})=>{
+  const check=readOnly(page);
+  const queries:string[]=[];
+  await page.route('**/api/agent/9184670298/cases?*',route=>{
+    queries.push(route.request().url());
+    return queries.length===1?route.fulfill({status:429,body:'Too many requests'}):route.continue();
+  });
+  await page.goto(roar);
+  await page.locator('.cs-index button').last().click();
+  const source=page.locator('.cs-panel[data-cited]');
+  await source.locator(':scope>summary').click();
+  const button=source.locator('.rd-limited button');
+  await expect(button).toBeEnabled();
+  await source.locator(':scope>summary').click();
+  await expect(button).toHaveCount(0);
+  await source.locator(':scope>summary').click();
+  await expect(button).toBeEnabled();
+  expect(queries).toHaveLength(1);
+  await button.click();
+  await expect(source.locator('.cs-body')).toBeVisible();
+  expect(queries).toEqual([queries[0],queries[0]]);
+  await expect(transport(page)).toHaveValue('1360.1');
+  await check();
+});
+
+test('a read limit on a cooldown log or pinned death never changes the active frame',async({page})=>{
+  const done=readOnly(page);
+  const audit='audit:tidehunter:kraken_shell';
+  const reads:string[]=[];
+  await page.route('**/api/agent/9091400302/evidence?*',route=>{
+    const ref=new URL(route.request().url()).searchParams.get('ref')??'';
+    if(ref===audit||ref.startsWith('death:tidehunter:')){
+      reads.push(ref);
+      if(reads.indexOf(ref)===reads.length-1)return route.fulfill({status:429,json:{retryAfterSec:1}});
+    }
+    return route.continue();
+  });
+  await page.goto(tide);
+  const me=page.locator('.tb-seat[data-me]');
+  await me.locator(':scope > summary').click();
+  await me.locator('.tb-detail .tb-switch button').nth(2).click();
+  await me.locator('.tb-spell[data-ability=tidehunter_kraken_shell]').click();
+  await me.locator('.tb-audit').click();
+  const button=page.locator('.rd-limited[data-read=replayLog] button');
+  await expect(button).toBeDisabled();
+  await expect(button).toBeEnabled();
+  expect(reads).toEqual([audit]);
+  await button.click();
+  const clocks=page.locator('[data-audit-clocks] button');
+  await expect(clocks).toHaveCount(8);
+  await clocks.last().click();
+  await expect(button).toBeDisabled();
+  await expect(transport(page)).toHaveValue('2720.3');
+  await expect(button).toBeEnabled();
+  expect(reads).toEqual([audit,audit,'death:tidehunter:12']);
+  const response=page.waitForResponse(r=>new URL(r.url()).searchParams.get('ref')==='death:tidehunter:12');
+  await button.click();
+  const loaded=await response;
+  expect(loaded.status()).toBe(200);
+  const data=await loaded.json();
+  expect(data).toMatchObject({kind:'death',ref:'death:tidehunter:12',record:{t:2720.3,ref:'death:tidehunter:12'}});
+  // This death has neither a charge cooldown nor a mana shortfall to render.
+  expect(data.record.charge_item_cooldowns??null).toBeNull();
+  expect(data.record.after_last_cast??null).toBeNull();
+  await expect(page.locator('.ag-death-resources')).toHaveCount(0);
+  await expect(button).toHaveCount(0);
+  const frame=page.locator('.cc-answers[data-frame]');
+  await frame.locator('[data-defense=ghost]').click();
+  await expect(frame.locator('.cc-cd')).toContainText('45:00.1');
+  expect(reads).toEqual([audit,audit,'death:tidehunter:12','death:tidehunter:12']);
+  await expect(transport(page)).toHaveValue('2720.3');
+  await done();
+});
+
 test('the coach index opens the local clock and only loads the cited example on demand',async({page})=>{
   const check=readOnly(page);
   const sources:string[]=[];

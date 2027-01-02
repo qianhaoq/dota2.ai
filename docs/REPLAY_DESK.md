@@ -105,6 +105,10 @@ On [Beastmaster's page](http://127.0.0.1:4180/r/9184670298?hero=beastmaster&lang
 - Expand the 10–20 minute comparison. In the current game the enemy mid tier one fell at 11:00.5. Beastmaster's recorded position just before that was in the lower river. His next item in the list appears at 11:26.7 and the first activation at 12:18.7. The next tower, at 13:09.8, fell in the top lane. Locations at structure events and minute-midpoint observations have different sampling times. Neither implies participation.
 - Switch the reference game. Check that the opponents, item order and timestamps change together. When the same opposing heroes are unavailable, teach the distinction between roles and matchups. The other game's results are background only.
 
+### When a read reaches the limit
+
+A 429 on the build, a pinned death, a citation, a comparison or a study recording keeps the selected clock. The retry button uses the server's Retry-After seconds, then the JSON delay if that header is missing. For multiple citations the longest known delay applies. Without a usable delay the button is immediately available. A countdown never polls and never starts a review. Successful evidence reads stay in the session cache. An unavailable example and a temporarily limited read have distinct states.
+
 ### Checking counter items
 
 The website reads `build:<hero>` with `snapshot=live` when a full match report opens, even if no coach text is available yet. The normal evidence cache deduplicates this across the overview and selected deaths. This one read includes the live record's patch gaps. Archived citations still use their stored baseline. DSH and local footage do not request this web feature.

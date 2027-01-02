@@ -63,6 +63,8 @@ Compara las dos composiciones. ¿Cómo puede ganar cada equipo? ¿Qué rival pue
 
 **¿Quién usó la Hoja Abisal?** Abre los últimos cinco segundos bajo un objeto y elige una muerte. A los 40:05.2 la usó Ursa contra Tidehunter. A los 45:19.2 fue Dawnbreaker. Selecciona una fila y avanza en 3D acción por acción. Si dos registros tienen la misma hora, se desconoce el orden. Al cambiar de objeto defensivo, se cierran la tabla de precios y la secuencia de muerte anteriores.
 
+Si alcanzas el límite de consultas, espera a que termine la cuenta atrás y pulsa «Reintentar». Se carga el registro o el ejemplo de rango alto sin perder el momento elegido ni gastar otro análisis de IA.
+
 Abre los [estudios de héroes](https://dota2.ai/study?hero=tidehunter&lang=es) al desplegar cualquier fila del marcador. Elige un rival de línea, compara dos partidas del mismo rol o detén la escena antes de la decisión. La edición 7.42a incluye tres análisis detallados para cada uno de los 128 héroes. Las posiciones se registran cada segundo alrededor de los momentos citados. Los controles y los gráficos están en español. Puedes desplegar las notas originales en chino.
 
 Abre **Línea y rotaciones de esta partida** incluso si la biblioteca no incluye ese parche. Elige un minuto para comparar las fuentes de oro de ambos grupos. Los ingresos personales se desglosan en intervalos de cinco minutos. Pulsa una barra de vida anterior a la muerte o una habilidad para seguir al lanzador. Para Meepo y Arc Warden, este panel solo muestra los ingresos del jugador.

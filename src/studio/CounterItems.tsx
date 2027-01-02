@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useState } from 'react';
+import { LimitedRead, useEvidenceRetry } from './PlaybackRetry';
 import { fetchEvidence } from '../agent/api';
 import { useDota2AiRuntime } from '../runtime/dota2aiRuntime';
 import { CLOCK_ONLY, fmt, type Playback, type ReplayEvent, type Lang } from './playback';
@@ -23,13 +24,15 @@ function FromEvidence({board:b,lang,death,onTime,onStep}:Props) {
   const [selected,select]=useState<string>();
   const [item,show]=useState<Defense>();
   const panel=useId();
+  const {attempt,until,failed,retry}=useEvidenceRetry();
   useEffect(()=>{
     let current=true;
     fetchEvidence(b.match_id,b.me,lang,'build:'+b.me,{snapshot:'live'}).then(data=>{
       if (current) setSheet({source:b,rows:attackAnswers(b,data)});
-    }).catch(()=>{}); // Playback and the gear table remain usable without a build record.
+    }).catch(error=>{if(current)failed(error);});
     return ()=>{current=false;};
-  },[b,lang]);
+  },[b,lang,attempt,failed]);
+  if(until!==undefined) return <LimitedRead lang={lang} topic="counterRead" until={until} retry={retry}/>;
   const rows=sheet?.source===b ? sheet.rows : null;
   const row=death ? rows?.find(r=>r.options[0].windows.some(w=>w.death===death)) :
     rows?.find(r=>r.enemy===selected)??rows?.[0];
