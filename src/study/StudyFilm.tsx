@@ -3,7 +3,8 @@ import { heroByKey } from '../../packages/review-engine/src/staticHeroes.js';
 import { InkMap } from '../studio/InkMap';
 import { Face, Item } from '../studio/MatchItems';
 import { replayTicks } from '../studio/motion';
-import { defaultCamera, fmt, healthRatio, limit, recentDeath, type Lang, type Shot } from '../studio/playback';
+import { LimitedRead } from '../studio/PlaybackRetry';
+import { defaultCamera, fmt, PlaybackBusy, replayLimit, healthRatio, limit, recentDeath, type Lang, type Shot } from '../studio/playback';
 import { label } from '../studio/replayCopy';
 import { studyBoard } from '../studio/studyStage';
 import { studyName } from '../studio/StudyProgress';
@@ -161,7 +162,7 @@ function Recording({data,clock,lang,choose}:PlayerProps) {
 export default function StudyFilm({match,snapshot,lang,hero,main,clock,choose,defense}:Props){
   const w=words(lang);
   const [attempt,retry]=useState(0);
-  const [result,set]=useState<RecordingData|null>();
+  const [result,set]=useState<RecordingData|PlaybackBusy|null>();
   useEffect(()=>{
     const controller=new AbortController();
     const {signal}=controller;
@@ -174,17 +175,20 @@ export default function StudyFilm({match,snapshot,lang,hero,main,clock,choose,de
           query.set('match',String(match));
         }
         const r=await fetch('/api/agent/study/'+hero+'/'+path+'?'+query,{signal});
+        if(r.status===429)throw await replayLimit(r);
         if(!r.ok)throw Error();
         const value:RecordingData=await r.json();
         if(defense){
           if(!('lesson' in value)||!matchesDefense(value,hero,snapshot,match,defense))throw Error();
         }else if(!value.cut||!matchesReading(value,hero,snapshot,match,main))throw Error();
         if(!signal.aborted)set(value);
-      }catch{if(!signal.aborted)set(null)}
+      }catch(error){if(!signal.aborted)set(error instanceof PlaybackBusy?error:null)}
     }
     void load();
     return ()=>controller.abort();
   },[hero,match,snapshot,lang,main,defense,attempt]);
+  if(result instanceof PlaybackBusy)return <LimitedRead lang={lang} topic="caseRead" until={result.until}
+    retry={()=>{set(undefined);retry(n=>n+1)}}/>;
   if(!result)return <p role="status">{result===null?<>{w('noClip')} <button type="button" onClick={()=>{set(undefined);retry(x=>x+1)}}>{w('retry')}</button></>:w('loading')}</p>;
   return <Recording key={clock} data={result} lang={lang} clock={clock} choose={choose}/>;
 }

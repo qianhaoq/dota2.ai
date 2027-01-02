@@ -6,6 +6,7 @@ import { pickLang, T } from '../agent/evidence/shared';
 import { X } from '../coach/Icons';
 import { evidenceTime, fmt, matchesEvent, parseClock, type Lang, type Playback, type ReplayEvent } from './playback';
 import { label } from './replayCopy';
+import { LimitedRead, useEvidenceRetry } from './PlaybackRetry';
 
 type Props = {
   board: Playback; lang: Lang; item: EvidenceItem; context?: EvidenceQueryContext;
@@ -23,6 +24,7 @@ export function PinnedDeath({board,lang,event,cite,desk}:Pick<Props,'board'|'lan
   const mine=event.kind==='death' && target!=null && board.heroes[target]?.hero===me &&
     board.heroes[target].side==='me' && cite.startsWith('death:'+me+':') && matchesEvent(event,cite);
   const [data,setData]=useState<EvidenceRecord|null>(null);
+  const {attempt,until,failed,retry}=useEvidenceRetry();
   const visible=useRef<{bar:HTMLElement;top:number;scroll:number}|null>(null);
   useLayoutEffect(()=>{
     // An excerpt can already be playing below the fold when the record
@@ -51,9 +53,10 @@ export function PinnedDeath({board,lang,event,cite,desk}:Pick<Props,'board'|'lan
         }
         setData(result);
       }
-    }).catch(()=>{}); // The replay remains usable when that record is unavailable.
+    }).catch(error=>{if(active)failed(error);});
     return ()=>{active=false;};
-  },[mine,match_id,me,lang,cite,t,row,desk]);
+  },[mine,match_id,me,lang,cite,t,row,desk,attempt,failed]);
+  if(mine && until!==undefined)return <LimitedRead lang={lang} until={until} retry={retry}/>;
   return mine && data && data.ref===cite ? <DeathResources data={data} lang={lang}/> : null;
 }
 
@@ -64,7 +67,7 @@ export function ReplayRecord({ board, lang, item, context, onClose, cue, openDea
   const id = useId();
   const t = label(lang);
   const [records, setRecords] = useState<Record<string, EvidenceRecord | null>>({});
-  const [attempt, setAttempt] = useState(0);
+  const {attempt,until,failed,retry,setUntil}=useEvidenceRetry();
   const { model, version, snapshot, localSnapshot } = context ?? {};
   const { match_id, me } = board;
   useEffect(() => {
@@ -74,15 +77,17 @@ export function ReplayRecord({ board, lang, item, context, onClose, cue, openDea
   }, []);
   useEffect(() => {
     let active = true;
+    setUntil(undefined);
     setRecords({});
     for (const ref of new Set(item.refs)) {
       fetchEvidence(match_id, me, lang, ref, { model, version, snapshot, localSnapshot })
-        .catch(() => null).then(row => {
+        .catch(error => { if (active) failed(error); return null; }).then(row => {
           if (active) setRecords(all => ({ ...all, [ref]: row }));
         });
     }
     return () => { active = false; };
-  }, [match_id, me, lang, item.refs, model, version, snapshot, localSnapshot, attempt]);
+  }, [match_id, me, lang, item.refs, model, version, snapshot, localSnapshot, attempt, failed, setUntil]);
+  const pending = Object.keys(records).length < new Set(item.refs).size;
   const close = () => dialog.current?.close();
   const when = evidenceTime(item, board);
   const clockLink = (clock: string, ref?: string, record?: { t?: number; row?: number; sample?: true; deathRef?: string }) => {
@@ -125,11 +130,12 @@ export function ReplayRecord({ board, lang, item, context, onClose, cue, openDea
       </header>
       <section>
         <p>{when != null ? stripLeadingClock(item.fact, item.clock) : item.fact}</p>
-        {Object.keys(records).length < new Set(item.refs).size && <p role="status">{pickLang(T.loading, lang)}</p>}
+        {pending && <p role="status">{pickLang(T.loading, lang)}</p>}
         {[...new Set(item.refs)].map(ref => records[ref] &&
           <EvidenceRecordView key={ref} data={records[ref]!} lang={lang} viewer={me} clockLink={(clock,row) => clockLink(clock,ref,row)} />)}
-        {Object.values(records).includes(null) && <p role="status">
-          {pickLang(T.failed, lang)} <button type="button" className="rd-jump" onClick={() => setAttempt(n => n + 1)}>{t('retry')}</button>
+        {until!==undefined ? <LimitedRead lang={lang} until={until} retry={retry} pending={pending}/> :
+         Object.values(records).includes(null) && <p role="status">
+          {pickLang(T.failed, lang)} <button type="button" className="rd-jump" onClick={retry}>{t('retry')}</button>
         </p>}
       </section>
     </div>

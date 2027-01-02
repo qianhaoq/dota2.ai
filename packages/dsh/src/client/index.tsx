@@ -26,6 +26,7 @@ import mapToolsCss from '../../../../src/studio/mapTools.css';
 import studyProgressCss from '../../../../src/studio/studyProgress.css';
 import laneCompareCss from '../../../../src/studio/laneCompare.css';
 import deskCss from '../../../../src/studio/desk.css';
+import readRetryCss from '../../../../src/studio/readRetry.css';
 import directorCss from '../../../../src/studio/director.css';
 import rolesCss from '../../../../src/studio/roles.css';
 import inkPortraitCss from '../../../../src/studio/inkPortrait.css';
@@ -65,7 +66,7 @@ export const inject = [
 const PANEL_ID = 'dota2ai';
 // Every stylesheet a component of the app imports for itself: here those imports give text, not a style tag
 // (src/utils/dshCss.test.ts holds this list to the app's own imports).
-const COMBINED_CSS = [tokensCss, coachCss, cardsCss, heroCoachCss, agentCss, posterCss, posterHomeCss, patchCss, studioCss, deskCss, directorCss, fieldCss, casePanelCss, matchItemsCss, tenBoardCss, counterItemsCss, mapToolsCss, studyProgressCss, laneCompareCss, rolesCss, inkPortraitCss, inkGalleryCss, inkTrendsCss, frameComparisonCss, inkOverviewCss, inkLessonCss, lessonCompareCss, deskNotesCss, inkHeroPickerCss, inkReviewWaitingCss, inkEntryCss, communityCss, statsCss, studyCss, studyFilmCss, pveCss, practiceCss, combatCss, mineCss, n5Css, dshOverridesCss].join('\n');
+const COMBINED_CSS = [tokensCss, coachCss, cardsCss, heroCoachCss, agentCss, posterCss, posterHomeCss, patchCss, studioCss, deskCss, readRetryCss, directorCss, fieldCss, casePanelCss, matchItemsCss, tenBoardCss, counterItemsCss, mapToolsCss, studyProgressCss, laneCompareCss, rolesCss, inkPortraitCss, inkGalleryCss, inkTrendsCss, frameComparisonCss, inkOverviewCss, inkLessonCss, lessonCompareCss, deskNotesCss, inkHeroPickerCss, inkReviewWaitingCss, inkEntryCss, communityCss, statsCss, studyCss, studyFilmCss, pveCss, practiceCss, combatCss, mineCss, n5Css, dshOverridesCss].join('\n');
 
 export async function apply(ctx: any): Promise<void> {
   const unmountRemote = await ctx.remote.$mount(remoteInfo);

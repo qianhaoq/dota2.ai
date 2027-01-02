@@ -3,6 +3,7 @@ import { fightOrigin, namesDistance } from '../../lib/agent/review/fightDistance
 import type { DeepReview, EvidenceItem } from '../agent/api';
 import type { Incoming,Purchase,SupportLedger } from '../coach/types';
 import { splitClockSegments } from '../agent/reviewShareCard';
+import { readDelay, retryDeadline } from '../agent/readDelay';
 import { runtimeFetch } from '../runtime/dota2aiRuntime';
 import type { LocalRecording, LocalSource } from './localRecording';
 import { unpackPlayback } from '../../lib/agent/playbackColumns.js';
@@ -73,18 +74,14 @@ export class PlaybackBusy extends Error {
   constructor(readonly until: number | null) { super('playback_rate_limited'); }
 }
 
-async function replayRetryTime(response: Response): Promise<number | null> {
-  const header = response.headers?.get?.('Retry-After')?.trim();
-  const seconds = header && /^\d+$/.test(header)
-    ? Number(header) : (await response.json().catch(() => null))?.retryAfterSec;
-  const until = Date.now() + seconds * 1000;
-  return Number.isSafeInteger(seconds) && seconds > 0 && Number.isSafeInteger(until) ? until : null;
+export async function replayLimit(response: Response): Promise<PlaybackBusy> {
+  return new PlaybackBusy(retryDeadline(await readDelay(response)));
 }
 
 export async function fetchPlayback(id: string, hero: string, lang: Lang, signal: AbortSignal): Promise<Playback> {
   const response = await runtimeFetch('/api/agent/' + encodeURIComponent(id) + '/playback?' +
     new URLSearchParams({ hero, lang, wire:'columns1' }), { signal });
-  if (response.status === 429) throw new PlaybackBusy(await replayRetryTime(response));
+  if (response.status === 429) throw await replayLimit(response);
   if (!response.ok) throw new Error('playback_unavailable');
   const b: Playback = unpackPlayback(await response.json());
   if (b.status !== 'ok' || b.match_id !== id || b.me !== hero || b.interval !== 1 ||

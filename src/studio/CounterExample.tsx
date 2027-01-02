@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import type { DefenseLesson, Match } from '../study/read';
-import type { Lang, Playback } from './playback';
+import { replayLimit, PlaybackBusy, type Lang, type Playback } from './playback';
+import { LimitedRead } from './PlaybackRetry';
 import { answerText } from './answerCopy';
 import { ten } from './tenCopy';
 import { Face } from './MatchItems';
@@ -14,13 +15,19 @@ type Props={board:Playback;enemy:string;patch:string;lang:Lang;item:DefenseLesso
 // on both sides. The example opens on a separate clock, labelled by patch.
 export function CounterExample({board:b,enemy,patch,lang,item}:Props){
   const t=answerText(lang),w=ten(lang);
-  const [menu,set]=useState<Menu>();
+  const [menu,set]=useState<Menu|PlaybackBusy>();
+  const [attempt,retry]=useState(0);
   useEffect(()=>{
     const controller=new AbortController();
     async function load(){
       const url='/api/agent/study/'+encodeURIComponent(b.me)+'/counters/'+encodeURIComponent(enemy);
       const query=new URLSearchParams({omit:b.match_id,lang});
       const r=await fetch(url+'?'+query,{signal:controller.signal});
+      if(r.status===429){
+        const busy=await replayLimit(r);
+        if(!controller.signal.aborted)set(busy);
+        return;
+      }
       if(!r.ok)return;
       const value:Menu=await r.json();
       if(!controller.signal.aborted&&value?.hero===b.me&&value.enemy===enemy&&value.omit===b.match_id&&
@@ -28,7 +35,9 @@ export function CounterExample({board:b,enemy,patch,lang,item}:Props){
     }
     void load().catch(()=>{});
     return ()=>controller.abort();
-  },[b.match_id,b.me,enemy,lang]);
+  },[b.match_id,b.me,enemy,lang,attempt]);
+  if(menu instanceof PlaybackBusy) return <LimitedRead lang={lang} topic="caseRead" until={menu.until}
+    retry={()=>{set(undefined);retry(n=>n+1);}}/>;
   const e=menu?.examples.find(x=>x.item===item&&x.enemy===enemy&&String(x.match)!==b.match_id);
   if(!menu||!e||!e.clocks?.length||!menu.names?.[e.hero])return null;
   const q=new URLSearchParams({hero:e.hero,match:String(e.match),lang,item,vs:enemy,at:e.clocks[0],edition:menu.snapshot});

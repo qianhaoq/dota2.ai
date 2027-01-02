@@ -1,4 +1,5 @@
 /** Client for the review agent (lib/agent/router.js). */
+import { readDelay } from './readDelay';
 import { runtimeFetch } from '../runtime/dota2aiRuntime';
 import { anonHeaders, internalHeaders } from '../services/analytics';
 import { BYOK_HEADER, BYOK_KEY_HEADER, byokHeaders } from './byokStore';
@@ -741,6 +742,7 @@ export function fetchEvidence(
   let p = evidenceCache.get(key);
   if (!p) {
     p = runtimeFetch(`/api/agent/${enc(matchId)}/evidence?${params.toString()}`).then(async (r) => {
+      if (r.status === 429) throw new AgentApiError('rate_limited', r.status, await readDelay(r));
       const out = await json<EvidenceRecord>(r);
       if (!out || typeof out !== 'object' || !('record' in out) || !out.record) throw new AgentApiError('invalid_evidence', r.status);
       return out;

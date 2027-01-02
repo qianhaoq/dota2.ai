@@ -63,6 +63,8 @@ Compare the two lineups. What does each side need to do to win? Which enemy can 
 
 **Step through a death.** Under an item, open the last five seconds and choose a death. At 40:05.2 Ursa used Abyssal Blade on Tidehunter. At 45:19.2 Dawnbreaker used it on him. Select a row and step through the casts in 3D. Equal times cannot establish which action happened first. Switch items to start a fresh comparison. The previous price table and death selection close together.
 
+If you reach the replay request limit, wait for the countdown and select Retry. Reload the missing record or high-rank example without losing your place or using another AI review.
+
 [Hero studies](https://dota2.ai/study?hero=tidehunter&lang=en) opens from any expanded scorecard row. Filter by lane opponent, compare two games in the same role or pause a featured example just before the decision. The 7.42a edition covers 128 heroes with three deep reads per hero. Controls and charts follow your language. The original Chinese notes expand on demand. The excerpts use one-second position samples around cited times.
 
 Open **Lane and rotations in this match** even if the library has no examples for that patch. Select a minute to see why the two groups earned different amounts. Expand personal income for five-minute totals. Tap an HP bar before a death or a spell to follow its caster. Meepo and Arc Warden get seat-level income only in this panel.

@@ -62,6 +62,36 @@ describe('checking one of several records for the same play',()=>{
     fireEvent.click(within(mage.closest<HTMLElement>('.ag-rec')!).getByText('21:58.7'));
     expect(cue).toHaveBeenCalledWith(1318.7,second);
   });
+  it('keeps available evidence, waits for the longest read limit and retries on demand',async()=>{
+    const third='log:cast:836';
+    const seen:string[]=[];
+    const now=vi.spyOn(Date,'now').mockReturnValue(50_000);
+    try {
+      vi.stubGlobal('fetch',vi.fn(async(url:string)=>{
+        const ref=new URL(url,'https://example.org').searchParams.get('ref')!;
+        seen.push(ref);
+        if(ref===first)return answer(ref,'幻刺');
+        if(seen.length>3)return answer(ref,ref===third?'潮汐':'天怒');
+        if(ref===third)return Response.json({retryAfterSec:60},{status:429,headers:{'Retry-After':'2'}});
+        return Response.json({retryAfterSec:4},{status:429});
+      }));
+      render(<ReplayRecord {...view} item={{...item,refs:[first,second,third]}}/>);
+      const button=await screen.findByRole('button',{name:'4 秒后重试'});
+      expect(screen.getAllByText('幻刺')).toHaveLength(1);
+      expect(button.hasAttribute('disabled')).toBe(true);
+      fireEvent.click(button);
+      now.mockReturnValue(54_001);
+      fireEvent(window,new Event('pageshow'));
+      expect(seen).toEqual([first,second,third]);
+      fireEvent.click(await screen.findByRole('button',{name:'重试'}));
+      await screen.findByText('潮汐');
+      expect(screen.getAllByText('天怒')).toHaveLength(1);
+      expect(screen.getAllByText('幻刺')).toHaveLength(1);
+      expect(seen).toEqual([first,second,third,second,third]);
+      expect(document.querySelector('.rd-limited')).toBeNull();
+    } finally {now.mockRestore();}
+  });
+
   it('keeps the sampled clock, the start of the push and the exact building log independently playable',async()=>{
     const ref='sieges:beastmaster:7';
     const film:Playback={...board,events:[{t:1500.9,kind:'building',ref:'log:building:5',cite:ref,pushFrom:1500}]};

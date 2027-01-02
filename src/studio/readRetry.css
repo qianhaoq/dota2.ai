@@ -1,0 +1,13 @@
+.rd-limited {
+  display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;
+  margin:8px 0;padding:8px 0;line-height:1.45;font-size:14px;
+  border-block:1px solid var(--rd-line);overflow-wrap:anywhere;
+}
+.rd-limited>span{flex:1 1 13rem;min-width:0;color:var(--rd-muted)}
+.rd-limited>span>b{color:var(--rd-ink)}
+.rd-limited[data-read]>button[type=button] {
+  color:var(--rd-ally);background:transparent;border:1px solid currentColor;
+  border-radius:5px;padding:6px 12px;min-height:42px;font:inherit;font-weight:650;
+  font-variant-numeric:tabular-nums;max-width:100%;white-space:normal;cursor:pointer;
+}
+.rd-limited[data-read]>button[type=button]:disabled{color:var(--rd-muted);border-color:var(--rd-line);cursor:default}

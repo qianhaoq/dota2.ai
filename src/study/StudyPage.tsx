@@ -6,7 +6,8 @@ import { useLang, type Lang } from '../coach/ui';
 import { ChevronDown, Search, X } from '../coach/Icons';
 import { Face } from '../studio/MatchItems';
 import { studyName } from '../studio/StudyProgress';
-import { fmt } from '../studio/playback';
+import { fmt, replayLimit } from '../studio/playback';
+import { LimitedRead } from '../studio/PlaybackRetry';
 import { ten, val } from '../studio/tenCopy';
 import { MatchStudy } from './MatchStudy';
 import { fits, words, type Book, type Match } from './read';
@@ -143,7 +144,7 @@ export default function StudyPage(){
   const { lang }=useLang(),w=words(lang);
   const [params,update]=useSearchParams();
   const hero=params.get('hero')??featured;
-  const [result,setResult]=useState<{key:string;data?:Book}>();
+  const [result,setResult]=useState<{key:string;data?:Book;until?:number|null}>();
   const [attempt,retry]=useState(0);
   const key=JSON.stringify([lang,hero,attempt]);
   useEffect(()=>{
@@ -153,6 +154,11 @@ export default function StudyPage(){
       try {
         if(!/^[a-z][a-z0-9_]{1,50}$/.test(hero))throw Error();
         const res=await fetch('/api/agent/study/'+hero+'?lang='+lang,{signal});
+        if(res.status===429){
+          const {until}=await replayLimit(res);
+          if(!signal.aborted)setResult({key,until});
+          return;
+        }
         if(!res.ok)throw Error();
         const data:Book=await res.json();
         if(!fits(data,hero))throw Error();
@@ -172,6 +178,7 @@ export default function StudyPage(){
   return <Shell wide>
     <div className="hero-guide" lang={lang}>
       {result?.key!==key?<p role="status">{w('loading')}</p>:
+        result.until!==undefined?<LimitedRead lang={lang} topic="caseRead" until={result.until} retry={()=>retry(n=>n+1)}/>:
         result.data?<Edition key={hero} book={result.data} lang={lang} match={params.get('match')} select={select}/>:
         <div className="hg-error" role="status"><p>{w('failed')}</p>
           <button type="button" onClick={()=>retry(n=>n+1)}>{w('retry')}</button>
