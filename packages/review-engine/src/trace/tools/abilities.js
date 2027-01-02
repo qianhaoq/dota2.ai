@@ -458,7 +458,9 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
       unblocked_seconds_from_first_damage: ctrl.controlChain.unblocked_seconds_from_first_damage,
     };
   };
-  // Off cooldown with less mana in those 12 seconds than it costs is not "ready and not cast".
+  // Peak mana and minimum cost need not occur together. Preserve the
+  // historical filter and describe its observation, including unknown mana.
+  const readyMeaning = 'deaths_with_it_ready_and_not_cast: off cooldown 0.5s before death, no cast in prior 12s. Unknown mana included. Castability is unconfirmed. Check mana and spell_blocked_seconds_in_window';
   const afford = (d) => { const cost = manaCost(entry, d[0] - 12, d[0]); const mana = mostMana(trace, h, d[0] - 12, d[0]); return cost == null || mana == null || mana >= cost; };
   const passiveOnDeath = DEATH_TRIGGERED_ABILITIES.has(key);
   const triggered = !passiveOnDeath ? null
@@ -602,7 +604,7 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
       deaths_with_it_ready_and_not_cast_total: unusedAutoRows.length,
       deaths_with_it_ready_and_not_cast: unusedAutoRows,
       casts: combined,
-      note: 'Includes both manual casts (trigger: "manual", from combat log) and automatic activations (trigger: "auto", detected from ability cooldown starts, which emit no combat-log cast event). deaths_with_it_ready_and_not_cast means off-cooldown and affordable, not guaranteed castable — read spell_blocked_seconds_in_window, continuous_spell_block_to_death_seconds, and unblocked_seconds_from_first_damage.',
+      note: 'Includes both manual casts (trigger: "manual", from combat log) and automatic activations (trigger: "auto", detected from ability cooldown starts, which emit no combat-log cast event). ' + readyMeaning + '.',
       gaps: [
         ...gapsFor(trace, ['ability_immunity', 'vision']),
         ...richerGaps,
@@ -640,7 +642,7 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
     ready_unused_deaths_by_killer: readinessKnown ? unusedDeathsByKiller(trace, h, entry, unusedRows) : null,
     immunity_window_examples: immunityExamples(trace, h, key, onImmune, ctx),
     casts,
-    note: 'casts_where lists neutral outcome filters, not mistake counts: peeling, zoning, forcing BKB, or stopping TP do not require killing the target within 12 s, and richer_enemy_within_1300 reports who was within 1300 by minute net-worth rank (not reachability or target priority). deaths_with_it_ready_and_not_cast means off-cooldown and affordable, not guaranteed castable — read spell_blocked_seconds_in_window, continuous_spell_block_to_death_seconds, and unblocked_seconds_from_first_damage (e.g. stun chains or Legion Commander Duel).',
+    note: 'casts_where lists neutral outcome filters, not mistake counts: peeling, zoning, forcing BKB, or stopping TP do not require killing the target within 12 s, and richer_enemy_within_1300 reports who was within 1300 by minute net-worth rank (not reachability or target priority). ' + readyMeaning + ' (e.g. stun chains or Legion Commander Duel).',
     gaps: [
       ...gapsFor(trace, ['ability_immunity', 'vision']),
       ...richerGaps,
