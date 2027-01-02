@@ -44,12 +44,16 @@ describe('DSH recording and coach timeline',()=>{
       steam={{state:'missing',initial:false,retry:()=>{}}}/>;
     const view=render(desk());
     const chat=view.getByLabelText('question');
+    const replay=view.container.querySelector<HTMLElement>('.rd-desk')!;
+    replay.scrollIntoView=vi.fn();
     fireEvent.click(view.container.querySelector('[data-coach-reel]')!);
+    expect(replay.scrollIntoView).toHaveBeenCalledWith({block:'start',behavior:'instant'});
     const chapter=view.container.querySelector('.rd-chapter');
     expect(chapter?.querySelector('h1')?.textContent).toBe(story[1].title);
     for (let i=0;i<4;i++) view.rerender(desk());
     expect(view.container.querySelectorAll('.rd-chapter')).toHaveLength(1);
     expect(view.container.querySelector('.rd-chapter')).toBe(chapter);
+    expect(replay.scrollIntoView).toHaveBeenCalledTimes(1);
     expect(view.getByLabelText('question')).toBe(chat);
   });
   it('starts paused on the first verified coach choice, leaving both actual timestamps intact',()=>{
