@@ -245,3 +245,36 @@ test('DSH sync avoids an extra approval job only for an unrelated completion dur
   assert.equal(deferForBuild(pr, other, { headSha: head, checks: {} }), false);
   assert.equal(deferForBuild(pr, other, { headSha: head, checks: { 'External PR Guard': { status: 'in_progress' } } }), false);
 });
+
+test('DSH sync rechecks the verified tree when GitHub moves the approval to a merge of main', async () => {
+  const guard = require('./external-pr-guard.cjs');
+  const repo = { owner: owner.login, repo: 'dota2.ai' };
+  const sync = { ...pr, head: { ...pr.head, ref: 'automation/dsh-command-version' } };
+  const context = { repo, payload: { action: 'synchronize', pull_request: sync } };
+  const receipt = sha => '<!-- dsh-command-approval -->\nVerified dsh-v0.2.335 on npm and GitHub. ' +
+    'The entire tree at ' + sha + ' matches the commands regenerated from main. Required checks and Codex review passed.';
+  const bot = { user: { login: 'github-actions[bot]' }, state: 'APPROVED', commit_id: head, body: receipt(moved) };
+  const reviews = [
+    { ...bot, id: 1 }, // #922: commit_id followed the branch, but the approved SHA did not.
+    { ...bot, id: 2, body: receipt(head) },
+    { ...bot, id: 3, user: owner },
+    { ...bot, id: 4, state: 'DISMISSED' },
+    { ...bot, id: 5, body: 'Unrelated approval' },
+    { ...bot, id: 6, body: receipt(head), commit_id: moved },
+    { ...bot, id: 7, body: receipt('invalid') },
+    { ...bot, id: 8, body: receipt(head).split('The entire tree')[0] },
+  ];
+  const events = [];
+  const pulls = { listReviews: reviews, dismissReview: async args => events.push(args.review_id) };
+  const github = { paginate: async rows => rows, rest: {
+    pulls, checks: { create: async args => events.push(args.head_sha) },
+  } };
+  const invoke = () => guard.run({ github, context, core: { info() {} } });
+  await invoke();
+  assert.deepEqual(events, [1, 6, 7, 8, head]);
+
+  events.length = 0;
+  pulls.dismissReview = async () => { throw new Error('dismissal failed'); };
+  await assert.rejects(invoke(), /dismissal failed/);
+  assert.deepEqual(events, []); // No green guard if the old approval could not be retired.
+});
