@@ -188,6 +188,32 @@ test('Ursa counters link to the nearest Overpower, the last death and the earlie
   await check();
 });
 
+test('switching counters keeps one price sheet and one five-second comparison',async({page})=>{
+  const check=readOnly(page);
+  await page.goto(tide);
+  const answer=page.getByRole('region',{name:'克制装备 · 熊战士'});
+  const prices=answer.locator('.cc-prices'), sequence=answer.locator('.cc-order');
+  const choose=(k:string)=>answer.locator('[data-defense="'+k+'"]').click();
+  for (const k of ['cyclone','heavens_halberd','ghost','cyclone','ghost']) {
+    await choose(k);
+    await expect(prices).toHaveCount(1);
+    await expect(sequence).toHaveCount(1);
+    await expect(answer.locator('[data-defense][aria-expanded=true]')).toHaveCount(1);
+    await expect(prices).toHaveJSProperty('open',false);
+    await expect(sequence).toHaveJSProperty('open',false);
+    await prices.locator('summary').click();
+    await expect(prices.locator('tr[data-peer]')).toHaveCount(k==='cyclone'?1:0);
+    await sequence.locator('summary').click();
+    await expect(sequence.locator('option')).toHaveCount(8);
+    await sequence.locator('select').selectOption('log:death:110');
+    await expect(sequence.locator('[data-step="log:death:110"]')).toHaveCount(1);
+  }
+  await choose('ghost');
+  await expect(answer.locator('.cc-detail')).toBeHidden();
+  await expect(answer.locator('.cc-detail details')).toHaveCount(0);
+  await check();
+});
+
 test('compare full prices and replay the chosen delivery at its slot time',async({page})=>{
   const check=readOnly(page);
   await page.goto(tide);
