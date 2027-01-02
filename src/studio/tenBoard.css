@@ -173,7 +173,8 @@
   .tb-detail .tb-switch button{flex:auto}
 }
 .rd-desk .tb-cue{display:flex;align-items:center;gap:14px;margin:15px 0 16px}
-.rd-desk .tb-cue h1{font:740 clamp(18px,2.12cqw,26px)/1.37 var(--title-font,serif);letter-spacing:normal;margin:0;text-wrap:pretty}
+.rd-desk .tb-cue h1{font:740 clamp(18px,2.12cqw,26px)/1.37 var(--title-font,serif);letter-spacing:normal;margin:0;text-wrap:pretty;overflow-wrap:anywhere}
+.rd-desk .tb-cue h1:lang(zh){font-size:clamp(17px,2.05cqw,24px)}
 .rd-desk .tb-cue>button{border:0;font:700 14px/1.4 system-ui;white-space:nowrap;background:#b33620;color:#fff;padding:8px 16px;
   clip-path:polygon(3% 1%,100% 0,97% 98%,0 100%);font-variant-numeric:tabular-nums;cursor:pointer}
 .rd-desk .tb-cue>button:hover{background:#872515}
