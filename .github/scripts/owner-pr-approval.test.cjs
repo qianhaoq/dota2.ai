@@ -220,3 +220,28 @@ test('owner approval and watchdog leave verified DSH version heads to the dedica
     assert.deepEqual(plan({ ...behind, headRef }, 0).actions, [{ type: 'update-branch' }]);
   }
 });
+
+test('DSH sync avoids an extra approval job only for an unrelated completion during its build', () => {
+  const { deferForBuild } = require('./dsh-command-approval.cjs');
+  const other = { eventName: 'workflow_run', payload: { workflow_run: { head_sha: base } } };
+  const own = { eventName: 'workflow_run', payload: { workflow_run: { head_sha: head } } };
+  const linked = { eventName: 'workflow_run', payload: { workflow_run: { head_sha: base, pull_requests: [{ number: pr.number }] } } };
+  for (const name of ['ci / Build & Test', 'e2e']) {
+    const snapshot = { headSha: head, checks: { [name]: { status: 'in_progress' } } };
+    assert.equal(deferForBuild(pr, other, snapshot), true);
+    // The last completion may beat the rollup update. Always let the independent
+    // job read fresh checks on that event, scheduled sweeps and manual retries.
+    assert.equal(deferForBuild(pr, own, snapshot), false);
+    assert.equal(deferForBuild(pr, linked, snapshot), false);
+    for (const eventName of ['schedule', 'workflow_dispatch']) {
+      assert.equal(deferForBuild(pr, { ...other, eventName }, snapshot), false);
+    }
+    assert.equal(deferForBuild(pr, { eventName: 'workflow_run', payload: {} }, snapshot), false);
+    assert.equal(deferForBuild(pr, other, { ...snapshot, headSha: moved }), false);
+    assert.equal(deferForBuild(pr, other, { headSha: head, checks: { [name]: { status: 'completed', conclusion: 'success' } } }), false);
+  }
+  assert.equal(deferForBuild(pr, other, undefined), false);
+  assert.equal(deferForBuild(pr, other, { headSha: head }), false);
+  assert.equal(deferForBuild(pr, other, { headSha: head, checks: {} }), false);
+  assert.equal(deferForBuild(pr, other, { headSha: head, checks: { 'External PR Guard': { status: 'in_progress' } } }), false);
+});
