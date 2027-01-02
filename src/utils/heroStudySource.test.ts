@@ -113,6 +113,16 @@ describe('full-game research boundaries',()=>{
       expect(()=>checkPublicFields({rows:[{deep:[bad]}]})).toThrow();
     expect(()=>checkPublicFields({rows:[{match:9184670298,hero:'beastmaster',ref:'log:cast:7'}]})).not.toThrow();
   });
+  it('checks every value under repeated keys and inspects decoded field names',()=>{
+    for (const bad of [
+      {label:'file.dem.bz2'}, {label:'file.dem'}, {label:'76561198000000000'},
+      {label:76_561_198_000_000_000}, {label:'Bearer private'}, {label:'https://example.invalid'},
+      {'quoted"name_account':null}, {playerName:'name'}, {'https://example.invalid':1},
+      {toJSON:()=>({private_account:1})},
+    ]) {
+      expect(()=>checkPublicFields({rows:[{label:'public'},[bad]]})).toThrow();
+    }
+  });
   it('marks lost economic, hit-count and position sources without inventing a lane result',async()=>{
     const {args,options}=input();
     await qualifyLadder(args,options);
