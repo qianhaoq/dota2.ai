@@ -352,13 +352,15 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf, clockLink }: Ev
   }
   if (data.kind === 'cast') {
     const [, caster, ability] = (data.ref ?? '').split(':');
+    const spell = data.names[caster+'_'+ability] ?? N(ability);
+    const actions = r.opposing_ult_or_bkb;
     const sideKnown = data.subject_side != null;
     const opposing = data.subject_side === 'enemy';
     return (
       <div className="ag-rec">
         <p className="ag-rec-head">
           <b>{eventClock(r)}</b>
-          {caster && ability && <> · {N(caster)} · {data.names[caster+'_'+ability] ?? N(ability)}</>}
+          {caster && ability && <> · {N(caster)} · {spell}</>}
           {r.target != null
             ? <> · {t(T.target)} {N(r.target)}{r.target_hp && <em> {r.target_hp.hp}/{r.target_hp.max_hp}</em>}</>
             : r.trigger ? <> · {t(r.trigger === 'auto' ? T.autoTriggered : T.manualCast)}</> : <> · {t(T.target)} {N(r.target)}</>}
@@ -370,6 +372,21 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf, clockLink }: Ev
           {r.target_spell_immune != null && <span className={`ag-chip ${r.target_spell_immune ? 'is-warn' : ''}`}>{t(r.target_spell_immune ? T.immune : T.notImmune)}</span>}
           {r.target_stunned_seconds != null && <span className={`ag-chip ${r.target_stunned_seconds > 0 ? 'is-good' : 'is-warn'}`}>{r.target_stunned_seconds > 0 ? `${t(T.stunned)} ${r.target_stunned_seconds}${t(T.sec)}` : t(T.noStun)}</span>}
         </p>
+        {Array.isArray(actions?.rows) && actions.rows.length > 0 && (
+          <details>
+            <summary>{t(T.opposingCastTimes)}</summary>
+            {actions.rows.map((x: any, i: number) => (
+              <p key={i} className="ag-rec-line">
+                <b>{x.clock}</b> {N(x.hero)} · {N(x.action)}{x.target && <> → {N(x.target)}</>}
+                <span className="ag-chip">{x.same_tenth ? t(T.commandTied)
+                  : t(x.earlier_by_s != null ? T.commandBefore : T.commandAfter)
+                    .replace('{n}', Number(x.earlier_by_s ?? x.later_by_s).toLocaleString(lang))}</span>
+                {x.audited_spell_cooling && <span className="ag-chip">{spell} {t(T.states.on_cooldown)}</span>}
+              </p>
+            ))}
+            {actions.additional_pairs > 0 && <small>{t(T.otherCommands).replace('{n}', String(actions.additional_pairs))}</small>}
+          </details>
+        )}
         {followUp({ r, N, t, clockLink })}
         {sideKnown && 'richer_enemies_within_1300' in r && (
           <p className="ag-rec-line">
