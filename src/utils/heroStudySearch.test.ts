@@ -215,6 +215,13 @@ describe('external evidence boundary',()=>{
     expect(isKbVerifiedSource(a)).toBe(false);
     expect(a.kb_verified_facts).toBeUndefined();
     expect(bindComparisons(inputs,anchor,[ref,a])).toMatchObject([{case_id:id,match_ref:local,snapshot:a.snapshot,at}]);
+    const earlier={evidence:[{refs:[local]}]};
+    const repeated={...anchor,story:[earlier,...anchor.story]};
+    expect(bindComparisons(inputs,repeated,[ref,a])).toMatchObject([{case_id:id,match_ref:local,at}]);
+    expect(bindComparisons(inputs,{...anchor,story:[earlier]},[ref,a])).toEqual([]);
+    for(const clock of ['20:14','20:15.8','bad']){
+      expect(bindComparisons(inputs,{...repeated,findings:[{evidence:[{refs:[local],clock}]}]},[ref,a])).toEqual([]);
+    }
     expect(bindComparisons(inputs,anchor,[a])).toEqual([]);
     expect(bindComparisons(inputs,anchor,[{...ref,background_only:true},a])).toEqual([]);
     expect(bindComparisons(inputs,anchor,[ref,{...ref,t:at+.1},a])).toEqual([]);
