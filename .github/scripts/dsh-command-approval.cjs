@@ -67,8 +67,13 @@ async function dismissStale(github, repo, pr) {
   const args = { ...repo, pull_number: pr.number };
   const reviews = await github.paginate(github.rest.pulls.listReviews, { ...args, per_page: 100 });
   for (const r of reviews) {
-    if (r.user?.login === 'github-actions[bot]' && r.body?.startsWith(RECEIPT) &&
-        r.state === 'APPROVED' && (r.commit_id !== pr.head.sha || pr.base.ref !== 'main')) {
+    if (r.user?.login !== 'github-actions[bot]' || r.state !== 'APPROVED' || !r.body?.startsWith(RECEIPT)) continue;
+    // After an update from main, GitHub can report the new head as commit_id
+    // even though the bot verified the previous head (#922). Check both.
+    const receipt = r.body.slice(RECEIPT.length).trim();
+    const verified = receipt.match(/\bThe entire tree at ([0-9a-f]{40}) matches\b/)?.[1];
+    if (pr.base.ref !== 'main' || r.commit_id !== pr.head.sha ||
+        (receipt && verified !== pr.head.sha)) {
       await github.rest.pulls.dismissReview({ ...args, review_id: r.id, message: 'DSH command sync changed. Rechecking the new revision.' });
     }
   }
