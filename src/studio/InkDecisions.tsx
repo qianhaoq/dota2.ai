@@ -4,6 +4,8 @@ import { renderInlineProse } from '../coach/CoachProse';
 import { ChevronLeft, ChevronRight, CirclePlay } from '../coach/Icons';
 import { citedPlay, decisionDistances } from './inkCitations';
 import { InkPortrait } from './InkPortrait';
+import { Item } from './MatchItems';
+import { items as itemNames } from '../../lib/data/reference/data/names.json';
 import { CLOCK_ONLY, fmt, type Playback, type ReplayEvent, type Stop, type Lang } from './playback';
 import { eventText, label } from './replayCopy';
 
@@ -70,8 +72,15 @@ function Decision({ notes, board, stops, lang, visit, jump, cue, onTime, page, s
   const positions = decisionDistances(rows,note.evidence,board,lang);
   const prose = (text: string) => renderInlineProse(text, {lang, onJumpTime: at =>
     direct && Math.floor(direct.time) === at ? onTime(direct.time,direct.ref) : jump(at, index >= 0 ? index : undefined)});
+  const icons = (keys?:string[]) => {
+    const db=itemNames as Record<string,Partial<Record<Lang,string>>>;
+    const ids=[...new Set((keys??[]).filter(k=>typeof k==='string' && Object.hasOwn(db,k)))];
+    return ids.length ? <span className="ink-action-gear">
+      {ids.map(id=><Item key={id} id={id} lang={lang} name={board.names['item_'+id]??db[id][lang]??db[id].en}/>)}
+    </span>:null;
+  };
   const action = (a: typeof actions[number]) => <>
-    <p className="ink-alternative">{prose([a.when,a.do].filter(Boolean).join(lang==='zh'?'，':' — '))}</p>
+    <p className="ink-alternative">{icons(a.items)}{prose([a.when,a.do].filter(Boolean).join(lang==='zh'?'，':' — '))}</p>
     {a.why && a.why !== a.do && <p className="ink-reason">{prose(a.why)}</p>}
   </>;
   const detail = what && what !== note.title && <p>{prose(what)}</p>;
@@ -111,7 +120,8 @@ function Decision({ notes, board, stops, lang, visit, jump, cue, onTime, page, s
           </div>)}
       </div>}
       {actions.length>0 && detail && <details><summary>{analysis}</summary>{detail}</details>}
-      {actions.length>1 && <details><summary>{other} ({actions.length-1})</summary>
+      {actions.length>1 && <details className="ink-more-items"><summary>{other} ({actions.length-1})
+        {icons(actions.slice(1).flatMap(a=>a.items??[]))}</summary>
         {actions.slice(1).map((a,i)=><div key={i}>{action(a)}</div>)}
       </details>}
     </div>

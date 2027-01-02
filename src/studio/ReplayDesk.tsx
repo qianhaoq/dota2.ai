@@ -16,6 +16,7 @@ import { CaseIndex, CasePanel } from './CasePanel';
 import { useGuidedReel } from './useGuidedReel';
 import { useFigures } from './useFigures';
 import { MatchNotes, MatchReading, openingPause, matchLead } from './MatchReading';
+import { CounterItems } from './CounterItems';
 import { TenBoard,hasTen } from './TenBoard';
 import { personalClip, replayReport } from './tenData';
 import { ten } from './tenCopy';
@@ -213,6 +214,10 @@ const ReplayField=forwardRef<DeskHandle,Props>(function ReplayField({
     if (time<b.from || time>b.to) return;
     seek(time,true,eventRef);
     intoView();
+  };
+  const itemTime=(time:number,ref:string)=>{
+    goTo(time,ref);
+    if (!noDepth && shot.mode!=='video') patch({mode:'depth',focus:player.me});
   };
   // Follow a cited pause without throwing away its explanation. A manual
   // scrub or chat jump still owns the playhead independently of the coach.
@@ -464,6 +469,7 @@ const ReplayField=forwardRef<DeskHandle,Props>(function ReplayField({
       }}>▶ {fmt(current.t)}</button>}
       <h1>{lead}</h1>
     </div>}
+    {overview && !preparing && <CounterItems board={b} lang={lang} onTime={itemTime}/>}
     {reportData && <div hidden={!reportVisible}>
       {endReport}
     </div>}
@@ -610,6 +616,8 @@ const ReplayField=forwardRef<DeskHandle,Props>(function ReplayField({
           {!preparing && !lesson && selected && <CastOrder board={b} lang={lang} action={selected} select={e=>player.cue(e.t,e.ref)}/>}
           {!preparing && !lesson && selected && deathRef && <PinnedDeath key={[b.match_id,b.me,lang,selected.ref,selected.t,deathRef].join('/')}
             board={b} lang={lang} event={selected} cite={deathRef} desk={root}/>}
+          {review && !preparing && !lesson && selected?.kind==='death' && shot.time===selected.t && !shot.playing &&
+            <CounterItems board={b} lang={lang} death={selected} onTime={itemTime}/>}
           </div>
         </div>}
         {active}
