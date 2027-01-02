@@ -377,6 +377,13 @@ export const T = {
   atRoshan: { en: 'At Roshan', zh: '在场', ru: 'У Рошана', es: 'En Roshan' },
   roshanMe: { holder: { en: 'you held the Aegis', zh: '盾在你身上', ru: 'Aegis был у вас', es: 'llevabas el Aegis' }, there: { en: 'you were there', zh: '你在场', ru: 'вы были там', es: 'estabas allí' }, not_there: { en: 'you were not there', zh: '你不在场', ru: 'вас там не было', es: 'no estabas allí' } } as Record<string, Tri>,
   next300: { en: 'Buildings taken in the next 300 s', zh: '之后 300 秒拆掉的建筑', ru: 'Постройки за следующие 300 с', es: 'Estructuras tiradas en los siguientes 300 s' },
+  opposingCastTimes: { en: 'Opposing ultimates and BKB', zh: '对手的大招和黑皇杖', ru: 'Ультимейты и БКБ соперников', es: 'Definitivas y BKB rivales' },
+  commandBefore: { en: '{n}s earlier', zh: '早 {n} 秒', ru: 'на {n} с раньше', es: '{n} s antes' },
+  commandAfter: { en: '{n}s later', zh: '晚 {n} 秒', ru: 'на {n} с позже', es: '{n} s después' },
+  commandTied: { en: 'Same time', zh: '同时', ru: 'Одновременно', es: 'A la vez' },
+  otherCommands: { en: '{n} more outside this list', zh: '另有 {n} 次未列出', ru: 'Ещё {n} вне списка', es: 'Otras {n} fuera de la lista' },
+  roshanDeadAt: { en: 'Roshan slain', zh: '肉山阵亡', ru: 'Рошан убит', es: 'Roshan murió' },
+  roshanNotBefore: { en: 'No respawn before {time}', zh: '{time} 前无法重生', ru: 'Возрождение не раньше {time}', es: 'No reaparece antes de {time}' },
   roshanKilledBy: { en: 'Killed by', zh: '击杀', ru: 'Добил', es: 'Último golpe' },
   roshanNoPickup: { en: 'no Aegis pickup seen within 30 s', zh: '30 秒内没看到有人捡盾', ru: 'подбор Aegis не замечен в течение 30 с', es: 'no se vio recoger el Aegis en 30 s' },
   aegisStolen: { en: 'stolen', zh: '被抢', ru: 'украден', es: 'robado' },
@@ -724,7 +731,8 @@ export function sourceLabel(raw: string | null | undefined, lang: Lang, kind: 't
 }
 
 /** A building's engine key ("badguys_tower1_mid") in words: which kind, which lane. The side is told by the column it stands in. */
-export function buildingLabel(key: string, lang: Lang): string {
+export function buildingLabel(key: string | null | undefined, lang: Lang): string {
+  if (!key) return pickLang(T.states.unknown, lang);
   const m = key.match(/(?:^|_)(tower(\d)|melee_rax|range_rax|fort)(?:_(top|mid|bot))?$/);
   if (!m) return pretty(key);
   const kind = m[2] ? pickLang(T.building.tower, lang).replace('{n}', m[2]) : pickLang(T.building[m[1]], lang);

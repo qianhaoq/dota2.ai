@@ -276,7 +276,9 @@ Dedicated Grok Bot channel: self-hosted/production deployments can set `GROK_CHA
 
 ## How the coach checks a claim
 
-The review agent (`v189`) starts with `match_brief`. It can query the match, compare it with patch data and decide which plays to explain. [Verification](lib/agent/review/verify.js) checks references, times and numbers against that run. Unsupported material can be repaired or removed. [Evidence](lib/agent/evidence.js) is recomputed from the replay. Missing data stays `null` or appears in `gaps`. To check a missed cast, jump to that death and look at mana and disables. A cooldown ending tells you only when the timer expired.
+The review agent (`v190`) starts with `match_brief`. It can query the match, compare it with patch data and decide which plays to explain. [Verification](lib/agent/review/verify.js) checks references, times and numbers against that run. Unsupported material can be repaired or removed. [Evidence](lib/agent/evidence.js) is recomputed from the replay. Missing data stays `null` or appears in `gaps`. To check a missed cast, jump to that death and look at mana and disables. A cooldown ending tells you only when the timer expired.
+
+When you open an ultimate cast, you can compare up to six nearby enemy ultimates and Black King Bar uses within 12 seconds on either side. Tied timestamps give no order. When the patch, standard mode and Roshan kill are known, decisions after fights or towers can show a time before which Roshan cannot return. His actual respawn remains unknown.
 
 Where item and death records agree, open the item build evidence to see how often each top killer killed you before an item reached a usable slot. The two numbers compare that count with the same opponent’s total for the whole game.
 
