@@ -28,6 +28,8 @@ Install or update the Dota 2 replay coach in my active desktop profile using exa
 
 ### Update
 
+**Update inside DSH.** For npm installs, refresh **Plugins**, open **dota2.ai** and confirm **Update to…** when a compatible version appears. If you used a local archive or checkout, switch to the npm package below once in the same profile.
+
 Use the exact version for both installs and upgrades. To update from an older copy of this guide, get the [current command on dota2.ai](https://dota2.ai/developers#ways-dsh).
 
 - **Desktop App**: paste into a chat in DeepSeek Harness and press Enter:
@@ -179,6 +181,8 @@ DEEPSEEK_API_KEY=… node packages/dsh/scripts/live-review.mjs packages/dsh/dist
 3. 按提示刷新或重启后，点左侧栏 **dota2.ai** 即可使用。
 
 **更新插件**
+
+**在 DSH 内更新。** 如果通过 npm 安装，在 **插件** 页刷新，选择 **dota2.ai → 更新到…** 并确认。只会列出兼容当前宿主的新版本。源码或本地压缩包用户先在同一配置中用下面的 npm 包名重新安装一次。
 
 安装和更新都用指定版本的命令。如果你在看旧版文档，请复制[官网当前命令](https://dota2.ai/developers?lang=zh#ways-dsh)。
 

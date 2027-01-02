@@ -169,7 +169,7 @@ jobs:
         if: steps.meta.outputs.skip_build != 'true'
         run: node packages/dsh/scripts/pack.mjs --out dist-dsh --version "${{ steps.meta.outputs.version }}"
 
-      - name: Install the same archive in clean DSH 0.2, 0.3 and 0.4 profiles
+      - name: Install the same archive in historical and newly adapted DSH profiles
         if: steps.meta.outputs.skip_build != 'true'
         run: |
           npm install --global "pnpm@${PNPM_VERSION}"
@@ -179,11 +179,24 @@ jobs:
             echo "::warning::DSH latest changed. Verify the new host and update DSH_VERSION and the CLI instructions."
           fi
           archives=("$GITHUB_WORKSPACE"/dist-dsh/*.tgz)
-          for version in 0.2.2-rc.5 0.3.0-rc.1 "$DSH_VERSION"; do
+          extra=$(node --input-type=module -e "
+            import { additionalReleaseHost } from './.github/scripts/dsh-release-meta.mjs';
+            import { readFileSync } from 'node:fs';
+            const policy = JSON.parse(readFileSync('.github/dsh-compat.json', 'utf8'));
+            console.log(additionalReleaseHost(policy, process.env.DSH_VERSION));
+          ")
+          baseline=$(jq -er '.baseline' .github/dsh-compat.json)
+          for version in 0.2.2-rc.5 0.3.0-rc.1 "$DSH_VERSION" "$extra"; do
+            if [[ -z "$version" ]]; then continue; fi
             echo "::group::DSH $version"
             host="$RUNNER_TEMP/dsh-$version"
             mkdir -p "$host"
             npm install --prefix "$host" --no-audit --no-fund "@deepseek-ai/dsh@$version"
+            if [[ "$version" == "$baseline" ]]; then
+              actual=$(jq -er '.packages["node_modules/@deepseek-ai/dsh"].integrity' "$host/package-lock.json")
+              expected=$(jq -er '.baselineIntegrity' .github/dsh-compat.json)
+              test "$actual" = "$expected"
+            fi
             node packages/dsh/scripts/installed-smoke.mjs "${archives[0]}" --dsh "$host/node_modules/@deepseek-ai/dsh/lib/bin.js" --browser
             echo "::endgroup::"
           done
@@ -220,20 +233,22 @@ jobs:
             exit 0
           fi
           if [ -n "${NODE_AUTH_TOKEN}" ]; then
-            printf '%s\n' '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}' > "$RUNNER_TEMP/npmrc"
+            printf '%s\n' "//registry.npmjs.org/:_authToken=\${NODE_AUTH_TOKEN}" > "$RUNNER_TEMP/npmrc"
             export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/npmrc"
           else
             echo "::notice::NPM_TOKEN secret is not set; attempting npm Trusted Publishing (OIDC)..."
           fi
+          archives=(./dist-dsh/*.tgz)
+          test "${#archives[@]}" = 1 && test -s "${archives[0]}" || exit 1
+          tarball_path="${archives[0]}"
           publish_log="$RUNNER_TEMP/npm-publish.log"
           set +e
-          npm publish ./dist-dsh/*.tgz --access public --provenance >"${publish_log}" 2>&1
+          npm publish "$tarball_path" --access public --provenance >"${publish_log}" 2>&1
           publish_rc=$?
           set -e
           cat "${publish_log}"
 
           if [ "${publish_rc}" -ne 0 ]; then
-            tarball_path=$(ls ./dist-dsh/*.tgz | head -n 1)
             if node .github/scripts/dsh-release-meta.mjs verify-published --version "${VERSION}" --tarball "${tarball_path}" --publish-log "${publish_log}"; then
               echo "::notice::@qianhaoq/dsh-dota2ai@${VERSION} is already published on npm with matching dist.shasum; treating duplicate publish as idempotent success."
             else
@@ -253,7 +268,7 @@ jobs:
               break
             fi
             if [ "${publish_rc}" -eq 0 ] && [ "${attempt}" = "2" ] && echo "${latest}" | grep -q "stage"; then
-              npm publish ./dist-dsh/*.tgz --access public --provenance || true
+              npm publish "$tarball_path" --access public --provenance || true
             fi
             sleep 5
           done
@@ -328,3 +343,18 @@ jobs:
           else
             gh pr create --base main --head "$BRANCH" --title "$title" --body-file "$RUNNER_TEMP/body.md"
           fi
+
+  release-alert:
+    needs: [release, sync-commands]
+    if: >-
+      always() && needs.release.result != 'skipped' &&
+      (github.event_name != 'workflow_dispatch' || inputs.publish) &&
+      (needs.release.result != 'success' || needs.release.outputs.published == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - uses: qianhaoq/devflow-gates/scripts/dsh-release/alert@e7931da8be9bfb6905cbfc6db23bf86497203d5e # devflow-gates#39
+        with:
+          result: ${{ needs.release.result == 'success' && needs.sync-commands.result == 'success' && 'success' || 'failure' }}
