@@ -83,3 +83,25 @@
   .rd-desk .tb-cue:has(+ .cc-answers){margin-block:9px}
   .rd-desk .cc-answers .cc-line{padding-block:4px}
 }
+.cc-prices{max-width:41rem;margin-block:5px 8px;font-size:13px}
+.cc-prices summary{padding-block:5px;color:var(--rd-ally);font-weight:650;cursor:pointer}
+.cc-prices table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.cc-prices caption{text-align:start;font-size:12px;margin-block:2px 6px}
+.cc-prices :is(th,td){text-align:center;min-width:0;border-bottom:1px solid var(--rd-line);padding:2px 4px}
+.cc-prices thead th{font-size:12px;font-weight:500;overflow-wrap:normal}
+.cc-prices th:first-child{text-align:start;padding-left:0}
+.cc-prices th>span{display:flex;align-items:center;gap:6px;font-weight:500}
+.cc-prices .tb-item{width:32px;flex:none}
+.cc-prices tr[data-peer]{background:var(--cc-tint);color:var(--rd-ally)}
+.cc-prices td{white-space:nowrap}
+.rd-desk .cc-prices button{
+  color:var(--rd-ally);background:var(--rd-paper);border:1px solid var(--rd-line);
+  border-radius:4px;font:inherit;font-weight:650;padding:3px 6px;min-height:32px;white-space:nowrap
+}
+@container answers (max-width:440px){
+  .cc-prices table{font-size:12px}
+  .cc-prices :is(td,th){padding-inline:2px}
+  .cc-prices .tb-item{width:26px}
+  .cc-prices th>span{gap:3px}
+  .rd-desk .cc-prices button{padding-inline:4px;min-height:36px}
+}

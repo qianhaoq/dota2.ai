@@ -49,6 +49,26 @@ describe('the defensive options come from a particular fight and the patch of th
       {death:{t:2720.3,ref:'log:death:110'},prior:{t:2700.1,ref:'log:item_use:1593'},cooling:2},
     ]);
   });
+  it('compares full prices at each verified delivery, without claiming a purchase was possible',()=>{
+    const steps=rows()[0].milestones;
+    expect(steps.map(x=>[x.id,x.before])).toEqual([
+      ['mage_slayer',2],['consecrated_wraps',2],['blink',4],['lotus_orb',5],['ghost',7],
+    ]);
+    expect(steps[1]).toMatchObject({at:1284.9,gold:2600});
+    expect(steps[1].gold).toBe(find('cyclone').gold);
+    expect(steps[2].at).toBe(1771.9);
+    expect(steps[4].at).toBe(2506.8);
+    expect(rows(zh,{...b,from:1})[0].milestones).toEqual([]);
+    expect(rows(zh,{...b,facts:undefined})[0].milestones).toEqual([]);
+    expect(rows(zh,withMe({items:null}))[0].milestones).toEqual([]);
+    for(const change of [{cost:0},{cost:null},{first_held:'29:20'},{first_held:null},{consumed_on_pickup:true}]){
+      const data=blank(s=>Object.assign(s.record.my_big_items_in_order.find((i:any)=>i.item==='blink'),change));
+      expect(rows(data)[0].milestones.map(i=>i.id)).not.toContain('blink');
+    }
+    const tie={...b,events:b.events.map(e=>e.ref==='log:death:59'?{...e,t:1771.9}:e)};
+    expect(rows(zh,tie)[0].milestones.map(i=>i.id)).not.toContain('blink');
+    expect(rows(blank(s=>{s.record.my_big_items_in_order=null}))[0].milestones).toEqual([]);
+  });
   it('does not fill missing holdings, cooldowns, casts or dispels',()=>{
     const a=find('ghost',zh,withMe({items:null}));
     expect(a.first).toBeNull();

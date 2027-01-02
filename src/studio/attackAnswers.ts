@@ -24,17 +24,37 @@ export type Answer = {
     death:ReplayEvent; cast?:ReplayEvent; cooling?:number|null; prior?:ReplayEvent;
   }[];
 };
-export type Matchup = {enemy:string; patch:string; count:number; options:Answer[]};
+type HeldItem={item:string; name:string; cost:number; first_held:string; consumed_on_pickup?:boolean};
+type Milestone={id:string; name:string; gold:number; at:number; before:number};
+export type Matchup = {enemy:string; patch:string; count:number; options:Answer[]; milestones:Milestone[]};
+
+// Use the item in a usable slot, never the shop, component or courier time.
+// Require the same clock from the build record and the full playback.
+function delivered(b:Playback, me:number, id:string, label?:string|null) {
+  const spans=b.heroes[me].items?.find(i=>i.key==='item_'+id)?.held;
+  const start=spans?.[0]?.[0], inBuild=parseClock(label);
+  if (start==null || !Number.isFinite(start) || start<b.from || start>b.to ||
+      inBuild==null || Math.floor(start)!==inBuild || spans?.some(s=>s[0]<start)) return null;
+  return start;
+}
+
+function buildSteps(b:Playback, me:number, items:HeldItem[]|null, deaths:ReplayEvent[]):Milestone[] {
+  if (b.from!==0 || !b.facts?.complete || !Array.isArray(items)) return [];
+  return items.flatMap(i=>{
+    if (!i?.item || !i.name || i.consumed_on_pickup || !Number.isSafeInteger(i.cost) || i.cost<=0 ||
+        items.filter(x=>x?.item===i.item).length!==1) return [];
+    const at=delivered(b,me,i.item,i.first_held);
+    if (at==null || deaths.some(d=>d.t===at)) return [];
+    return [{id:i.item,name:i.name,gold:i.cost,at,before:deaths.filter(d=>d.t<at).length}];
+  }).sort((a,z)=>a.at-z.at);
+}
 
 function option(b:Playback, me:number, foe:number, k:Killer, deaths:ReplayEvent[], item:ItemFact):Answer|null {
   if (!item || !Object.hasOwn(actions,item.item) || !item.name || typeof item.name!=='string') return null;
   const id=item.item as Defense;
   if (!Array.isArray(item.how) || !item.how.includes(actions[id]) || !item.active_mechanics) return null;
   const key='item_'+id, gear=b.heroes[me].items?.find(i=>i.key===key);
-  // This is the first usable slot, never a purchase time or the time a courier left base.
-  const start=gear?.held?.[0]?.[0], inBuild=parseClock(item.player_first_held);
-  const first=start!=null && Number.isFinite(start) && start>=b.from && start<=b.to &&
-    inBuild!=null && Math.floor(start)===inBuild ? start : null;
+  const first=delivered(b,me,id,item.player_first_held);
   const uses=b.events.filter(e=>e.kind==='item' && e.actor===me && e.key===key);
   const kit=Array.isArray(k.their_abilities)?k.their_abilities:[];
   const strong=kit.find(a=>k.wiki_mechanics?.dispel_applied?.[a.ability]==='strong' && a.ability==='ursa_enrage');
@@ -93,7 +113,8 @@ export function attackAnswers(b:Playback, data?:Evidence|null):Matchup[] {
     const deaths=b.events.filter(e=>e.kind==='death' && e.actor===foe && e.target===me && e.t>=b.from && e.t<=b.to);
     if (!deaths.length || deaths.length!==k.kills_of_me || new Set(deaths.map(d=>d.ref)).size!==deaths.length) continue;
     const options=acting.stop_it.map(i=>option(b,me,foe,k,deaths,i)).filter((a):a is Answer=>!!a);
-    if (options.length) rows.push({enemy:k.killer,patch:record.data_patch,count:deaths.length,options});
+    if (options.length) rows.push({enemy:k.killer,patch:record.data_patch,count:deaths.length,options,
+      milestones:buildSteps(b,me,record.my_big_items_in_order,deaths)});
   }
   return rows.sort((a,z)=>z.count-a.count);
 }

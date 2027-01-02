@@ -103,6 +103,8 @@ The website reads `build:<hero>` with `snapshot=live` when a full match review o
 
 For attack damage, the UI shows only supported choices among Ghost Scepter, Eul's Scepter and Heaven's Halberd in the record's `stop_it` list. It matches the exact enemy and perspective to every logged death. A patch fallback or disagreement about the kill count hides the comparison. The first observed usable slot has to agree with the build clock. The crosses are in event order, with equal spacing. The selected death shows its own window only. An activation does not establish what it blocked.
 
+In a complete match overview, expand prices to compare the full patch costs of each option and your recorded major items. Each row links to the first observed delivery and counts prior kills by that enemy. Tied clocks, ambiguous repeated items and consumed upgrades have no row. An equal total price gives no information about spare gold, existing components, courier availability or whether a different choice would have worked. On older recordings the inventory can list verified held items without assigning slots.
+
 For Eul's, Valve and the knowledge base must agree about a basic dispel on that enemy. The paired clock shows the last recorded cast in the preceding 15 seconds when the count of windows matches the build record. The effect may have ended or been consumed by the time the player died. The check does not decide when to buy or assume the hero could act. The panel shows base durations. Status resistance can change actual durations.
 
 ## Playback data

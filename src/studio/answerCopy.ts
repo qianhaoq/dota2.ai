@@ -3,6 +3,16 @@ import type { Answer } from './attackAnswers';
 
 const words={
   options:['Counter items','克制装备','Предметы против','Objetos contra'],
+  compare:['Compare your build','对照本局出装','Сравнить со сборкой','Comparar tu equipo'],
+  same:['Same price as {x}','与{x}同价','Цена как у {x}','Mismo precio que {x}'],
+  fullCost:['Full price','总价','Цена','Precio'],
+  item:['Item','装备','Предмет','Objeto'],
+  prior:['Deaths','此前阵亡','Смерти','Muertes'],
+  arrival:['Received','到手','Время','Entrega'],
+  detail:['Only kills by {x} before each item arrived. List prices do not tell us how much gold you had.',
+    '只统计每件装备到手前被{x}击杀的次数。成装总价不能说明当时有钱换购。',
+    'Учтены только смерти от {x} до получения каждого предмета. По полной цене нельзя судить, сколько было золота.',
+    'Solo cuentan las muertes a manos de {x} antes de recibir cada objeto. El precio total no indica cuánto oro tenías.'],
   choose:['Choose opponent','切换对手','Выбрать соперника','Elegir rival'],
   deaths:['Deaths to this hero','击杀你','Смертей от героя','Muertes ante el héroe'],
   times:['','次','',''],

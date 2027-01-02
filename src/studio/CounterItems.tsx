@@ -35,7 +35,9 @@ function FromEvidence({board:b,lang,death,onTime}:Props) {
   const t=answerText(lang);
   const active=row.options.find(a=>a.id===item);
   const held=row.options.find(a=>a.first!=null);
-  const before=held?.windows.filter(w=>w.death.t<held.first!).length;
+  const before=held && !held.windows.some(w=>w.death.t===held.first)
+    ? held.windows.filter(w=>w.death.t<held.first!).length : undefined;
+  const same=active && row.milestones.find(i=>i.gold===active.gold && i.id!==active.id);
   const seen=active?.windows.filter(w=>!death || death===w.death)??[];
   const casts=seen.filter(w=>w.cast!=null);
   const cooling=seen.filter(w=>w.cooling!==undefined);
@@ -86,6 +88,23 @@ function FromEvidence({board:b,lang,death,onTime}:Props) {
           <small>{row.patch}</small>
         </div>
         <p>{explainItem(active,lang)}</p>
+        {!death && row.milestones.length>0 && <details key={row.enemy+active.id} className="cc-prices">
+          <summary>{t('compare')}{same && <> · {t('same',same.name)}</>}</summary>
+          <table>
+            <caption>{t('detail',name)}</caption>
+            <thead><tr>
+              <th scope="col">{t('item')}</th><th scope="col">{t('fullCost')}</th>
+              <th scope="col">{t('arrival')}</th><th scope="col">{t('prior')}</th>
+            </tr></thead>
+            <tbody>{row.milestones.map(i=><tr key={i.id} data-peer={i.id!==active.id && i.gold===active.gold || undefined}>
+              <th scope="row"><span><Item id={i.id} name={i.name} lang={lang}/>{i.name}</span></th>
+              <td>{i.gold}</td>
+              <td><button type="button" data-local-play="" aria-label={i.name+' · '+t('held')+' '+fmt(i.at,true)}
+                onClick={()=>onTime(i.at,CLOCK_ONLY)}>{fmt(i.at,true)}</button></td>
+              <td>{i.before}</td>
+            </tr>)}</tbody>
+          </table>
+        </details>}
         {active.dispel && !!casts.length && <>
           <div className="cc-times">
             <b>{active.dispel}</b><span>{t('window')} {casts.length}/{seen.length}</span>

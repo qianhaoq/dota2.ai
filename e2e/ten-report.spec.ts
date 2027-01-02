@@ -124,6 +124,31 @@ test('Ursa counters link to the nearest Overpower, the last death and the earlie
   await check();
 });
 
+test('compare full prices and replay the chosen delivery at its slot time',async({page})=>{
+  const check=readOnly(page);
+  await page.goto(tide);
+  const answer=page.getByRole('region',{name:'克制装备 · 熊战士'});
+  await answer.locator('[data-defense=cyclone]').click();
+  const menu=answer.locator('.cc-prices');
+  await expect(menu.locator('summary')).toContainText('与圣化护服同价');
+  await menu.locator('summary').click();
+  await expect(menu.locator('tr[data-peer]')).toHaveCount(1);
+  await expect(menu.locator('tr[data-peer] td')).toHaveText(['2600','21:24.9','2']);
+  await expect(menu.locator('tbody tr td:last-child')).toHaveText(['2','2','4','5','7']);
+  await check();
+  await menu.getByRole('button',{name:/圣化护服/}).click();
+  await expect(transport(page)).toHaveValue('1284.9');
+  await expect(page.locator('.rd-depth canvas')).toBeVisible();
+  // This older recording has held intervals, but no slot indices. Preserve that distinction.
+  const live=page.locator('.rf-live .tb-live');
+  await expect(live.locator('.tb-six')).toHaveCount(0);
+  await expect(live.locator('.tb-loose [data-item=consecrated_wraps]')).toBeVisible();
+  await expect(live.locator('.tb-loose [data-item=mage_slayer]')).toBeVisible();
+  await expect(live.locator('[data-item=blink]')).toHaveCount(0);
+  await expect(page.locator('.rf-live .tb-live [data-item=ghost]')).toHaveCount(0);
+  await check();
+});
+
 test('a death before delivery exposes no future Ghost or whole-game totals',async({page})=>{
   const check=readOnly(page);
   await page.goto(tide+'&t=367.9&event=log%3Adeath%3A9');
@@ -133,6 +158,7 @@ test('a death before delivery exposes no future Ghost or whole-game totals',asyn
   await expect(answer).not.toContainText('41:46');
   await expect(answer).not.toContainText('45:20');
   await expect(answer.locator('.cc-count,.cc-cd')).toHaveCount(0);
+  await expect(answer.locator('.cc-prices')).toHaveCount(0);
   await answer.locator('[data-defense=cyclone]').click();
   await expect(answer.locator('.cc-pairs .cc-times')).toHaveCount(1);
   await answer.locator('[data-proof="log:cast:144"]').click();
