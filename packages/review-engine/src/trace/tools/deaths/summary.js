@@ -153,13 +153,88 @@ function leftUnused(deaths) {
   return { most_left_unused_rule: LEFT_UNUSED_RULE, most_left_unused: rows };
 }
 
+// The lane preview needs the same opening as an evidence card, before the
+// player (or the model) chooses a death. Keep one definition of the sample,
+// including the previous-life guard, credit ties and signed movement.
+function openingReader(trace, h, npc, myRawDeaths, window, ctx) {
+  // Where the hero respawns: each snapshot says how far from it the hero stood, so the window shows whether they
+  // were heading home or away from it. Null when the trace never sampled a respawn.
+  const fountain = ownFountain(trace, h, npc);
+  const ultimates = typeof ctx.ultimatesOf === 'function' ? ctx.ultimatesOf(trace.heroes[h].key) : null;
+  return (d) => {
+    const t = d[0], from = t - window;
+    // Allies near are read here only to tell a fight from a pick-off (in_a_fight); they are not told (owner, 2026-11-27:
+    // who was near says nothing about the decision).
+    const snaps = [...new Set([window, 8, 4, 1].filter((x) => x <= window))].map((back) => {
+      const { me, allies, enemies } = nearby(trace, h, t - back, 2200);
+      // What the replay shows the hero doing then (state.js): farming, trading damage with enemy heroes, hitting an
+      // enemy building, in their own base — or none of these, when only the place is known.
+      const hs = me ? heroStateAt(trace, h, t - back) : null;
+      const doing = hs && 'doing' in hs ? hs.doing ?? null : null;
+      // A dead hero's position is the body or the fountain: no distance is measured from it.
+      return { dt: -back, me: me ? { hp: me.hp, max_hp: me.max_hp, mana: me.mana, ...where(me), doing, to_own_fountain: fountain && me.alive ? dist(me, fountain) : null } : null, allies, enemies };
+    });
+    const snapshots = snaps.map(({ allies: _allies, ...rest }) => rest);
+    const previous = myRawDeaths.filter((o) => o !== d && o[0] < t && (classifyDeath(trace, o).revived_at ?? o[0]) >= Math.floor(from));
+    const crossesPriorDeath = previous.length > 0;
+    const opening = crossesPriorDeath ? null : decisionSample(trace, h, from, ultimates);
+    // The combat log credits a seat. A summon may have earned the hit.
+    // Never turn a nearby hit into evidence of the player's click or intent.
+    let creepCredit = null;
+    if (opening && t >= 0 && t < 600 && Array.isArray(trace.creep_kills)) {
+      for (const r of trace.creep_kills) {
+        if (!Array.isArray(r) || r[1] !== npc || !Number.isFinite(r[0]) ||
+            r[0] < from || r[0] >= t || (creepCredit && r[0] < creepCredit.t)) continue;
+        const kind = r[2] === 'd' ? 'deny' : r[2] === 'n' ? 'neutral' : r[2] === 'l' ? 'lane' : null;
+        if (kind) creepCredit = { t:r[0], clock:clock(r[0]), kind, seconds_before:Math.round((t-r[0])*10)/10 };
+      }
+    }
+    const firstFountainDist = snapshots[0]?.me?.to_own_fountain;
+    const lastFountainDist = snapshots.at(-1)?.me?.to_own_fountain;
+    const heading = {
+      health_share_at_window_start: share(snapshots[0]?.me),
+      // How much closer to their own fountain the hero was at the last snapshot than at the window's start: positive
+      // heading home, negative heading away from it. Null when either distance is unknown. Over 1089 deaths outside
+      // fights in 32 games (scripts/calibrate.mjs), the 101 heading home by 1500 or more were traded 13% of the time,
+      // the fewest of any; 240 began farming (17%). An escape that came too late buys nothing.
+      // Both ends alive and in this life: a window that reaches back past the hero's previous death or gravestone
+      // (a respawn, buyback or in-place revival less than a window ago) has no heading (Codex P1 on #415).
+      moved_toward_own_fountain: firstFountainDist != null && lastFountainDist != null && !crossesPriorDeath ? firstFountainDist - lastFountainDist : null,
+    };
+    return { snaps, snapshots, opening, previous, crossesPriorDeath, creepCredit, heading };
+  };
+}
+
+const DEFAULT_WINDOW = 12;
+
+/** Navigation input only. Never publish this projection as a tool record. */
+export function laneDeathSamples(trace, hero, ctx = {}) {
+  if (trace?.schema !== 'dota2.ai/match-trace@1' || !Array.isArray(trace.deaths)) return null;
+  const { h, npc, err } = needHero(trace, hero);
+  if (err) return null;
+  const deaths = realDeaths(trace).filter(d => d[1] === npc).sort((a,b) => a[0]-b[0]);
+  const raw = trace.deaths.filter(d => d[1] === npc);
+  const observe = openingReader(trace, h, npc, raw, DEFAULT_WINDOW, ctx);
+  // Take the first four before dropping gaps to preserve the original
+  // death ordinal, even if an opening cannot be sampled or crosses a life.
+  return deaths.map((d, i) => [d, i+1]).filter(([d]) => d[0] < 600).slice(0, 4).flatMap(([d,n]) => {
+    const { snapshots, opening, crossesPriorDeath, creepCredit, heading } = observe(d);
+    if (!opening || crossesPriorDeath) return [];
+    return [{
+      n, clock:clock(d[0]), killer:nameOf(trace,d[2]), snapshots,
+      opening_sample:opening, last_creep_credit_in_window:d[0] >= 0 ? creepCredit : null,
+      ...heading,
+    }];
+  });
+}
+
 export function deathContext(trace, args = {}, ctx = {}) {
   const view = viewer(trace, ctx);
   const { h, npc, err } = needHero(trace, args.hero);
   if (err) return err;
   const includeLegacyHabitCounts = args.include_legacy_habit_counts === true;
   // Whole seconds: the window is part of the records' refs, and a ref has to resolve to the same window.
-  const window = Math.round(Math.min(30, Math.max(4, Number(args.window) || 12)));
+  const window = Math.round(Math.min(30, Math.max(4, Number(args.window) || DEFAULT_WINDOW)));
   const real = realDeaths(trace);
   const all = real.filter((d) => d[1] === npc).sort((a, b) => a[0] - b[0]);
   const myRawDeaths = (trace.deaths ?? []).filter((d) => d[1] === npc);
@@ -169,7 +244,6 @@ export function deathContext(trace, args = {}, ctx = {}) {
   // Every death is worked out, also when one is asked for: the order below is over all of them.
   const pick = all.map((d, i) => [d, i + 1]);
   const can = castable(trace, h, npc);
-  const ultimates = typeof ctx.ultimatesOf === 'function' ? ctx.ultimatesOf(trace.heroes[h].key) : null;
   // Precompute cooldown-detected activations for auto-triggerable active abilities (e.g. Abaddon's Borrowed Time)
   // so auto-triggers inside a death window are recognized and never misreported under `ready_not_cast`.
   const autoByAbility = new Map();
@@ -196,26 +270,13 @@ export function deathContext(trace, args = {}, ctx = {}) {
     return { ref: `fight:${fi + 1}`, f, get part() { return part ??= fightParticipation(trace, f); } };
   });
   const allSieges = Array.isArray(trace.damage) ? sieges(trace) : [];
-  // Where the hero respawns: each snapshot says how far from it the hero stood, so the window shows whether they
-  // were heading home or away from it. Null when the trace never sampled a respawn.
-  const fountain = ownFountain(trace, h, npc);
   const hasDamageLog = Array.isArray(trace.damage);
   // Keep the log's order (including ties), even on older unsorted traces.
   const incoming = hasDamageLog ? trace.damage.filter(row => row[2] === npc) : [];
+  const observe = openingReader(trace, h, npc, myRawDeaths, window, ctx);
   const out = pick.map(([d, n]) => {
     const t = d[0]; const from = t - window;
-    // Allies near are read here only to tell a fight from a pick-off (in_a_fight); they are not told (owner, 2026-11-27:
-    // who was near says nothing about the decision).
-    const snaps = [...new Set([window, 8, 4, 1].filter((x) => x <= window))].map((back) => {
-      const { me, allies, enemies } = nearby(trace, h, t - back, 2200);
-      // What the replay shows the hero doing then (state.js): farming, trading damage with enemy heroes, hitting an
-      // enemy building, in their own base — or none of these, when only the place is known.
-      const hs = me ? heroStateAt(trace, h, t - back) : null;
-      const doing = hs && 'doing' in hs ? hs.doing ?? null : null;
-      // A dead hero's position is the body or the fountain: no distance is measured from it.
-      return { dt: -back, me: me ? { hp: me.hp, max_hp: me.max_hp, mana: me.mana, ...where(me), doing, to_own_fountain: fountain && me.alive ? dist(me, fountain) : null } : null, allies, enemies };
-    });
-    const snapshots = snaps.map(({ allies: _allies, ...rest }) => rest);
+    const { snaps, snapshots, opening, previous, crossesPriorDeath, creepCredit, heading } = observe(d);
     const atDeath = nearby(trace, h, t, 2200);
     const atPos = stateAt(trace, h, t - 1);
     // Every second of the window and the death itself, not only the snapshots: an ally who came and went between two of them was there.
@@ -436,25 +497,9 @@ export function deathContext(trace, args = {}, ctx = {}) {
     );
     const attackersItemUses = attackerItemRows ? attackerItemRows.map(({ _t, _hi, _hasTargetCol, _targetHi, ...rest }) => rest) : null;
     const gapClosers = initiationGapClosers(trace, h, npc, from, t, involvedEnemies, hasDamageLog, attackerItemRows, lastDeadSec, lastPriorDeathT);
-    const previous = myRawDeaths.filter((o) => o !== d && o[0] < t && (classifyDeath(trace, o).revived_at ?? o[0]) >= Math.floor(from));
-    const crossesPriorDeath = previous.length > 0;
-    const opening = crossesPriorDeath ? null : decisionSample(trace, h, from, ultimates);
-    // The combat log credits a seat. A summon may have earned the hit.
-    // Never turn a nearby hit into evidence of the player's click or intent.
-    let creepCredit = null;
-    if (opening && t >= 0 && t < 600 && Array.isArray(trace.creep_kills)) {
-      for (const r of trace.creep_kills) {
-        if (!Array.isArray(r) || r[1] !== npc || !Number.isFinite(r[0]) ||
-            r[0] < from || r[0] >= t || (creepCredit && r[0] < creepCredit.t)) continue;
-        const kind = r[2] === 'd' ? 'deny' : r[2] === 'n' ? 'neutral' : r[2] === 'l' ? 'lane' : null;
-        if (kind) creepCredit = { t:r[0], clock:clock(r[0]), kind, seconds_before:Math.round((t-r[0])*10)/10 };
-      }
-    }
     const budget = crossesPriorDeath ? null : afterLastCast(trace, h, t, myCasts, abilities, triggeredNames);
     const timers = crossesPriorDeath ? null : chargeCooldowns(trace, h, t, chargeItemsAtDeath, myItemUsesList, d[3]);
     const movementContext = deathMovementContext(trace, h, from, t, window, involvedEnemies, hasDamageLog, controlChain.spell_blocked_intervals, controlChain.first_spell_block_dt, crossesPriorDeath);
-    const firstFountainDist = snapshots[0]?.me?.to_own_fountain;
-    const lastFountainDist = snapshots.at(-1)?.me?.to_own_fountain;
     // Combat-log totals are per source and per whole second, potentially
     // including a clone with the same unit name. Never expose them as hits.
     const top = [...dmg].sort((a, b) => b[1] - a[1]).slice(0, 10);
@@ -482,14 +527,7 @@ export function deathContext(trace, args = {}, ctx = {}) {
       ready_items_not_used: readyItemsNotUsed,
       off_cooldown_without_the_mana: abilities.filter((a) => a.cooldown_left === 0 && !castNames.has(a.ability) && !triggeredNames.has(a.ability) && noMana(a)).map((a) => a.ability),
       ...(autoTriggered.length ? { auto_triggered: autoTriggered } : {}),
-      health_share_at_window_start: share(snapshots[0]?.me),
-      // How much closer to their own fountain the hero was at the last snapshot than at the window's start: positive
-      // heading home, negative heading away from it. Null when either distance is unknown. Over 1089 deaths outside
-      // fights in 32 games (scripts/calibrate.mjs), the 101 heading home by 1500 or more were traded 13% of the time,
-      // the fewest of any; 240 began farming (17%). An escape that came too late buys nothing.
-      // Both ends alive and in this life: a window that reaches back past the hero's previous death or gravestone
-      // (a respawn, buyback or in-place revival less than a window ago) has no heading (Codex P1 on #415).
-      moved_toward_own_fountain: firstFountainDist != null && lastFountainDist != null && !crossesPriorDeath ? firstFountainDist - lastFountainDist : null,
+      ...heading,
       movement_context: movementContext,
       // From the health itself, not the rounded share: 495 of 1000 is below half.
       below_half_health_at_window_start: belowHalf(snapshots[0]?.me),

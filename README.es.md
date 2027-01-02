@@ -297,6 +297,8 @@ El resumen de la herramienta puede incluir `players` con los comentarios y tiemp
 
 2. **23 herramientas de consulta de hechos y mecánicas (`lib/agent`)**: las herramientas devuelven hechos, referencias de mecánicas verificadas por parche y `gaps` explícitos — el modelo de IA decide qué importó más (sin reglas rígidas de culpa ni builds fijas); el resumen general (`match_brief`) se preinyecta desde el primer turno. El filtrado entre parches (`v137`) filtra entradas de la base de mecánicas según el snapshot de habilidades y objetos de la partida para que partidas de parches anteriores (p. ej. `7.41f`) conserven contramecánicas válidas y se reduzca el riesgo de citar habilidades de versiones posteriores.
 
+Al empezar se leen los identificadores de las acciones de los diez héroes y hasta cuatro muertes del héroe elegido antes del minuto diez. Cada momento conserva su hora original. El informe de muertes se calcula cuando lo pide el entrenador o el jugador.
+
 </details>
 
 <a id="dev"></a>
