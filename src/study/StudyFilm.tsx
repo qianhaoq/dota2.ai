@@ -8,16 +8,16 @@ import { label } from '../studio/replayCopy';
 import { studyBoard } from '../studio/studyStage';
 import { studyName } from '../studio/StudyProgress';
 import { ten } from '../studio/tenCopy';
-import { cueEvent,cueWindow,localLog,matchesReading,type Excerpt } from './cues';
-import { words } from './read';
+import { cueEvent,cueWindow,localLog,matchesReading,matchesDefense,type RecordingData } from './cues';
+import { words, type DefenseLesson } from './read';
 import '../studio/desk.css';
 import '../studio/field.css';
 import './studyFilm.css';
 
 const BattleView=lazy(()=>import('../studio/BattleView'));
 const none=new Map();
-type PlayerProps={data:Excerpt;lang:Lang;clock:string;choose:(s:string)=>void};
-type Props=Omit<PlayerProps,'data'> & {match:number;hero:string;snapshot:string;main:string};
+type PlayerProps={data:RecordingData;lang:Lang;clock:string;choose:(s:string)=>void};
+type Props=Omit<PlayerProps,'data'> & {match:number;hero:string;snapshot:string;main:string;defense?:DefenseLesson};
 
 function Recording({data,clock,lang,choose}:PlayerProps) {
   const w=words(lang),t=label(lang),say=ten(lang);
@@ -63,12 +63,17 @@ function Recording({data,clock,lang,choose}:PlayerProps) {
     return ()=>{cancelAnimationFrame(id);document.removeEventListener('visibilitychange',hide)};
     // The starting time is captured on play. All manual seeks pause playback.
   },[playing,rate,at,end]);
-  if(!window)return <p role="status">{w('noClip')} <button type="button" onClick={()=>choose(data.cut.clock)}>{w('shot')}</button></p>;
+  const markClock=data.cut?data.cut.clock:data.lesson.times[0].clock;
+  if(!window)return <p role="status">{w('noClip')} <button type="button" onClick={()=>choose(markClock)}>{w('shot')}</button></p>;
   const {first,entries,coached}=window;
   const past=log.filter(e=>e.t<=time).slice(-4);
   const mode=depth&&!lost?'depth':'map';
   const matches=entries.filter(row=>row[0]===at).map(row=>cueEvent(b,row)).filter(r=>r!=null);
-  const anchor=matches.length===1?matches[0]?.ref:undefined;
+  const example='lesson' in data?data.lesson:null;
+  const use=example?.times.find(u=>u.clock===clock);
+  const anchor=use?.ref??(matches.length===1?matches[0]?.ref:undefined);
+  const replayed=use?.note&&time>=end&&use.refs
+    ?log.filter(e=>e.ref&&use.refs!.includes(e.ref)):past;
   const shot:Shot={time,playing,camera,focus,rate,mode,stop:null,range:{from:first,to:end},
     frameAt:ref?time:at,eventRef:ref??(time>=at?anchor:undefined),directed:true,inspect:focus!==data.seat,
     waves:true,wards:true};
@@ -87,14 +92,15 @@ function Recording({data,clock,lang,choose}:PlayerProps) {
     <div className="hg-ribbon">
       <select value={clock} aria-label={w('cuts')} onChange={e=>choose(e.target.value)}>
         {Object.keys(data.cues).sort((a,b)=>data.cues[a][0][0]-data.cues[b][0][0]).map(k=>
-          <option key={k} value={k}>{k===data.cut.clock?'◆ ':''}{k}</option>)}
+          <option key={k} value={k}>{k===data.cut?.clock?'◆ ':''}{k}</option>)}
       </select>
       <div className="hg-views">
         <button type="button" aria-pressed={mode==='map'} onClick={()=>enable(false)}>{t('field')}</button>
         {!lost&&<button type="button" aria-pressed={mode==='depth'} onClick={()=>enable(true)}>{t('depth')}</button>}
       </div>
     </div>
-    {coached&&lang==='zh'&&<p className="hg-ask">{data.cut.watch}</p>}
+    {coached&&data.cut&&lang==='zh'&&<p className="hg-ask">{data.cut.watch}</p>}
+    {use&&<p className="hg-ask">{use.note?.[0]??w('intent')}</p>}
     <div className="rd-stage">
       <div className="rd-scene" data-mode={mode}>
         {mode==='depth'?<Suspense fallback={<small>{t('loading')}</small>}>
@@ -137,37 +143,48 @@ function Recording({data,clock,lang,choose}:PlayerProps) {
         {items.map(([,,k],i)=><Item key={i} id={k} name={name(k)} lang={lang}/>)}
       </div>}
     </div>
+    {example&&use&&time>=at&&<small className="hg-evidence">
+      {use.incoming!=null?<>{fmt(Math.floor(at)-2)}–{fmt(Math.floor(at))} · {w('beforeItem')} · {name(example.enemy)} <b>{use.incoming}</b></>:w('targetLog')}
+    </small>}
+    {use?.note&&time>=end&&<p className="hg-answer"><b>{w('explain')}　</b>{use.note[1]}</p>}
     <div className="hg-logged">
-      {past.map(({t,ref,text},i)=><button type="button" key={i} aria-pressed={t===time}
+      {replayed.map(({t,ref,text},i)=><button type="button" key={i} aria-pressed={t===time}
         onClick={()=>stop(t,ref)}>
         <time>{fmt(t,true)}</time>{text}
       </button>)}
     </div>
-    {coached&&lang==='zh'&&time>=end&&<p className="hg-answer"><b>{w('explain')}　</b>{data.cut.after}</p>}
+    {coached&&data.cut&&lang==='zh'&&time>=end&&<p className="hg-answer"><b>{w('explain')}　</b>{data.cut.after}</p>}
     <small>{w('readout')} {items?.length?say('unplaced'):null}</small>
   </section>;
 }
 
-export default function StudyFilm({match,snapshot,lang,hero,main,clock,choose}:Props){
+export default function StudyFilm({match,snapshot,lang,hero,main,clock,choose,defense}:Props){
   const w=words(lang);
   const [attempt,retry]=useState(0);
-  const [result,set]=useState<Excerpt|null>();
+  const [result,set]=useState<RecordingData|null>();
   useEffect(()=>{
     const controller=new AbortController();
     const {signal}=controller;
     const query=new URLSearchParams({snapshot,lang});
     async function load(){
       try {
-        const r=await fetch('/api/agent/study/'+hero+'/plays/'+match+'?'+query,{signal});
+        const path=defense?'counters/'+encodeURIComponent(defense.enemy):'plays/'+match;
+        if(defense){
+          query.set('item',defense.item);
+          query.set('match',String(match));
+        }
+        const r=await fetch('/api/agent/study/'+hero+'/'+path+'?'+query,{signal});
         if(!r.ok)throw Error();
-        const value:Excerpt=await r.json();
-        if(!matchesReading(value,hero,snapshot,match,main))throw Error();
+        const value:RecordingData=await r.json();
+        if(defense){
+          if(!('lesson' in value)||!matchesDefense(value,hero,snapshot,match,defense))throw Error();
+        }else if(!value.cut||!matchesReading(value,hero,snapshot,match,main))throw Error();
         if(!signal.aborted)set(value);
       }catch{if(!signal.aborted)set(null)}
     }
     void load();
     return ()=>controller.abort();
-  },[hero,match,snapshot,lang,main,attempt]);
+  },[hero,match,snapshot,lang,main,defense,attempt]);
   if(!result)return <p role="status">{result===null?<>{w('noClip')} <button type="button" onClick={()=>{set(undefined);retry(x=>x+1)}}>{w('retry')}</button></>:w('loading')}</p>;
   return <Recording key={clock} data={result} lang={lang} clock={clock} choose={choose}/>;
 }

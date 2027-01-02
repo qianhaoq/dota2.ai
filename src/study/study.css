@@ -233,3 +233,9 @@ body:has(.hg-dialog[open]){overflow:hidden}
   .hg-money{font-size:11px}
   .hg-money :is(td,th){padding:4px 2px}
 }
+.hg-trials,.hg-trials button{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.hg-trials{margin-block:0 12px}
+.hg-trials button{min-height:36px;padding:4px 7px;border:1px solid var(--rd-line);border-radius:5px}
+.hg-trials button[aria-pressed=true]{background:var(--hg-tint);border-color:currentColor;color:var(--rd-ally)}
+.hg-trials .tb-item{width:32px;flex:none}
+.hg-trials small,.hg-evidence{font-size:12px}

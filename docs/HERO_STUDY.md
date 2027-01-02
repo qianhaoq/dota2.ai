@@ -35,6 +35,20 @@ The ranked sample covers a short period on 1 January 2027 UTC. Most recent match
 
 A full read here means processing a recorded game's entire structured replay. This release has no claim of 384 human VOD reviews. Missing camera footage, fog, paths taken between position samples and team communication remain unknown.
 
+## Practice with counter items
+
+At [37:36 in Tidehunter's 7.42a game](https://dota2.ai/study?hero=tidehunter&match=9184713200&lang=en&item=heavens_halberd&vs=ursa&at=37%3A36.0&edition=s1-f42d571d089623bbf28d), stop before the disarm. Check who took Abyssal Blade. Step to the use and then the end for Ursa's next input. The action buttons take you back to the events. Nine uses against Ursa have a question and an answer in four languages. Every note is bound to the observed actors, targets, action references and clocks.
+
+The [extractor](../scripts/hero-study-defenses.mjs) checked the admitted seats against their original, private reels and the structured reports. In this edition 581 activations by 75 heroes have 695 links to 117 distinct enemy heroes in 446 groups. A group is one user, match, item and opposing hero. The item has to be in the user's inventory. Eul's and Heaven's Halberd need an explicit enemy target. Ghost Scepter is a self-use. Its links identify sources of incoming damage in the previous two complete one-second buckets, excluding the one containing the activation. More than one source can precede it. These links cannot establish intent, net damage prevented, a successful dispel or a better purchase. Equal clocks have no internal order.
+
+The web build checks each group against the edition and keeps the observed seconds from four seconds before the action second through eight seconds after it, clipped to the game. An item study has its own clock and source match. It never enters coach retrieval or changes the three full reads. To verify the public archive with the same private inputs, run
+
+```sh
+node scripts/hero-study-defenses.mjs --reels "$root/reels" --check docs/research/hero-defenses-7.42a.json.gz
+node scripts/hero-study-web.mjs
+npx vitest run src/utils/heroStudyDefenses.test.ts src/study/cues.test.ts
+```
+
 ## Coach tools and validation
 
 The tool call for the [example](http://127.0.0.1:4180/r/9184670298?hero=beastmaster&lang=zh&internal=1) is `match_baselines` with this input.
