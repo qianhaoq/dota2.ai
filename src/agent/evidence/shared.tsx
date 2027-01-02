@@ -140,6 +140,7 @@ export const T = {
   buildDamage: { en: 'Damage in your deaths', zh: '阵亡前受到的伤害', ru: 'Урон перед смертями', es: 'Daño recibido en tus muertes' },
   buildAttacks: { en: 'attacks', zh: '普攻', ru: 'атаки', es: 'ataques' }, buildSpells: { en: 'abilities and items', zh: '技能与物品', ru: 'способности и предметы', es: 'habilidades y objetos' },
   buildKills: { en: 'kills', zh: '次击杀', ru: 'убийств', es: 'asesinatos' },
+  beforeHeld: { en: 'Deaths before delivery / total by killer', zh: '到手前被击杀次数 / 该对手全局击杀你的次数', ru: 'Гибели до получения / всего от соперника', es: 'Muertes antes de recibir el objeto / total por rival' },
   buildItems: { en: 'Your big items, in order', zh: '你的大件，按时间', ru: 'Ваши крупные предметы по порядку', es: 'Tus objetos principales, en orden' },
   buildCols: { en: ['Time', 'Item', 'Gold', 'What it is for'], zh: ['时间', '物品', '经济', '用途'], ru: ['Время', 'Предмет', 'Золото', 'Назначение'], es: ['Tiempo', 'Objeto', 'Oro', 'Para qué sirve'] },
   buildVsKiller: { en: 'Pros on this hero build more against', zh: '职业选手用这个英雄对上时多出', ru: 'Профи на этом герое чаще собирают против', es: 'Los pros con este héroe compran más contra' },

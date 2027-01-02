@@ -378,6 +378,22 @@ export function renderEconomyCard({ data, r, lang, t, N, clockLink }: EvidenceRe
   if (data.kind === 'build') {
     const pc = (v: number) => `${Math.round(v * 100)}%`;
     const why = (list: string[]) => (list.length ? list : ['not_classified']).map((p) => (T.purpose[p] ? t(T.purpose[p]) : pretty(p))).join(' · ');
+    // Reuse the same opponent order as the counter-items below. A blank
+    // split means there was no reliable cut at the recorded arrival.
+    const arrivals = r.my_big_items_in_order.map((i: any) => {
+      if (!i?.first_held || i.consumed_on_pickup || !i.killed_by_before_first_held || !Array.isArray(r.answers_to_top_killers)) return null;
+      const splits = r.answers_to_top_killers.flatMap((opponent: any) => {
+        const killer = opponent?.killer, total = opponent?.kills_of_me;
+        const n = i.killed_by_before_first_held[killer];
+        if (!killer || !Number.isSafeInteger(n) || !Number.isSafeInteger(total) || total !== r.killed_by?.[killer] ||
+            n < 0 || n > total || total <= 0) return [];
+        return <span key={killer} className="ag-inline-asset" role="img"
+          aria-label={N(killer) + ' · ' + t(T.beforeHeld) + ' ' + n + '/' + total}>
+          <DotaHeroMini heroKey={killer} size="xs" /> {n}/{total}
+        </span>;
+      });
+      return splits.length ? <div className="ag-rec-note" title={t(T.beforeHeld)}>{splits}</div> : null;
+    });
     const COUNTER_WAY_ORDER = [
       'disarms_target',
       'target_cannot_act',
@@ -428,9 +444,11 @@ export function renderEconomyCard({ data, r, lang, t, N, clockLink }: EvidenceRe
         {r.my_big_items_in_order.length > 0 && (
           <div className="ag-lane-scroll" tabIndex={0}>
             <table className="ag-lane">
-              <caption className="ag-rec-sub">{t(T.buildItems)}</caption>
+              <caption className="ag-rec-sub">{t(T.buildItems)}
+                {arrivals.some(Boolean) && <> · {t(T.beforeHeld)}</>}
+              </caption>
               <thead><tr>{T.buildCols[lang].map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead>
-              <tbody>{r.my_big_items_in_order.map((i: any) => (
+              <tbody>{r.my_big_items_in_order.map((i: any, index: number) => (
                 <tr key={i.item}>
                   <td>
                     {i.first_held ?? i.first_purchased ?? i.granted_by_tormentor ?? '–'}
@@ -448,7 +466,7 @@ export function renderEconomyCard({ data, r, lang, t, N, clockLink }: EvidenceRe
                       </div>
                     )}
                   </td>
-                  <th scope="row"><span className="ag-inline-asset"><DotaItemIcon itemKey={i.item} size="sm" /><span>{i.name}</span></span></th>
+                  <th scope="row"><span className="ag-inline-asset"><DotaItemIcon itemKey={i.item} size="sm" /><span>{i.name}</span></span>{arrivals[index]}</th>
                   <td>{i.cost ?? '–'}</td>
                   <td>{why(i.built_for)}</td>
                 </tr>
