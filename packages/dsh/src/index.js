@@ -5,7 +5,7 @@ import { TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol';
 import { toolOptions } from './tools.js';
 import { headersFor, skillRegistration } from './skill.js';
 import { createDshService } from './service.js';
-import { createProxyFetch } from './proxyFetch.js';
+import { lazyTransport } from './transport.js';
 
 const REMOTE_METHOD_DESCRIPTOR = '@deepseek-ai/dsh-typert-protocol/remote-methods';
 
@@ -84,7 +84,7 @@ export function apply(ctx, config = {}) {
   const apiBase = config.apiBase || 'https://dota2.ai';
   const headers = headersFor(process.env);
   const logger = typeof ctx.logger === 'function' ? ctx.logger('dota2ai') : ctx.logger;
-  const transportFetch = createProxyFetch({
+  const transportFetch = lazyTransport({
     proxy: config.proxy || '',
     env: process.env,
     baseFetch: globalThis.fetch,

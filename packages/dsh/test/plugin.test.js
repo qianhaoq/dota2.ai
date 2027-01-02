@@ -2477,6 +2477,19 @@ describe('bundle', () => {
     try {
       const out = await buildPlugin({ outfile: join(dir, 'index.js') });
       const code = readFileSync(out, 'utf8');
+      const transport = await import(pathToFileURL(join(dir,'proxyFetch.js')).href);
+      expect(transport.createProxyFetch).toBeTypeOf('function');
+      const baseFetch = async (url, init) => [url, init.method];
+      const send = transport.createProxyFetch({ env: {}, baseFetch });
+      expect(await send('https://unit.invalid/', { method: 'GET' })).toEqual(['https://unit.invalid/', 'GET']);
+      expect(code).toContain('./proxyFetch.js');
+      expect(code).not.toContain('Proxy CONNECT response header too large');
+      const midway = await import(pathToFileURL(join(dir, 'midway.js')).href);
+      expect(midway.createDshMidway).toBeTypeOf('function');
+      expect(code).toContain('./midway.js');
+      expect(code).not.toContain('function createMidwayServiceWithRuntime(');
+      expect(code).not.toContain('function runMidwayToolWith(');
+      expect(code).not.toContain('function createMidwayGuideAgentWith(');
       const parser = await import(pathToFileURL(join(dir,'localParser.js')).href);
       expect(parser.createTracePipeline).toBeTypeOf('function');
       expect(await parser.parseLocalDemFile({matchId:1})).toEqual({ok:false,reason:'no_extractor'});
