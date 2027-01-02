@@ -126,6 +126,12 @@ patch before is told apart, never mixed in. The counter items against each
 enemy hero need many games of each pairing: they are still measured over whole
 patches since the previous one, and a game older than that is told so.
 
+### Navigation in the first message
+
+The ten player notes share the board's event projection. `playerClipSource` skips map frames, item slots, trends and objective links when building that input. It still requires a valid position on a living hero within the recorded interval. Cast ordinals, the combat log and the match facts come from the same code as the full board.
+
+`laneDeathSamples` takes the first four real deaths before minute ten for the selected seat. It uses the same opening, prior-life exclusions, health, movement and creep credit as `death_context`. A missing opening leaves the original ordinal unused. Neither preview is a citation source for the main review. The model still needs the full tool record to cite a death.
+
 ### A review that was cut off continues
 
 A request that is being processed is normally left to finish, but an instance
