@@ -15,7 +15,7 @@ import { beforeDecision } from './sceneFacts';
 import { CaseIndex, CasePanel } from './CasePanel';
 import { useGuidedReel } from './useGuidedReel';
 import { useFigures } from './useFigures';
-import { MatchNotes, MatchReading, openingPause, matchLead } from './MatchReading';
+import { MatchNotes, MatchReading, openingPause, matchLead, reportCue } from './MatchReading';
 import { CounterItems } from './CounterItems';
 import { TenBoard,hasTen } from './TenBoard';
 import { personalClip, replayReport } from './tenData';
@@ -171,11 +171,12 @@ const ReplayField=forwardRef<DeskHandle,Props>(function ReplayField({
       nav.current.player.inspectPlay(hero,at,event,!nav.current.noDepth);
       root.current?.scrollIntoView({block:'start',behavior:'instant'});
     }}
+    openAudit={(ref,name)=>setRecord({refs:[ref],fact:name})}
     onHero={key=>nav.current.onPlayer(key)}/>,[reportData,b,review,lang]);
   const captions=ten(lang);
-  // A chapter title can name the setup well before its evidence anchor.
-  // Keep the complete verdict here, even when it needs a second line.
   const lead=review ? matchLead(review).sentence : '';
+  const cue=review ? reportCue(review,current) : '';
+  const chapterFirst=cue!==lead;
   // Preserve direct clock links in a short explanation. Longer coaching
   // and detailed evidence stay one disclosure away below the ten players.
   const why=review?.game_plan?.why;
@@ -298,6 +299,7 @@ const ReplayField=forwardRef<DeskHandle,Props>(function ReplayField({
   const title=edited?.title ?? lesson?.title ?? (action ? eventText(b,action,lang) : selfReplay ? t('watchInstead') :
     current?.title ?? (review && !stops.length ? review.verdict : working ? t('drag') : t('manual')));
   const explanation=edited?.text ?? lesson?.byHero[focused.hero] ?? personal?.text ?? current?.detail ?? (!action && review && !stops.length ? review.game_plan?.why : '');
+  const alongside=personal && narrated && personal.text!==title && personal.text!==explanation;
   const shortPrompt=!!explanation && explanation!==title && Array.from(explanation).length<=(lang==='zh'?54:124);
   const plan=review?.draft_blueprint?.win_condition || review?.game_plan?.why;
   const chatVisible=player.chatting && Boolean(chatting) && !shot.inspect;
@@ -422,6 +424,14 @@ const ReplayField=forwardRef<DeskHandle,Props>(function ReplayField({
     }}>
     {record && <ReplayRecord board={b} lang={lang}
       context={evidenceContext} item={record} onClose={()=>setRecord(null)}
+      openDeath={(time,ref)=>{
+        const event=b.events.find(e=>e.t===time && e.ref===ref && e.kind==='death');
+        const hero=event?.target==null?null:b.heroes[event.target]?.hero;
+        if (event&&hero) {
+          player.inspectPlay(hero,time,event,!noDepth);
+          intoView();
+        }
+      }}
       cue={(time,ref)=>readAt(time,undefined,record,ref)}/>}
     <header className="rd-head">
       <div className="rd-id">
@@ -462,14 +472,14 @@ const ReplayField=forwardRef<DeskHandle,Props>(function ReplayField({
     </div>}
     {archive}
     <div className={reportVisible && review && lead ? "rd-opening" : undefined}>
-    {reportVisible && review && lead && <div className="tb-cue ink-summary">
+    {reportVisible && review && lead && <div className="tb-cue ink-summary" data-chapter={chapterFirst || undefined}>
       {current && <button type="button" aria-label={captions('play')+' '+fmt(current.t)} onClick={()=>{
         visit(shot.stop??first);
         if (!noDepth && shot.mode!=='video') patch({mode:'depth',focus:player.me});
-      }}>▶ {fmt(current.t)}</button>}
-      <h1>{lead}</h1>
+      }}>{chapterFirst && <span>{captions('firstLook')}</span>}▶ {fmt(current.t)}</button>}
+      <h1>{cue}</h1>
     </div>}
-    {overview && !preparing && <CounterItems board={b} lang={lang} onTime={itemTime}/>}
+    {reportVisible && !preparing && <CounterItems board={b} lang={lang} onTime={itemTime}/>}
     {reportData && <div hidden={!reportVisible}>
       {endReport}
     </div>}
@@ -481,7 +491,7 @@ const ReplayField=forwardRef<DeskHandle,Props>(function ReplayField({
         <LessonEntry chapters={chapters} lang={lang} start={entrance}
           launch={page=>{pauseHere();setBook({source:chapters,page});}}/>
         <details className="tb-reading" open={shortLine ? true:undefined}><summary>{captions('explained')}</summary>
-          <MatchReading review={review} lang={lang} pause={current ?? undefined} ink summaryLine={reportVisible?lead:undefined}
+          <MatchReading review={review} lang={lang} pause={current ?? undefined} ink summaryLine={reportVisible?cue:undefined}
             jump={readAt} measurements={measurements} direction={direction ?? <></>}/>
         </details>
       </section>
@@ -529,6 +539,10 @@ const ReplayField=forwardRef<DeskHandle,Props>(function ReplayField({
             {shot.stop==null && !lesson && <span>{b.names[focused.hero]}{edited && ' · '+t('editor')}</span>}
           </div>
           <h1>{preparing?captions('lookFirst'):title}</h1>
+          {!preparing && alongside && <aside className="tb-personal">
+            <strong>{captions('seatNote')}</strong>
+            <CoachProse text={personal.text} onJumpTime={at=>readAt(at)} lang={lang}/>
+          </aside>}
           {!!b.facts && (current || selected) && <PlayBeats b={b} lang={lang} s={shot} patch={patch} toggle={toggle}/>}
           {preparing?<PriorReadout b={b} lang={lang} s={shot}/>:shortPrompt &&
             <CoachProse text={explanation} onJumpTime={at=>readAt(at,shot.stop ?? undefined)} lang={lang}/>}

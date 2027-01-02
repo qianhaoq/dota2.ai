@@ -1225,7 +1225,9 @@ describe('AgentMatchPage', () => {
     expect(chip('学会于 7:30')).toBeTruthy();
     expect(chip('施放次数 10')).toBeTruthy();
     expect(chip('目标 · 幻影刺客 4')).toBeTruthy();
-    expect(chip('技能就绪未放就阵亡 3')).toBeTruthy();
+    expect(chip('阵亡前冷却已好，未记录施放 3')).toBeTruthy();
+    expect(screen.getByText(/当时能否出手，还要看蓝量和控制/)).toBeTruthy();
+    expect(screen.queryByText('技能就绪未放就阵亡')).toBeNull();
     expect(screen.queryByText(/casts total|by target|learned at/)).toBeNull();
   });
 
