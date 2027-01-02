@@ -595,6 +595,8 @@ const ReplayField=forwardRef<DeskHandle,Props>(function ReplayField({
                 if (reel.phase) {reel.stop();return;}
                 if (offerReel) reel.start();
                 player.watch((!noClip || !!current && !!sceneFor(b,current)) && shot.mode!=='depth');
+                // Collapsing the report above the stage can leave the video above the viewport.
+                if (overview) intoView();
                 showOnPhone('.rd-transport','end');
               }}>{reel.phase ? <><TransportIcon kind="pause"/>{t('stopReel')} <time>{index+1}/{picks.length}</time></> :
                 <><CirclePlay size={18}/>{offerReel ? t('reel').replace('{n}',String(picks.length)) : t('watch')}
