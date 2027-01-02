@@ -20,6 +20,8 @@ describe('replay evidence for overlapping counts and actions', () => {
   it('counts the killer on each individual death and recomputes the same summary on open', () => {
     const a = shell(tide);
     expect(a.casts_total).toBe(5);
+    expect(a.note).toMatch(/off cooldown 0\.5s.+prior 12s.+Castability is unconfirmed/);
+    expect(a.note).not.toContain('off-cooldown and affordable');
     expect(a.deaths_with_it_ready_and_not_cast_total).toBe(8);
     expect(a.ready_unused_deaths_by_killer).toEqual({ursa:7, hoodwink:1});
     expect((resolveRef(tide,a.ref,{hero,lang:'zh'}) as any).record.ready_unused_deaths_by_killer)
@@ -93,6 +95,41 @@ describe('spoken claims respect the scope of a visible audit', () => {
     return verifyReview(review,[kit.context, edit(a)].filter(Boolean));
   }
   const plays = (v:any) => v.problems.filter((p:any)=>p.kind==='play');
+  it('checks the opening sentence even when the item timing appears in another clause', async () => {
+    const first = await check('zh', '看这次贴身。', '熊战士先跳过来，幽魂权杖到 41:46 才到手，海妖外壳 8 次可放没放，附近又没人能接。');
+    expect(plays(first)).toContainEqual(expect.objectContaining({where: 'verdict', text: expect.stringContaining('counts 8 deaths')}));
+    const corrected = await check('zh', '看这次贴身。', '熊战士先跳过来，幽魂权杖到 41:46 才到手。先看他跳过来时你能不能按海妖外壳。');
+    expect(plays(corrected)).toEqual([]);
+  });
+  it.each([
+    ['zh','幽魂权杖到 41:46 才到手，海妖外壳 8 次可放没放，站位也常在队友够不到的地方。'],
+    ['zh','海妖外壳八次阵亡前都能按却没按。'],
+    ['en','Kraken Shell was castable but unused before 8 deaths.'],
+    ['ru','Ты точно мог применить Kraken Shell перед 8 смертями.'],
+    ['es','Podías lanzar Kraken Shell antes de las 8 muertes.'],
+  ])('keeps the cooldown count distinct from confirmed opportunities in %s',async(lang,line)=>{
+    const result=await check(lang,line);
+    expect(result.unsupported.findings.has(0)).toBe(true);
+    expect(plays(result)).toContainEqual(expect.objectContaining({where:'finding',text:expect.stringMatching(/audit:tidehunter:kraken_shell counts 8 .*does not establish castability/)}));
+    for (const edit of [()=>null,(r:any)=>({...r,hero:'rubick'}),(r:any)=>({...r,ability_names:{}}),
+      (r:any)=>({...r,deaths_with_it_ready_and_not_cast_total:null}),(r:any)=>({...r,manual_casts_total:1})]) {
+      expect(plays(await check(lang,line,'',edit))).toEqual([]);
+    }
+  });
+  it.each([
+    ['zh','海妖外壳 8 次阵亡前冷却已好，没有施放记录。'],
+    ['zh','不能说海妖外壳 8 次可放没放。'],
+    ['zh','海妖外壳八次可放没放？'],
+    ['zh','海妖外壳 8 次可放没放，这个说法并不成立。'],
+    ['zh','海妖外壳 8 次可放没放，这句话不对。'],
+    ['zh','海妖外壳 2 次能按却没按。'],
+    ['en','Kraken Shell was off cooldown before 8 deaths.'],
+    ['en','You could have cast Kraken Shell at 8:12.'],
+    ['ru','Kraken Shell не был на перезарядке перед 8 смертями.'],
+    ['es','¿Podías lanzar Kraken Shell antes de las 8 muertes?'],
+  ])('retains factual, limited and uncertain readings in %s: %s',async(lang,line)=>{
+    expect(plays(await check(lang,line))).toEqual([]);
+  });
   it('prevents a total of eight from silently becoming eight deaths to the same hero', async()=>{
     const result = await check('zh','海妖外壳的主动一次没用','跳刀晚了，和八次死在熊战士手上时海妖外壳都亮着没开。');
     expect(result.hardOk).toBe(false);
