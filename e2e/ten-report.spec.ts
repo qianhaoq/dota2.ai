@@ -85,6 +85,62 @@ test('ten end builds, independent support purchases and one exact Pudge clip',as
   await check();
 });
 
+test('Ursa counters link to the nearest Overpower, the last death and the earlier Ghost use',async({page})=>{
+  const check=readOnly(page);
+  const builds:string[]=[];
+  page.on('request',req=>{
+    const u=new URL(req.url());
+    if(u.pathname.endsWith('/evidence') && u.searchParams.get('ref')==='build:tidehunter' &&
+       u.searchParams.get('snapshot')==='live') builds.push(req.method());
+  });
+  await page.goto(tide);
+  const answer=page.getByRole('region',{name:'克制装备 · 熊战士'});
+  await expect(answer.locator('.cc-count')).toContainText('绿杖到手前 7 次');
+  const option=(k:string)=>answer.locator(`[data-defense="${k}"]`);
+  for (const id of ['ghost','cyclone','heavens_halberd']) {
+    await expect(option(id).locator('[data-item="'+id+'"]')).toBeVisible();
+  }
+  await option('cyclone').click();
+  await expect(answer).toContainText('超强力量');
+  await expect(answer).toContainText('8/8');
+  await expect(answer.locator('.cc-pairs .cc-times')).toHaveCount(8);
+  await expect(answer.locator('[data-proof="log:cast:1355"]')).toHaveText('32:32.0');
+  await option('heavens_halberd').click();
+  await expect(answer).toContainText('「激怒」能解缴械');
+  await option('ghost').click();
+  await expect(answer).toContainText('41:46.8');
+  await expect(answer.locator('.cc-cd')).toContainText('阵亡时冷却中 · 2 s');
+  await answer.locator('.cc-cd [data-proof="log:death:110"]').click();
+  await expect(transport(page)).toHaveValue('2720.3');
+  await expect(page.locator('.rd-depth canvas')).toBeVisible();
+  await expect(page.locator('.rd-chapter h1')).toContainText('熊战士击杀潮汐猎人');
+  await expect(answer.locator('.cc-count')).toHaveCount(0);
+  await option('ghost').click();
+  await answer.locator('.cc-cd [data-proof="log:item_use:1593"]').click();
+  await expect(transport(page)).toHaveValue('2700.1');
+  await expect(page.locator('.rd-chapter h1')).toContainText('幽魂权杖');
+  await expect(answer).toHaveCount(0);
+  expect(builds).toEqual(['GET']);
+  await check();
+});
+
+test('a death before delivery exposes no future Ghost or whole-game totals',async({page})=>{
+  const check=readOnly(page);
+  await page.goto(tide+'&t=367.9&event=log%3Adeath%3A9');
+  const answer=page.locator('.cc-answers[data-frame]');
+  await answer.locator('[data-defense=ghost]').click();
+  await expect(answer.locator('.cc-detail')).toContainText('怒意狂击');
+  await expect(answer).not.toContainText('41:46');
+  await expect(answer).not.toContainText('45:20');
+  await expect(answer.locator('.cc-count,.cc-cd')).toHaveCount(0);
+  await answer.locator('[data-defense=cyclone]').click();
+  await expect(answer.locator('.cc-pairs .cc-times')).toHaveCount(1);
+  await answer.locator('[data-proof="log:cast:144"]').click();
+  await expect(transport(page)).toHaveValue('363.9');
+  await expect(page.locator('.rd-chapter h1')).toContainText('超强力量');
+  await check();
+});
+
 test('the coach index opens the local clock and only loads the cited example on demand',async({page})=>{
   const check=readOnly(page);
   const sources:string[]=[];

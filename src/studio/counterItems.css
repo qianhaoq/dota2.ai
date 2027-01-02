@@ -1,0 +1,85 @@
+.rd-desk .cc-answers {
+  container:answers / inline-size;
+  --cc-tint:color-mix(in srgb,var(--rd-ally) 6%,transparent);
+  color:var(--rd-ink);font-size:14px;line-height:1.42;min-width:0;margin:0 0 12px;
+  font-variant-numeric:tabular-nums;overflow-wrap:anywhere
+}
+.rd-desk .cc-answers[data-frame]{margin:10px 0 0}
+.cc-line,.cc-them,.cc-picks,.cc-times,.cc-terms{display:flex;align-items:center;min-width:0;gap:8px;flex-wrap:wrap}
+.cc-line{border-block:1px solid var(--rd-line);padding:6px 0;gap:6px 18px}
+.cc-them{font-weight:680;gap:6px}
+.cc-them .tb-face{width:35px;border-radius:3px}
+.cc-them strong,.cc-them select{color:var(--rd-red)}
+.cc-them select{border:0;max-width:12em;font:inherit;background:transparent}
+.cc-count,.cc-picks small,.cc-terms small{color:var(--rd-muted);font-size:13px}
+.cc-count b{color:var(--rd-ink)}
+.cc-picks{margin-left:auto;gap:4px}
+.rd-desk .cc-picks button,.rd-desk .cc-times button {
+  display:inline-flex;align-items:center;justify-content:center;background:transparent;border:0;
+  border-radius:4px;box-shadow:none;color:inherit;padding:4px 10px;gap:7px;font:inherit
+}
+.rd-desk .cc-picks button{line-height:1.25;min-height:40px;text-align:left}
+.cc-picks .tb-item{width:40px}
+.cc-picks small,.cc-picks b{display:block}
+.cc-picks small{font-size:12px}
+.rd-desk .cc-picks button[aria-expanded=true],.rd-desk .cc-answers button:hover {
+  background:var(--cc-tint);color:var(--rd-ally);box-shadow:inset 0 -2px var(--rd-ally)
+}
+.rd-desk .cc-answers :is(button,select):focus-visible{outline:2px solid var(--rd-red);outline-offset:1px}
+.cc-detail{padding:10px 14px;border-left:3px solid var(--rd-ally);background:var(--cc-tint)}
+.cc-detail[hidden]{display:none}
+.cc-terms{gap:4px 12px}
+.cc-terms strong{color:var(--rd-ally)}
+.cc-terms small{margin-left:auto}
+.rd-desk .cc-answers .cc-detail p{font:inherit;line-height:1.58;max-width:76ch;margin:5px 0 6px}
+.cc-times{gap:3px 6px;font-size:13px;margin-top:4px}
+.rd-desk .cc-times button{background:var(--rd-paper);border:1px solid var(--rd-line);font-weight:650;color:var(--rd-ally);padding:3px 8px;min-height:31px}
+.cc-cd b{color:var(--rd-red)}
+@container answers (max-width:720px){
+  .cc-line{gap:5px 10px}
+  .cc-count{margin-left:auto}
+  .cc-picks{width:100%;display:grid;grid-auto-columns:minmax(0,1fr);grid-auto-flow:column;margin:0;gap:3px}
+  .rd-desk .cc-picks button{padding:4px 2px;gap:5px;min-width:0}
+  .cc-picks .tb-item{width:clamp(29px,9cqw,38px)}
+  .cc-detail{padding:8px 10px}
+  .rd-desk .cc-times button{min-height:34px}
+}
+@container answers (max-width:410px){
+  .cc-them,.cc-picks b,.cc-terms{font-size:13px}
+  .cc-them{gap:4px}
+  .cc-count{font-size:12px}
+  .cc-them .tb-face{width:28px}
+  .rd-desk .cc-picks button{gap:4px}
+  .cc-terms{gap:4px 8px}
+}
+@container answers (max-width:330px){
+  .rd-desk .cc-picks button:lang(zh){gap:3px}
+  .rd-desk .cc-picks button:not(:lang(zh)){display:grid;justify-items:center;text-align:center}
+  .cc-count{margin-left:0}
+}
+@container answers (max-width:265px){
+  .rd-desk .cc-picks button{display:grid;justify-items:center;text-align:center}
+}
+.cc-sequence{display:none}
+@container answers (min-width:1080px){
+  .rd-desk .cc-answers .cc-pairs button{padding-inline:3px}
+  .rd-desk .cc-answers .cc-detail p{max-width:95ch}
+  .cc-sequence{display:flex;align-items:center;margin:auto}
+  .cc-sequence+.cc-picks{margin-left:0}
+  .cc-answers .cc-sequence button{background:none;border:0;min-height:36px;min-width:25px;display:flex;gap:6px;align-items:center;justify-content:center;
+    font:700 17px/1 system-ui,sans-serif;color:var(--rd-red);padding:0}
+  .cc-answers .cc-sequence .cc-arrival{font-size:13px;color:var(--rd-ally);margin:0 6px}
+}
+.cc-pairs{display:flex;flex-wrap:wrap;gap:2px 8px}
+.cc-pairs .cc-times{flex-wrap:nowrap;gap:3px}
+.rd-desk .cc-pairs button{padding-inline:6px}
+.rd-desk .cc-pairs button:last-child{color:var(--rd-red)}
+@container answers (max-width:330px){
+  .cc-pairs{gap:2px 8px}
+  .cc-pairs .cc-times{font-size:12px}
+  .rd-desk .cc-pairs button{padding-inline:3px}
+}
+@container replay (min-width:940px){
+  .rd-desk .tb-cue:has(+ .cc-answers){margin-block:9px}
+  .rd-desk .cc-answers .cc-line{padding-block:4px}
+}

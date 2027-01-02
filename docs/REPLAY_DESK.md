@@ -97,6 +97,14 @@ On [Beastmaster's page](http://127.0.0.1:4180/r/9184670298?hero=beastmaster&lang
 - Expand the 10–20 minute comparison. In the current game the enemy mid tier one fell at 11:00.5. Beastmaster's recorded position just before that was in the lower river. His next item in the list appears at 11:26.7 and the first activation at 12:18.7. The next tower, at 13:09.8, fell in the top lane. Locations at structure events and minute-midpoint observations have different sampling times. Neither implies participation.
 - Switch the reference game. Check that the opponents, item order and timestamps change together. When the same opposing heroes are unavailable, teach the distinction between roles and matchups. The other game's results are background only.
 
+### Checking counter items
+
+The website reads `build:<hero>` with `snapshot=live` when a full match review opens. The normal evidence cache deduplicates this across the overview and selected deaths. This one read includes the live record's patch gaps. Archived citations still use their stored baseline. DSH and local footage do not request this web feature.
+
+For attack damage, the UI shows only supported choices among Ghost Scepter, Eul's Scepter and Heaven's Halberd in the record's `stop_it` list. It matches the exact enemy and perspective to every logged death. A patch fallback or disagreement about the kill count hides the comparison. The first observed usable slot has to agree with the build clock. The crosses are in event order, with equal spacing. The selected death shows its own window only. An activation does not establish what it blocked.
+
+For Eul's, Valve and the knowledge base must agree about a basic dispel on that enemy. The paired clock shows the last recorded cast in the preceding 15 seconds when the count of windows matches the build record. The effect may have ended or been consumed by the time the player died. The check does not decide when to buy or assume the hero could act. The panel shows base durations. Status resistance can change actual durations.
+
 ## Playback data
 
 The web and DSH handlers share `/api/agent/:matchId/playback`. Without a wire option the expanded object remains readable for old clients. The web client can request `wire=columns1` and reconstruct that shape before rendering. The overview contains the normal clock, optional inventory intervals and event indices. `segment=40` fetches the measured states for 20:00–20:30 when available, with a boundary sample for interpolation. The segment parameter is a zero-based 30-second index. The client cancels obsolete requests, validates the game, hero and time range and retains up to eight segments per board.

@@ -59,6 +59,8 @@ Compara las dos composiciones. ¿Cómo puede ganar cada equipo? ¿Qué rival pue
 
 **Empieza por los diez héroes.** Bajo una frase del entrenador verás los objetos finales de ambos equipos. El daño infligido y el recibido usan la misma escala. Despliega un héroe para ver el orden de habilidades, la economía, las compras y usos de objetos de apoyo y la ubicación de los guardianes. Las notas verificadas enlazan con la acción del jugador. Consultar la tabla y cambiar la cámara no inicia otro análisis.
 
+**¿Qué comprar contra Ursa?** En [la repetición de Tidehunter](https://dota2.ai/r/9091400302?hero=tidehunter&lang=es), compara el Cetro Fantasmal para protegerte, Eul para disipar Overpower y la Alabarda Celestial para desarmar al rival. Los datos corresponden al parche de la partida. Selecciona un momento para ver el uso y la recarga. Adelantar una compra no garantiza sobrevivir.
+
 Abre los [estudios de héroes](https://dota2.ai/study?hero=tidehunter&lang=es) al desplegar cualquier fila del marcador. Elige un rival de línea, compara dos partidas del mismo rol o detén la escena antes de la decisión. La edición 7.42a incluye tres análisis detallados para cada uno de los 128 héroes. Las posiciones se registran cada segundo alrededor de los momentos citados. Los controles y los gráficos están en español. Puedes desplegar las notas originales en chino.
 
 Abre **Línea y rotaciones de esta partida** incluso si la biblioteca no incluye ese parche. Elige un minuto para comparar las fuentes de oro de ambos grupos. Los ingresos personales se desglosan en intervalos de cinco minutos. Pulsa una barra de vida anterior a la muerte o una habilidad para seguir al lanzador. Para Meepo y Arc Warden, este panel solo muestra los ingresos del jugador.
