@@ -33,21 +33,31 @@ export function studyBoard(game:StudyGame,id:number,seat:number,names:Record<str
   }));
   for (const [t,team,key,lane,j] of towers)events.push({t,kind:'building',key,lane,side:ally(team),ref:'log:building:'+j});
   events.sort((a,b)=>a.t-b.t);
-  const fronts=game.fronts?Array.from({length:1+Math.floor(end)},(_,s)=>{
-    const pair=game.fronts?.[s];
-    return pair&&teams[seat]===3?pair.map((_,i)=>pair[i^1]):pair??null;
-  }):undefined;
+  const len=Math.max(0,1+Math.floor(end));
+  let fronts:(Wave[]|null)[]|undefined;
+  if(game.fronts){
+    fronts=new Array<Wave[]|null>(len).fill(null);
+    const flip=teams[seat]===3;
+    for(const [k,pair] of Object.entries(game.fronts)){
+      const s=Number(k);
+      if(!Number.isInteger(s)||s<0||s>=len||String(s)!==k||!pair)continue;
+      fronts[s]=flip?pair.map((_,i)=>pair[i^1]):pair;
+    }
+  }
+  const samplesByHero:(Sample|null)[][]=keys.map(()=>new Array<Sample|null>(len).fill(null));
+  for(const [k,row] of Object.entries(frames)){
+    const s=Number(k);
+    if(!Number.isInteger(s)||s<0||s>=len||String(s)!==k||!row)continue;
+    for(let i=0;i<keys.length;i++){
+      const v=row[i];
+      if(v&&v[0]!=='dead')samplesByHero[i][s]=[v[0],v[1],1,v[2],v[3],v[4],v[5]];
+    }
+  }
   return {status:'ok',fronts,farm:game.farm??undefined,match_id:String(id),home:teams[seat]===2?'southwest':'northeast',half:game.half,
     me:keys[seat],from:0,to:end,end:'ancient',interval:1,gaps:[],names,
-    heroes:keys.map((hero,i)=>{
-      const samples=Array.from({length:1+Math.floor(end)},(_,s):Sample|null=>{
-        const v=frames[s]?.[i];
-        if(!v||v[0]==='dead')return null;
-        return [v[0],v[1],1,v[2],v[3],v[4],v[5]];
-      });
-      return {hero,side:i===seat?'me':ally(teams[i]),icon:null,samples,
-        ...(windows[i]?{singleBody:true as const}:{}),controls:windows[i]?.controls??null,items:null,abilities:null};
-    }),events,facts:{players:[],hits:null,wards:game.wards?.map(([a,b,team,...rest])=>[a,b,ally(team),...rest])??null},
+    heroes:keys.map((hero,i)=>({hero,side:i===seat?'me':ally(teams[i]),icon:null,samples:samplesByHero[i],
+      ...(windows[i]?{singleBody:true as const}:{}),controls:windows[i]?.controls??null,items:null,abilities:null})),
+    events,facts:{players:[],hits:null,wards:game.wards?.map(([a,b,team,...rest])=>[a,b,ally(team),...rest])??null},
   };
 }
 
