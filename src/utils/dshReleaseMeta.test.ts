@@ -387,7 +387,12 @@ describe('hasBundledChanges & workflow_run bundled-path gating', () => {
     expect(release).toContain("github.event.workflow_run.event == 'workflow_dispatch'");
     expect(release).toContain("github.event.workflow_run.display_title == 'Apply DSH update'");
     expect(update).toContain("inputs.target == 'latest' && !inputs.dry_run && 'Apply DSH update'");
-    expect(release).toContain("(github.event_name == 'workflow_run' || github.event_name == 'repository_dispatch') && 'main'");
+    // Both events run on the default branch. Pin its triggering commit so
+    // a later push cannot change the source covered by npm provenance.
+    const build = release.split(/^  release:$/m)[1].split(/^  publish-npm:$/m)[0];
+    expect(build).toContain('ref: ${{ github.sha }}');
+    expect(build).toContain('test "$(git rev-parse HEAD)" = "$GITHUB_SHA"');
+    expect(build).not.toMatch(/ref: (?:main|\S*workflow_run\.head_sha)/);
     expect(release).toMatch(/\[ "\$\{EVENT_NAME\}" = "repository_dispatch" \]; then\s+would_publish="true"/);
     expect(release).toContain('meta_args+=(--require-bundled-changes)');
 
