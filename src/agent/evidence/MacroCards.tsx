@@ -4,6 +4,10 @@ import { teamGold } from './teamGold';
 import { buildingLabel, pretty, runeLabel, T, type EvidenceRenderCtx } from './shared';
 
 export function renderMacroCard({ data, r, lang, t, N, doingOf, clockLink }: EvidenceRenderCtx): React.ReactElement | null {
+  const down = r.roshan_down;
+  const roshanClock = down?.killed_at && down?.cannot_respawn_before
+    ? <span className="ag-chip">{t(T.roshanDeadAt)} {down.killed_at} · {t(T.roshanNotBefore).replace('{time}', down.cannot_respawn_before)}</span>
+    : null;
   if (data.kind === 'building') {
     const sideChip = r.lost_by && T.buildingLostBy[r.lost_by]
       ? (
@@ -61,6 +65,7 @@ export function renderMacroCard({ data, r, lang, t, N, doingOf, clockLink }: Evi
           {winnersBuildings == null
             ? <span className="ag-none">{t(T.states.unknown)}</span>
             : winnersBuildings.map((b: any, i: number) => <span key={i} className="ag-chip">{b.clock} · {buildingLabel(b.building, lang)}</span>)}
+          {roshanClock}
           {r.roshan_at && <span className="ag-chip">{r.won_by && T.roshanBy[r.won_by] ? t(T.roshanBy[r.won_by]) : t(T.roshanOwnerUnknown)} {r.roshan_at}</span>}
         </p>
         {r.losers_richest && <p className="ag-rec-line"><span>{r.won_by && T.richest[r.won_by] ? t(T.richest[r.won_by]) : ''}</span><span className={`ag-chip ${mine ? 'is-enemy' : 'is-ally'}`}>{N(r.losers_richest.hero)}{r.losers_richest.still_dead_10s_after === true ? r.losers_richest.respawn_in != null && <em>{r.losers_richest.respawn_in}{t(T.sec)}</em> : r.losers_richest.still_dead_10s_after === false && <em>{t(T.richestAlive)}</em>}</span></p>}
@@ -80,6 +85,7 @@ export function renderMacroCard({ data, r, lang, t, N, doingOf, clockLink }: Evi
         <p className="ag-rec-line">
           <span className={`ag-chip ${r.takers_did === 'took_another_building' ? (mine ? 'is-good' : 'is-warn') : ''}`}>{r.takers_did && T.takersDid[r.takers_did] ? t(T.takersDid[r.takers_did]) : t(T.states.unknown)}</span>
           {nextBuildings == null ? <span className="ag-none">{t(T.states.unknown)}</span> : chips(nextBuildings, '')}
+          {roshanClock}
           {r.roshan_at && <span className="ag-chip">{r.taken_by && T.roshanBy[r.taken_by] ? t(T.roshanBy[r.taken_by]) : t(T.roshanOwnerUnknown)} {r.roshan_at}</span>}
         </p>
         {ownersTookBack && ownersTookBack.length > 0 && <p className="ag-rec-line"><span>{r.taken_by && T.tradedBack[r.taken_by] ? t(T.tradedBack[r.taken_by]) : ''}</span>{chips(ownersTookBack, mine ? 'is-warn' : 'is-good')}</p>}
@@ -147,6 +153,7 @@ export function renderMacroCard({ data, r, lang, t, N, doingOf, clockLink }: Evi
       <div className="ag-rec">
         <p className="ag-rec-head"><b>{r.clock}</b> · {r.taken_by && T.roshanBy[r.taken_by] ? t(T.roshanBy[r.taken_by]) : t(T.roshanOwnerUnknown)}{r.place && <> · {N(r.place)}</>}</p>
         <p className="ag-rec-line">
+          {roshanClock}
           {r.killed_by && <span className="ag-chip">{t(T.roshanKilledBy)} {N(r.killed_by)}</span>}
           {r.aegis_holder
             ? <span className="ag-chip">{t(T.aegisHolder)} {N(r.aegis_holder)}{r.aegis_stolen && <> · {t(T.aegisStolen)}</>} · {t(T.aegisEnd[r.aegis] ?? T.aegisEnd.unknown)}{(r.aegis_used_at ?? r.aegis_expired_at) && <em>{r.aegis_used_at ?? r.aegis_expired_at}</em>}</span>

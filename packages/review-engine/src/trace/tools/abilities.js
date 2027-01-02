@@ -2,6 +2,7 @@
  * Ability cast auditing (`ability_audit`) and spell-immunity windows (`immunity_windows`).
  */
 import { realDeaths, resurrections } from '../state.js';
+import { opposingCommands } from './opposingCommands.js';
 import { positionsAt, uniqueUnit } from './decisionSample.js';
 import {
   abilityLevel, clock, cooldownLeft, dist, heroIndex, heroOfName, immunityIntervals, mayCoverImmunity, manaCost, mostMana, nameId, nameOf, nearby, ownerHeroOfName, stateAt,
@@ -353,6 +354,7 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
   // the same second. stateAt may otherwise borrow a unit from after the cast.
   const knownAt = (p, i, t) => trace.states?.[i]?.alive?.[Math.floor(t) - trace.t0] === 0
     || p?.distance[trace.heroes[i].key] != null;
+  const compare = opposingCommands(trace, h, key, ctx);
   const casts = rows.map((c, ci) => {
     const t = c[0]; const target = heroOfName(trace, c[3]);
     // Damage is kept per whole second: the second a recast falls in is counted to the recast, never to both casts.
@@ -407,8 +409,10 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
       && (positions.distance[o.key] ?? Infinity) <= 1300);
     const near = seenNear || hit.size ? true : enemies == null ? null : false;
     if (damaging && target < 0 && hit.size <= 1 && !diedOfIt) { if (near) cameToLittle.push(clock(t)); else if (near == null) nearNotKnown += 1; }
+    const opposing = compare(t);
     return {
       ref: `cast:${trace.heroes[h].key}:${short}:${ci + 1}`, t, clock: clock(t), row: c[4], target: targetName,
+      ...(opposing ? { opposing_ult_or_bkb: opposing } : {}),
       target_hp: ts ? { hp: ts.hp, max_hp: ts.max_hp } : null,
       target_spell_immune: target >= 0 && hasImmunityData ? Boolean(during) : null,
       ...(during && during.to != null ? { target_immunity_remaining_s: Math.round(Math.max(0, during.to - t) * 10) / 10 } : {}),
@@ -641,6 +645,7 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
     deaths_with_it_ready_and_not_cast: readinessKnown ? unusedRows : null,
     ready_unused_deaths_by_killer: readinessKnown ? unusedDeathsByKiller(trace, h, entry, unusedRows) : null,
     immunity_window_examples: immunityExamples(trace, h, key, onImmune, ctx),
+    ...(casts.some(c => c.opposing_ult_or_bkb) ? { timing: 'Up to six closest opposing ultimate or BKB commands within 12s of each cast. Timing alone cannot show proximity, hits, immunity or cause. Missing comparisons are unknown.' } : {}),
     casts,
     note: 'casts_where lists neutral outcome filters, not mistake counts: peeling, zoning, forcing BKB, or stopping TP do not require killing the target within 12 s, and richer_enemy_within_1300 reports who was within 1300 by minute net-worth rank (not reachability or target priority). ' + readyMeaning + ' (e.g. stun chains or Legion Commander Duel).',
     gaps: [
