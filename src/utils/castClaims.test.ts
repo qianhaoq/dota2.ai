@@ -3,6 +3,7 @@ import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { linkHeroNames, runTraceTool } from '../../packages/review-engine/src/trace/index.js';
 import { reviewToolkit, verifyReview } from '../../lib/agent/deepReview.js';
+import { recordsAtClock } from '../../lib/agent/review/verify.js';
 import { resolveRef } from '../../lib/agent/evidence.js';
 import { buildMatchBrief, earlyDeathWindows } from '../../lib/agent/matchBrief.js';
 
@@ -50,6 +51,23 @@ describe('replay evidence for overlapping counts and actions', () => {
     delete gone.abilities[gone.heroes.findIndex((h:any)=>h.key==='beastmaster')].beastmaster_primal_roar.cd;
     expect(roar(gone).immunity_window_examples).toBeNull();
     expect(roar({...beast,casts:undefined}).immunity_window_examples).toBeUndefined();
+  });
+
+  it('suggests one copy of a tied cast but preserves an unseen, unrelated or differently timed window',()=>{
+    const a = roar(beast);
+    const rows = a.immunity_window_examples[0].examples;
+    const [window,cast] = [rows[1],a.casts[5]];
+    const refs = (input:any) => verifyReview({verdict:'Check the play.'},[input]).refs;
+    const hint = (other='other') => ({kind:'moment',text:'27:27 (not in '+other+')'});
+    const all = refs(a);
+    expect(all.has(window.ref)).toBe(true);
+    expect(all.has(cast.ref)).toBe(true);
+    expect(recordsAtClock(hint(),all)).toEqual([cast.ref]);
+    expect(recordsAtClock(hint(cast.ref),all)).toEqual([window.ref]);
+    expect(recordsAtClock(hint(),refs({...a,casts:[]}))).toEqual([window.ref]);
+    const distinct = refs({...a,casts:[{...cast,row:cast.row+1}]});
+    expect(recordsAtClock(hint(),distinct)).toEqual(expect.arrayContaining([window.ref,cast.ref]));
+    expect(recordsAtClock({kind:'moment',text:'30:34 (not in other)'},all)).toContain(rows[2].ref);
   });
 
   it('links the last credit in this life and window, never an action from a different seat or the future', () => {
