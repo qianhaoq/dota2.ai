@@ -159,7 +159,7 @@ Abre la [web](https://dota2.ai/?lang=es) o [conecta tu modelo](https://dota2.ai/
 1. **Descarga y abre [DeepSeek Harness](https://www.deepseek.com/harness/)** (macOS / Windows) e inicia sesión o añade tu **DeepSeek API Key**.
 2. **Envía este mensaje en cualquier chat** para instalar o actualizar el plugin desde npm o npmmirror.
    ```text
-   Instala o actualiza el plugin de análisis de Dota 2 a la versión @qianhaoq/dsh-dota2ai@0.2.322 en mi perfil de escritorio activo y dime cómo abrir dota2.ai en la barra lateral izquierda (usa lang: 'es' en los análisis).
+   Instala o actualiza el plugin de análisis de Dota 2 a la versión @qianhaoq/dsh-dota2ai@0.2.323 en mi perfil de escritorio activo y dime cómo abrir dota2.ai en la barra lateral izquierda (usa lang: 'es' en los análisis).
    ```
 3. **Haz clic en `dota2.ai` en la barra lateral izquierda** para abrir la interfaz completa — o pregunta en el chat: *«Revisa mi partida de Dota 2 9100904020 — jugué Beastmaster.»* Las tarjetas del chat muestran vistas previas localizadas de la base de mecánicas (con insignias de parche y conflictos), veredictos de Player Coach (`#player-coach`) y enlaces directos a `/patch` y `/r/:matchId`.
 
@@ -172,7 +172,7 @@ Los comandos siguientes requieren **Node 24.x a partir de 24.22.3 o Node ≥ 26.
 
 ```sh
 npm install -g pnpm @deepseek-ai/dsh@0.4.0-rc.2
-dsh plugin --profile web add @qianhaoq/dsh-dota2ai@0.2.322
+dsh plugin --profile web add @qianhaoq/dsh-dota2ai@0.2.323
 dsh web
 ```
 
@@ -181,7 +181,7 @@ Introduce la clave en el cuadro de DSH y elige el modelo.
 **Actualizar solo el plugin.** Fijar la versión evita que pnpm elija una anterior por el tiempo mínimo desde la publicación. [Consulta el comando actual en la web](https://dota2.ai/developers?lang=es#ways-dsh).
 
 ```sh
-dsh plugin --profile web add @qianhaoq/dsh-dota2ai@0.2.322
+dsh plugin --profile web add @qianhaoq/dsh-dota2ai@0.2.323
 ```
 
 </details>
@@ -272,11 +272,13 @@ Canal dedicado de Grok Bot: al configurar `GROK_CHANNEL_SECRET` (cabecera `X-Dot
 
 ## Cómo se comprueban los hechos
 
-El agente de análisis (`v187`) empieza con `match_brief`, consulta la repetición y los datos del parche y elige las jugadas. La [verificación](lib/agent/review/verify.js) contrasta referencias, horas y cifras con las consultas de esa ejecución. Los datos sin respaldo pueden corregirse o descartarse. Las [pruebas](lib/agent/evidence.js) se recalculan a partir de la repetición. Los datos ausentes quedan como `null` o en `gaps`.
+El agente de análisis (`v188`) empieza con `match_brief`, consulta la repetición y los datos del parche y elige las jugadas. La [verificación](lib/agent/review/verify.js) contrasta referencias, horas y cifras con las consultas de esa ejecución. Los datos sin respaldo pueden corregirse o descartarse. Las [pruebas](lib/agent/evidence.js) se recalculan a partir de la repetición. Los datos ausentes quedan como `null` o en `gaps`.
+
+En la evidencia del equipamiento puedes ver cuántas veces te mató cada rival destacado antes de que tuvieras el objeto disponible. El segundo número corresponde al total de veces que ese rival te mató durante la partida.
 
 Cuando el entrenador elige un ejemplo, debajo del informe de los diez jugadores aparece el **tiempo de tu partida**. Salta a esa jugada y abre la comparación para ver el otro encuentro. El análisis distingue los usos totales de una habilidad de las muertes sin usarla y puede mostrar si el lanzamiento fue antes de la inmunidad rival o durante ella.
 
-Si faltan comentarios tras la verificación del análisis web, el servidor puede pedir solo los de esos héroes en un paso adicional de hasta 30 segundos dentro del plazo original. Abrir la tabla, cambiar de jugada o comparar partidas no llama al modelo.
+Si faltan comentarios tras la verificación del análisis web, el servidor puede pedir solo los de esos héroes en un paso adicional de hasta 30 segundos dentro del plazo original. Abrir la tabla, cambiar de jugada o comparar partidas no llama al modelo. El servidor reserva cinco segundos para guardar el análisis principal. Si se agota el tiempo de los comentarios, el análisis verificado sigue disponible.
 
 El análisis principal puede incluir diez notas individuales, cada una con su propia verificación. Para comparar, `match_baselines` con `kind=situations` busca en una [biblioteca de repeticiones](docs/HERO_STUDY.md) por versión, héroe, posición y condiciones previas a la acción. Cada héroe cuenta con 10–20 partidas, tres de ellas estudiadas de principio a fin. Despliega una referencia del entrenador para comparar los dos relojes. Los datos de otra partida no demuestran lo ocurrido en la tuya. Si falta un ejemplo compatible, la repetición sigue disponible. Abre la partida citada para ver los rivales de línea, los últimos golpes a los 5 y 10 minutos, las fuentes de ingresos, las primeras habilidades y los objetos usados antes de la jugada.
 
@@ -294,6 +296,8 @@ El resumen de la herramienta puede incluir `players` con los comentarios y tiemp
 1. **Traza del replay (`packages/review-engine/src/trace`)**: los replays `.dem` de Source 2 desde Valve o Perfect World se extraen en una traza columnar compacta (posiciones de héroes a 1 Hz, lanzamientos, registro de combate, muertes, peleas, objetivos, wards, tiempos de objetos y señales opcionales Trace v5/v6: ranuras neutrales 16/17, modificadores Break/Anti-Heal/Save, telemetría de Smoke, daño/Fragmento del Tormentador, TPs interrumpidos y `exposed_to_enemy` cuando `extractor.visibility_verified === true`) y siempre se leen mediante `linkHeroNames`.
 
 2. **23 herramientas de consulta de hechos y mecánicas (`lib/agent`)**: las herramientas devuelven hechos, referencias de mecánicas verificadas por parche y `gaps` explícitos — el modelo de IA decide qué importó más (sin reglas rígidas de culpa ni builds fijas); el resumen general (`match_brief`) se preinyecta desde el primer turno. El filtrado entre parches (`v137`) filtra entradas de la base de mecánicas según el snapshot de habilidades y objetos de la partida para que partidas de parches anteriores (p. ej. `7.41f`) conserven contramecánicas válidas y se reduzca el riesgo de citar habilidades de versiones posteriores.
+
+Al empezar se leen los identificadores de las acciones de los diez héroes y hasta cuatro muertes del héroe elegido antes del minuto diez. Cada momento conserva su hora original. El informe de muertes se calcula cuando lo pide el entrenador o el jugador.
 
 </details>
 

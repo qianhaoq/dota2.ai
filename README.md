@@ -159,7 +159,7 @@ Use [DeepSeek Harness](https://www.deepseek.com/harness/) for an embedded coach,
 1. **Download & open [DeepSeek Harness](https://www.deepseek.com/harness/)** (macOS / Windows) and sign in or add your **DeepSeek API Key**.
 2. **Send this message in any chat** to install or update the plugin from npm or npmmirror.
    ```text
-   Install or update the Dota 2 replay coach in my active desktop profile using exactly @qianhaoq/dsh-dota2ai@0.2.322, then tell me how to open dota2.ai in the left sidebar.
+   Install or update the Dota 2 replay coach in my active desktop profile using exactly @qianhaoq/dsh-dota2ai@0.2.323, then tell me how to open dota2.ai in the left sidebar.
    ```
 3. **Click `dota2.ai` in the left sidebar** to open the full match review UI — or ask in chat: *"Review my Dota 2 match 9100904020 — I played Beastmaster."* Chat tool cards render localized Mechanics KB previews (with patch/conflict badges), Player Coach verdicts & game counts (`#player-coach`), and deep links to `/patch` or `/r/:matchId`.
 
@@ -172,7 +172,7 @@ The CLI below needs **Node 24.x ≥ 24.22.3 or Node ≥ 26.13.1**. The plugin su
 
 ```sh
 npm install -g pnpm @deepseek-ai/dsh@0.4.0-rc.2
-dsh plugin --profile web add @qianhaoq/dsh-dota2ai@0.2.322
+dsh plugin --profile web add @qianhaoq/dsh-dota2ai@0.2.323
 dsh web
 ```
 
@@ -181,7 +181,7 @@ Enter your key in the DSH dialog and select your model.
 **Update only the plugin.** An exact version keeps pnpm’s release-age filter from selecting an older package. [Check the current command on dota2.ai](https://dota2.ai/developers#ways-dsh).
 
 ```sh
-dsh plugin --profile web add @qianhaoq/dsh-dota2ai@0.2.322
+dsh plugin --profile web add @qianhaoq/dsh-dota2ai@0.2.323
 ```
 
 </details>
@@ -272,11 +272,13 @@ Dedicated Grok Bot channel: self-hosted/production deployments can set `GROK_CHA
 
 ## How the coach checks a claim
 
-The review agent (`v187`) starts with `match_brief`. It can query the match, compare it with patch data and decide which plays to explain. [Verification](lib/agent/review/verify.js) checks references, times and numbers against that run. Unsupported material can be repaired or removed. [Evidence](lib/agent/evidence.js) is recomputed from the replay. Missing data stays `null` or appears in `gaps`.
+The review agent (`v188`) starts with `match_brief`. It can query the match, compare it with patch data and decide which plays to explain. [Verification](lib/agent/review/verify.js) checks references, times and numbers against that run. Unsupported material can be repaired or removed. [Evidence](lib/agent/evidence.js) is recomputed from the replay. Missing data stays `null` or appears in `gaps`.
+
+Where item and death records agree, open the item build evidence to see how often each top killer killed you before an item reached a usable slot. The two numbers compare that count with the same opponent’s total for the whole game.
 
 A comparison chosen by the coach appears under the ten-player report at the time **in your game**. Jump to that decision and expand the comparison to load the other replay. Spell checks distinguish total uses from unused opportunities at death and can show which casts came before or during enemy immunity.
 
-When an admitted web review still lacks player cues after verification, the server can request only the missing heroes in one extra step. It has at most 30 seconds within the same deadline. Opening the scoreboard, switching clips or comparing a match makes no model call.
+When an admitted web review still lacks player cues after verification, the server can request only the missing heroes in one extra step. It has at most 30 seconds within the same deadline. Opening the scoreboard, switching clips or comparing a match makes no model call. The server reserves five seconds to save the primary review and stops waiting for missing notes if the extra step times out.
 
 The main review can include ten short, separately checked player notes. For comparisons, `match_baselines` with `kind=situations` searches a [frozen library](docs/HERO_STUDY.md) by patch, hero, role and recorded conditions before the action. Each hero has 10–20 games, including three complete trace studies. The coach can cite an example. Expand it to compare the two clocks. Other games cannot establish what happened here. Missing or incompatible data leaves the original replay available. Opening the cited game shows lane opponents, last hits at 5 and 10 minutes, the sources of the income gap, early ability levels and item activations observed before the decision.
 
@@ -294,6 +296,8 @@ When available, replay-tool summaries return `players` with local cues and times
 1. **Replay Trace (`packages/review-engine/src/trace`)**: Source 2 `.dem` replays from Valve or Perfect World are extracted into a compact columnar trace (1 Hz hero positions, casts, combat log, deaths, fights, objectives, wards, item timings, plus optional Trace v5/v6 signals: neutral artifact/enchantment slots `16`/`17`, unconditional 7.40–7.42a Break/Anti-Heal/Defensive modifiers, causal smoke break telemetry, Tormentor damage & Shard attribution, TP channel interrupts, and verified `exposed_to_enemy` strictly when `extractor.visibility_verified === true`) and always read through `linkHeroNames`.
 
 2. **23 Fact & Mechanics Lookup Tools (`lib/agent`)**: Tools return facts, patch-verified mechanics references, and explicit `gaps` — the AI model decides what mattered most (no hardcoded blame or fixed item rules). Whole-game orientation (`result`, `duration`, `lineups`, `top_fights`, `turning_fight`, `lanes_lost_indicator`, `buildings_lost`, `falling_stretch`) is pre-injected via `match_brief` on turn 1. Cross-patch filtering (`v137`) filters Mechanics KB entries per hero ability & item snapshot so older-patch matches (e.g. `7.41f`) keep valid Dota 2 counter mechanics without importing unrelated newer abilities.
+
+The opening reads action IDs for all ten heroes and up to four deaths before ten minutes. Each clip keeps its original event time. The full death report is computed when a tool or a reader asks for it.
 
 </details>
 
