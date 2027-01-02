@@ -39,6 +39,12 @@ describe('public, read-only hero studies',()=>{
       const raw=library.open(hero,book.snapshot);
       expect(fits(book,hero)).toBe(true);
       expect(book.reads).toHaveLength(3);
+      const pictures=book.rows.filter(r=>r.study?.clock);
+      const note=notes.heroes[hero];
+      expect(book.question).toBe(pictures.length?note.clinic.question:note.question);
+      for(const row of pictures){
+        expect(note.clinic.cuts).toContainEqual(expect.objectContaining({match:row.match,clock:row.study?.clock}));
+      }
       expect(book.rows.filter(r=>r.study).map(r=>r.match).sort()).toEqual([...book.reads].sort());
       expect(book.rows.map(r=>r.match)).toEqual(raw.rows.map((r:{match:number})=>r.match));
       expect(book.heroes.find(r=>r[0]===hero)?.[3]).toBe(book.rows.length);

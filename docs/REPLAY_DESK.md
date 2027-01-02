@@ -79,6 +79,16 @@ Open a spell in the event list to inspect its remaining cooldown one second befo
 - Expand a hero to check ordered skills, a time-aligned net-worth plot, support purchases and ward placements. Estimated support cost uses exact-version prices. Timed orders, holdings, uses, ward placements and dewards have separate sources. Transferred items need not be used by their buyer. Two purchases with the same timestamp and distinct log indices remain separate.
 - A verified player cue travels with a matching local event from the report. Its link keeps `hero` for the primary review and uses `read_as` for the subject. A regular player note requires the exact same game, language, slot, actor or target, event reference and time. The earlier decision view hides the outcome. A changed event cannot borrow the previous cue. Previously published camera lessons keep their own edit identity.
 
+### Read this game's opening
+
+Open a row and select **Lane and rotations in this match**. This on-demand read uses `GET /api/agent/:id/cases?hero=…&lang=…&view=opening` on web and DSH. No knowledge snapshot or language-model call is needed. It stays outside the model's decision-time evidence. The client checks the match, seat and period before displaying the result.
+
+- Select a minute to break down the difference in gold earned by the two lane groups across the map. Select the total to return to 10:00. The first bar contains rewards before the horn. Each comparison excludes passive income, sales and money lost on death. When there is no stable grouping, only the individual record is shown.
+- The personal table uses completed five-minute periods up to 20:00. It separates the seven sources of income from death costs. If there are no death-cost entries anywhere in the log, the costs remain unknown. For Meepo and Arc Warden, only the player income table is available here.
+- Try [Tidehunter](https://dota2.ai/r/9091400302?hero=tidehunter&lang=en). The lane group had earned 724 less by 10:00 despite earning 148 more from lane creeps. Check the kill and assist column, then his own last hit at 04:17.9 and the casts before he died at 04:21.4. A last hit may be credited to a summon. Open the 12-second sequence to see the sampled HP and jump to Hoodwink’s 04:19.4 cast. That button follows the caster and keeps Tidehunter as the primary review.
+- HP comes from whole seconds with an observed living body. A missing sample leaves a gap. The action list includes the player’s own casts and item uses, actions targeting them, casts by recorded damage sources and allied actions targeting those sources. Sources use the preceding 12 completed damage bins, excluding the incomplete death second. An action is listed at its logged time and keeps its own target, if known. This list cannot establish intent, sight or whether a spell connected.
+- The 10–15 and 15–20 minute sections use completed periods. They place sampled regions next to objectives, item acquisition and activation. Nearby movements alone do not establish participation.
+
 ### Compare two lanes
 
 On [Beastmaster's page](http://127.0.0.1:4180/r/9184670298?hero=beastmaster&lang=zh&internal=1), expand his row and open the lane comparison. The [study rules](HERO_STUDY.md#comparing-a-lane-and-the-next-two-rotations) separate a retrospective question from a decision made during a fight.
