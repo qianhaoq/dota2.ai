@@ -11,7 +11,9 @@ type Study = {
   stages: [number,number,number|null,number|null,number|null,number|null][];
 };
 
+export type DefenseLesson = {item:'ghost'|'heavens_halberd'|'cyclone';enemy:string;clocks:string[]};
 export type Match = {
+  defenses?:DefenseLesson[];
   hero: string; match: number; tier: 'leaderboard'|'immortal'|'pro'; role: number;
   duration: number; won: boolean|null; kda: number[]|null;
   stats: { net:number|null; damage:number|null; taken:number|null; lastHits:number|null };
@@ -49,6 +51,12 @@ export const headings = {
     '这段站位记录暂时打不开，仍可查看对线与出装。',
     'Этот момент недоступен. Можно посмотреть линию и предметы.',
     'Esta jugada no está disponible. Aún puedes consultar la línea y los objetos.'],
+  intent: ['Watch who comes into range. What changes in the next few seconds?',
+    '先看谁在靠近。用完装备，接下来几秒谁能跟上？',
+    'Кто подходит ближе? Что изменится за следующие несколько секунд?',
+    'Mira quién se acerca. ¿Qué cambia en los segundos siguientes?'],
+  beforeItem: ['Damage taken','承伤','Получено урона','Daño recibido'],
+  targetLog: ['A target was recorded. The effect is unconfirmed.','记录的是使用目标，效果需另行核对。','Указана цель применения. Эффект не подтверждён.','Se registró el objetivo. El efecto no está confirmado.'],
   extra: ['Another play in this match','本场另一条操作记录','Другой момент из матча','Otra acción de la partida'],
   explain: ['Coach’s take','教练怎么看','Комментарий тренера','Opinión del entrenador'],
   carried: ['Items seen','当时持有','Предметы','Objetos en ese momento'],

@@ -133,3 +133,71 @@ test('unsupported excerpts do not swap in a different game or a live match',asyn
   await expect(page.locator('.hg-card .hg-copy')).toHaveCount(0);
   await watch.done();
 });
+
+test('a counter opens its own edition and clock, never an invented fourth deep review',async({page})=>{
+  const watch=inspect(page);
+  const calls:string[]=[];
+  page.on('request',r=>{
+    const u=new URL(r.url());
+    if(u.pathname.includes('/counters/'))calls.push(u.searchParams.has('match')?'clip':'list');
+  });
+  await page.goto('/r/9091400302?internal=1&hero=tidehunter&lang=zh');
+  const menu=page.locator('.cc-answers');
+  await expect(menu).toContainText('熊战士');
+  expect(calls).toEqual([]);
+  const link=menu.locator('.cc-example');
+  for(const [item,hero,time] of [['ghost','孽主','19:39.1'],['cyclone','杰奇洛','19:09.6'],['heavens_halberd','潮汐猎人','32:11.4']]){
+    await menu.locator('[data-defense="'+item+'"]').click();
+    await expect(link).toContainText(hero);
+    await expect(link).toContainText('其他版本 7.42a');
+    await expect(link).toContainText(time);
+    await expect(link).toHaveAttribute('target','_blank');
+    await expect(menu.locator('.cc-terms')).toContainText('7.41f');
+  }
+  expect(calls).toEqual(['list']);
+  const address='/api/agent/study/tidehunter/counters/ursa';
+  const exclude=await page.request.get(address+'?omit=9184713200');
+  expect(exclude.status()).toBe(200);
+  const {examples}=await exclude.json();
+  expect(examples.length).toBeGreaterThan(0);
+  expect(examples.every((row:{match:number})=>row.match!==9184713200)).toBe(true);
+  for(const bad of [address,address+'?omit=00',address.replace('tidehunter','missing_hero')+'?omit=9091400302',
+    address.replace('ursa','tidehunter')+'?omit=9091400302']){
+    expect((await page.request.get(bad)).status()).toBe(404);
+  }
+  const href=await link.getAttribute('href');
+  await page.goto(href!+'&internal=1');
+  const film=page.locator('.hg-record'),time=film.locator('time[data-at]');
+  await expect(film).toHaveAttribute('data-match-id','9184713200');
+  await expect(page.locator('.hg-deep button')).toHaveCount(3);
+  await expect(film.locator('.rd-depth canvas')).toBeVisible();
+  await expect(film.locator('.hg-ribbon select option')).toHaveCount(5);
+  await expect(time).toHaveAttribute('data-at','1927.4');
+  await expect(film.locator('.hg-answer')).toHaveCount(0);
+  await expect(film.locator('.hg-logged')).not.toContainText('32:11.4');
+  await film.locator('.hg-jump button').nth(2).click();
+  await expect(time).toHaveAttribute('data-at','1931.4');
+  await expect(film.locator('.hg-logged')).toContainText('天堂之戟');
+  await expect(film.locator('.hg-logged')).toContainText('击杀潮汐猎人');
+  await film.locator('.hg-jump button').last().click();
+  await expect(film.locator('.hg-answer')).toContainText('同一时刻');
+  await film.locator('select').first().selectOption('37:36.0');
+  await expect(time).toHaveAttribute('data-at','2252');
+  await expect(film.locator('.hg-answer')).toHaveCount(0);
+  await film.locator('.hg-jump button').last().click();
+  await expect(film.locator('.hg-answer')).toContainText('0.4 秒');
+  await expect(film.locator('.hg-logged')).toContainText('37:36.4');
+  await film.locator('.hg-logged button').first().click();
+  await expect(film.locator('.hg-answer')).toHaveCount(0);
+  expect(calls).toEqual(['list','clip']);
+  await page.locator('[data-section=lane]').click();
+  await expect(film).toHaveCount(0);
+  expect(new URL(page.url()).searchParams.has('edition')).toBe(false);
+  const stale=new URL(href!,page.url());
+  stale.searchParams.set('edition','old');
+  await page.goto(stale.href);
+  await expect(page.locator('.hg-card [role=status]')).toContainText('这段站位记录暂时打不开');
+  await expect(film).toHaveCount(0);
+  expect(calls).toEqual(['list','clip']);
+  await watch.done();
+});
