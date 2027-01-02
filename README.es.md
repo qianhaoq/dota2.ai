@@ -57,13 +57,15 @@ Compara las dos composiciones. ¿Cómo puede ganar cada equipo? ¿Qué rival pue
 
 [¿Por qué saltó PA sobre Sky?](https://dota2.ai/r/9100904020?hero=beastmaster&t=1832.9&film=phantom_assassin&lang=es) Cambia entre las cámaras de Beastmaster y PA en el mismo segundo. El ejemplo incluye seis jugadas comentadas por separado y once vídeos del cliente sin sonido. En otras partidas se muestra vídeo cuando existe una grabación autorizada. El mapa y el 3D usan datos del replay. Cambiar de cámara no gasta cuota. La grabación de espectador no demuestra quién podía ver a quién.
 
+**Empieza por los diez héroes.** Bajo una frase del entrenador verás los objetos finales de ambos equipos. El daño infligido y el recibido usan la misma escala. Despliega un héroe para ver el orden de habilidades, la economía, las compras y usos de objetos de apoyo y la ubicación de los guardianes. Las notas verificadas enlazan con la acción del jugador. Consultar la tabla y cambiar la cámara no inicia otro análisis.
+
 <a id="evidence"></a>
 
 ## Pruebas y privacidad
 
 **Comprueba el reloj.** El primer golpe, las posiciones de los participantes y la primera muerte pueden caer en minutos distintos. Iniciar un TP no confirma la llegada. Un hechizo puede fallar y un objeto con cargas puede estar en recarga. Contrasta el consejo con lo que ocurría cuando tocaba decidir.
 
-El mapa táctico y la reconstrucción 3D comparten el reloj. Las posiciones se registran cada segundo. Los lanzamientos y efectos siguen el registro de combate. La vista global no permite saber qué veías. La web solo genera clips del cliente si hay una grabación autorizada, anonimizada y sincronizada con la partida. En 3D, selecciona un lanzamiento para encuadrar al héroe y a su objetivo. Elige un héroe para seguirlo o probar un [GLB local autorizado](docs/REPLAY_DESK.md#local-models) en esta pestaña.
+El mapa táctico y la reconstrucción 3D comparten el reloj. El mapa completo usa muestras cada segundo. Si la repetición contiene más datos, la escena carga tramos de 30 segundos con unas cuatro muestras por segundo. Pausa antes de la acción, observa el lanzamiento y revisa el desenlace. Los objetos cambian con el reloj. En repeticiones antiguas puede faltar la posición de los objetos. Los lanzamientos y efectos siguen el registro de combate. La vista global no permite saber qué veías. La web solo genera clips del cliente si hay una grabación autorizada, anonimizada y sincronizada con la partida. En 3D, selecciona un lanzamiento para encuadrar al héroe y a su objetivo. Elige un héroe para seguirlo o probar un [GLB local autorizado](docs/REPLAY_DESK.md#local-models) en esta pestaña.
 
 La ruta y el mapa de calor terminan cuando cae el Ancestro. Si la grabación no recoge ese momento, ambos terminan en la última muestra. Al cambiar de pestaña en el mismo análisis, el mapa conserva el héroe, el modo de vista y el intervalo de tiempo que aplicaste.
 
@@ -266,7 +268,15 @@ Canal dedicado de Grok Bot: al configurar `GROK_CHANNEL_SECRET` (cabecera `X-Dot
 
 ## Cómo se comprueban los hechos
 
-El agente de análisis (`v177`) empieza con `match_brief`, consulta la repetición y los datos del parche y elige las jugadas. La [verificación](lib/agent/review/verify.js) contrasta referencias, horas y cifras con las consultas de esa ejecución. Los datos sin respaldo pueden corregirse o descartarse. Las [pruebas](lib/agent/evidence.js) se recalculan a partir de la repetición. Los datos ausentes quedan como `null` o en `gaps`.
+El agente de análisis (`v184`) empieza con `match_brief`, consulta la repetición y los datos del parche y elige las jugadas. La [verificación](lib/agent/review/verify.js) contrasta referencias, horas y cifras con las consultas de esa ejecución. Los datos sin respaldo pueden corregirse o descartarse. Las [pruebas](lib/agent/evidence.js) se recalculan a partir de la repetición. Los datos ausentes quedan como `null` o en `gaps`.
+
+El análisis principal puede incluir diez notas individuales, cada una con su propia verificación. Para comparar, `match_baselines` con `kind=situations` busca en una [biblioteca de repeticiones](docs/HERO_STUDY.md) por versión, héroe, posición y condiciones previas a la acción. Cada héroe cuenta con 10–20 partidas, tres de ellas estudiadas de principio a fin. Despliega una referencia del entrenador para comparar los dos relojes. Los datos de otra partida no demuestran lo ocurrido en la tuya. Si falta un ejemplo compatible, la repetición sigue disponible. Abre la partida citada para ver los rivales de línea, los últimos golpes a los 5 y 10 minutos, las fuentes de ingresos, las primeras habilidades y los objetos usados antes de la jugada.
+
+Las [notas en chino](docs/HERO_STUDY.md#offline-teaching-guide) permiten comparar el mismo minuto de tres partidas. En 37 partidas hay notas de ambos lados de la línea para comparar habilidades, oro de súbditos y el primer uso de cada objeto registrado.
+
+Despliega un jugador y elige «Comparar línea y primeros objetos». Consulta la diferencia de ingresos minuto a minuto y revisa las rotaciones, las torres y el primer uso de objetos entre los minutos 10 y 20. En la consulta posterior a la partida `kind=lane_examples`, `against` exige el mismo rival en la línea. Solo los tiempos de tu partida mueven su repetición. En el mapa se puede medir la distancia entre dos héroes y volver al momento en que se colocó un guardián. Si hay datos de oleadas, las flechas señalan los grupos de avanzada y las cifras incluyen toda la línea.
+
+El resumen de la herramienta puede incluir `players` con los comentarios y tiempos de esta partida. Las entradas de `comparisons` llevan la marca `background_only`. Ver la otra partida conserva el momento seleccionado en la actual.
 
 <details>
 <summary><b>Datos, versiones y verificación</b></summary>

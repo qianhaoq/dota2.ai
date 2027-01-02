@@ -2,8 +2,12 @@ import { readdir, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { createTracePipeline, parseLocalDemFile } from '../../../lib/agent/tracePipeline.js';
 import { formatLocalErrorForLog } from '../../../lib/llmErrors.js';
+
+export function localParser() {
+  const file = './localParser.js';
+  return import(file);
+}
 
 /** Max compressed trace download size (10 MB; typical trace is ~250 KB). */
 export const MAX_TRACE_GZIP_BYTES = 10 * 1024 * 1024;
@@ -187,7 +191,7 @@ export function createDshTracePipeline({
   archive = null,
   reviewDocs = null,
   findLocalReplayImpl = findLocalSteamReplay,
-  parseLocalDemImpl = parseLocalDemFile,
+  parseLocalDemImpl = undefined,
   workRoot,
   pollIntervalMs = 2500,
   timeoutMs = 840_000,
@@ -206,16 +210,13 @@ export function createDshTracePipeline({
   };
 
   if (bin) {
-    const localPipeline = createTracePipeline({
-      getMatchDetail,
-      extractorBin: bin,
-      store: traceStore,
-      archive,
-      workRoot,
-      log,
-    });
+    let localPipeline;
     return {
       async run(matchId, opts = {}) {
+        const {createTracePipeline,parseLocalDemFile}=await localParser();
+        localPipeline ??= createTracePipeline({
+          getMatchDetail, extractorBin:bin, store:traceStore, archive, workRoot, log,
+        });
         const id = String(matchId);
         const onStage = opts.onStage ?? (() => {});
         const signal = opts.signal;
@@ -229,7 +230,7 @@ export function createDshTracePipeline({
         const localDem = await findLocalReplayImpl(id, { replaysDir }).catch(() => null);
         if (localDem) {
           onStage('locating');
-          const parsed = await parseLocalDemImpl({
+          const parsed = await (parseLocalDemImpl??parseLocalDemFile)({
             matchId: id,
             demPath: localDem,
             extractorBin: bin,

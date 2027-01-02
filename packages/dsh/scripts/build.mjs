@@ -46,6 +46,23 @@ export async function buildPlugin({ outdir = join(root, 'lib'), outfile, version
     logLevel: 'warning',
   });
 
+  // The extractor and the trace assembler are only needed for new local
+  // parses. Keep existing trace readers on the smaller host bundle.
+  await build({
+    entryPoints: {
+      localParser: join(root, 'src/localParser.js'),
+      traceAssembler: join(repoRoot, 'lib/agent/traceAssembler.js'),
+    },
+    outdir: targetDir,
+    bundle: true,
+    charset: 'utf8',
+    minifySyntax: true,
+    platform: 'node',
+    format: 'esm',
+    target: 'node24',
+    logLevel: 'warning',
+  });
+
   // Loaded only on a local recording lookup, never by a CLI/tool-only host.
   await build({
     entryPoints: [join(root, 'src/recordings/index.js')],

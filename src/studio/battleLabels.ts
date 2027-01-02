@@ -13,7 +13,7 @@ export function layoutPins(width:number, height:number, points: LabelPoint[], bo
   const used=controls.slice();
   points.sort((a,b)=>b.priority-a.priority || a.i-b.i);
   const sizes=points.map(({tag})=>[tag.offsetWidth,tag.offsetHeight]);
-  points.forEach(({tag,x,y},i)=>{
+  points.forEach(({tag,x,y,priority},i)=>{
     const [w,h]=sizes[i];
     let cost=Infinity;
     const best={x,y,w,h};
@@ -29,6 +29,9 @@ export function layoutPins(width:number, height:number, points: LabelPoint[], bo
         if (price<cost) { best.x=cx; best.y=cy; cost=price; }
       }
     }
+    // Names that would conceal a more important participant remain in the
+    // ten-player strip. The miniature can still be selected directly.
+    if (priority===1 && cost>=3000) {tag.hidden=true;return;}
     used.push(best);
     const dx=x-best.x, dy=y-best.y;
     const fraction=Math.min(1,(w/2)/Math.abs(dx),(h/2)/Math.abs(dy));

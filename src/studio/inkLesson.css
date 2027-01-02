@@ -146,3 +146,31 @@
   .il-book .il-pick button {font-size:12px;padding-inline:9px}
   .il-invite>div button {padding-inline:6px}
 }
+.il-book .il-scene .il-view {display:block;position:relative}
+.il-book .il-view .il-map {min-height:0;margin-top:0;overflow:hidden;border-radius:4px}
+.il-view .rd-space{mask-image:none}
+.il-view .rf-command{top:auto;left:4px;bottom:4px;max-width:min(64%,228px)}
+.il-book .il-view-tools {position:absolute;top:6px;right:6px;display:flex;align-items:center;gap:6px;background:var(--rd-paper);border-radius:4px;padding:3px 7px}
+.il-view .il-view-tools time {position:static;font-size:13px;color:var(--rd-red)}
+.il-book .il-view-tools button {font-weight:650;font-size:12px;min-height:28px}
+.il-view .rd-inset {bottom:6px;right:6px;width:clamp(65px,8vw,90px)}
+.il-book .il-spells .tb-skill {width:20px;margin-right:4px}
+.il-current {display:grid;grid-template-columns:minmax(0,1fr) max-content;align-items:center;gap:10px;margin:8px 0;position:relative}
+.il-current .rf-damage button{font-size:12px}
+.il-book .il-current .rf-damage small {font-size:11px}
+.il-book .il-current .rf-sources {bottom:100%;font-size:13px}
+.il-book .il-unit p {font-size:13px;color:var(--rd-muted)}
+.il-book .il-seats img {aspect-ratio:1.35}
+.il-book .il-seek input {width:0;min-width:45px}
+.il-book .il-seek button {white-space:nowrap;font-size:12px}
+.il-book .il-caption {display:flex;gap:6px;align-items:center;font-size:14px}
+.il-book .il-page .il-view .rd-tags button {padding:2px 4px}
+@media(max-width:520px) {
+  .il-current .rf-damage button>span>span{display:grid}
+  .il-current .rf-damage button>small{display:none}
+  .il-current .rf-damage{padding-left:6px}
+  .il-current .tb-live .tb-six{gap:2px}
+  .il-current .rf-damage button{font-size:10px}
+  .il-book .il-seek{gap:4px}
+  .il-book .il-seek button {min-width:27px}
+}

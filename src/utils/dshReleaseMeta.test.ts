@@ -763,7 +763,27 @@ describe('.github/workflows/dsh-release.yml path coverage', () => {
     expect(inlinedJsonBytes).toBeLessThan(100_000);
     expect(hostBytes).toBeGreaterThan(100_000);
     expect(hostBytes).toBeLessThan(3_000_000);
-    for (const res of [hostRes, typertRes, clientRes]) {
+    const assemblerRes = await build({
+      entryPoints: [join(repoRoot, 'lib/agent/traceAssembler.js')],
+      bundle: true, write:false, metafile:true, platform:'node', format:'esm', target:'node24',
+    });
+    expect(assemblerRes.outputFiles[0].contents.byteLength).toBeLessThan(90_000);
+    expect(Object.keys(assemblerRes.metafile.inputs)).toContain('packages/review-engine/src/trace/frames.js');
+    // Both readers use the segment width and linkHeroNames. Only the
+    // independently loaded assembler should carry the builder function.
+    expect(assemblerRes.outputFiles[0].text).toContain('function createTraceBuilder(');
+    const parserRes = await build({
+      entryPoints: [join(dshRoot, 'src/localParser.js')],
+      bundle: true, write:false, metafile:true, platform:'node', format:'esm', target:'node24',
+    });
+    expect(parserRes.outputFiles[0].contents.byteLength).toBeLessThan(90_000);
+    expect(parserRes.outputFiles[0].text).toContain('function parseLocalDemFile(');
+    expect(parserRes.outputFiles[0].text).not.toContain('function createTraceBuilder(');
+    expect(parserRes.metafile.inputs).toHaveProperty(['lib/matchReview/replayIngest/discovery.js']);
+    expect(hostRes.outputFiles[0].text).not.toContain('function parseLocalDemFile(');
+    expect(hostRes.outputFiles[0].text).not.toContain('function createTraceBuilder(');
+    expect(Object.values(hostRes.metafile.outputs)[0].inputs['packages/review-engine/src/trace/frames.js'].bytesInOutput).toBeLessThan(100);
+    for (const res of [hostRes, typertRes, clientRes, assemblerRes, parserRes]) {
       for (const input of Object.keys(res.metafile?.inputs ?? {})) {
         if (input.startsWith('node_modules/') || input.startsWith('<')) continue;
         bundledRepoFiles.add(input);

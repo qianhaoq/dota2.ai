@@ -179,6 +179,9 @@ const strings = {
   slept: ['Sleep','睡眠','Сон','Sueño'],
   nightmared: ['Nightmare','噩梦','Кошмар','Pesadilla'],
   silenced: ['Silence','沉默','Безмолвие','Silencio'],
+  muted: ['Mute','禁用物品','Запрет предметов','Objetos bloqueados'],
+  command_restricted: ['Commands restricted','指令受限','Запрет действий','Órdenes restringidas'],
+  out_of_game: ['Out of play','暂离战场','Вне игры','Fuera del juego'],
   debuff_immune: ['Debuff immunity','减益免疫','Невосприимчивость','Inmunidad a efectos'],
   bash: ['Bash','重击','Оглушение','Golpe'],
 } as const;
@@ -194,18 +197,24 @@ export function mapName(b: Playback, key: string, lang: Lang) {
   const aliases: string[] = id && (HERO_INPUT_ALIASES as Record<number,string[]>)[id] || [];
   return aliases.find(a => a.length < full.length && /^\p{Script=Han}+$/u.test(a)) ?? full;
 }
+export function buildingText(lang: Lang, side: string | null | undefined, key: string, lane?: string | null) {
+  const t = label(lang);
+  const title = key.startsWith('tower') ? (lang === 'zh' ? '一二三四'[Number(key.slice(-1))-1] + '塔' : t('tower') + ' ' + key.slice(-1))
+    : key === 'fort' ? t('fort') : t('barracks');
+  return [side === 'ally' ? t('ally') : side === 'enemy' ? t('enemy') : null, lane && t(lane as Label),title,t('building')].filter(Boolean).join(' ');
+}
 export function eventText(b: Playback, e: ReplayEvent, lang: Lang, {omitCaster=false}={}) {
   const t = label(lang);
   const who = (i?: number | null) => i == null ? '' : b.names[b.heroes[i]?.hero] ?? '';
   const a = who(e.actor), z = who(e.target);
+  if (e.kind==='death' && a && z && e.actor!=null && e.target!=null &&
+      (b.heroes[e.actor].side==='enemy')!==(b.heroes[e.target].side==='enemy')) {
+    return [a,t('killed'),z].join(lang==='zh'?'':' ');
+  }
   if (e.kind === 'death' || e.kind === 'revive') return [z, t(e.kind), a && '· ' + a].filter(Boolean).join(' ');
   if (e.kind === 'roshan') return [t('roshan'),a].filter(Boolean).join(' · ');
   const key = e.key ?? '';
-  if (e.kind === 'building') {
-    const title = key.startsWith('tower') ? (lang === 'zh' ? '一二三四'[Number(key.slice(-1))-1] + '塔' : t('tower') + ' ' + key.slice(-1))
-      : key === 'fort' ? t('fort') : t('barracks');
-    return [e.side === 'ally' ? t('ally') : t('enemy'),e.lane && t(e.lane as Label),title,t('building')].filter(Boolean).join(' ');
-  }
+  if (e.kind === 'building') return buildingText(lang,e.side,key,e.lane);
   const impact = modifierImpact(key);
   const name = impact ? t(impact) : b.names[key] ?? t('cast');
   const target = (e.kind==='cast'||e.kind==='item') && e.actor!=null && b.heroes[e.actor]?.singleBody && e.target===e.actor ? t('selfTarget') : z && z!==a ? z : '';

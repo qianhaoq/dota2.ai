@@ -1,0 +1,5039 @@
+{
+  "snapshot": "s1-f42d571d089623bbf28d",
+  "release": "7.42a",
+  "hotfix": "2026-12-09T23:40:16.000Z",
+  "totals": {
+    "heroes": 128,
+    "records": 1421,
+    "leaderboard": 740,
+    "immortal": 621,
+    "pro": 60,
+    "deep": 384,
+    "stages": 2887,
+    "cases": 28786,
+    "retrievable": 25055,
+    "economy": 353,
+    "ultimates": 7672,
+    "contrasts": 1137,
+    "games": 303
+  },
+  "deepByTier": {
+    "leaderboard": 330,
+    "immortal": 54
+  },
+  "replay": {
+    "games": 303,
+    "references": 28786
+  },
+  "coverage": [
+    {
+      "id": 1,
+      "hero": "anti_mage",
+      "n": 11,
+      "reads": 3,
+      "stages": 21,
+      "cases": 133,
+      "retrievable": 110,
+      "economy": 0,
+      "ultimates": 16,
+      "contrasts": 9,
+      "leaderboard": 5,
+      "immortal": 6,
+      "pro": 0,
+      "roles": {
+        "1": 10,
+        "5": 1
+      },
+      "outcomes": {
+        "loss": 7,
+        "win": 4
+      },
+      "deep": [
+        9184671310,
+        9184660716,
+        9184635052
+      ]
+    },
+    {
+      "id": 2,
+      "hero": "axe",
+      "n": 11,
+      "reads": 3,
+      "stages": 25,
+      "cases": 191,
+      "retrievable": 165,
+      "economy": 0,
+      "ultimates": 25,
+      "contrasts": 9,
+      "leaderboard": 7,
+      "immortal": 3,
+      "pro": 1,
+      "roles": {
+        "3": 10,
+        "5": 1
+      },
+      "outcomes": {
+        "win": 9,
+        "loss": 2
+      },
+      "deep": [
+        9184672841,
+        9184671310,
+        9184752173
+      ]
+    },
+    {
+      "id": 3,
+      "hero": "bane",
+      "n": 11,
+      "reads": 3,
+      "stages": 21,
+      "cases": 192,
+      "retrievable": 169,
+      "economy": 0,
+      "ultimates": 16,
+      "contrasts": 9,
+      "leaderboard": 5,
+      "immortal": 5,
+      "pro": 1,
+      "roles": {
+        "2": 1,
+        "4": 7,
+        "5": 3
+      },
+      "outcomes": {
+        "loss": 6,
+        "win": 5
+      },
+      "deep": [
+        9184717353,
+        9184635052,
+        9184833285
+      ]
+    },
+    {
+      "id": 4,
+      "hero": "bloodseeker",
+      "n": 10,
+      "reads": 3,
+      "stages": 25,
+      "cases": 170,
+      "retrievable": 152,
+      "economy": 0,
+      "ultimates": 40,
+      "contrasts": 9,
+      "leaderboard": 3,
+      "immortal": 7,
+      "pro": 0,
+      "roles": {
+        "1": 7,
+        "2": 2,
+        "3": 1
+      },
+      "outcomes": {
+        "win": 5,
+        "loss": 5
+      },
+      "deep": [
+        9184906153,
+        9184821910,
+        9184823534
+      ]
+    },
+    {
+      "id": 5,
+      "hero": "crystal_maiden",
+      "n": 11,
+      "reads": 3,
+      "stages": 23,
+      "cases": 222,
+      "retrievable": 191,
+      "economy": 0,
+      "ultimates": 20,
+      "contrasts": 9,
+      "leaderboard": 5,
+      "immortal": 5,
+      "pro": 1,
+      "roles": {
+        "4": 2,
+        "5": 9
+      },
+      "outcomes": {
+        "loss": 5,
+        "win": 6
+      },
+      "deep": [
+        9184695393,
+        9184610244,
+        9184766074
+      ]
+    },
+    {
+      "id": 6,
+      "hero": "drow_ranger",
+      "n": 10,
+      "reads": 3,
+      "stages": 20,
+      "cases": 127,
+      "retrievable": 104,
+      "economy": 0,
+      "ultimates": 0,
+      "contrasts": 9,
+      "leaderboard": 5,
+      "immortal": 5,
+      "pro": 0,
+      "roles": {
+        "1": 10
+      },
+      "outcomes": {
+        "win": 3,
+        "loss": 7
+      },
+      "deep": [
+        9184726327,
+        9184725588,
+        9184634289
+      ]
+    },
+    {
+      "id": 7,
+      "hero": "earthshaker",
+      "n": 12,
+      "reads": 3,
+      "stages": 18,
+      "cases": 202,
+      "retrievable": 179,
+      "economy": 0,
+      "ultimates": 17,
+      "contrasts": 9,
+      "leaderboard": 8,
+      "immortal": 3,
+      "pro": 1,
+      "roles": {
+        "2": 8,
+        "3": 2,
+        "4": 2
+      },
+      "outcomes": {
+        "win": 8,
+        "loss": 4
+      },
+      "deep": [
+        9184647839,
+        9184631752,
+        9184618780
+      ]
+    },
+    {
+      "id": 8,
+      "hero": "juggernaut",
+      "n": 11,
+      "reads": 3,
+      "stages": 26,
+      "cases": 173,
+      "retrievable": 151,
+      "economy": 0,
+      "ultimates": 22,
+      "contrasts": 9,
+      "leaderboard": 6,
+      "immortal": 4,
+      "pro": 1,
+      "roles": {
+        "1": 11
+      },
+      "outcomes": {
+        "win": 7,
+        "loss": 4
+      },
+      "deep": [
+        9184737180,
+        9184731201,
+        9184708679
+      ]
+    },
+    {
+      "id": 9,
+      "hero": "mirana",
+      "n": 10,
+      "reads": 3,
+      "stages": 21,
+      "cases": 170,
+      "retrievable": 146,
+      "economy": 0,
+      "ultimates": 24,
+      "contrasts": 9,
+      "leaderboard": 7,
+      "immortal": 3,
+      "pro": 0,
+      "roles": {
+        "2": 1,
+        "4": 6,
+        "5": 3
+      },
+      "outcomes": {
+        "loss": 5,
+        "win": 5
+      },
+      "deep": [
+        9184763121,
+        9184727083,
+        9184827141
+      ]
+    },
+    {
+      "id": 10,
+      "hero": "morphling",
+      "n": 11,
+      "reads": 3,
+      "stages": 19,
+      "cases": 140,
+      "retrievable": 120,
+      "economy": 0,
+      "ultimates": 11,
+      "contrasts": 9,
+      "leaderboard": 3,
+      "immortal": 7,
+      "pro": 1,
+      "roles": {
+        "1": 9,
+        "2": 2
+      },
+      "outcomes": {
+        "win": 6,
+        "loss": 5
+      },
+      "deep": [
+        9184750795,
+        9184675209,
+        9184847583
+      ]
+    },
+    {
+      "id": 11,
+      "hero": "nevermore",
+      "n": 11,
+      "reads": 3,
+      "stages": 21,
+      "cases": 177,
+      "retrievable": 145,
+      "economy": 0,
+      "ultimates": 20,
+      "contrasts": 9,
+      "leaderboard": 4,
+      "immortal": 7,
+      "pro": 0,
+      "roles": {
+        "1": 2,
+        "2": 9
+      },
+      "outcomes": {
+        "loss": 6,
+        "win": 5
+      },
+      "deep": [
+        9184735354,
+        9184713200,
+        9184814021
+      ]
+    },
+    {
+      "id": 12,
+      "hero": "phantom_lancer",
+      "n": 11,
+      "reads": 3,
+      "stages": 22,
+      "cases": 164,
+      "retrievable": 140,
+      "economy": 0,
+      "ultimates": 11,
+      "contrasts": 9,
+      "leaderboard": 4,
+      "immortal": 7,
+      "pro": 0,
+      "roles": {
+        "1": 10,
+        "4": 1
+      },
+      "outcomes": {
+        "win": 4,
+        "loss": 7
+      },
+      "deep": [
+        9184763121,
+        9184695658,
+        9184814021
+      ]
+    },
+    {
+      "id": 13,
+      "hero": "puck",
+      "n": 10,
+      "reads": 3,
+      "stages": 18,
+      "cases": 184,
+      "retrievable": 146,
+      "economy": 0,
+      "ultimates": 23,
+      "contrasts": 9,
+      "leaderboard": 7,
+      "immortal": 3,
+      "pro": 0,
+      "roles": {
+        "2": 10
+      },
+      "outcomes": {
+        "win": 5,
+        "loss": 5
+      },
+      "deep": [
+        9184750795,
+        9184732997,
+        9184659821
+      ]
+    },
+    {
+      "id": 14,
+      "hero": "pudge",
+      "n": 16,
+      "reads": 3,
+      "stages": 22,
+      "cases": 282,
+      "retrievable": 248,
+      "economy": 0,
+      "ultimates": 42,
+      "contrasts": 9,
+      "leaderboard": 5,
+      "immortal": 10,
+      "pro": 1,
+      "roles": {
+        "1": 2,
+        "2": 3,
+        "3": 2,
+        "4": 3,
+        "5": 6
+      },
+      "outcomes": {
+        "win": 9,
+        "loss": 7
+      },
+      "deep": [
+        9184620141,
+        9184602899,
+        9184600146
+      ]
+    },
+    {
+      "id": 15,
+      "hero": "razor",
+      "n": 10,
+      "reads": 3,
+      "stages": 30,
+      "cases": 228,
+      "retrievable": 187,
+      "economy": 0,
+      "ultimates": 54,
+      "contrasts": 9,
+      "leaderboard": 4,
+      "immortal": 6,
+      "pro": 0,
+      "roles": {
+        "1": 1,
+        "2": 2,
+        "3": 6,
+        "4": 1
+      },
+      "outcomes": {
+        "loss": 6,
+        "win": 4
+      },
+      "deep": [
+        9184677361,
+        9184635960,
+        9184772249
+      ]
+    },
+    {
+      "id": 16,
+      "hero": "sand_king",
+      "n": 11,
+      "reads": 3,
+      "stages": 25,
+      "cases": 182,
+      "retrievable": 147,
+      "economy": 0,
+      "ultimates": 20,
+      "contrasts": 9,
+      "leaderboard": 5,
+      "immortal": 5,
+      "pro": 1,
+      "roles": {
+        "2": 8,
+        "3": 3
+      },
+      "outcomes": {
+        "win": 4,
+        "loss": 7
+      },
+      "deep": [
+        9184626878,
+        9184607280,
+        9184590453
+      ]
+    },
+    {
+      "id": 17,
+      "hero": "storm_spirit",
+      "n": 10,
+      "reads": 3,
+      "stages": 23,
+      "cases": 364,
+      "retrievable": 332,
+      "economy": 0,
+      "ultimates": 232,
+      "contrasts": 9,
+      "leaderboard": 8,
+      "immortal": 2,
+      "pro": 0,
+      "roles": {
+        "2": 10
+      },
+      "outcomes": {
+        "win": 7,
+        "loss": 3
+      },
+      "deep": [
+        9184670863,
+        9184668475,
+        9184840759
+      ]
+    },
+    {
+      "id": 18,
+      "hero": "sven",
+      "n": 11,
+      "reads": 3,
+      "stages": 21,
+      "cases": 186,
+      "retrievable": 162,
+      "economy": 0,
+      "ultimates": 30,
+      "contrasts": 9,
+      "leaderboard": 8,
+      "immortal": 2,
+      "pro": 1,
+      "roles": {
+        "1": 11
+      },
+      "outcomes": {
+        "win": 4,
+        "loss": 7
+      },
+      "deep": [
+        9184682407,
+        9184670863,
+        9184635960
+      ]
+    },
+    {
+      "id": 19,
+      "hero": "tiny",
+      "n": 15,
+      "reads": 3,
+      "stages": 17,
+      "cases": 183,
+      "retrievable": 159,
+      "economy": 0,
+      "ultimates": 0,
+      "contrasts": 9,
+      "leaderboard": 8,
+      "immortal": 5,
+      "pro": 2,
+      "roles": {
+        "1": 8,
+        "2": 3,
+        "3": 2,
+        "4": 2
+      },
+      "outcomes": {
+        "loss": 10,
+        "win": 5
+      },
+      "deep": [
+        9184647839,
+        9184631752,
+        9184607163
+      ]
+    },
+    {
+      "id": 20,
+      "hero": "vengeful_spirit",
+      "n": 12,
+      "reads": 3,
+      "stages": 17,
+      "cases": 200,
+      "retrievable": 165,
+      "economy": 0,
+      "ultimates": 23,
+      "contrasts": 9,
+      "leaderboard": 8,
+      "immortal": 4,
+      "pro": 0,
+      "roles": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 4,
+        "5": 2
+      },
+      "outcomes": {
+        "win": 10,
+        "loss": 2
+      },
+      "deep": [
+        9184763121,
+        9184752113,
+        9184676973
+      ]
+    },
+    {
+      "id": 21,
+      "hero": "windrunner",
+      "n": 14,
+      "reads": 3,
+      "stages": 21,
+      "cases": 241,
+      "retrievable": 217,
+      "economy": 0,
+      "ultimates": 26,
+      "contrasts": 9,
+      "leaderboard": 7,
+      "immortal": 5,
+      "pro": 2,
+      "roles": {
+        "1": 2,
+        "2": 2,
+        "3": 3,
+        "4": 5,
+        "5": 2
+      },
+      "outcomes": {
+        "loss": 5,
+        "win": 9
+      },
+      "deep": [
+        9184626388,
+        9184618780,
+        9184835895
+      ]
+    },
+    {
+      "id": 22,
+      "hero": "zuus",
+      "n": 11,
+      "reads": 3,
+      "stages": 21,
+      "cases": 166,
+      "retrievable": 141,
+      "economy": 0,
+      "ultimates": 21,
+      "contrasts": 9,
+      "leaderboard": 3,
+      "immortal": 7,
+      "pro": 1,
+      "roles": {
+        "2": 3,
+        "4": 4,
+        "5": 4
+      },
+      "outcomes": {
+        "win": 6,
+        "loss": 5
+      },
+      "deep": [
+        9184607118,
+        9184760309,
+        9184723219
+      ]
+    },
+    {
+      "id": 23,
+      "hero": "kunkka",
+      "n": 10,
+      "reads": 3,
+      "stages": 20,
+      "cases": 187,
+      "retrievable": 156,
+      "economy": 0,
+      "ultimates": 27,
+      "contrasts": 9,
+      "leaderboard": 8,
+      "immortal": 2,
+      "pro": 0,
+      "roles": {
+        "2": 3,
+        "3": 6,
+        "4": 1
+      },
+      "outcomes": {
+        "win": 6,
+        "loss": 4
+      },
+      "deep": [
+        9184676678,
+        9184673234,
+        9184623121
+      ]
+    },
+    {
+      "id": 25,
+      "hero": "lina",
+      "n": 10,
+      "reads": 3,
+      "stages": 22,
+      "cases": 198,
+      "retrievable": 161,
+      "economy": 0,
+      "ultimates": 35,
+      "contrasts": 9,
+      "leaderboard": 7,
+      "immortal": 3,
+      "pro": 0,
+      "roles": {
+        "1": 2,
+        "2": 6,
+        "4": 2
+      },
+      "outcomes": {
+        "loss": 6,
+        "win": 4
+      },
+      "deep": [
+        9184777037,
+        9184769053,
+        9184736351
+      ]
+    },
+    {
+      "id": 26,
+      "hero": "lion",
+      "n": 12,
+      "reads": 3,
+      "stages": 23,
+      "cases": 239,
+      "retrievable": 205,
+      "economy": 0,
+      "ultimates": 25,
+      "contrasts": 9,
+      "leaderboard": 6,
+      "immortal": 6,
+      "pro": 0,
+      "roles": {
+        "2": 2,
+        "4": 4,
+        "5": 6
+      },
+      "outcomes": {
+        "loss": 6,
+        "win": 6
+      },
+      "deep": [
+        9184642371,
+        9184617798,
+        9184575662
+      ]
+    },
+    {
+      "id": 27,
+      "hero": "shadow_shaman",
+      "n": 11,
+      "reads": 3,
+      "stages": 26,
+      "cases": 216,
+      "retrievable": 184,
+      "economy": 0,
+      "ultimates": 29,
+      "contrasts": 9,
+      "leaderboard": 7,
+      "immortal": 3,
+      "pro": 1,
+      "roles": {
+        "4": 6,
+        "5": 5
+      },
+      "outcomes": {
+        "win": 8,
+        "loss": 3
+      },
+      "deep": [
+        9184671310,
+        9184602899,
+        9184755222
+      ]
+    },
+    {
+      "id": 28,
+      "hero": "slardar",
+      "n": 10,
+      "reads": 3,
+      "stages": 21,
+      "cases": 254,
+      "retrievable": 221,
+      "economy": 0,
+      "ultimates": 113,
+      "contrasts": 6,
+      "leaderboard": 5,
+      "immortal": 5,
+      "pro": 0,
+      "roles": {
+        "2": 4,
+        "3": 6
+      },
+      "outcomes": {
+        "loss": 9,
+        "win": 1
+      },
+      "deep": [
+        9184738583,
+        9184649617,
+        9184607163
+      ]
+    },
+    {
+      "id": 29,
+      "hero": "tidehunter",
+      "n": 11,
+      "reads": 3,
+      "stages": 21,
+      "cases": 198,
+      "retrievable": 167,
+      "economy": 0,
+      "ultimates": 19,
+      "contrasts": 9,
+      "leaderboard": 6,
+      "immortal": 4,
+      "pro": 1,
+      "roles": {
+        "3": 11
+      },
+      "outcomes": {
+        "win": 7,
+        "loss": 4
+      },
+      "deep": [
+        9184640052,
+        9184611878,
+        9184600146
+      ]
+    },
+    {
+      "id": 30,
+      "hero": "witch_doctor",
+      "n": 12,
+      "reads": 3,
+      "stages": 28,
+      "cases": 213,
+      "retrievable": 189,
+      "economy": 0,
+      "ultimates": 22,
+      "contrasts": 9,
+      "leaderboard": 6,
+      "immortal": 6,
+      "pro": 0,
+      "roles": {
+        "4": 2,
+        "5": 10
+      },
+      "outcomes": {
+        "win": 5,
+        "loss": 7
+      },
+      "deep": [
+        9184699628,
+        9184677361,
+        9184626627
+      ]
+    },
+    {
+      "id": 31,
+      "hero": "lich",
+      "n": 12,
+      "reads": 3,
+      "stages": 28,
+      "cases": 222,
+      "retrievable": 197,
+      "economy": 0,
+      "ultimates": 28,
+      "contrasts": 9,
+      "leaderboard": 6,
+      "immortal": 6,
+      "pro": 0,
+      "roles": {
+        "4": 2,
+        "5": 10
+      },
+      "outcomes": {
+        "loss": 9,
+        "win": 3
+      },
+      "deep": [
+        9184707040,
+        9184668475,
+        9184667326
+      ]
+    },
+    {
+      "id": 32,
+      "hero": "riki",
+      "n": 10,
+      "reads": 3,
+      "stages": 27,
+      "cases": 157,
+      "retrievable": 126,
+      "economy": 0,
+      "ultimates": 0,
+      "contrasts": 6,
+      "leaderboard": 8,
+      "immortal": 2,
+      "pro": 0,
+      "roles": {
+        "1": 3,
+        "2": 3,
+        "3": 2,
+        "4": 2
+      },
+      "outcomes": {
+        "win": 6,
+        "loss": 4
+      },
+      "deep": [
+        9184761744,
+        9184575662,
+        9184730427
+      ]
+    },
+    {
+      "id": 33,
+      "hero": "enigma",
+      "n": 13,
+      "reads": 3,
+      "stages": 19,
+      "cases": 196,
+      "retrievable": 171,
+      "economy": 0,
+      "ultimates": 16,
+      "contrasts": 9,
+      "leaderboard": 6,
+      "immortal": 6,
+      "pro": 1,
+      "roles": {
+        "3": 10,
+        "4": 2,
+        "5": 1
+      },
+      "outcomes": {
+        "loss": 4,
+        "win": 9
+      },
+      "deep": [
+        9184750795,
+        9184737618,
+        9184721086
+      ]
+    },
+    {
+      "id": 34,
+      "hero": "tinker",
+      "n": 10,
+      "reads": 3,
+      "stages": 29,
+      "cases": 1142,
+      "retrievable": 1068,
+      "economy": 0,
+      "ultimates": 976,
+      "contrasts": 9,
+      "leaderboard": 5,
+      "immortal": 5,
+      "pro": 0,
+      "roles": {
+        "2": 9,
+        "5": 1
+      },
+      "outcomes": {
+        "win": 6,
+        "loss": 4
+      },
+      "deep": [
+        9184715010,
+        9184699811,
+        9184622843
+      ]
+    },
+    {
+      "id": 35,
+      "hero": "sniper",
+      "n": 11,
+      "reads": 3,
+      "stages": 26,
+      "cases": 263,
+      "retrievable": 239,
+      "economy": 0,
+      "ultimates": 115,
+      "contrasts": 9,
+      "leaderboard": 7,
+      "immortal": 3,
+      "pro": 1,
+      "roles": {
+        "1": 1,
+        "2": 8,
+        "4": 1,
+        "5": 1
+      },
+      "outcomes": {
+        "win": 11
+      },
+      "deep": [
+        9184714188,
+        9184695393,
+        9184687201
+      ]
+    },
+    {
+      "id": 36,
+      "hero": "necrolyte",
+      "n": 10,
+      "reads": 3,
+      "stages": 20,
+      "cases": 170,
+      "retrievable": 136,
+      "economy": 0,
+      "ultimates": 15,
+      "contrasts": 9,
+      "leaderboard": 8,
+      "immortal": 2,
+      "pro": 0,
+      "roles": {
+        "2": 7,
+        "3": 3
+      },
+      "outcomes": {
+        "win": 3,
+        "loss": 7
+      },
+      "deep": [
+        9184745557,
+        9184671310,
+        9184623771
+      ]
+    },
+    {
+      "id": 37,
+      "hero": "warlock",
+      "n": 13,
+      "reads": 3,
+      "stages": 18,
+      "cases": 221,
+      "retrievable": 200,
+      "economy": 0,
+      "ultimates": 9,
+      "contrasts": 9,
+      "leaderboard": 4,
+      "immortal": 7,
+      "pro": 2,
+      "roles": {
+        "4": 2,
+        "5": 11
+      },
+      "outcomes": {
+        "win": 6,
+        "loss": 7
+      },
+      "deep": [
+        9184626878,
+        9184615849,
+        9184604731
+      ]
+    },
+    {
+      "id": 38,
+      "hero": "beastmaster",
+      "n": 12,
+      "reads": 3,
+      "stages": 26,
+      "cases": 225,
+      "retrievable": 190,
+      "economy": 0,
+      "ultimates": 32,
+      "contrasts": 9,
+      "leaderboard": 5,
+      "immortal": 6,
+      "pro": 1,
+      "roles": {
+        "2": 2,
+        "3": 4,
+        "4": 3,
+        "5": 3
+      },
+      "outcomes": {
+        "loss": 5,
+        "win": 7
+      },
+      "deep": [
+        9184594087,
+        9184568767,
+        9184803967
+      ]
+    },
+    {
+      "id": 39,
+      "hero": "queen_of_pain",
+      "n": 13,
+      "reads": 3,
+      "stages": 18,
+      "cases": 187,
+      "retrievable": 159,
+      "economy": 0,
+      "ultimates": 17,
+      "contrasts": 9,
+      "leaderboard": 6,
+      "immortal": 6,
+      "pro": 1,
+      "roles": {
+        "1": 1,
+        "2": 6,
+        "3": 2,
+        "4": 3,
+        "5": 1
+      },
+      "outcomes": {
+        "win": 6,
+        "loss": 7
+      },
+      "deep": [
+        9184626878,
+        9184624715,
+        9184623771
+      ]
+    },
+    {
+      "id": 40,
+      "hero": "venomancer",
+      "n": 11,
+      "reads": 3,
+      "stages": 23,
+      "cases": 190,
+      "retrievable": 166,
+      "economy": 0,
+      "ultimates": 29,
+      "contrasts": 9,
+      "leaderboard": 7,
+      "immortal": 3,
+      "pro": 1,
+      "roles": {
+        "1": 1,
+        "4": 5,
+        "5": 5
+      },
+      "outcomes": {
+        "win": 5,
+        "loss": 6
+      },
+      "deep": [
+        9184675209,
+        9184597198,
+        9184797328
+      ]
+    },
+    {
+      "id": 41,
+      "hero": "faceless_void",
+      "n": 10,
+      "reads": 3,
+      "stages": 25,
+      "cases": 140,
+      "retrievable": 120,
+      "economy": 0,
+      "ultimates": 20,
+      "contrasts": 9,
+      "leaderboard": 3,
+      "immortal": 7,
+      "pro": 0,
+      "roles": {
+        "1": 8,
+        "3": 2
+      },
+      "outcomes": {
+        "win": 7,
+        "loss": 3
+      },
+      "deep": [
+        9184610244,
+        9184821910,
+        9184818148
+      ]
+    },
+    {
+      "id": 42,
+      "hero": "skeleton_king",
+      "n": 10,
+      "reads": 3,
+      "stages": 22,
+      "cases": 163,
+      "retrievable": 130,
+      "economy": 0,
+      "ultimates": 1,
+      "contrasts": 9,
+      "leaderboard": 8,
+      "immortal": 2,
+      "pro": 0,
+      "roles": {
+        "1": 3,
+        "3": 7
+      },
+      "outcomes": {
+        "loss": 6,
+        "win": 4
+      },
+      "deep": [
+        9184695393,
+        9184626878,
+        9184600193
+      ]
+    },
+    {
+      "id": 43,
+      "hero": "death_prophet",
+      "n": 10,
+      "reads": 3,
+      "stages": 26,
+      "cases": 190,
+      "retrievable": 161,
+      "economy": 0,
+      "ultimates": 30,
+      "contrasts": 9,
+      "leaderboard": 7,
+      "immortal": 3,
+      "pro": 0,
+      "roles": {
+        "2": 5,
+        "3": 4,
+        "4": 1
+      },
+      "outcomes": {
+        "win": 5,
+        "loss": 5
+      },
+      "deep": [
+        9184752113,
+        9184717957,
+        9184594983
+      ]
+    },
+    {
+      "id": 44,
+      "hero": "phantom_assassin",
+      "n": 11,
+      "reads": 3,
+      "stages": 20,
+      "cases": 162,
+      "retrievable": 141,
+      "economy": 0,
+      "ultimates": 0,
+      "contrasts": 9,
+      "leaderboard": 4,
+      "immortal": 6,
+      "pro": 1,
+      "roles": {
+        "1": 11
+      },
+      "outcomes": {
+        "loss": 5,
+        "win": 6
+      },
+      "deep": [
+        9184732997,
+        9184727083,
+        9184798154
+      ]
+    },
+    {
+      "id": 45,
+      "hero": "pugna",
+      "n": 10,
+      "reads": 3,
+      "stages": 21,
+      "cases": 227,
+      "retrievable": 198,
+      "economy": 0,
+      "ultimates": 77,
+      "contrasts": 9,
+      "leaderboard": 8,
+      "immortal": 2,
+      "pro": 0,
+      "roles": {
+        "2": 2,
+        "4": 5,
+        "5": 3
+      },
+      "outcomes": {
+        "win": 5,
+        "loss": 5
+      },
+      "deep": [
+        9184676678,
+        9184673234,
+        9184597198
+      ]
+    },
+    {
+      "id": 46,
+      "hero": "templar_assassin",
+      "n": 12,
+      "reads": 3,
+      "stages": 20,
+      "cases": 265,
+      "retrievable": 223,
+      "economy": 0,
+      "ultimates": 76,
+      "contrasts": 9,
+      "leaderboard": 3,
+      "immortal": 8,
+      "pro": 1,
+      "roles": {
+        "1": 10,
+        "2": 2
+      },
+      "outcomes": {
+        "loss": 6,
+        "win": 6
+      },
+      "deep": [
+        9184762765,
+        9184589200,
+        9184848085
+      ]
+    },
+    {
+      "id": 47,
+      "hero": "viper",
+      "n": 10,
+      "reads": 3,
+      "stages": 22,
+      "cases": 178,
+      "retrievable": 151,
+      "economy": 0,
+      "ultimates": 35,
+      "contrasts": 9,
+      "leaderboard": 5,
+      "immortal": 5,
+      "pro": 0,
+      "roles": {
+        "2": 6,
+        "3": 2,
+        "5": 2
+      },
+      "outcomes": {
+        "win": 6,
+        "loss": 4
+      },
+      "deep": [
+        9184757735,
+        9184676973,
+        9184597198
+      ]
+    },
+    {
+      "id": 48,
+      "hero": "luna",
+      "n": 12,
+      "reads": 3,
+      "stages": 20,
+      "cases": 145,
+      "retrievable": 124,
+      "economy": 0,
+      "ultimates": 14,
+      "contrasts": 9,
+      "leaderboard": 4,
+      "immortal": 6,
+      "pro": 2,
+      "roles": {
+        "1": 12
+      },
+      "outcomes": {
+        "win": 3,
+        "loss": 9
+      },
+      "deep": [
+        9184735354,
+        9184669390,
+        9184659821
+      ]
+    },
+    {
+      "id": 49,
+      "hero": "dragon_knight",
+      "n": 10,
+      "reads": 3,
+      "stages": 26,
+      "cases": 199,
+      "retrievable": 176,
+      "economy": 0,
+      "ultimates": 43,
+      "contrasts": 9,
+      "leaderboard": 6,
+      "immortal": 4,
+      "pro": 0,
+      "roles": {
+        "1": 1,
+        "2": 4,
+        "3": 5
+      },
+      "outcomes": {
+        "win": 5,
+        "loss": 5
+      },
+      "deep": [
+        9184760309,
+        9184543594,
+        9184735595
+      ]
+    },
+    {
+      "id": 50,
+      "hero": "dazzle",
+      "n": 13,
+      "reads": 3,
+      "stages": 20,
+      "cases": 200,
+      "retrievable": 183,
+      "economy": 0,
+      "ultimates": 23,
+      "contrasts": 9,
+      "leaderboard": 6,
+      "immortal": 6,
+      "pro": 1,
+      "roles": {
+        "4": 2,
+        "5": 11
+      },
+      "outcomes": {
+        "loss": 8,
+        "win": 5
+      },
+      "deep": [
+        9184729010,
+        9184717353,
+        9184673234
+      ]
+    },
+    {
+      "id": 51,
+      "hero": "rattletrap",
+      "n": 10,
+      "reads": 3,
+      "stages": 22,
+      "cases": 184,
+      "retrievable": 161,
+      "economy": 0,
+      "ultimates": 40,
+      "contrasts": 9,
+      "leaderboard": 3,
+      "immortal": 7,
+      "pro": 0,
+      "roles": {
+        "2": 2,
+        "3": 2,
+        "4": 4,
+        "5": 2
+      },
+      "outcomes": {
+        "loss": 7,
+        "win": 3
+      },
+      "deep": [
+        9184724001,
+        9184710370,
+        9184689139
+      ]
+    },
+    {
+      "id": 52,
+      "hero": "leshrac",
+      "n": 10,
+      "reads": 3,
+      "stages": 25,
+      "cases": 583,
+      "retrievable": 494,
+      "economy": 0,
+      "ultimates": 414,
+      "contrasts": 9,
+      "leaderboard": 6,
+      "immortal": 4,
+      "pro": 0,
+      "roles": {
+        "2": 8,
+        "3": 2
+      },
+      "outcomes": {
+        "win": 4,
+        "loss": 6
+      },
+      "deep": [
+        9184760309,
+        9184755222,
+        9184724001
+      ]
+    },
+    {
+      "id": 53,
+      "hero": "furion",
+      "n": 11,
+      "reads": 3,
+      "stages": 28,
+      "cases": 246,
+      "retrievable": 227,
+      "economy": 0,
+      "ultimates": 59,
+      "contrasts": 9,
+      "leaderboard": 4,
+      "immortal": 6,
+      "pro": 1,
+      "roles": {
+        "1": 4,
+        "2": 2,
+        "3": 1,
+        "4": 1,
+        "5": 3
+      },
+      "outcomes": {
+        "loss": 3,
+        "win": 8
+      },
+      "deep": [
+        9184622843,
+        9184597198,
+        9184738087
+      ]
+    },
+    {
+      "id": 54,
+      "hero": "life_stealer",
+      "n": 10,
+      "reads": 3,
+      "stages": 22,
+      "cases": 119,
+      "retrievable": 103,
+      "economy": 0,
+      "ultimates": 18,
+      "contrasts": 9,
+      "leaderboard": 8,
+      "immortal": 2,
+      "pro": 0,
+      "roles": {
+        "1": 10
+      },
+      "outcomes": {
+        "loss": 6,
+        "win": 4
+      },
+      "deep": [
+        9184772478,
+        9184771914,
+        9184638520
+      ]
+    },
+    {
+      "id": 55,
+      "hero": "dark_seer",
+      "n": 11,
+      "reads": 3,
+      "stages": 22,
+      "cases": 220,
+      "retrievable": 185,
+      "economy": 0,
+      "ultimates": 28,
+      "contrasts": 9,
+      "leaderboard": 6,
+      "immortal": 4,
+      "pro": 1,
+      "roles": {
+        "3": 11
+      },
+      "outcomes": {
+        "loss": 4,
+        "win": 7
+      },
+      "deep": [
+        9184818820,
+        9184739692,
+        9184737618
+      ]
+    },
+    {
+      "id": 56,
+      "hero": "clinkz",
+      "n": 11,
+      "reads": 3,
+      "stages": 24,
+      "cases": 292,
+      "retrievable": 250,
+      "economy": 0,
+      "ultimates": 124,
+      "contrasts": 9,
+      "leaderboard": 8,
+      "immortal": 3,
+      "pro": 0,
+      "roles": {
+        "1": 8,
+        "2": 1,
+        "5": 2
+      },
+      "outcomes": {
+        "loss": 7,
+        "win": 4
+      },
+      "deep": [
+        9184769627,
+        9184765414,
+        9184761744
+      ]
+    },
+    {
+      "id": 57,
+      "hero": "omniknight",
+      "n": 15,
+      "reads": 3,
+      "stages": 21,
+      "cases": 249,
+      "retrievable": 223,
+      "economy": 0,
+      "ultimates": 12,
+      "contrasts": 9,
+      "leaderboard": 5,
+      "immortal": 10,
+      "pro": 0,
+      "roles": {
+        "1": 2,
+        "2": 2,
+        "3": 7,
+        "4": 2,
+        "5": 2
+      },
+      "outcomes": {
+        "win": 10,
+        "loss": 5
+      },
+      "deep": [
+        9184605874,
+        9184602899,
+        9184554715
+      ]
+    },
+    {
+      "id": 58,
+      "hero": "enchantress",
+      "n": 11,
+      "reads": 3,
+      "stages": 21,
+      "cases": 167,
+      "retrievable": 142,
+      "economy": 0,
+      "ultimates": 0,
+      "contrasts": 9,
+      "leaderboard": 7,
+      "immortal": 4,
+      "pro": 0,
+      "roles": {
+        "2": 1,
+        "3": 2,
+        "4": 4,
+        "5": 4
+      },
+      "outcomes": {
+        "win": 4,
+        "loss": 7
+      },
+      "deep": [
+        9184725588,
+        9184715010,
+        9184676678
+      ]
+    },
+    {
+      "id": 59,
+      "hero": "huskar",
+      "n": 11,
+      "reads": 3,
+      "stages": 21,
+      "cases": 182,
+      "retrievable": 153,
+      "economy": 0,
+      "ultimates": 62,
+      "contrasts": 9,
+      "leaderboard": 6,
+      "immortal": 5,
+      "pro": 0,
+      "roles": {
+        "2": 10,
+        "3": 1
+      },
+      "outcomes": {
+        "loss": 4,
+        "win": 7
+      },
+      "deep": [
+        9184731201,
+        9184710207,
+        9184672256
+      ]
+    },
+    {
+      "id": 60,
+      "hero": "night_stalker",
+      "n": 11,
+      "reads": 3,
+      "stages": 22,
+      "cases": 182,
+      "retrievable": 153,
+      "economy": 0,
+      "ultimates": 24,
+      "contrasts": 9,
+      "leaderboard": 6,
+      "immortal": 4,
+      "pro": 1,
+      "roles": {
+        "2": 3,
+        "3": 8
+      },
+      "outcomes": {
+        "loss": 5,
+        "win": 6
+      },
+      "deep": [
+        9184717957,
+        9184701475,
+        9184687201
+      ]
+    },
+    {
+      "id": 61,
+      "hero": "broodmother",
+      "n": 10,
+      "reads": 3,
+      "stages": 21,
+      "cases": 370,
+      "retrievable": 310,
+      "economy": 0,
+      "ultimates": 253,
+      "contrasts": 9,
+      "leaderboard": 3,
+      "immortal": 7,
+      "pro": 0,
+      "roles": {
+        "1": 4,
+        "2": 4,
+        "3": 2
+      },
+      "outcomes": {
+        "win": 7,
+        "loss": 3
+      },
+      "deep": [
+        9184782786,
+        9184738701,
+        9184778166
+      ]
+    },
+    {
+      "id": 62,
+      "hero": "bounty_hunter",
+      "n": 11,
+      "reads": 3,
+      "stages": 24,
+      "cases": 294,
+      "retrievable": 260,
+      "economy": 0,
+      "ultimates": 129,
+      "contrasts": 9,
+      "leaderboard": 6,
+      "immortal": 4,
+      "pro": 1,
+      "roles": {
+        "3": 2,
+        "4": 7,
+        "5": 2
+      },
+      "outcomes": {
+        "win": 6,
+        "loss": 5
+      },
+      "deep": [
+        9184659821,
+        9184623885,
+        9184834016
+      ]
+    },
+    {
+      "id": 63,
+      "hero": "weaver",
+      "n": 12,
+      "reads": 3,
+      "stages": 21,
+      "cases": 170,
+      "retrievable": 147,
+      "economy": 0,
+      "ultimates": 14,
+      "contrasts": 9,
+      "leaderboard": 7,
+      "immortal": 4,
+      "pro": 1,
+      "roles": {
+        "1": 5,
+        "3": 1,
+        "4": 4,
+        "5": 2
+      },
+      "outcomes": {
+        "loss": 4,
+        "win": 8
+      },
+      "deep": [
+        9184663288,
+        9184659821,
+        9184626878
+      ]
+    },
+    {
+      "id": 64,
+      "hero": "jakiro",
+      "n": 12,
+      "reads": 3,
+      "stages": 25,
+      "cases": 224,
+      "retrievable": 195,
+      "economy": 0,
+      "ultimates": 26,
+      "contrasts": 9,
+      "leaderboard": 4,
+      "immortal": 7,
+      "pro": 1,
+      "roles": {
+        "3": 1,
+        "4": 5,
+        "5": 6
+      },
+      "outcomes": {
+        "win": 8,
+        "loss": 4
+      },
+      "deep": [
+        9184695881,
+        9184687201,
+        9184814021
+      ]
+    },
+    {
+      "id": 65,
+      "hero": "batrider",
+      "n": 12,
+      "reads": 3,
+      "stages": 20,
+      "cases": 180,
+      "retrievable": 150,
+      "economy": 0,
+      "ultimates": 23,
+      "contrasts": 9,
+      "leaderboard": 8,
+      "immortal": 3,
+      "pro": 1,
+      "roles": {
+        "1": 4,
+        "2": 4,
+        "3": 3,
+        "5": 1
+      },
+      "outcomes": {
+        "loss": 6,
+        "win": 6
+      },
+      "deep": [
+        9184763121,
+        9184682407,
+        9184597380
+      ]
+    },
+    {
+      "id": 66,
+      "hero": "chen",
+      "n": 10,
+      "reads": 3,
+      "stages": 21,
+      "cases": 158,
+      "retrievable": 135,
+      "economy": 0,
+      "ultimates": 18,
+      "contrasts": 9,
+      "leaderboard": 8,
+      "immortal": 2,
+      "pro": 0,
+      "roles": {
+        "3": 1,
+        "4": 2,
+        "5": 7
+      },
+      "outcomes": {
+        "loss": 7,
+        "win": 3
+      },
+      "deep": [
+        9184771914,
+        9184702586,
+        9184638520
+      ]
+    },
+    {
+      "id": 67,
+      "hero": "spectre",
+      "n": 10,
+      "reads": 3,
+      "stages": 24,
+      "cases": 178,
+      "retrievable": 157,
+      "economy": 0,
+      "ultimates": 27,
+      "contrasts": 9,
+      "leaderboard": 7,
+      "immortal": 3,
+      "pro": 0,
+      "roles": {
+        "1": 10
+      },
+      "outcomes": {
+        "win": 5,
+        "loss": 5
+      },
+      "deep": [
+        9184756121,
+        9184738583,
+        9184733488
+      ]
+    },
+    {
+      "id": 68,
+      "hero": "ancient_apparition",
+      "n": 13,
+      "reads": 3,
+      "stages": 25,
+      "cases": 270,
+      "retrievable": 243,
+      "economy": 0,
+      "ultimates": 52,
+      "contrasts": 9,
+      "leaderboard": 5,
+      "immortal": 7,
+      "pro": 1,
+      "roles": {
+        "1": 1,
+        "4": 2,
+        "5": 10
+      },
+      "outcomes": {
+        "win": 5,
+        "loss": 8
+      },
+      "deep": [
+        9184738701,
+        9184672799,
+        9184635052
+      ]
+    },
+    {
+      "id": 69,
+      "hero": "doom_bringer",
+      "n": 11,
+      "reads": 3,
+      "stages": 29,
+      "cases": 199,
+      "retrievable": 171,
+      "economy": 0,
+      "ultimates": 28,
+      "contrasts": 9,
+      "leaderboard": 8,
+      "immortal": 3,
+      "pro": 0,
+      "roles": {
+        "2": 1,
+        "3": 7,
+        "4": 3
+      },
+      "outcomes": {
+        "loss": 7,
+        "win": 4
+      },
+      "deep": [
+        9184633631,
+        9184632301,
+        9184611116
+      ]
+    },
+    {
+      "id": 70,
+      "hero": "ursa",
+      "n": 10,
+      "reads": 3,
+      "stages": 20,
+      "cases": 175,
+      "retrievable": 156,
+      "economy": 0,
+      "ultimates": 32,
+      "contrasts": 9,
+      "leaderboard": 5,
+      "immortal": 5,
+      "pro": 0,
+      "roles": {
+        "1": 10
+      },
+      "outcomes": {
+        "win": 6,
+        "loss": 4
+      },
+      "deep": [
+        9184615849,
+        9184611041,
+        9184599324
+      ]
+    },
+    {
+      "id": 71,
+      "hero": "spirit_breaker",
+      "n": 13,
+      "reads": 3,
+      "stages": 18,
+      "cases": 202,
+      "retrievable": 179,
+      "economy": 0,
+      "ultimates": 22,
+      "contrasts": 9,
+      "leaderboard": 5,
+      "immortal": 7,
+      "pro": 1,
+      "roles": {
+        "3": 3,
+        "4": 8,
+        "5": 2
+      },
+      "outcomes": {
+        "loss": 8,
+        "win": 5
+      },
+      "deep": [
+        9184750795,
+        9184673234,
+        9184847583
+      ]
+    },
+    {
+      "id": 72,
+      "hero": "gyrocopter",
+      "n": 10,
+      "reads": 3,
+      "stages": 25,
+      "cases": 194,
+      "retrievable": 171,
+      "economy": 0,
+      "ultimates": 30,
+      "contrasts": 6,
+      "leaderboard": 5,
+      "immortal": 5,
+      "pro": 0,
+      "roles": {
+        "1": 3,
+        "2": 1,
+        "4": 3,
+        "5": 3
+      },
+      "outcomes": {
+        "loss": 5,
+        "win": 5
+      },
+      "deep": [
+        9184756121,
+        9184769053,
+        9184707040
+      ]
+    },
+    {
+      "id": 73,
+      "hero": "alchemist",
+      "n": 10,
+      "reads": 3,
+      "stages": 22,
+      "cases": 219,
+      "retrievable": 184,
+      "economy": 0,
+      "ultimates": 50,
+      "contrasts": 9,
+      "leaderboard": 6,
+      "immortal": 4,
+      "pro": 0,
+      "roles": {
+        "1": 5,
+        "2": 1,
+        "3": 1,
+        "4": 2,
+        "5": 1
+      },
+      "outcomes": {
+        "loss": 5,
+        "win": 5
+      },
+      "deep": [
+        9184750795,
+        9184737618,
+        9184714188
+      ]
+    },
+    {
+      "id": 74,
+      "hero": "invoker",
+      "n": 10,
+      "reads": 3,
+      "stages": 21,
+      "cases": 903,
+      "retrievable": 757,
+      "economy": 0,
+      "ultimates": 759,
+      "contrasts": 9,
+      "leaderboard": 3,
+      "immortal": 7,
+      "pro": 0,
+      "roles": {
+        "2": 6,
+        "4": 2,
+        "5": 2
+      },
+      "outcomes": {
+        "win": 7,
+        "loss": 3
+      },
+      "deep": [
+        9184841476,
+        9184834016,
+        9184793868
+      ]
+    },
+    {
+      "id": 75,
+      "hero": "silencer",
+      "n": 11,
+      "reads": 3,
+      "stages": 28,
+      "cases": 228,
+      "retrievable": 204,
+      "economy": 0,
+      "ultimates": 37,
+      "contrasts": 6,
+      "leaderboard": 5,
+      "immortal": 5,
+      "pro": 1,
+      "roles": {
+        "1": 1,
+        "2": 3,
+        "4": 4,
+        "5": 3
+      },
+      "outcomes": {
+        "win": 8,
+        "loss": 3
+      },
+      "deep": [
+        9184677361,
+        9184647256,
+        9184543675
+      ]
+    },
+    {
+      "id": 76,
+      "hero": "obsidian_destroyer",
+      "n": 11,
+      "reads": 3,
+      "stages": 22,
+      "cases": 181,
+      "retrievable": 143,
+      "economy": 0,
+      "ultimates": 12,
+      "contrasts": 9,
+      "leaderboard": 6,
+      "immortal": 4,
+      "pro": 1,
+      "roles": {
+        "1": 1,
+        "2": 9,
+        "3": 1
+      },
+      "outcomes": {
+        "loss": 5,
+        "win": 6
+      },
+      "deep": [
+        9184660716,
+        9184655048,
+        9184591765
+      ]
+    },
+    {
+      "id": 77,
+      "hero": "lycan",
+      "n": 11,
+      "reads": 3,
+      "stages": 24,
+      "cases": 164,
+      "retrievable": 139,
+      "economy": 0,
+      "ultimates": 29,
+      "contrasts": 9,
+      "leaderboard": 4,
+      "immortal": 6,
+      "pro": 1,
+      "roles": {
+        "2": 3,
+        "3": 8
+      },
+      "outcomes": {
+        "win": 9,
+        "loss": 2
+      },
+      "deep": [
+        9184731201,
+        9184717353,
+        9184721741
+      ]
+    },
+    {
+      "id": 78,
+      "hero": "brewmaster",
+      "n": 10,
+      "reads": 3,
+      "stages": 20,
+      "cases": 151,
+      "retrievable": 131,
+      "economy": 0,
+      "ultimates": 27,
+      "contrasts": 9,
+      "leaderboard": 8,
+      "immortal": 2,
+      "pro": 0,
+      "roles": {
+        "2": 1,
+        "3": 9
+      },
+      "outcomes": {
+        "win": 6,
+        "loss": 4
+      },
+      "deep": [
+        9184752113,
+        9184707040,
+        9184597380
+      ]
+    },
+    {
+      "id": 79,
+      "hero": "shadow_demon",
+      "n": 12,
+      "reads": 3,
+      "stages": 25,
+      "cases": 232,
+      "retrievable": 213,
+      "economy": 0,
+      "ultimates": 31,
+      "contrasts": 9,
+      "leaderboard": 8,
+      "immortal": 2,
+      "pro": 2,
+      "roles": {
+        "3": 1,
+        "4": 5,
+        "5": 6
+      },
+      "outcomes": {
+        "win": 7,
+        "loss": 5
+      },
+      "deep": [
+        9184697835,
+        9184670863,
+        9184622843
+      ]
+    },
+    {
+      "id": 80,
+      "hero": "lone_druid",
+      "n": 11,
+      "reads": 3,
+      "stages": 29,
+      "cases": 149,
+      "retrievable": 134,
+      "economy": 0,
+      "ultimates": 29,
+      "contrasts": 9,
+      "leaderboard": 4,
+      "immortal": 7,
+      "pro": 0,
+      "roles": {
+        "1": 2,
+        "2": 7,
+        "3": 1,
+        "5": 1
+      },
+      "outcomes": {
+        "loss": 6,
+        "win": 5
+      },
+      "deep": [
+        9184720219,
+        9184701379,
+        9184622843
+      ]
+    },
+    {
+      "id": 81,
+      "hero": "chaos_knight",
+      "n": 10,
+      "reads": 3,
+      "stages": 22,
+      "cases": 189,
+      "retrievable": 168,
+      "economy": 0,
+      "ultimates": 44,
+      "contrasts": 9,
+      "leaderboard": 5,
+      "immortal": 5,
+      "pro": 0,
+      "roles": {
+        "1": 3,
+        "2": 1,
+        "3": 5,
+        "4": 1
+      },
+      "outcomes": {
+        "win": 6,
+        "loss": 4
+      },
+      "deep": [
+        9184779862,
+        9184747644,
+        9184785003
+      ]
+    },
+    {
+      "id": 82,
+      "hero": "meepo",
+      "n": 10,
+      "reads": 3,
+      "stages": 19,
+      "cases": 132,
+      "retrievable": 118,
+      "economy": 118,
+      "ultimates": 0,
+      "contrasts": 9,
+      "leaderboard": 6,
+      "immortal": 4,
+      "pro": 0,
+      "roles": {
+        "1": 2,
+        "2": 7,
+        "3": 1
+      },
+      "outcomes": {
+        "win": 6,
+        "loss": 4
+      },
+      "deep": [
+        9184710370,
+        9184676678,
+        9184647839
+      ]
+    },
+    {
+      "id": 83,
+      "hero": "treant",
+      "n": 11,
+      "reads": 3,
+      "stages": 22,
+      "cases": 202,
+      "retrievable": 168,
+      "economy": 0,
+      "ultimates": 17,
+      "contrasts": 9,
+      "leaderboard": 5,
+      "immortal": 6,
+      "pro": 0,
+      "roles": {
+        "1": 1,
+        "3": 1,
+        "4": 2,
+        "5": 7
+      },
+      "outcomes": {
+        "loss": 8,
+        "win": 3
+      },
+      "deep": [
+        9184773967,
+        9184760895,
+        9184701475
+      ]
+    },
+    {
+      "id": 84,
+      "hero": "ogre_magi",
+      "n": 12,
+      "reads": 3,
+      "stages": 17,
+      "cases": 194,
+      "retrievable": 171,
+      "economy": 0,
+      "ultimates": 0,
+      "contrasts": 9,
+      "leaderboard": 3,
+      "immortal": 8,
+      "pro": 1,
+      "roles": {
+        "2": 2,
+        "3": 1,
+        "4": 4,
+        "5": 5
+      },
+      "outcomes": {
+        "loss": 7,
+        "win": 5
+      },
+      "deep": [
+        9184803679,
+        9184847583,
+        9184791923
+      ]
+    },
+    {
+      "id": 85,
+      "hero": "undying",
+      "n": 11,
+      "reads": 3,
+      "stages": 22,
+      "cases": 201,
+      "retrievable": 180,
+      "economy": 0,
+      "ultimates": 21,
+      "contrasts": 9,
+      "leaderboard": 3,
+      "immortal": 7,
+      "pro": 1,
+      "roles": {
+        "2": 1,
+        "3": 2,
+        "4": 4,
+        "5": 4
+      },
+      "outcomes": {
+        "win": 5,
+        "loss": 6
+      },
+      "deep": [
+        9184582761,
+        9184764225,
+        9184721086
+      ]
+    },
+    {
+      "id": 86,
+      "hero": "rubick",
+      "n": 11,
+      "reads": 3,
+      "stages": 18,
+      "cases": 189,
+      "retrievable": 168,
+      "economy": 0,
+      "ultimates": 32,
+      "contrasts": 9,
+      "leaderboard": 3,
+      "immortal": 8,
+      "pro": 0,
+      "roles": {
+        "2": 2,
+        "4": 5,
+        "5": 4
+      },
+      "outcomes": {
+        "win": 5,
+        "loss": 6
+      },
+      "deep": [
+        9184647839,
+        9184822413,
+        9184820943
+      ]
+    },
+    {
+      "id": 87,
+      "hero": "disruptor",
+      "n": 10,
+      "reads": 3,
+      "stages": 24,
+      "cases": 176,
+      "retrievable": 156,
+      "economy": 0,
+      "ultimates": 25,
+      "contrasts": 9,
+      "leaderboard": 6,
+      "immortal": 4,
+      "pro": 0,
+      "roles": {
+        "4": 3,
+        "5": 7
+      },
+      "outcomes": {
+        "win": 6,
+        "loss": 4
+      },
+      "deep": [
+        9184721344,
+        9184611041,
+        9184594983
+      ]
+    },
+    {
+      "id": 88,
+      "hero": "nyx_assassin",
+      "n": 11,
+      "reads": 3,
+      "stages": 24,
+      "cases": 215,
+      "retrievable": 186,
+      "economy": 0,
+      "ultimates": 46,
+      "contrasts": 9,
+      "leaderboard": 7,
+      "immortal": 3,
+      "pro": 1,
+      "roles": {
+        "3": 1,
+        "4": 7,
+        "5": 3
+      },
+      "outcomes": {
+        "win": 4,
+        "loss": 7
+      },
+      "deep": [
+        9184649617,
+        9184607229,
+        9184605874
+      ]
+    },
+    {
+      "id": 89,
+      "hero": "naga_siren",
+      "n": 11,
+      "reads": 3,
+      "stages": 28,
+      "cases": 188,
+      "retrievable": 164,
+      "economy": 0,
+      "ultimates": 13,
+      "contrasts": 9,
+      "leaderboard": 4,
+      "immortal": 7,
+      "pro": 0,
+      "roles": {
+        "1": 9,
+        "3": 2
+      },
+      "outcomes": {
+        "loss": 7,
+        "win": 4
+      },
+      "deep": [
+        9184765414,
+        9184730427,
+        9184677361
+      ]
+    },
+    {
+      "id": 90,
+      "hero": "keeper_of_the_light",
+      "n": 11,
+      "reads": 3,
+      "stages": 19,
+      "cases": 213,
+      "retrievable": 183,
+      "economy": 0,
+      "ultimates": 37,
+      "contrasts": 9,
+      "leaderboard": 3,
+      "immortal": 8,
+      "pro": 0,
+      "roles": {
+        "2": 9,
+        "4": 2
+      },
+      "outcomes": {
+        "win": 4,
+        "loss": 7
+      },
+      "deep": [
+        9184803679,
+        9184769627,
+        9184827141
+      ]
+    },
+    {
+      "id": 91,
+      "hero": "wisp",
+      "n": 11,
+      "reads": 3,
+      "stages": 21,
+      "cases": 182,
+      "retrievable": 155,
+      "economy": 0,
+      "ultimates": 21,
+      "contrasts": 9,
+      "leaderboard": 4,
+      "immortal": 7,
+      "pro": 0,
+      "roles": {
+        "2": 2,
+        "4": 2,
+        "5": 7
+      },
+      "outcomes": {
+        "loss": 5,
+        "win": 6
+      },
+      "deep": [
+        9184732997,
+        9184723219,
+        9184607229
+      ]
+    },
+    {
+      "id": 92,
+      "hero": "visage",
+      "n": 11,
+      "reads": 3,
+      "stages": 20,
+      "cases": 170,
+      "retrievable": 139,
+      "economy": 0,
+      "ultimates": 25,
+      "contrasts": 9,
+      "leaderboard": 5,
+      "immortal": 5,
+      "pro": 1,
+      "roles": {
+        "2": 2,
+        "3": 6,
+        "4": 2,
+        "5": 1
+      },
+      "outcomes": {
+        "win": 5,
+        "loss": 6
+      },
+      "deep": [
+        9184674041,
+        9184642371,
+        9184617798
+      ]
+    },
+    {
+      "id": 93,
+      "hero": "slark",
+      "n": 12,
+      "reads": 3,
+      "stages": 18,
+      "cases": 161,
+      "retrievable": 138,
+      "economy": 0,
+      "ultimates": 19,
+      "contrasts": 9,
+      "leaderboard": 6,
+      "immortal": 6,
+      "pro": 0,
+      "roles": {
+        "1": 6,
+        "2": 4,
+        "3": 1,
+        "4": 1
+      },
+      "outcomes": {
+        "win": 6,
+        "loss": 6
+      },
+      "deep": [
+        9184701475,
+        9184642371,
+        9184611878
+      ]
+    },
+    {
+      "id": 94,
+      "hero": "medusa",
+      "n": 10,
+      "reads": 3,
+      "stages": 24,
+      "cases": 166,
+      "retrievable": 139,
+      "economy": 0,
+      "ultimates": 19,
+      "contrasts": 9,
+      "leaderboard": 5,
+      "immortal": 5,
+      "pro": 0,
+      "roles": {
+        "1": 10
+      },
+      "outcomes": {
+        "loss": 7,
+        "win": 3
+      },
+      "deep": [
+        9184682407,
+        9184655888,
+        9184610244
+      ]
+    },
+    {
+      "id": 95,
+      "hero": "troll_warlord",
+      "n": 10,
+      "reads": 3,
+      "stages": 25,
+      "cases": 153,
+      "retrievable": 118,
+      "economy": 0,
+      "ultimates": 22,
+      "contrasts": 9,
+      "leaderboard": 6,
+      "immortal": 4,
+      "pro": 0,
+      "roles": {
+        "1": 10
+      },
+      "outcomes": {
+        "loss": 5,
+        "win": 5
+      },
+      "deep": [
+        9184758673,
+        9184739165,
+        9184672256
+      ]
+    },
+    {
+      "id": 96,
+      "hero": "centaur",
+      "n": 11,
+      "reads": 3,
+      "stages": 25,
+      "cases": 214,
+      "retrievable": 183,
+      "economy": 0,
+      "ultimates": 40,
+      "contrasts": 9,
+      "leaderboard": 6,
+      "immortal": 5,
+      "pro": 0,
+      "roles": {
+        "3": 10,
+        "5": 1
+      },
+      "outcomes": {
+        "loss": 5,
+        "win": 6
+      },
+      "deep": [
+        9184761744,
+        9184680360,
+        9184647839
+      ]
+    },
+    {
+      "id": 97,
+      "hero": "magnataur",
+      "n": 16,
+      "reads": 3,
+      "stages": 21,
+      "cases": 286,
+      "retrievable": 246,
+      "economy": 0,
+      "ultimates": 20,
+      "contrasts": 9,
+      "leaderboard": 7,
+      "immortal": 8,
+      "pro": 1,
+      "roles": {
+        "1": 2,
+        "2": 3,
+        "3": 8,
+        "4": 2,
+        "5": 1
+      },
+      "outcomes": {
+        "loss": 6,
+        "win": 10
+      },
+      "deep": [
+        9184632301,
+        9184623121,
+        9184597198
+      ]
+    },
+    {
+      "id": 98,
+      "hero": "shredder",
+      "n": 10,
+      "reads": 3,
+      "stages": 28,
+      "cases": 444,
+      "retrievable": 410,
+      "economy": 0,
+      "ultimates": 277,
+      "contrasts": 9,
+      "leaderboard": 7,
+      "immortal": 3,
+      "pro": 0,
+      "roles": {
+        "2": 3,
+        "3": 7
+      },
+      "outcomes": {
+        "loss": 6,
+        "win": 4
+      },
+      "deep": [
+        9184672841,
+        9184672256,
+        9184668475
+      ]
+    },
+    {
+      "id": 99,
+      "hero": "bristleback",
+      "n": 10,
+      "reads": 3,
+      "stages": 26,
+      "cases": 139,
+      "retrievable": 116,
+      "economy": 0,
+      "ultimates": 0,
+      "contrasts": 9,
+      "leaderboard": 4,
+      "immortal": 6,
+      "pro": 0,
+      "roles": {
+        "2": 1,
+        "3": 9
+      },
+      "outcomes": {
+        "win": 4,
+        "loss": 6
+      },
+      "deep": [
+        9184670658,
+        9184659251,
+        9184602775
+      ]
+    },
+    {
+      "id": 100,
+      "hero": "tusk",
+      "n": 14,
+      "reads": 3,
+      "stages": 27,
+      "cases": 313,
+      "retrievable": 274,
+      "economy": 0,
+      "ultimates": 69,
+      "contrasts": 9,
+      "leaderboard": 7,
+      "immortal": 6,
+      "pro": 1,
+      "roles": {
+        "2": 2,
+        "3": 2,
+        "4": 8,
+        "5": 2
+      },
+      "outcomes": {
+        "loss": 8,
+        "win": 6
+      },
+      "deep": [
+        9184699628,
+        9184677361,
+        9184671310
+      ]
+    },
+    {
+      "id": 101,
+      "hero": "skywrath_mage",
+      "n": 11,
+      "reads": 3,
+      "stages": 27,
+      "cases": 247,
+      "retrievable": 224,
+      "economy": 0,
+      "ultimates": 51,
+      "contrasts": 9,
+      "leaderboard": 5,
+      "immortal": 5,
+      "pro": 1,
+      "roles": {
+        "2": 2,
+        "4": 4,
+        "5": 5
+      },
+      "outcomes": {
+        "win": 6,
+        "loss": 5
+      },
+      "deep": [
+        9184568767,
+        9184543675,
+        9184880676
+      ]
+    },
+    {
+      "id": 102,
+      "hero": "abaddon",
+      "n": 14,
+      "reads": 3,
+      "stages": 25,
+      "cases": 249,
+      "retrievable": 220,
+      "economy": 0,
+      "ultimates": 0,
+      "contrasts": 9,
+      "leaderboard": 3,
+      "immortal": 10,
+      "pro": 1,
+      "roles": {
+        "1": 2,
+        "3": 9,
+        "4": 1,
+        "5": 2
+      },
+      "outcomes": {
+        "loss": 7,
+        "win": 7
+      },
+      "deep": [
+        9184622843,
+        9184856864,
+        9184832869
+      ]
+    },
+    {
+      "id": 103,
+      "hero": "elder_titan",
+      "n": 11,
+      "reads": 3,
+      "stages": 22,
+      "cases": 186,
+      "retrievable": 164,
+      "economy": 0,
+      "ultimates": 22,
+      "contrasts": 9,
+      "leaderboard": 8,
+      "immortal": 2,
+      "pro": 1,
+      "roles": {
+        "1": 1,
+        "3": 3,
+        "4": 2,
+        "5": 5
+      },
+      "outcomes": {
+        "win": 8,
+        "loss": 3
+      },
+      "deep": [
+        9184723199,
+        9184717353,
+        9184640052
+      ]
+    },
+    {
+      "id": 104,
+      "hero": "legion_commander",
+      "n": 11,
+      "reads": 3,
+      "stages": 22,
+      "cases": 187,
+      "retrievable": 159,
+      "economy": 0,
+      "ultimates": 33,
+      "contrasts": 9,
+      "leaderboard": 5,
+      "immortal": 5,
+      "pro": 1,
+      "roles": {
+        "1": 2,
+        "2": 1,
+        "3": 8
+      },
+      "outcomes": {
+        "loss": 6,
+        "win": 5
+      },
+      "deep": [
+        9184760798,
+        9184730427,
+        9184706775
+      ]
+    },
+    {
+      "id": 105,
+      "hero": "techies",
+      "n": 11,
+      "reads": 3,
+      "stages": 23,
+      "cases": 460,
+      "retrievable": 427,
+      "economy": 0,
+      "ultimates": 251,
+      "contrasts": 9,
+      "leaderboard": 7,
+      "immortal": 3,
+      "pro": 1,
+      "roles": {
+        "2": 1,
+        "4": 6,
+        "5": 4
+      },
+      "outcomes": {
+        "win": 6,
+        "loss": 5
+      },
+      "deep": [
+        9184717353,
+        9184695393,
+        9184626627
+      ]
+    },
+    {
+      "id": 106,
+      "hero": "ember_spirit",
+      "n": 11,
+      "reads": 3,
+      "stages": 21,
+      "cases": 287,
+      "retrievable": 244,
+      "economy": 0,
+      "ultimates": 130,
+      "contrasts": 9,
+      "leaderboard": 3,
+      "immortal": 7,
+      "pro": 1,
+      "roles": {
+        "2": 11
+      },
+      "outcomes": {
+        "win": 5,
+        "loss": 6
+      },
+      "deep": [
+        9184668339,
+        9184635960,
+        9184847583
+      ]
+    },
+    {
+      "id": 107,
+      "hero": "earth_spirit",
+      "n": 11,
+      "reads": 3,
+      "stages": 23,
+      "cases": 191,
+      "retrievable": 162,
+      "economy": 0,
+      "ultimates": 19,
+      "contrasts": 9,
+      "leaderboard": 6,
+      "immortal": 5,
+      "pro": 0,
+      "roles": {
+        "2": 3,
+        "3": 1,
+        "4": 3,
+        "5": 4
+      },
+      "outcomes": {
+        "loss": 4,
+        "win": 7
+      },
+      "deep": [
+        9184763121,
+        9184543675,
+        9184735354
+      ]
+    },
+    {
+      "id": 108,
+      "hero": "abyssal_underlord",
+      "n": 12,
+      "reads": 3,
+      "stages": 24,
+      "cases": 229,
+      "retrievable": 209,
+      "economy": 0,
+      "ultimates": 22,
+      "contrasts": 9,
+      "leaderboard": 7,
+      "immortal": 4,
+      "pro": 1,
+      "roles": {
+        "3": 11,
+        "4": 1
+      },
+      "outcomes": {
+        "win": 7,
+        "loss": 5
+      },
+      "deep": [
+        9184772478,
+        9184758673,
+        9184712167
+      ]
+    },
+    {
+      "id": 109,
+      "hero": "terrorblade",
+      "n": 10,
+      "reads": 3,
+      "stages": 22,
+      "cases": 143,
+      "retrievable": 120,
+      "economy": 0,
+      "ultimates": 10,
+      "contrasts": 9,
+      "leaderboard": 5,
+      "immortal": 5,
+      "pro": 0,
+      "roles": {
+        "1": 10
+      },
+      "outcomes": {
+        "win": 5,
+        "loss": 5
+      },
+      "deep": [
+        9184721344,
+        9184689813,
+        9184635052
+      ]
+    },
+    {
+      "id": 110,
+      "hero": "phoenix",
+      "n": 10,
+      "reads": 3,
+      "stages": 19,
+      "cases": 165,
+      "retrievable": 145,
+      "economy": 0,
+      "ultimates": 14,
+      "contrasts": 9,
+      "leaderboard": 6,
+      "immortal": 4,
+      "pro": 0,
+      "roles": {
+        "1": 1,
+        "3": 4,
+        "4": 3,
+        "5": 2
+      },
+      "outcomes": {
+        "loss": 5,
+        "win": 5
+      },
+      "deep": [
+        9184660716,
+        9184635052,
+        9184782786
+      ]
+    },
+    {
+      "id": 111,
+      "hero": "oracle",
+      "n": 10,
+      "reads": 3,
+      "stages": 21,
+      "cases": 177,
+      "retrievable": 149,
+      "economy": 0,
+      "ultimates": 16,
+      "contrasts": 9,
+      "leaderboard": 6,
+      "immortal": 4,
+      "pro": 0,
+      "roles": {
+        "4": 2,
+        "5": 8
+      },
+      "outcomes": {
+        "win": 4,
+        "loss": 6
+      },
+      "deep": [
+        9184736705,
+        9184707040,
+        9184649617
+      ]
+    },
+    {
+      "id": 112,
+      "hero": "winter_wyvern",
+      "n": 13,
+      "reads": 3,
+      "stages": 22,
+      "cases": 220,
+      "retrievable": 193,
+      "economy": 0,
+      "ultimates": 23,
+      "contrasts": 9,
+      "leaderboard": 8,
+      "immortal": 4,
+      "pro": 1,
+      "roles": {
+        "2": 2,
+        "3": 3,
+        "4": 3,
+        "5": 5
+      },
+      "outcomes": {
+        "win": 6,
+        "loss": 7
+      },
+      "deep": [
+        9184737618,
+        9184667421,
+        9184605874
+      ]
+    },
+    {
+      "id": 113,
+      "hero": "arc_warden",
+      "n": 11,
+      "reads": 3,
+      "stages": 23,
+      "cases": 257,
+      "retrievable": 235,
+      "economy": 235,
+      "ultimates": 73,
+      "contrasts": 9,
+      "leaderboard": 5,
+      "immortal": 5,
+      "pro": 1,
+      "roles": {
+        "2": 8,
+        "4": 2,
+        "5": 1
+      },
+      "outcomes": {
+        "loss": 7,
+        "win": 4
+      },
+      "deep": [
+        9184753477,
+        9184723199,
+        9184819199
+      ]
+    },
+    {
+      "id": 114,
+      "hero": "monkey_king",
+      "n": 11,
+      "reads": 3,
+      "stages": 19,
+      "cases": 146,
+      "retrievable": 110,
+      "economy": 0,
+      "ultimates": 16,
+      "contrasts": 9,
+      "leaderboard": 8,
+      "immortal": 2,
+      "pro": 1,
+      "roles": {
+        "1": 4,
+        "2": 3,
+        "3": 3,
+        "4": 1
+      },
+      "outcomes": {
+        "win": 4,
+        "loss": 7
+      },
+      "deep": [
+        9184647839,
+        9184640052,
+        9184828390
+      ]
+    },
+    {
+      "id": 119,
+      "hero": "dark_willow",
+      "n": 10,
+      "reads": 3,
+      "stages": 25,
+      "cases": 197,
+      "retrievable": 174,
+      "economy": 0,
+      "ultimates": 42,
+      "contrasts": 9,
+      "leaderboard": 8,
+      "immortal": 2,
+      "pro": 0,
+      "roles": {
+        "4": 8,
+        "5": 2
+      },
+      "outcomes": {
+        "loss": 4,
+        "win": 6
+      },
+      "deep": [
+        9184777037,
+        9184760895,
+        9184730427
+      ]
+    },
+    {
+      "id": 120,
+      "hero": "pangolier",
+      "n": 10,
+      "reads": 3,
+      "stages": 22,
+      "cases": 180,
+      "retrievable": 154,
+      "economy": 0,
+      "ultimates": 29,
+      "contrasts": 9,
+      "leaderboard": 7,
+      "immortal": 3,
+      "pro": 0,
+      "roles": {
+        "2": 8,
+        "3": 2
+      },
+      "outcomes": {
+        "win": 6,
+        "loss": 4
+      },
+      "deep": [
+        9184771914,
+        9184761744,
+        9184738457
+      ]
+    },
+    {
+      "id": 121,
+      "hero": "grimstroke",
+      "n": 10,
+      "reads": 3,
+      "stages": 26,
+      "cases": 180,
+      "retrievable": 162,
+      "economy": 0,
+      "ultimates": 23,
+      "contrasts": 9,
+      "leaderboard": 7,
+      "immortal": 3,
+      "pro": 0,
+      "roles": {
+        "4": 6,
+        "5": 4
+      },
+      "outcomes": {
+        "win": 5,
+        "loss": 5
+      },
+      "deep": [
+        9184687201,
+        9184672256,
+        9184656416
+      ]
+    },
+    {
+      "id": 123,
+      "hero": "hoodwink",
+      "n": 11,
+      "reads": 3,
+      "stages": 20,
+      "cases": 199,
+      "retrievable": 177,
+      "economy": 0,
+      "ultimates": 34,
+      "contrasts": 9,
+      "leaderboard": 4,
+      "immortal": 6,
+      "pro": 1,
+      "roles": {
+        "3": 1,
+        "4": 8,
+        "5": 2
+      },
+      "outcomes": {
+        "win": 9,
+        "loss": 2
+      },
+      "deep": [
+        9184732997,
+        9184667326,
+        9184785822
+      ]
+    },
+    {
+      "id": 126,
+      "hero": "void_spirit",
+      "n": 11,
+      "reads": 3,
+      "stages": 18,
+      "cases": 236,
+      "retrievable": 192,
+      "economy": 0,
+      "ultimates": 125,
+      "contrasts": 9,
+      "leaderboard": 8,
+      "immortal": 3,
+      "pro": 0,
+      "roles": {
+        "1": 3,
+        "2": 5,
+        "3": 2,
+        "5": 1
+      },
+      "outcomes": {
+        "loss": 7,
+        "win": 4
+      },
+      "deep": [
+        9184634289,
+        9184602899,
+        9184848085
+      ]
+    },
+    {
+      "id": 128,
+      "hero": "snapfire",
+      "n": 11,
+      "reads": 3,
+      "stages": 25,
+      "cases": 233,
+      "retrievable": 206,
+      "economy": 0,
+      "ultimates": 26,
+      "contrasts": 9,
+      "leaderboard": 5,
+      "immortal": 6,
+      "pro": 0,
+      "roles": {
+        "2": 1,
+        "3": 2,
+        "4": 5,
+        "5": 3
+      },
+      "outcomes": {
+        "loss": 5,
+        "win": 6
+      },
+      "deep": [
+        9184699811,
+        9184672841,
+        9184671178
+      ]
+    },
+    {
+      "id": 129,
+      "hero": "mars",
+      "n": 10,
+      "reads": 3,
+      "stages": 20,
+      "cases": 157,
+      "retrievable": 137,
+      "economy": 0,
+      "ultimates": 21,
+      "contrasts": 9,
+      "leaderboard": 6,
+      "immortal": 4,
+      "pro": 0,
+      "roles": {
+        "3": 10
+      },
+      "outcomes": {
+        "win": 5,
+        "loss": 5
+      },
+      "deep": [
+        9184717353,
+        9184712167,
+        9184670863
+      ]
+    },
+    {
+      "id": 131,
+      "hero": "ringmaster",
+      "n": 10,
+      "reads": 3,
+      "stages": 21,
+      "cases": 161,
+      "retrievable": 141,
+      "economy": 0,
+      "ultimates": 27,
+      "contrasts": 9,
+      "leaderboard": 5,
+      "immortal": 5,
+      "pro": 0,
+      "roles": {
+        "4": 5,
+        "5": 5
+      },
+      "outcomes": {
+        "loss": 5,
+        "win": 5
+      },
+      "deep": [
+        9184670863,
+        9184617798,
+        9184739897
+      ]
+    },
+    {
+      "id": 135,
+      "hero": "dawnbreaker",
+      "n": 12,
+      "reads": 3,
+      "stages": 22,
+      "cases": 169,
+      "retrievable": 146,
+      "economy": 0,
+      "ultimates": 27,
+      "contrasts": 9,
+      "leaderboard": 8,
+      "immortal": 4,
+      "pro": 0,
+      "roles": {
+        "2": 1,
+        "3": 10,
+        "5": 1
+      },
+      "outcomes": {
+        "loss": 7,
+        "win": 5
+      },
+      "deep": [
+        9184675209,
+        9184668339,
+        9184610244
+      ]
+    },
+    {
+      "id": 136,
+      "hero": "marci",
+      "n": 11,
+      "reads": 3,
+      "stages": 21,
+      "cases": 186,
+      "retrievable": 157,
+      "economy": 0,
+      "ultimates": 45,
+      "contrasts": 9,
+      "leaderboard": 7,
+      "immortal": 4,
+      "pro": 0,
+      "roles": {
+        "1": 1,
+        "2": 6,
+        "3": 2,
+        "4": 2
+      },
+      "outcomes": {
+        "loss": 3,
+        "win": 8
+      },
+      "deep": [
+        9184708679,
+        9184682407,
+        9184670863
+      ]
+    },
+    {
+      "id": 137,
+      "hero": "primal_beast",
+      "n": 11,
+      "reads": 3,
+      "stages": 27,
+      "cases": 227,
+      "retrievable": 201,
+      "economy": 0,
+      "ultimates": 46,
+      "contrasts": 9,
+      "leaderboard": 7,
+      "immortal": 3,
+      "pro": 1,
+      "roles": {
+        "2": 5,
+        "3": 6
+      },
+      "outcomes": {
+        "loss": 3,
+        "win": 8
+      },
+      "deep": [
+        9184649617,
+        9184611382,
+        9184575662
+      ]
+    },
+    {
+      "id": 138,
+      "hero": "muerta",
+      "n": 11,
+      "reads": 3,
+      "stages": 22,
+      "cases": 163,
+      "retrievable": 141,
+      "economy": 0,
+      "ultimates": 36,
+      "contrasts": 6,
+      "leaderboard": 6,
+      "immortal": 5,
+      "pro": 0,
+      "roles": {
+        "1": 6,
+        "2": 3,
+        "3": 1,
+        "4": 1
+      },
+      "outcomes": {
+        "loss": 5,
+        "win": 6
+      },
+      "deep": [
+        9184734448,
+        9184708679,
+        9184750795
+      ]
+    },
+    {
+      "id": 145,
+      "hero": "kez",
+      "n": 10,
+      "reads": 3,
+      "stages": 23,
+      "cases": 134,
+      "retrievable": 111,
+      "economy": 0,
+      "ultimates": 8,
+      "contrasts": 9,
+      "leaderboard": 7,
+      "immortal": 3,
+      "pro": 0,
+      "roles": {
+        "1": 7,
+        "2": 3
+      },
+      "outcomes": {
+        "loss": 6,
+        "win": 4
+      },
+      "deep": [
+        9184707040,
+        9184667326,
+        9184582761
+      ]
+    },
+    {
+      "id": 150,
+      "hero": "bex",
+      "n": 13,
+      "reads": 3,
+      "stages": 19,
+      "cases": 184,
+      "retrievable": 154,
+      "economy": 0,
+      "ultimates": 25,
+      "contrasts": 9,
+      "leaderboard": 5,
+      "immortal": 8,
+      "pro": 0,
+      "roles": {
+        "2": 2,
+        "3": 1,
+        "4": 4,
+        "5": 6
+      },
+      "outcomes": {
+        "loss": 7,
+        "win": 6
+      },
+      "deep": [
+        9184623771,
+        9184615849,
+        9184567092
+      ]
+    },
+    {
+      "id": 155,
+      "hero": "largo",
+      "n": 10,
+      "reads": 3,
+      "stages": 27,
+      "cases": 1020,
+      "retrievable": 973,
+      "economy": 0,
+      "ultimates": 803,
+      "contrasts": 9,
+      "leaderboard": 6,
+      "immortal": 4,
+      "pro": 0,
+      "roles": {
+        "3": 6,
+        "4": 2,
+        "5": 2
+      },
+      "outcomes": {
+        "win": 6,
+        "loss": 4
+      },
+      "deep": [
+        9184758673,
+        9184737180,
+        9184714188
+      ]
+    }
+  ],
+  "collection": {
+    "attempts": {
+      "ranked": {
+        "parsed": 354,
+        "rejections": {
+          "redirect_refused": 7,
+          "has_leaver": 16,
+          "replay_expired": 2
+        }
+      },
+      "league": {
+        "parsed": 6,
+        "rejections": {}
+      },
+      "confirmation": {
+        "parsed": 18,
+        "rejections": {
+          "redirect_refused": 1
+        }
+      }
+    },
+    "inputs": 360,
+    "eligible": 2792,
+    "skipped": {
+      "unqualified_seat": 548
+    },
+    "development": 11,
+    "initialBlind": 15,
+    "releaseGroups": {
+      "ladder": {
+        "matches": 297,
+        "records": 1361,
+        "clusters": 36,
+        "firstStart": "2027-01-01T09:48:36.000Z",
+        "lastStart": "2027-01-01T13:04:02.000Z"
+      },
+      "pro": {
+        "matches": 6,
+        "records": 60,
+        "clusters": 1,
+        "firstStart": "2026-12-23T16:25:29.000Z",
+        "lastStart": "2026-12-28T13:02:20.000Z"
+      },
+      "rankEvidenceSecondsAfterMatch": {
+        "n": 740,
+        "min": 414,
+        "median": 1676.5,
+        "max": 3256
+      }
+    }
+  },
+  "pilot": {
+    "rows": 57,
+    "deep": 15,
+    "heroes": [
+      "shadow_shaman",
+      "tidehunter",
+      "beastmaster",
+      "queen_of_pain",
+      "ursa"
+    ]
+  },
+  "evaluation": {
+    "developmentBefore": {
+      "snapshot": "s1-ebd7e63471b8b770c39c",
+      "release": "7.42a",
+      "split": "development",
+      "matches": 11,
+      "skipped": {},
+      "seats": 78,
+      "lookups": 215,
+      "reopened": 198,
+      "preRoleRefusals": 78,
+      "futureChecks": 78,
+      "sameOrderedIds": 159,
+      "controlQueries": 25,
+      "lookupP50ms": 0.359,
+      "lookupP95ms": 0.941,
+      "statistics": {
+        "none": {
+          "queries": 215,
+          "returned": 0,
+          "correctRejections": 17,
+          "wrongRejections": 0,
+          "candidates": 0,
+          "invalid": 0,
+          "leaks": 0,
+          "firstSameZone": 0,
+          "firstSameControl": 0,
+          "firstSameSkill": 0,
+          "anySameSkill": 0,
+          "sameSkillEligible": 0,
+          "sameSideOrder": 0,
+          "sideOrderMeasured": 0,
+          "p50ms": 0,
+          "p95ms": 0
+        },
+        "lexical": {
+          "queries": 215,
+          "returned": 198,
+          "correctRejections": 17,
+          "wrongRejections": 0,
+          "candidates": 563,
+          "invalid": 0,
+          "leaks": 0,
+          "firstSameZone": 65,
+          "firstSameControl": 6,
+          "firstSameSkill": 74,
+          "anySameSkill": 106,
+          "sameSkillEligible": 198,
+          "sameSideOrder": 144,
+          "sideOrderMeasured": 192,
+          "p50ms": 0.091,
+          "p95ms": 0.446
+        },
+        "numeric": {
+          "queries": 215,
+          "returned": 198,
+          "correctRejections": 17,
+          "wrongRejections": 0,
+          "candidates": 563,
+          "invalid": 0,
+          "leaks": 0,
+          "firstSameZone": 64,
+          "firstSameControl": 6,
+          "firstSameSkill": 73,
+          "anySameSkill": 108,
+          "sameSkillEligible": 198,
+          "sameSideOrder": 148,
+          "sideOrderMeasured": 192,
+          "p50ms": 0.088,
+          "p95ms": 0.316
+        }
+      },
+      "masked": 22,
+      "modelCalls": 0,
+      "remoteCalls": 0
+    },
+    "developmentAfter": {
+      "snapshot": "s1-92e9a5ab831c9672c491",
+      "release": "7.42a",
+      "split": "development",
+      "matches": 11,
+      "skipped": {},
+      "seats": 78,
+      "lookups": 215,
+      "reopened": 198,
+      "preRoleRefusals": 78,
+      "futureChecks": 78,
+      "sameOrderedIds": 188,
+      "controlQueries": 25,
+      "lookupP50ms": 0.41,
+      "lookupP95ms": 1.124,
+      "statistics": {
+        "none": {
+          "queries": 215,
+          "returned": 0,
+          "correctRejections": 17,
+          "wrongRejections": 0,
+          "candidates": 0,
+          "invalid": 0,
+          "leaks": 0,
+          "firstSameZone": 0,
+          "firstSameControl": 0,
+          "firstSameSkill": 0,
+          "anySameSkill": 0,
+          "sameSkillEligible": 0,
+          "sameSideOrder": 0,
+          "sideOrderMeasured": 0,
+          "p50ms": 0,
+          "p95ms": 0
+        },
+        "lexical": {
+          "queries": 215,
+          "returned": 198,
+          "correctRejections": 17,
+          "wrongRejections": 0,
+          "candidates": 565,
+          "invalid": 0,
+          "leaks": 0,
+          "firstSameZone": 57,
+          "firstSameControl": 7,
+          "firstSameSkill": 74,
+          "anySameSkill": 117,
+          "sameSkillEligible": 198,
+          "sameSideOrder": 152,
+          "sideOrderMeasured": 192,
+          "p50ms": 0.142,
+          "p95ms": 0.624
+        },
+        "numeric": {
+          "queries": 215,
+          "returned": 198,
+          "correctRejections": 17,
+          "wrongRejections": 0,
+          "candidates": 565,
+          "invalid": 0,
+          "leaks": 0,
+          "firstSameZone": 57,
+          "firstSameControl": 7,
+          "firstSameSkill": 77,
+          "anySameSkill": 117,
+          "sameSkillEligible": 198,
+          "sameSideOrder": 153,
+          "sideOrderMeasured": 192,
+          "p50ms": 0.138,
+          "p95ms": 0.729
+        }
+      },
+      "masked": 22,
+      "modelCalls": 0,
+      "remoteCalls": 0
+    },
+    "exploratory": {
+      "snapshot": "s1-ebd7e63471b8b770c39c",
+      "release": "7.42a",
+      "split": "blind",
+      "matches": 15,
+      "skipped": {},
+      "seats": 122,
+      "lookups": 317,
+      "reopened": 285,
+      "preRoleRefusals": 122,
+      "futureChecks": 122,
+      "sameOrderedIds": 245,
+      "controlQueries": 34,
+      "lookupP50ms": 0.297,
+      "lookupP95ms": 0.922,
+      "statistics": {
+        "none": {
+          "queries": 317,
+          "returned": 0,
+          "correctRejections": 32,
+          "wrongRejections": 0,
+          "candidates": 0,
+          "invalid": 0,
+          "leaks": 0,
+          "firstSameZone": 0,
+          "firstSameControl": 0,
+          "firstSameSkill": 0,
+          "anySameSkill": 0,
+          "sameSkillEligible": 0,
+          "sameSideOrder": 0,
+          "sideOrderMeasured": 0,
+          "p50ms": 0,
+          "p95ms": 0
+        },
+        "lexical": {
+          "queries": 317,
+          "returned": 285,
+          "correctRejections": 32,
+          "wrongRejections": 0,
+          "candidates": 790,
+          "invalid": 0,
+          "leaks": 0,
+          "firstSameZone": 72,
+          "firstSameControl": 9,
+          "firstSameSkill": 101,
+          "anySameSkill": 159,
+          "sameSkillEligible": 285,
+          "sameSideOrder": 199,
+          "sideOrderMeasured": 270,
+          "p50ms": 0.068,
+          "p95ms": 0.226
+        },
+        "numeric": {
+          "queries": 317,
+          "returned": 285,
+          "correctRejections": 32,
+          "wrongRejections": 0,
+          "candidates": 790,
+          "invalid": 0,
+          "leaks": 0,
+          "firstSameZone": 70,
+          "firstSameControl": 9,
+          "firstSameSkill": 100,
+          "anySameSkill": 160,
+          "sameSkillEligible": 285,
+          "sameSideOrder": 199,
+          "sideOrderMeasured": 270,
+          "p50ms": 0.059,
+          "p95ms": 0.238
+        }
+      },
+      "masked": 30,
+      "modelCalls": 0,
+      "remoteCalls": 0,
+      "maskedReview": {
+        "scorer": "implementation agent, methods masked, not independent",
+        "candidates": 86,
+        "accepted": 23,
+        "scores": {
+          "none": {
+            "matches": 15,
+            "topOne": 0,
+            "topThree": 0,
+            "empty": 1
+          },
+          "lexical": {
+            "matches": 15,
+            "topOne": 0.4333,
+            "topThree": 0.4667,
+            "empty": 0.1
+          },
+          "numeric": {
+            "matches": 15,
+            "topOne": 0.4667,
+            "topThree": 0.5333,
+            "empty": 0.1
+          }
+        },
+        "counts": {
+          "none": {
+            "cards": 30,
+            "topOne": 0,
+            "topThree": 0,
+            "empty": 30
+          },
+          "lexical": {
+            "cards": 30,
+            "topOne": 13,
+            "topThree": 14,
+            "empty": 3
+          },
+          "numeric": {
+            "cards": 30,
+            "topOne": 14,
+            "topThree": 16,
+            "empty": 3
+          }
+        },
+        "matrixLayout": "Each game, then none / lexical / numeric, then [cards, top1, top3, empty]",
+        "matrix": [
+          [
+            [
+              2,
+              0,
+              0,
+              2
+            ],
+            [
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              2,
+              1,
+              1,
+              0
+            ]
+          ],
+          [
+            [
+              2,
+              0,
+              0,
+              2
+            ],
+            [
+              2,
+              1,
+              1,
+              1
+            ],
+            [
+              2,
+              1,
+              1,
+              1
+            ]
+          ],
+          [
+            [
+              2,
+              0,
+              0,
+              2
+            ],
+            [
+              2,
+              2,
+              2,
+              0
+            ],
+            [
+              2,
+              2,
+              2,
+              0
+            ]
+          ],
+          [
+            [
+              2,
+              0,
+              0,
+              2
+            ],
+            [
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              2,
+              1,
+              1,
+              0
+            ]
+          ],
+          [
+            [
+              2,
+              0,
+              0,
+              2
+            ],
+            [
+              2,
+              0,
+              0,
+              1
+            ],
+            [
+              2,
+              0,
+              0,
+              1
+            ]
+          ],
+          [
+            [
+              2,
+              0,
+              0,
+              2
+            ],
+            [
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              2,
+              1,
+              1,
+              0
+            ]
+          ],
+          [
+            [
+              2,
+              0,
+              0,
+              2
+            ],
+            [
+              2,
+              0,
+              1,
+              0
+            ],
+            [
+              2,
+              0,
+              1,
+              0
+            ]
+          ],
+          [
+            [
+              2,
+              0,
+              0,
+              2
+            ],
+            [
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              2,
+              1,
+              1,
+              0
+            ]
+          ],
+          [
+            [
+              2,
+              0,
+              0,
+              2
+            ],
+            [
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              2,
+              1,
+              1,
+              0
+            ]
+          ],
+          [
+            [
+              2,
+              0,
+              0,
+              2
+            ],
+            [
+              2,
+              0,
+              0,
+              0
+            ],
+            [
+              2,
+              0,
+              0,
+              0
+            ]
+          ],
+          [
+            [
+              2,
+              0,
+              0,
+              2
+            ],
+            [
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              2,
+              2,
+              2,
+              0
+            ]
+          ],
+          [
+            [
+              2,
+              0,
+              0,
+              2
+            ],
+            [
+              2,
+              0,
+              0,
+              1
+            ],
+            [
+              2,
+              0,
+              0,
+              1
+            ]
+          ],
+          [
+            [
+              2,
+              0,
+              0,
+              2
+            ],
+            [
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              2,
+              1,
+              2,
+              0
+            ]
+          ],
+          [
+            [
+              2,
+              0,
+              0,
+              2
+            ],
+            [
+              2,
+              2,
+              2,
+              0
+            ],
+            [
+              2,
+              2,
+              2,
+              0
+            ]
+          ],
+          [
+            [
+              2,
+              0,
+              0,
+              2
+            ],
+            [
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              2,
+              1,
+              1,
+              0
+            ]
+          ]
+        ],
+        "cardOrderRatings": [
+          "0",
+          "10001",
+          "",
+          "100",
+          "10",
+          "10",
+          "000",
+          "110",
+          "",
+          "00",
+          "1000",
+          "000",
+          "000",
+          "0101",
+          "1100",
+          "00",
+          "1000",
+          "000",
+          "00",
+          "0000",
+          "0001",
+          "1100",
+          "000",
+          "",
+          "100",
+          "01100",
+          "100",
+          "0010",
+          "110",
+          "000"
+        ],
+        "cardsSha256": "4a47f1dcf206f210b73bb38c568ccf69b441c42be195c07c41a0dadfa562ff9f",
+        "ratingsSha256": "0bab29c15ca6e03ef56f327b5aa310783f50031faf3c0574cebb4cf7f16fcbc8"
+      }
+    },
+    "confirmation": {
+      "snapshot": "s1-92e9a5ab831c9672c491",
+      "release": "7.42a",
+      "split": "blind",
+      "matches": 18,
+      "skipped": {},
+      "seats": 142,
+      "lookups": 409,
+      "reopened": 361,
+      "preRoleRefusals": 142,
+      "futureChecks": 142,
+      "sameOrderedIds": 324,
+      "controlQueries": 52,
+      "lookupP50ms": 0.41,
+      "lookupP95ms": 0.9,
+      "statistics": {
+        "none": {
+          "queries": 409,
+          "returned": 0,
+          "correctRejections": 48,
+          "wrongRejections": 0,
+          "candidates": 0,
+          "invalid": 0,
+          "leaks": 0,
+          "firstSameZone": 0,
+          "firstSameControl": 0,
+          "firstSameSkill": 0,
+          "anySameSkill": 0,
+          "sameSkillEligible": 0,
+          "sameSideOrder": 0,
+          "sideOrderMeasured": 0,
+          "p50ms": 0,
+          "p95ms": 0
+        },
+        "lexical": {
+          "queries": 409,
+          "returned": 361,
+          "correctRejections": 48,
+          "wrongRejections": 0,
+          "candidates": 983,
+          "invalid": 0,
+          "leaks": 0,
+          "firstSameZone": 100,
+          "firstSameControl": 19,
+          "firstSameSkill": 149,
+          "anySameSkill": 221,
+          "sameSkillEligible": 361,
+          "sameSideOrder": 283,
+          "sideOrderMeasured": 352,
+          "p50ms": 0.106,
+          "p95ms": 0.414
+        },
+        "numeric": {
+          "queries": 409,
+          "returned": 361,
+          "correctRejections": 48,
+          "wrongRejections": 0,
+          "candidates": 983,
+          "invalid": 0,
+          "leaks": 0,
+          "firstSameZone": 100,
+          "firstSameControl": 19,
+          "firstSameSkill": 146,
+          "anySameSkill": 220,
+          "sameSkillEligible": 361,
+          "sameSideOrder": 287,
+          "sideOrderMeasured": 352,
+          "p50ms": 0.092,
+          "p95ms": 0.396
+        }
+      },
+      "masked": 36,
+      "modelCalls": 0,
+      "remoteCalls": 0,
+      "maskedReview": {
+        "scorer": "implementation agent, methods masked, not independent",
+        "candidates": 94,
+        "accepted": 44,
+        "scores": {
+          "none": {
+            "matches": 18,
+            "topOne": 0,
+            "topThree": 0,
+            "empty": 1
+          },
+          "lexical": {
+            "matches": 18,
+            "topOne": 0.5278,
+            "topThree": 0.5833,
+            "empty": 0.0278
+          },
+          "numeric": {
+            "matches": 18,
+            "topOne": 0.5278,
+            "topThree": 0.5833,
+            "empty": 0.0278
+          }
+        },
+        "counts": {
+          "none": {
+            "cards": 36,
+            "topOne": 0,
+            "topThree": 0,
+            "empty": 36
+          },
+          "lexical": {
+            "cards": 36,
+            "topOne": 19,
+            "topThree": 21,
+            "empty": 1
+          },
+          "numeric": {
+            "cards": 36,
+            "topOne": 19,
+            "topThree": 21,
+            "empty": 1
+          }
+        },
+        "matrixLayout": "Each game, then none / lexical / numeric, then [cards, top1, top3, empty]",
+        "matrix": [
+          [
+            [
+              2,
+              0,
+              0,
+              2
+            ],
+            [
+              2,
+              1,
+              2,
+              0
+            ],
+            [
+              2,
+              1,
+              2,
+              0
+            ]
+          ],
+          [
+            [
+              2,
+              0,
+              0,
+              2
+            ],
+            [
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              2,
+              1,
+              1,
+              0
+            ]
+          ],
+          [
+            [
+              2,
+              0,
+              0,
+              2
+            ],
+            [
+              2,
+              2,
+              2,
+              0
+            ],
+            [
+              2,
+              2,
+              2,
+              0
+            ]
+          ],
+          [
+            [
+              2,
+              0,
+              0,
+              2
+            ],
+            [
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              2,
+              1,
+              1,
+              0
+            ]
+          ],
+          [
+            [
+              2,
+              0,
+              0,
+              2
+            ],
+            [
+              2,
+              0,
+              0,
+              0
+            ],
+            [
+              2,
+              0,
+              0,
+              0
+            ]
+          ],
+          [
+            [
+              2,
+              0,
+              0,
+              2
+            ],
+            [
+              2,
+              2,
+              2,
+              0
+            ],
+            [
+              2,
+              2,
+              2,
+              0
+            ]
+          ],
+          [
+            [
+              2,
+              0,
+              0,
+              2
+            ],
+            [
+              2,
+              2,
+              2,
+              0
+            ],
+            [
+              2,
+              2,
+              2,
+              0
+            ]
+          ],
+          [
+            [
+              2,
+              0,
+              0,
+              2
+            ],
+            [
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              2,
+              1,
+              1,
+              0
+            ]
+          ],
+          [
+            [
+              2,
+              0,
+              0,
+              2
+            ],
+            [
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              2,
+              1,
+              1,
+              0
+            ]
+          ],
+          [
+            [
+              2,
+              0,
+              0,
+              2
+            ],
+            [
+              2,
+              2,
+              2,
+              0
+            ],
+            [
+              2,
+              2,
+              2,
+              0
+            ]
+          ],
+          [
+            [
+              2,
+              0,
+              0,
+              2
+            ],
+            [
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              2,
+              1,
+              1,
+              0
+            ]
+          ],
+          [
+            [
+              2,
+              0,
+              0,
+              2
+            ],
+            [
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              2,
+              1,
+              1,
+              0
+            ]
+          ],
+          [
+            [
+              2,
+              0,
+              0,
+              2
+            ],
+            [
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              2,
+              1,
+              1,
+              0
+            ]
+          ],
+          [
+            [
+              2,
+              0,
+              0,
+              2
+            ],
+            [
+              2,
+              0,
+              1,
+              0
+            ],
+            [
+              2,
+              0,
+              1,
+              0
+            ]
+          ],
+          [
+            [
+              2,
+              0,
+              0,
+              2
+            ],
+            [
+              2,
+              1,
+              1,
+              0
+            ],
+            [
+              2,
+              1,
+              1,
+              0
+            ]
+          ],
+          [
+            [
+              2,
+              0,
+              0,
+              2
+            ],
+            [
+              2,
+              0,
+              0,
+              0
+            ],
+            [
+              2,
+              0,
+              0,
+              0
+            ]
+          ],
+          [
+            [
+              2,
+              0,
+              0,
+              2
+            ],
+            [
+              2,
+              2,
+              2,
+              0
+            ],
+            [
+              2,
+              2,
+              2,
+              0
+            ]
+          ],
+          [
+            [
+              2,
+              0,
+              0,
+              2
+            ],
+            [
+              2,
+              0,
+              0,
+              1
+            ],
+            [
+              2,
+              0,
+              0,
+              1
+            ]
+          ]
+        ],
+        "cardOrderRatings": [
+          "011",
+          "1110",
+          "11",
+          "000",
+          "1100",
+          "10",
+          "110",
+          "0",
+          "000",
+          "00",
+          "111",
+          "101",
+          "1100",
+          "100",
+          "0",
+          "110",
+          "110",
+          "000",
+          "101",
+          "100",
+          "110",
+          "0",
+          "00",
+          "100",
+          "0",
+          "1110",
+          "000",
+          "101",
+          "000",
+          "111",
+          "0",
+          "000",
+          "111",
+          "111",
+          "00",
+          ""
+        ],
+        "cardsSha256": "967c2ea90413aadfbbfe422fb08cd51443e564f3ba9f934027481e40e3a7977f",
+        "ratingsSha256": "022130983cee906fd2f872788d924f4c24a1c4c292dc895df2fc0863fe3232e5"
+      }
+    },
+    "recheck": {
+      "snapshot": "s1-f42d571d089623bbf28d",
+      "release": "7.42a",
+      "split": "blind",
+      "matches": 18,
+      "skipped": {},
+      "seats": 142,
+      "lookups": 409,
+      "reopened": 361,
+      "preRoleRefusals": 142,
+      "futureChecks": 142,
+      "sameOrderedIds": 324,
+      "controlQueries": 52,
+      "lookupP50ms": 0.418,
+      "lookupP95ms": 0.881,
+      "statistics": {
+        "none": {
+          "queries": 409,
+          "returned": 0,
+          "correctRejections": 48,
+          "wrongRejections": 0,
+          "candidates": 0,
+          "invalid": 0,
+          "leaks": 0,
+          "firstSameZone": 0,
+          "firstSameControl": 0,
+          "firstSameSkill": 0,
+          "anySameSkill": 0,
+          "sameSkillEligible": 0,
+          "sameSideOrder": 0,
+          "sideOrderMeasured": 0,
+          "p50ms": 0,
+          "p95ms": 0
+        },
+        "lexical": {
+          "queries": 409,
+          "returned": 361,
+          "correctRejections": 48,
+          "wrongRejections": 0,
+          "candidates": 983,
+          "invalid": 0,
+          "leaks": 0,
+          "firstSameZone": 100,
+          "firstSameControl": 19,
+          "firstSameSkill": 149,
+          "anySameSkill": 221,
+          "sameSkillEligible": 361,
+          "sameSideOrder": 283,
+          "sideOrderMeasured": 352,
+          "p50ms": 0.105,
+          "p95ms": 0.37
+        },
+        "numeric": {
+          "queries": 409,
+          "returned": 361,
+          "correctRejections": 48,
+          "wrongRejections": 0,
+          "candidates": 983,
+          "invalid": 0,
+          "leaks": 0,
+          "firstSameZone": 100,
+          "firstSameControl": 19,
+          "firstSameSkill": 146,
+          "anySameSkill": 220,
+          "sameSkillEligible": 361,
+          "sameSideOrder": 287,
+          "sideOrderMeasured": 352,
+          "p50ms": 0.091,
+          "p95ms": 0.37
+        }
+      },
+      "masked": 36,
+      "modelCalls": 0,
+      "remoteCalls": 0,
+      "cardsSha256": "0c4f7abe5ae0f38e0c178b5382b6bee97559f9d0a222b73148f402b8f0f7d39c",
+      "identicalCardsAndAssignmentsExceptSnapshot": true
+    }
+  },
+  "laneAudit": {
+    "snapshot": "s1-f42d571d089623bbf28d",
+    "games": 303,
+    "checked": 1421,
+    "available": 1266,
+    "heroes": 126,
+    "gaps": {
+      "no_single_lane": 51,
+      "missing_single_body_or_full_lane": 21,
+      "no_matching_position": 78,
+      "no_enemy_in_the_lane": 5
+    },
+    "examples": 3316,
+    "tiers": {
+      "leaderboard": 2512,
+      "immortal": 762,
+      "pro": 42
+    },
+    "firstSharesOpponent": 254,
+    "heroesWithSharedOpponent": 82,
+    "firstSameOpponents": 34,
+    "hasExchange": 1183,
+    "hasFarmWindow": 533
+  },
+  "reader": {
+    "readings": 384,
+    "practice": 384,
+    "distinctClocksPerPage": 5137,
+    "minuteLedgers": 1363,
+    "haveUnobservedLevel": 51,
+    "excerpts": {
+      "games": 191,
+      "observations": 33838,
+      "actions": 61409,
+      "hits": 70806
+    },
+    "fullDiagrams": {
+      "games": 303,
+      "frames": 672884,
+      "events": 1069878,
+      "hits": 839269,
+      "waves": 672884,
+      "farm": 561065,
+      "bytes": 96044383,
+      "seats": 3030,
+      "main": 18180,
+      "empty": 939,
+      "unknown": 0,
+      "removals": 8282,
+      "missingTaken": 0
+    }
+  }
+}

@@ -1,0 +1,29 @@
+.tb-six,.tb-bag,.tb-loose{display:flex;align-items:center;gap:3px;min-width:0}
+.tb-six{display:grid;grid-template-columns:repeat(6,minmax(0,1fr)) .88fr;width:100%}
+.tb-loose{flex-wrap:wrap}
+.tb-item,.tb-skill{display:inline-grid;place-items:center;vertical-align:middle;flex:none;position:relative;isolation:isolate;overflow:hidden;min-width:0;
+  width:28px;aspect-ratio:88/64;border-radius:3px;background:color-mix(in srgb,currentColor 9%,transparent);font-weight:700;line-height:1}
+.tb-item:after,.tb-skill:after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px #0002;pointer-events:none}
+.tb-six>.tb-item{width:100%}
+/* Align all six pack slots to the same edge even when a fractional column
+   leaves the browser one layout unit to distribute across the strip. */
+.tb-six>.tb-item:not([data-neutral]){align-self:start;top:6%}
+.tb-item img,.tb-skill img,.tb-face img{display:block;width:100%;height:100%;object-fit:cover;position:absolute;inset:0}
+.tb-item i,.tb-missing-art{font-size:10px;font-style:normal;font-weight:600;line-height:1;white-space:nowrap}
+.tb-item[data-lost]{background:transparent;outline:1px dashed currentColor;outline-offset:-1px;opacity:.55}
+.tb-item[data-lost]:after{display:none}
+.tb-item[data-neutral]{border-radius:50%;aspect-ratio:1;outline:1px solid #aa8749;outline-offset:1px;transform:scale(.86)}
+.tb-cool,.tb-charge,.tb-skill>b{position:absolute;color:white;font:700 10px/1.1 system-ui;text-shadow:0 1px 2px #000;z-index:1}
+.tb-cool{inset:0;background:#0a1020bb;display:grid;place-items:center;font-size:12px}
+.tb-charge,.tb-skill>b{background:#111b;bottom:0;right:0;padding:0 2px}
+.tb-skill{aspect-ratio:1;color:#f6d795;background:#293d38;font-size:18px}
+.tb-skill[data-ult]{outline:2px solid #bb8c3e;outline-offset:0}
+.tb-live{display:grid;gap:6px;width:100%;max-width:310px;font-size:13px;line-height:1.4}
+.tb-live small{color:var(--rd-muted);font-size:11px}
+.tb-live .tb-loose .tb-item{width:clamp(24px,12%,36px)}
+.tb-live .tb-bag{gap:4px}
+.tb-live .tb-bag small{margin-right:auto}
+.tb-live[data-compact] .tb-loose{flex-wrap:nowrap}
+.tb-live[data-compact] .tb-loose .tb-item{width:calc((100% - 25px) / 9)}
+.tb-live[data-compact] .tb-cool{font-size:10px}
+.tb-live[data-compact] .tb-charge{font-size:8px}

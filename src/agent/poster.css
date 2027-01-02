@@ -1675,14 +1675,14 @@
   font-variant-numeric: tabular-nums;
 }
 
-.pz-pl-items {
+.ag-side .pz-pl-items {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
   margin-top: 6px;
 }
 
-.pz-pl-item {
+.ag-side .pz-pl-item {
   display: block;
   width: 100%;
   aspect-ratio: 11 / 8;

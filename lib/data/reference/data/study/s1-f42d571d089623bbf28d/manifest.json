@@ -1,0 +1,2545 @@
+{
+  "snapshot": "s1-f42d571d089623bbf28d",
+  "compiler": 1,
+  "release": "7.42a",
+  "records": 1421,
+  "deep": 384,
+  "cases": 28786,
+  "games": 303,
+  "index": {
+    "1": {
+      "hero": "anti_mage",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 5,
+      "immortal": 6,
+      "pro": 0,
+      "roles": {
+        "1": 10,
+        "5": 1
+      },
+      "outcomes": {
+        "loss": 7,
+        "win": 4
+      },
+      "reads": 3,
+      "cases": 133,
+      "hash": "d862218bb9a8b31e9f127306c073893bf6fb6839441526c16a60301f3c67b9fa"
+    },
+    "2": {
+      "hero": "axe",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 7,
+      "immortal": 3,
+      "pro": 1,
+      "roles": {
+        "3": 10,
+        "5": 1
+      },
+      "outcomes": {
+        "win": 9,
+        "loss": 2
+      },
+      "reads": 3,
+      "cases": 191,
+      "hash": "4b55d5752e3836af5c044544b07794876932a77c63202803f643d577fd5bba82"
+    },
+    "3": {
+      "hero": "bane",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 5,
+      "immortal": 5,
+      "pro": 1,
+      "roles": {
+        "2": 1,
+        "4": 7,
+        "5": 3
+      },
+      "outcomes": {
+        "loss": 6,
+        "win": 5
+      },
+      "reads": 3,
+      "cases": 192,
+      "hash": "8c604aa6216a9b7b7773c9d5da7e40301aa420bf9a294e943d451c35ee0cf17f"
+    },
+    "4": {
+      "hero": "bloodseeker",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 3,
+      "immortal": 7,
+      "pro": 0,
+      "roles": {
+        "1": 7,
+        "2": 2,
+        "3": 1
+      },
+      "outcomes": {
+        "win": 5,
+        "loss": 5
+      },
+      "reads": 3,
+      "cases": 170,
+      "hash": "904ffbf224d7cfe6145a52357e33b8e5325af2a5b460d27f8ab5a0f2fc68f833"
+    },
+    "5": {
+      "hero": "crystal_maiden",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 5,
+      "immortal": 5,
+      "pro": 1,
+      "roles": {
+        "4": 2,
+        "5": 9
+      },
+      "outcomes": {
+        "loss": 5,
+        "win": 6
+      },
+      "reads": 3,
+      "cases": 222,
+      "hash": "11f632ff24164873def1e4a9dae173d76c0b91092589e4d2ae4d8cb0927aaade"
+    },
+    "6": {
+      "hero": "drow_ranger",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 5,
+      "immortal": 5,
+      "pro": 0,
+      "roles": {
+        "1": 10
+      },
+      "outcomes": {
+        "win": 3,
+        "loss": 7
+      },
+      "reads": 3,
+      "cases": 127,
+      "hash": "8425ca994a25f1846cd4ff9b89f5db8e7a8b6f9df1cccb682f2a3ac9bef8159a"
+    },
+    "7": {
+      "hero": "earthshaker",
+      "ready": true,
+      "n": 12,
+      "leaderboard": 8,
+      "immortal": 3,
+      "pro": 1,
+      "roles": {
+        "2": 8,
+        "3": 2,
+        "4": 2
+      },
+      "outcomes": {
+        "win": 8,
+        "loss": 4
+      },
+      "reads": 3,
+      "cases": 202,
+      "hash": "6ce8d97e97bf85ebb90bdec5ffcd8d6ec9f5b7ef393c8261f33ac69ecea9acaa"
+    },
+    "8": {
+      "hero": "juggernaut",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 6,
+      "immortal": 4,
+      "pro": 1,
+      "roles": {
+        "1": 11
+      },
+      "outcomes": {
+        "win": 7,
+        "loss": 4
+      },
+      "reads": 3,
+      "cases": 173,
+      "hash": "a7bacde23e5a7ffcb2993a52436ff151157a98d8709301e4975e40160fd58652"
+    },
+    "9": {
+      "hero": "mirana",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 7,
+      "immortal": 3,
+      "pro": 0,
+      "roles": {
+        "2": 1,
+        "4": 6,
+        "5": 3
+      },
+      "outcomes": {
+        "loss": 5,
+        "win": 5
+      },
+      "reads": 3,
+      "cases": 170,
+      "hash": "6c066dca4a6f203402b99343b4ab4c4298ae723272dc4fd15b2c04e76c5143b7"
+    },
+    "10": {
+      "hero": "morphling",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 3,
+      "immortal": 7,
+      "pro": 1,
+      "roles": {
+        "1": 9,
+        "2": 2
+      },
+      "outcomes": {
+        "win": 6,
+        "loss": 5
+      },
+      "reads": 3,
+      "cases": 140,
+      "hash": "706d4d1a9d9efbe489576fe0dd3b909fdaa1c9fc373c89b4430f25ce04504252"
+    },
+    "11": {
+      "hero": "nevermore",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 4,
+      "immortal": 7,
+      "pro": 0,
+      "roles": {
+        "1": 2,
+        "2": 9
+      },
+      "outcomes": {
+        "loss": 6,
+        "win": 5
+      },
+      "reads": 3,
+      "cases": 177,
+      "hash": "0b2a984ac2cda5c3f7dea20d5b4d4736308e7a01f4052380a52fda84d4a450ca"
+    },
+    "12": {
+      "hero": "phantom_lancer",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 4,
+      "immortal": 7,
+      "pro": 0,
+      "roles": {
+        "1": 10,
+        "4": 1
+      },
+      "outcomes": {
+        "win": 4,
+        "loss": 7
+      },
+      "reads": 3,
+      "cases": 164,
+      "hash": "f9ade36fd7b227f9b5c11ecec797a8de6d8fb3f0f63b8db86b8493bcaef4227a"
+    },
+    "13": {
+      "hero": "puck",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 7,
+      "immortal": 3,
+      "pro": 0,
+      "roles": {
+        "2": 10
+      },
+      "outcomes": {
+        "win": 5,
+        "loss": 5
+      },
+      "reads": 3,
+      "cases": 184,
+      "hash": "a68c2979353e32051d4c358a736e767630d368f1fe90a558797ea5bd87bc7fd5"
+    },
+    "14": {
+      "hero": "pudge",
+      "ready": true,
+      "n": 16,
+      "leaderboard": 5,
+      "immortal": 10,
+      "pro": 1,
+      "roles": {
+        "1": 2,
+        "2": 3,
+        "3": 2,
+        "4": 3,
+        "5": 6
+      },
+      "outcomes": {
+        "win": 9,
+        "loss": 7
+      },
+      "reads": 3,
+      "cases": 282,
+      "hash": "693e1ac6dd24776958d413368a43d68cd0c3d3d88f6cc65f3358875eb0fc014f"
+    },
+    "15": {
+      "hero": "razor",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 4,
+      "immortal": 6,
+      "pro": 0,
+      "roles": {
+        "1": 1,
+        "2": 2,
+        "3": 6,
+        "4": 1
+      },
+      "outcomes": {
+        "loss": 6,
+        "win": 4
+      },
+      "reads": 3,
+      "cases": 228,
+      "hash": "60ebc82784989fc895222fada468a9e830be6a4628ad34be5b51acf5ce7e016f"
+    },
+    "16": {
+      "hero": "sand_king",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 5,
+      "immortal": 5,
+      "pro": 1,
+      "roles": {
+        "2": 8,
+        "3": 3
+      },
+      "outcomes": {
+        "win": 4,
+        "loss": 7
+      },
+      "reads": 3,
+      "cases": 182,
+      "hash": "f05973102ca49d207f38a0b6803305d5c96b4e25e4b4788566e2a1631e744e0c"
+    },
+    "17": {
+      "hero": "storm_spirit",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 8,
+      "immortal": 2,
+      "pro": 0,
+      "roles": {
+        "2": 10
+      },
+      "outcomes": {
+        "win": 7,
+        "loss": 3
+      },
+      "reads": 3,
+      "cases": 364,
+      "hash": "46390ab2052c5928294dc2d4c6459a521ab8f1762d2ca8c82e6e0bad50ed0805"
+    },
+    "18": {
+      "hero": "sven",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 8,
+      "immortal": 2,
+      "pro": 1,
+      "roles": {
+        "1": 11
+      },
+      "outcomes": {
+        "win": 4,
+        "loss": 7
+      },
+      "reads": 3,
+      "cases": 186,
+      "hash": "7d77e1eac8f430924cb3d238425b1fdb5ec67af1a6842e606d5e656aa33a16dc"
+    },
+    "19": {
+      "hero": "tiny",
+      "ready": true,
+      "n": 15,
+      "leaderboard": 8,
+      "immortal": 5,
+      "pro": 2,
+      "roles": {
+        "1": 8,
+        "2": 3,
+        "3": 2,
+        "4": 2
+      },
+      "outcomes": {
+        "loss": 10,
+        "win": 5
+      },
+      "reads": 3,
+      "cases": 183,
+      "hash": "d016da833c8a2c3165b2f666ef5328fd61a4792b2d0c2b14a4f3c1eb1fcb4bd9"
+    },
+    "20": {
+      "hero": "vengeful_spirit",
+      "ready": true,
+      "n": 12,
+      "leaderboard": 8,
+      "immortal": 4,
+      "pro": 0,
+      "roles": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 4,
+        "5": 2
+      },
+      "outcomes": {
+        "win": 10,
+        "loss": 2
+      },
+      "reads": 3,
+      "cases": 200,
+      "hash": "ee7f2ea98cf1f11211b14648fe63caf8bb8c4394b09707897061d5632c5d891e"
+    },
+    "21": {
+      "hero": "windrunner",
+      "ready": true,
+      "n": 14,
+      "leaderboard": 7,
+      "immortal": 5,
+      "pro": 2,
+      "roles": {
+        "1": 2,
+        "2": 2,
+        "3": 3,
+        "4": 5,
+        "5": 2
+      },
+      "outcomes": {
+        "loss": 5,
+        "win": 9
+      },
+      "reads": 3,
+      "cases": 241,
+      "hash": "d514a3caba13325fa0b80148bcd6a04db475519fad7bd86d41be228e4ab10754"
+    },
+    "22": {
+      "hero": "zuus",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 3,
+      "immortal": 7,
+      "pro": 1,
+      "roles": {
+        "2": 3,
+        "4": 4,
+        "5": 4
+      },
+      "outcomes": {
+        "win": 6,
+        "loss": 5
+      },
+      "reads": 3,
+      "cases": 166,
+      "hash": "5e9a1d2e4948b2eb1ec8d7009bfc7b6df611aab01a120fa0808becbad8e6db75"
+    },
+    "23": {
+      "hero": "kunkka",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 8,
+      "immortal": 2,
+      "pro": 0,
+      "roles": {
+        "2": 3,
+        "3": 6,
+        "4": 1
+      },
+      "outcomes": {
+        "win": 6,
+        "loss": 4
+      },
+      "reads": 3,
+      "cases": 187,
+      "hash": "c1b28dcadc557fbeec4838ba07e8f73cff1c3c57f284ce3e7a7b984c54aaca25"
+    },
+    "25": {
+      "hero": "lina",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 7,
+      "immortal": 3,
+      "pro": 0,
+      "roles": {
+        "1": 2,
+        "2": 6,
+        "4": 2
+      },
+      "outcomes": {
+        "loss": 6,
+        "win": 4
+      },
+      "reads": 3,
+      "cases": 198,
+      "hash": "3558f813955d17712cc0c2e941843ffc6fad9b12345093827e82a4e5d056e8d6"
+    },
+    "26": {
+      "hero": "lion",
+      "ready": true,
+      "n": 12,
+      "leaderboard": 6,
+      "immortal": 6,
+      "pro": 0,
+      "roles": {
+        "2": 2,
+        "4": 4,
+        "5": 6
+      },
+      "outcomes": {
+        "loss": 6,
+        "win": 6
+      },
+      "reads": 3,
+      "cases": 239,
+      "hash": "51667961a45a236c5bd0d0dbb83797efa57a4700319c9f9189777fd078463133"
+    },
+    "27": {
+      "hero": "shadow_shaman",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 7,
+      "immortal": 3,
+      "pro": 1,
+      "roles": {
+        "4": 6,
+        "5": 5
+      },
+      "outcomes": {
+        "win": 8,
+        "loss": 3
+      },
+      "reads": 3,
+      "cases": 216,
+      "hash": "afb6da1b24369cef32be431e45d9984c7bedbbdcb1430db8ac40040fd7c3fbb8"
+    },
+    "28": {
+      "hero": "slardar",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 5,
+      "immortal": 5,
+      "pro": 0,
+      "roles": {
+        "2": 4,
+        "3": 6
+      },
+      "outcomes": {
+        "loss": 9,
+        "win": 1
+      },
+      "reads": 3,
+      "cases": 254,
+      "hash": "c72f1fe946c7bbdcd93b48751a5e50254083a9b3379efb9120111ec5bca758e5"
+    },
+    "29": {
+      "hero": "tidehunter",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 6,
+      "immortal": 4,
+      "pro": 1,
+      "roles": {
+        "3": 11
+      },
+      "outcomes": {
+        "win": 7,
+        "loss": 4
+      },
+      "reads": 3,
+      "cases": 198,
+      "hash": "a1408b664e4fe3c5895f54a2bb9fa1e8cbfc3fc2f97c44ad5e63f63bd07e3248"
+    },
+    "30": {
+      "hero": "witch_doctor",
+      "ready": true,
+      "n": 12,
+      "leaderboard": 6,
+      "immortal": 6,
+      "pro": 0,
+      "roles": {
+        "4": 2,
+        "5": 10
+      },
+      "outcomes": {
+        "win": 5,
+        "loss": 7
+      },
+      "reads": 3,
+      "cases": 213,
+      "hash": "adb79407edb93f567a81247d34775b060a057b1905aeb42c54d8f6830d89cb6f"
+    },
+    "31": {
+      "hero": "lich",
+      "ready": true,
+      "n": 12,
+      "leaderboard": 6,
+      "immortal": 6,
+      "pro": 0,
+      "roles": {
+        "4": 2,
+        "5": 10
+      },
+      "outcomes": {
+        "loss": 9,
+        "win": 3
+      },
+      "reads": 3,
+      "cases": 222,
+      "hash": "fccdf8c571dfc8bb578ee5696c22cabce75fe5de9db6c0dceb170e8d7a75d213"
+    },
+    "32": {
+      "hero": "riki",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 8,
+      "immortal": 2,
+      "pro": 0,
+      "roles": {
+        "1": 3,
+        "2": 3,
+        "3": 2,
+        "4": 2
+      },
+      "outcomes": {
+        "win": 6,
+        "loss": 4
+      },
+      "reads": 3,
+      "cases": 157,
+      "hash": "1b8b358ed8ad83a683c7852ca16b8d1522e8015221d9de5d90d346acbefbc1df"
+    },
+    "33": {
+      "hero": "enigma",
+      "ready": true,
+      "n": 13,
+      "leaderboard": 6,
+      "immortal": 6,
+      "pro": 1,
+      "roles": {
+        "3": 10,
+        "4": 2,
+        "5": 1
+      },
+      "outcomes": {
+        "loss": 4,
+        "win": 9
+      },
+      "reads": 3,
+      "cases": 196,
+      "hash": "126ff39e4355915c2773d94a0e08d0dc8371c3199f0454cee4f699a8a18c23a1"
+    },
+    "34": {
+      "hero": "tinker",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 5,
+      "immortal": 5,
+      "pro": 0,
+      "roles": {
+        "2": 9,
+        "5": 1
+      },
+      "outcomes": {
+        "win": 6,
+        "loss": 4
+      },
+      "reads": 3,
+      "cases": 1142,
+      "hash": "33a3b06160ede20bd67999c6fd493605551e5b059507d3059f3707a27c0ccaa3"
+    },
+    "35": {
+      "hero": "sniper",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 7,
+      "immortal": 3,
+      "pro": 1,
+      "roles": {
+        "1": 1,
+        "2": 8,
+        "4": 1,
+        "5": 1
+      },
+      "outcomes": {
+        "win": 11
+      },
+      "reads": 3,
+      "cases": 263,
+      "hash": "85e9f96f26935ae629b446a4817602b58b2aee7f287a89989985be9924022d67"
+    },
+    "36": {
+      "hero": "necrolyte",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 8,
+      "immortal": 2,
+      "pro": 0,
+      "roles": {
+        "2": 7,
+        "3": 3
+      },
+      "outcomes": {
+        "win": 3,
+        "loss": 7
+      },
+      "reads": 3,
+      "cases": 170,
+      "hash": "4fa9f85189e1d40183705dd8b79a9811488f3ff577a8fbfe2bdbb748a9922a5b"
+    },
+    "37": {
+      "hero": "warlock",
+      "ready": true,
+      "n": 13,
+      "leaderboard": 4,
+      "immortal": 7,
+      "pro": 2,
+      "roles": {
+        "4": 2,
+        "5": 11
+      },
+      "outcomes": {
+        "win": 6,
+        "loss": 7
+      },
+      "reads": 3,
+      "cases": 221,
+      "hash": "1ff8ceebaf1532a9aeb55be35631cae263b20e6d7e86b6aab48620b133c04474"
+    },
+    "38": {
+      "hero": "beastmaster",
+      "ready": true,
+      "n": 12,
+      "leaderboard": 5,
+      "immortal": 6,
+      "pro": 1,
+      "roles": {
+        "2": 2,
+        "3": 4,
+        "4": 3,
+        "5": 3
+      },
+      "outcomes": {
+        "loss": 5,
+        "win": 7
+      },
+      "reads": 3,
+      "cases": 225,
+      "hash": "380fe9cfdf3017cc447456abce2a55f9f78ce44e30ac8d31a2e2b7b829e9a6f4"
+    },
+    "39": {
+      "hero": "queen_of_pain",
+      "ready": true,
+      "n": 13,
+      "leaderboard": 6,
+      "immortal": 6,
+      "pro": 1,
+      "roles": {
+        "1": 1,
+        "2": 6,
+        "3": 2,
+        "4": 3,
+        "5": 1
+      },
+      "outcomes": {
+        "win": 6,
+        "loss": 7
+      },
+      "reads": 3,
+      "cases": 187,
+      "hash": "a322eaf68bcaecfd856c8037785ea5ef956d520f7cd76a6b0768605cd1ca4461"
+    },
+    "40": {
+      "hero": "venomancer",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 7,
+      "immortal": 3,
+      "pro": 1,
+      "roles": {
+        "1": 1,
+        "4": 5,
+        "5": 5
+      },
+      "outcomes": {
+        "win": 5,
+        "loss": 6
+      },
+      "reads": 3,
+      "cases": 190,
+      "hash": "885abf08916ab32018cb6b92f47c92f75598c4d678cd05c897933edf929c8c22"
+    },
+    "41": {
+      "hero": "faceless_void",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 3,
+      "immortal": 7,
+      "pro": 0,
+      "roles": {
+        "1": 8,
+        "3": 2
+      },
+      "outcomes": {
+        "win": 7,
+        "loss": 3
+      },
+      "reads": 3,
+      "cases": 140,
+      "hash": "3a13f729e7a81c97f490995106fb2d475355b75ecba3fcf89ad024d8c0826159"
+    },
+    "42": {
+      "hero": "skeleton_king",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 8,
+      "immortal": 2,
+      "pro": 0,
+      "roles": {
+        "1": 3,
+        "3": 7
+      },
+      "outcomes": {
+        "loss": 6,
+        "win": 4
+      },
+      "reads": 3,
+      "cases": 163,
+      "hash": "665bdd125dc5d2b8bedfc275ecdf30e35d22383cfd1d5eaa5d8b3cd8e6b86b5e"
+    },
+    "43": {
+      "hero": "death_prophet",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 7,
+      "immortal": 3,
+      "pro": 0,
+      "roles": {
+        "2": 5,
+        "3": 4,
+        "4": 1
+      },
+      "outcomes": {
+        "win": 5,
+        "loss": 5
+      },
+      "reads": 3,
+      "cases": 190,
+      "hash": "ea25f33f692157653eb3fcb8ff7a068214d4e6aa3a1efe1a8576df4dcf9f817a"
+    },
+    "44": {
+      "hero": "phantom_assassin",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 4,
+      "immortal": 6,
+      "pro": 1,
+      "roles": {
+        "1": 11
+      },
+      "outcomes": {
+        "loss": 5,
+        "win": 6
+      },
+      "reads": 3,
+      "cases": 162,
+      "hash": "b3498bf5156fbf03f771e2d87ae64fc949372f3d504682f60fb6d821ff06f17b"
+    },
+    "45": {
+      "hero": "pugna",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 8,
+      "immortal": 2,
+      "pro": 0,
+      "roles": {
+        "2": 2,
+        "4": 5,
+        "5": 3
+      },
+      "outcomes": {
+        "win": 5,
+        "loss": 5
+      },
+      "reads": 3,
+      "cases": 227,
+      "hash": "4354d5f13b65e23c60907d16759bfe6a5b16fea096aadb682c869797a451cf30"
+    },
+    "46": {
+      "hero": "templar_assassin",
+      "ready": true,
+      "n": 12,
+      "leaderboard": 3,
+      "immortal": 8,
+      "pro": 1,
+      "roles": {
+        "1": 10,
+        "2": 2
+      },
+      "outcomes": {
+        "loss": 6,
+        "win": 6
+      },
+      "reads": 3,
+      "cases": 265,
+      "hash": "f0fca1043934910ce1dc85c7f82b5a3b529a38ba2e654f5971b75d6af74bb0b7"
+    },
+    "47": {
+      "hero": "viper",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 5,
+      "immortal": 5,
+      "pro": 0,
+      "roles": {
+        "2": 6,
+        "3": 2,
+        "5": 2
+      },
+      "outcomes": {
+        "win": 6,
+        "loss": 4
+      },
+      "reads": 3,
+      "cases": 178,
+      "hash": "61f7587c3483268fb4a8e43dced7f9241571c61d92b09f097309833fd0c4bd60"
+    },
+    "48": {
+      "hero": "luna",
+      "ready": true,
+      "n": 12,
+      "leaderboard": 4,
+      "immortal": 6,
+      "pro": 2,
+      "roles": {
+        "1": 12
+      },
+      "outcomes": {
+        "win": 3,
+        "loss": 9
+      },
+      "reads": 3,
+      "cases": 145,
+      "hash": "62b738314eb216b4bc8191901cd79fdfad6e5a1b4b2bc42992b2f37ff72bd034"
+    },
+    "49": {
+      "hero": "dragon_knight",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 6,
+      "immortal": 4,
+      "pro": 0,
+      "roles": {
+        "1": 1,
+        "2": 4,
+        "3": 5
+      },
+      "outcomes": {
+        "win": 5,
+        "loss": 5
+      },
+      "reads": 3,
+      "cases": 199,
+      "hash": "c2d637959f7b219ce6e4211ec6db64cb6a203b170dd634f209a205d9cad116c8"
+    },
+    "50": {
+      "hero": "dazzle",
+      "ready": true,
+      "n": 13,
+      "leaderboard": 6,
+      "immortal": 6,
+      "pro": 1,
+      "roles": {
+        "4": 2,
+        "5": 11
+      },
+      "outcomes": {
+        "loss": 8,
+        "win": 5
+      },
+      "reads": 3,
+      "cases": 200,
+      "hash": "f949cae9fa0cf5182afff94886307f7724d257b459bdec157856a95c54908e43"
+    },
+    "51": {
+      "hero": "rattletrap",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 3,
+      "immortal": 7,
+      "pro": 0,
+      "roles": {
+        "2": 2,
+        "3": 2,
+        "4": 4,
+        "5": 2
+      },
+      "outcomes": {
+        "loss": 7,
+        "win": 3
+      },
+      "reads": 3,
+      "cases": 184,
+      "hash": "6290aaeccd60f6bf04c67c83c33bbc2744d12af791f2eeffbf19de61287e13bd"
+    },
+    "52": {
+      "hero": "leshrac",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 6,
+      "immortal": 4,
+      "pro": 0,
+      "roles": {
+        "2": 8,
+        "3": 2
+      },
+      "outcomes": {
+        "win": 4,
+        "loss": 6
+      },
+      "reads": 3,
+      "cases": 583,
+      "hash": "95a176bb803fe7f37a04280226f5dcfe4854e8667c36ee585e976469d58420b8"
+    },
+    "53": {
+      "hero": "furion",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 4,
+      "immortal": 6,
+      "pro": 1,
+      "roles": {
+        "1": 4,
+        "2": 2,
+        "3": 1,
+        "4": 1,
+        "5": 3
+      },
+      "outcomes": {
+        "loss": 3,
+        "win": 8
+      },
+      "reads": 3,
+      "cases": 246,
+      "hash": "5558dc63631ae28d80e547e5b383d10d1e06e9270a99d169a044d70ff7c1b9ae"
+    },
+    "54": {
+      "hero": "life_stealer",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 8,
+      "immortal": 2,
+      "pro": 0,
+      "roles": {
+        "1": 10
+      },
+      "outcomes": {
+        "loss": 6,
+        "win": 4
+      },
+      "reads": 3,
+      "cases": 119,
+      "hash": "3dd6ada00470a5af7cb0b8a59952ff67872f63ae92d73d5bd5b12e962655383e"
+    },
+    "55": {
+      "hero": "dark_seer",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 6,
+      "immortal": 4,
+      "pro": 1,
+      "roles": {
+        "3": 11
+      },
+      "outcomes": {
+        "loss": 4,
+        "win": 7
+      },
+      "reads": 3,
+      "cases": 220,
+      "hash": "33295c198ff93ab3c2d0508906354fca9056b0f58ba9ff1173a11ed71f3992df"
+    },
+    "56": {
+      "hero": "clinkz",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 8,
+      "immortal": 3,
+      "pro": 0,
+      "roles": {
+        "1": 8,
+        "2": 1,
+        "5": 2
+      },
+      "outcomes": {
+        "loss": 7,
+        "win": 4
+      },
+      "reads": 3,
+      "cases": 292,
+      "hash": "963479927ea364bb8513329f3ce889286d49c7cfe56dc7dac17c55fa0a2dd1a4"
+    },
+    "57": {
+      "hero": "omniknight",
+      "ready": true,
+      "n": 15,
+      "leaderboard": 5,
+      "immortal": 10,
+      "pro": 0,
+      "roles": {
+        "1": 2,
+        "2": 2,
+        "3": 7,
+        "4": 2,
+        "5": 2
+      },
+      "outcomes": {
+        "win": 10,
+        "loss": 5
+      },
+      "reads": 3,
+      "cases": 249,
+      "hash": "c3c61568f7cd8678dbbfc960e56da4d52bb6cf90921781e28dfd854741410b69"
+    },
+    "58": {
+      "hero": "enchantress",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 7,
+      "immortal": 4,
+      "pro": 0,
+      "roles": {
+        "2": 1,
+        "3": 2,
+        "4": 4,
+        "5": 4
+      },
+      "outcomes": {
+        "win": 4,
+        "loss": 7
+      },
+      "reads": 3,
+      "cases": 167,
+      "hash": "e36c4c66e3d0435d8417a4eddd1d4c7bb5e368bfca898d8f1d7e547915cb35c3"
+    },
+    "59": {
+      "hero": "huskar",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 6,
+      "immortal": 5,
+      "pro": 0,
+      "roles": {
+        "2": 10,
+        "3": 1
+      },
+      "outcomes": {
+        "loss": 4,
+        "win": 7
+      },
+      "reads": 3,
+      "cases": 182,
+      "hash": "b93fc6ed8a82da57711b94fb234ed6b51e251f551889198547108e8de904c316"
+    },
+    "60": {
+      "hero": "night_stalker",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 6,
+      "immortal": 4,
+      "pro": 1,
+      "roles": {
+        "2": 3,
+        "3": 8
+      },
+      "outcomes": {
+        "loss": 5,
+        "win": 6
+      },
+      "reads": 3,
+      "cases": 182,
+      "hash": "479c5fc4237a5628befed5202939add70da5f68dc5c99c93f8a0f836ace321a4"
+    },
+    "61": {
+      "hero": "broodmother",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 3,
+      "immortal": 7,
+      "pro": 0,
+      "roles": {
+        "1": 4,
+        "2": 4,
+        "3": 2
+      },
+      "outcomes": {
+        "win": 7,
+        "loss": 3
+      },
+      "reads": 3,
+      "cases": 370,
+      "hash": "cb1bbd882ed712ea0ae4fce301c8348314164824e0048c23fa5d6b9feb4aefe4"
+    },
+    "62": {
+      "hero": "bounty_hunter",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 6,
+      "immortal": 4,
+      "pro": 1,
+      "roles": {
+        "3": 2,
+        "4": 7,
+        "5": 2
+      },
+      "outcomes": {
+        "win": 6,
+        "loss": 5
+      },
+      "reads": 3,
+      "cases": 294,
+      "hash": "98618f8f9185a252587d699c35fef7e57a6acbc21ce01c8683edcb85c2a6f7cd"
+    },
+    "63": {
+      "hero": "weaver",
+      "ready": true,
+      "n": 12,
+      "leaderboard": 7,
+      "immortal": 4,
+      "pro": 1,
+      "roles": {
+        "1": 5,
+        "3": 1,
+        "4": 4,
+        "5": 2
+      },
+      "outcomes": {
+        "loss": 4,
+        "win": 8
+      },
+      "reads": 3,
+      "cases": 170,
+      "hash": "84e50afc7748b207ca70704bb667a5c6d818f58f5850443f11855d87fdf26c99"
+    },
+    "64": {
+      "hero": "jakiro",
+      "ready": true,
+      "n": 12,
+      "leaderboard": 4,
+      "immortal": 7,
+      "pro": 1,
+      "roles": {
+        "3": 1,
+        "4": 5,
+        "5": 6
+      },
+      "outcomes": {
+        "win": 8,
+        "loss": 4
+      },
+      "reads": 3,
+      "cases": 224,
+      "hash": "59a406bff08c3005aa00c42637d46038db5053b0d24548d9c883baf1bc94c7de"
+    },
+    "65": {
+      "hero": "batrider",
+      "ready": true,
+      "n": 12,
+      "leaderboard": 8,
+      "immortal": 3,
+      "pro": 1,
+      "roles": {
+        "1": 4,
+        "2": 4,
+        "3": 3,
+        "5": 1
+      },
+      "outcomes": {
+        "loss": 6,
+        "win": 6
+      },
+      "reads": 3,
+      "cases": 180,
+      "hash": "d8adfdc5613b092e1f9328723ba45b906dd2d24adf3173c03ea23def53adcf82"
+    },
+    "66": {
+      "hero": "chen",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 8,
+      "immortal": 2,
+      "pro": 0,
+      "roles": {
+        "3": 1,
+        "4": 2,
+        "5": 7
+      },
+      "outcomes": {
+        "loss": 7,
+        "win": 3
+      },
+      "reads": 3,
+      "cases": 158,
+      "hash": "a76ad72fe996c18629648d09af4c61d934dbfe645d718e2374f5c8afc792ee74"
+    },
+    "67": {
+      "hero": "spectre",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 7,
+      "immortal": 3,
+      "pro": 0,
+      "roles": {
+        "1": 10
+      },
+      "outcomes": {
+        "win": 5,
+        "loss": 5
+      },
+      "reads": 3,
+      "cases": 178,
+      "hash": "b56ebefdd23a77f1225a9df12393ac126f49e5fd3727b1b0608e83740bc7061a"
+    },
+    "68": {
+      "hero": "ancient_apparition",
+      "ready": true,
+      "n": 13,
+      "leaderboard": 5,
+      "immortal": 7,
+      "pro": 1,
+      "roles": {
+        "1": 1,
+        "4": 2,
+        "5": 10
+      },
+      "outcomes": {
+        "win": 5,
+        "loss": 8
+      },
+      "reads": 3,
+      "cases": 270,
+      "hash": "05f56fab193adb1f749da101a25d7866c2728efda3d1aab42b506680c818a7bb"
+    },
+    "69": {
+      "hero": "doom_bringer",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 8,
+      "immortal": 3,
+      "pro": 0,
+      "roles": {
+        "2": 1,
+        "3": 7,
+        "4": 3
+      },
+      "outcomes": {
+        "loss": 7,
+        "win": 4
+      },
+      "reads": 3,
+      "cases": 199,
+      "hash": "daaf49c349428f08994a5480f46f621b5b026bfcb0f93c3f08afdefe6ad0df9b"
+    },
+    "70": {
+      "hero": "ursa",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 5,
+      "immortal": 5,
+      "pro": 0,
+      "roles": {
+        "1": 10
+      },
+      "outcomes": {
+        "win": 6,
+        "loss": 4
+      },
+      "reads": 3,
+      "cases": 175,
+      "hash": "ed610112e281c24f7fa085ccf6f291c88a3e4dad860663ffa3f65a3d4f2e3d4c"
+    },
+    "71": {
+      "hero": "spirit_breaker",
+      "ready": true,
+      "n": 13,
+      "leaderboard": 5,
+      "immortal": 7,
+      "pro": 1,
+      "roles": {
+        "3": 3,
+        "4": 8,
+        "5": 2
+      },
+      "outcomes": {
+        "loss": 8,
+        "win": 5
+      },
+      "reads": 3,
+      "cases": 202,
+      "hash": "2e709e58b761f28150790f7fb731afc20a5689de515ab5f059e37959f834ad18"
+    },
+    "72": {
+      "hero": "gyrocopter",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 5,
+      "immortal": 5,
+      "pro": 0,
+      "roles": {
+        "1": 3,
+        "2": 1,
+        "4": 3,
+        "5": 3
+      },
+      "outcomes": {
+        "loss": 5,
+        "win": 5
+      },
+      "reads": 3,
+      "cases": 194,
+      "hash": "9b036486a4a0afdea192cfe5f6d10609cb60f3de94da4e70fd8a00d57a4fe45f"
+    },
+    "73": {
+      "hero": "alchemist",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 6,
+      "immortal": 4,
+      "pro": 0,
+      "roles": {
+        "1": 5,
+        "2": 1,
+        "3": 1,
+        "4": 2,
+        "5": 1
+      },
+      "outcomes": {
+        "loss": 5,
+        "win": 5
+      },
+      "reads": 3,
+      "cases": 219,
+      "hash": "ba12386f71c3c5e934d7d5bfcb64d3b43a0013d3e77837ae831d2c750bc9673a"
+    },
+    "74": {
+      "hero": "invoker",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 3,
+      "immortal": 7,
+      "pro": 0,
+      "roles": {
+        "2": 6,
+        "4": 2,
+        "5": 2
+      },
+      "outcomes": {
+        "win": 7,
+        "loss": 3
+      },
+      "reads": 3,
+      "cases": 903,
+      "hash": "0529497305cc96d5fb03325c0389349d06003811db170ac94bc5c9567cf17b98"
+    },
+    "75": {
+      "hero": "silencer",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 5,
+      "immortal": 5,
+      "pro": 1,
+      "roles": {
+        "1": 1,
+        "2": 3,
+        "4": 4,
+        "5": 3
+      },
+      "outcomes": {
+        "win": 8,
+        "loss": 3
+      },
+      "reads": 3,
+      "cases": 228,
+      "hash": "f7b4e638870d7f48ea6f8e553a775d6e0428fdac6d6c2249e0073d674f84d9b5"
+    },
+    "76": {
+      "hero": "obsidian_destroyer",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 6,
+      "immortal": 4,
+      "pro": 1,
+      "roles": {
+        "1": 1,
+        "2": 9,
+        "3": 1
+      },
+      "outcomes": {
+        "loss": 5,
+        "win": 6
+      },
+      "reads": 3,
+      "cases": 181,
+      "hash": "759edc37b460b4e96b44a91c8bd1dd1056b03db6782543738e97ac7fa288ed3b"
+    },
+    "77": {
+      "hero": "lycan",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 4,
+      "immortal": 6,
+      "pro": 1,
+      "roles": {
+        "2": 3,
+        "3": 8
+      },
+      "outcomes": {
+        "win": 9,
+        "loss": 2
+      },
+      "reads": 3,
+      "cases": 164,
+      "hash": "e7b68ca10c3040d0d262c1a48a5fccd997fdd88a83d08b640e086c7dd22295e4"
+    },
+    "78": {
+      "hero": "brewmaster",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 8,
+      "immortal": 2,
+      "pro": 0,
+      "roles": {
+        "2": 1,
+        "3": 9
+      },
+      "outcomes": {
+        "win": 6,
+        "loss": 4
+      },
+      "reads": 3,
+      "cases": 151,
+      "hash": "a9c26ac8d04247cd96d946bb225a4d92c6d046d60eb36e7a8f042e440302fc7d"
+    },
+    "79": {
+      "hero": "shadow_demon",
+      "ready": true,
+      "n": 12,
+      "leaderboard": 8,
+      "immortal": 2,
+      "pro": 2,
+      "roles": {
+        "3": 1,
+        "4": 5,
+        "5": 6
+      },
+      "outcomes": {
+        "win": 7,
+        "loss": 5
+      },
+      "reads": 3,
+      "cases": 232,
+      "hash": "4b8d08410c0387fcdb8b8b06af5be3ccc006ba572c161a9d40afd087943d7795"
+    },
+    "80": {
+      "hero": "lone_druid",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 4,
+      "immortal": 7,
+      "pro": 0,
+      "roles": {
+        "1": 2,
+        "2": 7,
+        "3": 1,
+        "5": 1
+      },
+      "outcomes": {
+        "loss": 6,
+        "win": 5
+      },
+      "reads": 3,
+      "cases": 149,
+      "hash": "2a29cc18e269abeca0ed8f99e74d71022d05ea54540860c1f9a3f8ca5853724f"
+    },
+    "81": {
+      "hero": "chaos_knight",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 5,
+      "immortal": 5,
+      "pro": 0,
+      "roles": {
+        "1": 3,
+        "2": 1,
+        "3": 5,
+        "4": 1
+      },
+      "outcomes": {
+        "win": 6,
+        "loss": 4
+      },
+      "reads": 3,
+      "cases": 189,
+      "hash": "fb50366a06f949f1bce9c4fcbbb174fb80a8aa6f6710f9ddc0885487a354f7e7"
+    },
+    "82": {
+      "hero": "meepo",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 6,
+      "immortal": 4,
+      "pro": 0,
+      "roles": {
+        "1": 2,
+        "2": 7,
+        "3": 1
+      },
+      "outcomes": {
+        "win": 6,
+        "loss": 4
+      },
+      "reads": 3,
+      "cases": 132,
+      "hash": "d253cb7be43b3f5fa53467cb44fc55230183f6eff55aa2a45fe824287eaf1d43"
+    },
+    "83": {
+      "hero": "treant",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 5,
+      "immortal": 6,
+      "pro": 0,
+      "roles": {
+        "1": 1,
+        "3": 1,
+        "4": 2,
+        "5": 7
+      },
+      "outcomes": {
+        "loss": 8,
+        "win": 3
+      },
+      "reads": 3,
+      "cases": 202,
+      "hash": "65978bf09ccf3f4716f75298d389920ffc1d8844f772ccd84bab41127f2bff4f"
+    },
+    "84": {
+      "hero": "ogre_magi",
+      "ready": true,
+      "n": 12,
+      "leaderboard": 3,
+      "immortal": 8,
+      "pro": 1,
+      "roles": {
+        "2": 2,
+        "3": 1,
+        "4": 4,
+        "5": 5
+      },
+      "outcomes": {
+        "loss": 7,
+        "win": 5
+      },
+      "reads": 3,
+      "cases": 194,
+      "hash": "f01bd219aa6dbd6550b651c9ab34ac01b76f2b877d0e8edcc08966f39d1e1c09"
+    },
+    "85": {
+      "hero": "undying",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 3,
+      "immortal": 7,
+      "pro": 1,
+      "roles": {
+        "2": 1,
+        "3": 2,
+        "4": 4,
+        "5": 4
+      },
+      "outcomes": {
+        "win": 5,
+        "loss": 6
+      },
+      "reads": 3,
+      "cases": 201,
+      "hash": "4ab073a7a610af9a836f276001b4fae38633770eed7d175ba4b03f95c0d37753"
+    },
+    "86": {
+      "hero": "rubick",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 3,
+      "immortal": 8,
+      "pro": 0,
+      "roles": {
+        "2": 2,
+        "4": 5,
+        "5": 4
+      },
+      "outcomes": {
+        "win": 5,
+        "loss": 6
+      },
+      "reads": 3,
+      "cases": 189,
+      "hash": "558b181aad51dbd3e750bb8b8052bcfe8b1baf6e3f19f5387ed3e41514e7fb3d"
+    },
+    "87": {
+      "hero": "disruptor",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 6,
+      "immortal": 4,
+      "pro": 0,
+      "roles": {
+        "4": 3,
+        "5": 7
+      },
+      "outcomes": {
+        "win": 6,
+        "loss": 4
+      },
+      "reads": 3,
+      "cases": 176,
+      "hash": "5c7c6cec10b4c96e833aa0f9b458bcf131555c3955c159187f33f26e70ecba8f"
+    },
+    "88": {
+      "hero": "nyx_assassin",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 7,
+      "immortal": 3,
+      "pro": 1,
+      "roles": {
+        "3": 1,
+        "4": 7,
+        "5": 3
+      },
+      "outcomes": {
+        "win": 4,
+        "loss": 7
+      },
+      "reads": 3,
+      "cases": 215,
+      "hash": "96ecf26794fc15148d360a5bbd56dd4e595106069deaa69859dbd4d1381b9c39"
+    },
+    "89": {
+      "hero": "naga_siren",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 4,
+      "immortal": 7,
+      "pro": 0,
+      "roles": {
+        "1": 9,
+        "3": 2
+      },
+      "outcomes": {
+        "loss": 7,
+        "win": 4
+      },
+      "reads": 3,
+      "cases": 188,
+      "hash": "8bb11bebcd250c5e6bf61c2b5efb240f463f25f67392e2136c06daeac5f3f91b"
+    },
+    "90": {
+      "hero": "keeper_of_the_light",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 3,
+      "immortal": 8,
+      "pro": 0,
+      "roles": {
+        "2": 9,
+        "4": 2
+      },
+      "outcomes": {
+        "win": 4,
+        "loss": 7
+      },
+      "reads": 3,
+      "cases": 213,
+      "hash": "3b99e046dd8ee05902b5dbc057174ff6eee7c926e70aabd5157043d9eb28281b"
+    },
+    "91": {
+      "hero": "wisp",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 4,
+      "immortal": 7,
+      "pro": 0,
+      "roles": {
+        "2": 2,
+        "4": 2,
+        "5": 7
+      },
+      "outcomes": {
+        "loss": 5,
+        "win": 6
+      },
+      "reads": 3,
+      "cases": 182,
+      "hash": "0367055522e00619d16d4d027a7de1264c231b1e337a6b9b569c4225b1366f50"
+    },
+    "92": {
+      "hero": "visage",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 5,
+      "immortal": 5,
+      "pro": 1,
+      "roles": {
+        "2": 2,
+        "3": 6,
+        "4": 2,
+        "5": 1
+      },
+      "outcomes": {
+        "win": 5,
+        "loss": 6
+      },
+      "reads": 3,
+      "cases": 170,
+      "hash": "b5ea940fcf3f7ecaf1c68bd69279371c52193c5ba5b209b7fadf8ada6ad0edec"
+    },
+    "93": {
+      "hero": "slark",
+      "ready": true,
+      "n": 12,
+      "leaderboard": 6,
+      "immortal": 6,
+      "pro": 0,
+      "roles": {
+        "1": 6,
+        "2": 4,
+        "3": 1,
+        "4": 1
+      },
+      "outcomes": {
+        "win": 6,
+        "loss": 6
+      },
+      "reads": 3,
+      "cases": 161,
+      "hash": "0711c11a67cbe3cc9f3d46e58e36403066e533f9c2c14fcea5fdd49ce92b3ae6"
+    },
+    "94": {
+      "hero": "medusa",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 5,
+      "immortal": 5,
+      "pro": 0,
+      "roles": {
+        "1": 10
+      },
+      "outcomes": {
+        "loss": 7,
+        "win": 3
+      },
+      "reads": 3,
+      "cases": 166,
+      "hash": "52260693bf251df9070ca5141dfa6821b836e4999634239659c4163b87d1a5d5"
+    },
+    "95": {
+      "hero": "troll_warlord",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 6,
+      "immortal": 4,
+      "pro": 0,
+      "roles": {
+        "1": 10
+      },
+      "outcomes": {
+        "loss": 5,
+        "win": 5
+      },
+      "reads": 3,
+      "cases": 153,
+      "hash": "fabc6e0eebadb1668647fc24623512b8774a689bc91c9abbd13d88895b359bda"
+    },
+    "96": {
+      "hero": "centaur",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 6,
+      "immortal": 5,
+      "pro": 0,
+      "roles": {
+        "3": 10,
+        "5": 1
+      },
+      "outcomes": {
+        "loss": 5,
+        "win": 6
+      },
+      "reads": 3,
+      "cases": 214,
+      "hash": "3c25cd057406cde536f9f1ee1703f81ec3392415490e53795a7c65123c79d904"
+    },
+    "97": {
+      "hero": "magnataur",
+      "ready": true,
+      "n": 16,
+      "leaderboard": 7,
+      "immortal": 8,
+      "pro": 1,
+      "roles": {
+        "1": 2,
+        "2": 3,
+        "3": 8,
+        "4": 2,
+        "5": 1
+      },
+      "outcomes": {
+        "loss": 6,
+        "win": 10
+      },
+      "reads": 3,
+      "cases": 286,
+      "hash": "c8a3dd75bb97cc406b08ead86351fe701b9f50b5badfe5d06c302e40e7bdd526"
+    },
+    "98": {
+      "hero": "shredder",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 7,
+      "immortal": 3,
+      "pro": 0,
+      "roles": {
+        "2": 3,
+        "3": 7
+      },
+      "outcomes": {
+        "loss": 6,
+        "win": 4
+      },
+      "reads": 3,
+      "cases": 444,
+      "hash": "a326f048a373e3a635f6dc1a2acc388093e0c9038d0bd68dd55f0473d173efec"
+    },
+    "99": {
+      "hero": "bristleback",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 4,
+      "immortal": 6,
+      "pro": 0,
+      "roles": {
+        "2": 1,
+        "3": 9
+      },
+      "outcomes": {
+        "win": 4,
+        "loss": 6
+      },
+      "reads": 3,
+      "cases": 139,
+      "hash": "f73e2a0c5964d113c01b302de24d148bce1522747437dd038c9752b8136e6807"
+    },
+    "100": {
+      "hero": "tusk",
+      "ready": true,
+      "n": 14,
+      "leaderboard": 7,
+      "immortal": 6,
+      "pro": 1,
+      "roles": {
+        "2": 2,
+        "3": 2,
+        "4": 8,
+        "5": 2
+      },
+      "outcomes": {
+        "loss": 8,
+        "win": 6
+      },
+      "reads": 3,
+      "cases": 313,
+      "hash": "46af7245bbdb73223e98420523bffd743f2fe488c75657a2d78c79c746c930c1"
+    },
+    "101": {
+      "hero": "skywrath_mage",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 5,
+      "immortal": 5,
+      "pro": 1,
+      "roles": {
+        "2": 2,
+        "4": 4,
+        "5": 5
+      },
+      "outcomes": {
+        "win": 6,
+        "loss": 5
+      },
+      "reads": 3,
+      "cases": 247,
+      "hash": "2131faa6acc71eac0af992b5c348648d8f060cb77e69ee42a6b21eada5fe7992"
+    },
+    "102": {
+      "hero": "abaddon",
+      "ready": true,
+      "n": 14,
+      "leaderboard": 3,
+      "immortal": 10,
+      "pro": 1,
+      "roles": {
+        "1": 2,
+        "3": 9,
+        "4": 1,
+        "5": 2
+      },
+      "outcomes": {
+        "loss": 7,
+        "win": 7
+      },
+      "reads": 3,
+      "cases": 249,
+      "hash": "c83b466103b1107e3535442184476331c00329613339617eec9cf05ce9d34689"
+    },
+    "103": {
+      "hero": "elder_titan",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 8,
+      "immortal": 2,
+      "pro": 1,
+      "roles": {
+        "1": 1,
+        "3": 3,
+        "4": 2,
+        "5": 5
+      },
+      "outcomes": {
+        "win": 8,
+        "loss": 3
+      },
+      "reads": 3,
+      "cases": 186,
+      "hash": "6492e95e7027b0422016faa54a90359a275be6ae615ca04d9f138aa45beab487"
+    },
+    "104": {
+      "hero": "legion_commander",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 5,
+      "immortal": 5,
+      "pro": 1,
+      "roles": {
+        "1": 2,
+        "2": 1,
+        "3": 8
+      },
+      "outcomes": {
+        "loss": 6,
+        "win": 5
+      },
+      "reads": 3,
+      "cases": 187,
+      "hash": "420b2aa29e309d91682ed1d8fac43adf1eabb123787afa82b3985c15004c3fd0"
+    },
+    "105": {
+      "hero": "techies",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 7,
+      "immortal": 3,
+      "pro": 1,
+      "roles": {
+        "2": 1,
+        "4": 6,
+        "5": 4
+      },
+      "outcomes": {
+        "win": 6,
+        "loss": 5
+      },
+      "reads": 3,
+      "cases": 460,
+      "hash": "91b41d5b023aca23acd4b8b9f2fc695b66ae7a0b04662889406b8e22503cce4a"
+    },
+    "106": {
+      "hero": "ember_spirit",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 3,
+      "immortal": 7,
+      "pro": 1,
+      "roles": {
+        "2": 11
+      },
+      "outcomes": {
+        "win": 5,
+        "loss": 6
+      },
+      "reads": 3,
+      "cases": 287,
+      "hash": "002bcd496bbfbb60d08650b6a6bff1820be40a522781f7fd3d05e4ea8e9019cb"
+    },
+    "107": {
+      "hero": "earth_spirit",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 6,
+      "immortal": 5,
+      "pro": 0,
+      "roles": {
+        "2": 3,
+        "3": 1,
+        "4": 3,
+        "5": 4
+      },
+      "outcomes": {
+        "loss": 4,
+        "win": 7
+      },
+      "reads": 3,
+      "cases": 191,
+      "hash": "0c450f646fc14d32fedc181c37b8c5d35d2779c50032ab2cdd9fa73ea4f3c064"
+    },
+    "108": {
+      "hero": "abyssal_underlord",
+      "ready": true,
+      "n": 12,
+      "leaderboard": 7,
+      "immortal": 4,
+      "pro": 1,
+      "roles": {
+        "3": 11,
+        "4": 1
+      },
+      "outcomes": {
+        "win": 7,
+        "loss": 5
+      },
+      "reads": 3,
+      "cases": 229,
+      "hash": "4ba86123e8a7caec2d346c86ac474e72617f4f112de31200058e4739e06841de"
+    },
+    "109": {
+      "hero": "terrorblade",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 5,
+      "immortal": 5,
+      "pro": 0,
+      "roles": {
+        "1": 10
+      },
+      "outcomes": {
+        "win": 5,
+        "loss": 5
+      },
+      "reads": 3,
+      "cases": 143,
+      "hash": "2e9e9e0ccab711a312a483f3d2bf08333ab1fa1948c37b852d7f49917059f0f4"
+    },
+    "110": {
+      "hero": "phoenix",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 6,
+      "immortal": 4,
+      "pro": 0,
+      "roles": {
+        "1": 1,
+        "3": 4,
+        "4": 3,
+        "5": 2
+      },
+      "outcomes": {
+        "loss": 5,
+        "win": 5
+      },
+      "reads": 3,
+      "cases": 165,
+      "hash": "d30c24b5944ede7b3fb1087d9e2f40f3791e0d128ed24367c99f07798d2dbd45"
+    },
+    "111": {
+      "hero": "oracle",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 6,
+      "immortal": 4,
+      "pro": 0,
+      "roles": {
+        "4": 2,
+        "5": 8
+      },
+      "outcomes": {
+        "win": 4,
+        "loss": 6
+      },
+      "reads": 3,
+      "cases": 177,
+      "hash": "c6dacaa50bfb862673e364889ba3a81b779cf95f5eb1fb5c9b978c0de7e458d5"
+    },
+    "112": {
+      "hero": "winter_wyvern",
+      "ready": true,
+      "n": 13,
+      "leaderboard": 8,
+      "immortal": 4,
+      "pro": 1,
+      "roles": {
+        "2": 2,
+        "3": 3,
+        "4": 3,
+        "5": 5
+      },
+      "outcomes": {
+        "win": 6,
+        "loss": 7
+      },
+      "reads": 3,
+      "cases": 220,
+      "hash": "cce61938bdb442f920a9902a6a8d84e633ec78be599d4ee94d33ae122fdef96e"
+    },
+    "113": {
+      "hero": "arc_warden",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 5,
+      "immortal": 5,
+      "pro": 1,
+      "roles": {
+        "2": 8,
+        "4": 2,
+        "5": 1
+      },
+      "outcomes": {
+        "loss": 7,
+        "win": 4
+      },
+      "reads": 3,
+      "cases": 257,
+      "hash": "77e64c6b99594dc000812ce42845de52767a9d5ceb44e7fa9555ec89867bb1b1"
+    },
+    "114": {
+      "hero": "monkey_king",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 8,
+      "immortal": 2,
+      "pro": 1,
+      "roles": {
+        "1": 4,
+        "2": 3,
+        "3": 3,
+        "4": 1
+      },
+      "outcomes": {
+        "win": 4,
+        "loss": 7
+      },
+      "reads": 3,
+      "cases": 146,
+      "hash": "1ddb14e3d232618f08cc4eac7b7f5a17acbc0f7c945bd24ff35e88b406977b5e"
+    },
+    "119": {
+      "hero": "dark_willow",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 8,
+      "immortal": 2,
+      "pro": 0,
+      "roles": {
+        "4": 8,
+        "5": 2
+      },
+      "outcomes": {
+        "loss": 4,
+        "win": 6
+      },
+      "reads": 3,
+      "cases": 197,
+      "hash": "725e6c61954d5570a5dee2dded342570727e1c0b915559bd223e364cf718ea17"
+    },
+    "120": {
+      "hero": "pangolier",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 7,
+      "immortal": 3,
+      "pro": 0,
+      "roles": {
+        "2": 8,
+        "3": 2
+      },
+      "outcomes": {
+        "win": 6,
+        "loss": 4
+      },
+      "reads": 3,
+      "cases": 180,
+      "hash": "e35f1813853b6850c11aeee1a311291146f0949d39d669426c9adfe4dec80ad4"
+    },
+    "121": {
+      "hero": "grimstroke",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 7,
+      "immortal": 3,
+      "pro": 0,
+      "roles": {
+        "4": 6,
+        "5": 4
+      },
+      "outcomes": {
+        "win": 5,
+        "loss": 5
+      },
+      "reads": 3,
+      "cases": 180,
+      "hash": "dd7a5be844b46503ebd5b33d6bea2552853017f034f9c21f3e4d1a01685e44d3"
+    },
+    "123": {
+      "hero": "hoodwink",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 4,
+      "immortal": 6,
+      "pro": 1,
+      "roles": {
+        "3": 1,
+        "4": 8,
+        "5": 2
+      },
+      "outcomes": {
+        "win": 9,
+        "loss": 2
+      },
+      "reads": 3,
+      "cases": 199,
+      "hash": "44a310c4f13eaf18a7b5098695e32d3f2191fb3717dc59892f7eb6105736b905"
+    },
+    "126": {
+      "hero": "void_spirit",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 8,
+      "immortal": 3,
+      "pro": 0,
+      "roles": {
+        "1": 3,
+        "2": 5,
+        "3": 2,
+        "5": 1
+      },
+      "outcomes": {
+        "loss": 7,
+        "win": 4
+      },
+      "reads": 3,
+      "cases": 236,
+      "hash": "d95fed5d9a74ef4b2b352fa688d3d5713bd0053440b7d59db2e54fb8d42d7156"
+    },
+    "128": {
+      "hero": "snapfire",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 5,
+      "immortal": 6,
+      "pro": 0,
+      "roles": {
+        "2": 1,
+        "3": 2,
+        "4": 5,
+        "5": 3
+      },
+      "outcomes": {
+        "loss": 5,
+        "win": 6
+      },
+      "reads": 3,
+      "cases": 233,
+      "hash": "8804824a51fa2021009699ae182ad02b15c2f2c9673ea07a19e1614c0c0c4778"
+    },
+    "129": {
+      "hero": "mars",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 6,
+      "immortal": 4,
+      "pro": 0,
+      "roles": {
+        "3": 10
+      },
+      "outcomes": {
+        "win": 5,
+        "loss": 5
+      },
+      "reads": 3,
+      "cases": 157,
+      "hash": "f033f0ad261eb528f6506fdac5e33762035ac484bcffd7572ca7bdb38e026247"
+    },
+    "131": {
+      "hero": "ringmaster",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 5,
+      "immortal": 5,
+      "pro": 0,
+      "roles": {
+        "4": 5,
+        "5": 5
+      },
+      "outcomes": {
+        "loss": 5,
+        "win": 5
+      },
+      "reads": 3,
+      "cases": 161,
+      "hash": "3c2e7e1c0eb8e7cdd7757c2762787ef2616bcaf7d7c32495c7d6fe61350b4830"
+    },
+    "135": {
+      "hero": "dawnbreaker",
+      "ready": true,
+      "n": 12,
+      "leaderboard": 8,
+      "immortal": 4,
+      "pro": 0,
+      "roles": {
+        "2": 1,
+        "3": 10,
+        "5": 1
+      },
+      "outcomes": {
+        "loss": 7,
+        "win": 5
+      },
+      "reads": 3,
+      "cases": 169,
+      "hash": "23dca8e75340871b4309dea340eea4a9ff26283103b1a964e7c068546515ac1c"
+    },
+    "136": {
+      "hero": "marci",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 7,
+      "immortal": 4,
+      "pro": 0,
+      "roles": {
+        "1": 1,
+        "2": 6,
+        "3": 2,
+        "4": 2
+      },
+      "outcomes": {
+        "loss": 3,
+        "win": 8
+      },
+      "reads": 3,
+      "cases": 186,
+      "hash": "ce8797d867046bb12811dbd788caee447fcb8792dedef666481b0727e7aadd78"
+    },
+    "137": {
+      "hero": "primal_beast",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 7,
+      "immortal": 3,
+      "pro": 1,
+      "roles": {
+        "2": 5,
+        "3": 6
+      },
+      "outcomes": {
+        "loss": 3,
+        "win": 8
+      },
+      "reads": 3,
+      "cases": 227,
+      "hash": "dcd3b0f8e1be77610c9178982aef5527107fda065b531e9936d26a0f262d52ca"
+    },
+    "138": {
+      "hero": "muerta",
+      "ready": true,
+      "n": 11,
+      "leaderboard": 6,
+      "immortal": 5,
+      "pro": 0,
+      "roles": {
+        "1": 6,
+        "2": 3,
+        "3": 1,
+        "4": 1
+      },
+      "outcomes": {
+        "loss": 5,
+        "win": 6
+      },
+      "reads": 3,
+      "cases": 163,
+      "hash": "5a18b851a74bad08b1160949712706058e0078e9c819f64a96253423e845a8ed"
+    },
+    "145": {
+      "hero": "kez",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 7,
+      "immortal": 3,
+      "pro": 0,
+      "roles": {
+        "1": 7,
+        "2": 3
+      },
+      "outcomes": {
+        "loss": 6,
+        "win": 4
+      },
+      "reads": 3,
+      "cases": 134,
+      "hash": "e39bc44ac6de0bfd0465cd2a90e690b9dcd5b353bb447978a14a7c3b0aa50d78"
+    },
+    "150": {
+      "hero": "bex",
+      "ready": true,
+      "n": 13,
+      "leaderboard": 5,
+      "immortal": 8,
+      "pro": 0,
+      "roles": {
+        "2": 2,
+        "3": 1,
+        "4": 4,
+        "5": 6
+      },
+      "outcomes": {
+        "loss": 7,
+        "win": 6
+      },
+      "reads": 3,
+      "cases": 184,
+      "hash": "70279971b7939a84f574beabb7877c4ed5f48d7a25442c1447a226bef87ab4bf"
+    },
+    "155": {
+      "hero": "largo",
+      "ready": true,
+      "n": 10,
+      "leaderboard": 6,
+      "immortal": 4,
+      "pro": 0,
+      "roles": {
+        "3": 6,
+        "4": 2,
+        "5": 2
+      },
+      "outcomes": {
+        "win": 6,
+        "loss": 4
+      },
+      "reads": 3,
+      "cases": 1020,
+      "hash": "313c2be5a39900017bf357e71906b28f68a80caf5623b6fdcf228d3b7567a34f"
+    }
+  }
+}

@@ -13,6 +13,8 @@ The panel's **PVE** tab covers Midway of Madness. Filter heroes by learning diff
 
 **Switching DSH sessions?** Reopen **dota2.ai** in the sidebar to return to the match, hero and replay clock. The panel checks the existing review and keeps your draft in memory until the plugin reloads or you change accounts. Opening a tool card takes you to its own destination. If you leave while the coach is replying, the stream stops. The unanswered question returns as an editable draft unless you have already typed a new one.
 
+The match report compares both teams’ equipment, skill order, damage dealt and taken, support purchases and wards. Open a player's cue to inspect recorded gear on the same clock in 3D or on the map. A coach comparison opens a separate high-rank game. The plugin ships only the audited hero index and can read earlier reports without a comparison.
+
 ## Install
 
 ### Desktop App (Recommended — no terminal needed)

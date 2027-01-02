@@ -48,6 +48,8 @@
  * to the model: the tools do not read the fields above yet.)
  */
 
+import { frameRecorder } from './frames.js';
+
 export const TRACE_SCHEMA = 'dota2.ai/match-trace@1';
 
 /** Item slots a hero can use from: inventory 0–5, TP 15, neutral 16–17. Backpack (6–8) and stash (9–14) are tracked separately. */
@@ -301,6 +303,7 @@ export function createTraceBuilder() {
         player_index: row.player_index ?? null,
         facet: null,
         samples: new Map(),
+        frames: frameRecorder(),
         peaks: new Map(),
         abilities: new Map(),
         talents: new Map(),
@@ -341,6 +344,7 @@ export function createTraceBuilder() {
       if (!row || row.entity_kind !== 'real_hero' || !Number.isFinite(row.t) || typeof row.hero !== 'string') return;
       const t = row.t;
       const h = hero(row.hero, row);
+      h.frames.push(row);
       if (t > lastT) lastT = t;
       if (t < firstT) firstT = t;
       const sec = Math.round(t);
@@ -876,6 +880,7 @@ export function createTraceBuilder() {
         match_id: meta.match_id ?? null,
         t0,
         n,
+        frames: list.map(h => h.frames.finish()),
         heroes: list.map((h) => ({
           key: h.key,
           npc: `npc_dota_hero_${h.key}`,

@@ -91,6 +91,14 @@ describe('DSH packaging data contract (PR-1)', () => {
 
       const stagedLoader = await import(`${pathToFileURL(stagedLoaderPath).href}?contract=${Date.now()}`);
       const packagedDataDir = join(stageDir, 'data');
+      const studies=join(packagedDataDir,'reference/data/study');
+      const {snapshot}=JSON.parse(readFileSync(join(studies,'current.json'),'utf8'));
+      expect(readdirSync(studies).sort()).toEqual(['current.json',snapshot]);
+      const current=join(studies,snapshot);
+      const {index,deep}=JSON.parse(readFileSync(join(current,'manifest.json'),'utf8'));
+      expect(Object.keys(index)).toHaveLength(128);
+      expect(deep).toBe(384);
+      expect(readdirSync(current).sort()).toEqual(['manifest.json',...Object.keys(index).map(k=>k+'.json.gz')].sort());
 
       const failures = [];
       for (const [relPath, callers] of staticPaths.entries()) {

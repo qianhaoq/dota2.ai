@@ -1,8 +1,10 @@
 import * as THREE from 'three';
-import { type Playback, type Shot, positionAt, sampleAt, continuous, mapLink, impactAt } from './playback';
+import { type Playback, type Shot, positionAt, approach, impactAt } from './playback';
 import { battleCamera, UNITS, FIELD_OF_VIEW } from './battleCamera';
 import { battleBoard, softShadow } from './battleBoard';
 import { layoutPins, type LabelPoint } from './battleLabels';
+import { castCue, followUp } from './sceneFacts';
+import { waveSigns, wardPosts, castArc, distanceRuler } from './battleMarks';
 import type { LocalFigure } from './localFigure';
 
 function footprint(camera:THREE.Camera, half:number) {
@@ -33,17 +35,10 @@ export function stage(host: HTMLDivElement, b: Playback, tags: HTMLDivElement, o
   scene.add(hemi,sun);
   const shadowMap=softShadow();
   const board=battleBoard(scene,b,!!host.closest('[data-theme="dark"]'),shadowMap);
-  const pointer=new THREE.MeshBasicMaterial({color:0xca871b,transparent:true,depthWrite:false});
-  const link=new THREE.Mesh(new THREE.CylinderGeometry(.033,.033,1,8),pointer);
-  const arrow=new THREE.Mesh(new THREE.ConeGeometry(.126,.26,8),pointer);
-  const outline=new THREE.Mesh(new THREE.CylinderGeometry(.055,.055,1,8),
-    new THREE.MeshBasicMaterial({color:0x503417,transparent:true,depthWrite:false}));
-  outline.renderOrder=1;
-  link.renderOrder=2;
-  arrow.renderOrder=3;
-  scene.add(outline,arrow);
-  const up = new THREE.Vector3(0,1,0), dir=new THREE.Vector3();
-  scene.add(link);
+  const posts=wardPosts(scene,b);
+  const waves=waveSigns(scene,b);
+  const arc=castArc(scene);
+  const ruler=distanceRuler(scene);
   // All dimensions below are display dimensions. Only the pivot positions
   // correspond to measured coordinates. Never infer range from piece size.
   const textures: THREE.Texture[] = [];
@@ -93,7 +88,7 @@ export function stage(host: HTMLDivElement, b: Playback, tags: HTMLDivElement, o
       new THREE.MeshBasicMaterial({color:0xffbd45,side:THREE.DoubleSide}),.03);
     halo.rotation.x=-Math.PI/2;
     const path=new THREE.BufferGeometry();
-    const history=new THREE.BufferAttribute(new Float32Array(6*3),3);
+    const history=new THREE.BufferAttribute(new Float32Array(25*3),3);
     path.setAttribute('position',history);
     const trail=new THREE.Line(path,new THREE.LineBasicMaterial({color,transparent:true,opacity:.62}));
     trail.frustumCulled=false;
@@ -129,10 +124,15 @@ export function stage(host: HTMLDivElement, b: Playback, tags: HTMLDivElement, o
     camera.updateProjectionMatrix(); camera.updateMatrixWorld();
     inset?.setAttribute('points',footprint(camera,b.half));
     board.update(s.time);
-    const cast=mapLink(b,s);
+    posts?.update(s.time,s.wards!==false);
+    waves?.update(s.time,s.waves!==false);
+    const cast=castCue(b,s);
+    const follow=s.measureRef ? followUp(b,s):null;
+    const measured=follow?.active ? follow:null;
+    const at=measured?.time??s.time;
     const hostBox=host.getBoundingClientRect();
     const reserved=Array.from(host.closest('.rd-scene')!.querySelectorAll(
-      '.rd-perspectives,.rd-orbit,.rd-inset,.rd-note'
+      '.rd-perspectives,.rd-orbit,.rd-inset,.rd-note,.rf-command,.rf-widen,.il-view-tools'
     ),el=>{
       const r=el.getBoundingClientRect();
       return {x:r.left-hostBox.left+r.width/2,y:r.top-hostBox.top+r.height/2,w:r.width,h:r.height};
@@ -145,13 +145,13 @@ export function stage(host: HTMLDivElement, b: Playback, tags: HTMLDivElement, o
       const model=models.get(b.heroes[i].hero);
       figure.visible=!model && !!pieces[i].portraitInk.map;
       pieces[i].token.visible=!model && !figure.visible;
-      const p=positionAt(b,i,s.time);
+      const p=measured?measured.points[i]:positionAt(b,i,s.time);
       group.visible=Boolean(p);
       trail.visible=Boolean(p);
       if (!p) {tag.hidden=true;tag.dataset.link='';continue;}
       group.position.set(p[0]/UNITS,0,-p[1]/UNITS);
       figure.quaternion.copy(camera.quaternion);
-      const role=cast?.actor===i?'from':cast?.target===i?'to':'';
+      const role=cast?.actor===i?'from':cast?.target===i?'to':measured?.ally===i?'measured':'';
       if(tag.dataset.link!==role) tag.dataset.link=role;
       const priority=role?3:i===s.focus?2:1;
       figure.scale.setScalar(priority>1 ? 1.24 : 1.03);
@@ -162,8 +162,7 @@ export function stage(host: HTMLDivElement, b: Playback, tags: HTMLDivElement, o
       halo.visible=Boolean(impactAt(b,i,s.time) || b.heroes[i].controls?.some(([a,z])=>s.time>=a && s.time<z));
       history.setXYZ(0,group.position.x,.025,group.position.z);
       let points=1;
-      for(let k=Math.floor(s.time)-1;points<6 && continuous(b,i,k);k--) {
-        const prev=sampleAt(b,i,k)!;
+      for(const prev of approach(b,i,at)) {
         history.setXYZ(points++,prev[0]/UNITS,.025,-prev[1]/UNITS);
       }
       history.needsUpdate=true;
@@ -188,26 +187,10 @@ export function stage(host: HTMLDivElement, b: Playback, tags: HTMLDivElement, o
     // Target line identifies a command in the log. Its path is not a projectile.
     const source = cast?.actor!=null && pieces[cast.actor]?.group;
     const dest = cast?.target!=null && pieces[cast.target]?.group;
-    link.visible=outline.visible=arrow.visible=false;
-    if (source && source.visible && dest && dest.visible && cast) {
-      dir.subVectors(dest.position,source.position);
-      const length=dir.length();
-      if (length>.27) {
-        dir.normalize();
-        link.visible=outline.visible=true;
-        link.scale.y=outline.scale.y=Math.max(.08,length-.53);
-        link.quaternion.setFromUnitVectors(up,dir);
-        link.position.copy(source.position).lerp(dest.position,.5);
-        link.position.y=.26;
-        outline.quaternion.copy(link.quaternion);
-        outline.position.copy(link.position);
-        pointer.opacity=1-(s.time-cast.t)/1.15;
-        outline.material.opacity=pointer.opacity*.9;
-        arrow.visible=length>.7;
-        arrow.position.copy(link.position).addScaledVector(dir,Math.max(0,length/2-.54));
-        arrow.quaternion.copy(link.quaternion);
-      }
-    }
+    arc.update(source && source.visible ? source.position:null,dest && dest.visible ? dest.position:null,
+      cast?s.time-cast.t:0,camera,w,h,reserved);
+    if(measured)ruler(pieces[measured.ally].group.position,pieces[measured.anchor].group.position);
+    else ruler();
     // Preserve every pivot, name and health bar when two units overlap.
     for (const box of bodies) {
       const overlaps=bodies.some(other=>other.priority>box.priority &&
@@ -239,6 +222,7 @@ export function stage(host: HTMLDivElement, b: Playback, tags: HTMLDivElement, o
     // Dispose renderer-owned resources while borrowed figures are still in
     // the scene. The tab retains the CPU buffers and decoded bitmaps for reuse.
     board.dispose();
+    posts?.dispose();waves?.dispose();arc.dispose();
     shadowMap.dispose();
     textures.forEach(texture=>texture.dispose());
     canvas.removeEventListener('webglcontextlost',onLost);

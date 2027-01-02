@@ -200,6 +200,7 @@ export type TeamAuditResponse =
   | { status: 'unavailable'; reason?: string; retry_in_sec?: number };
 
 export interface DeepReview {
+  players?: {match_id:number;slot:number;hero:string;text:string;clips:{at:number;ref:string;from:number;to:number}[]}[];
   /** Set to `'opendota_parsed_only'` when Valve's `.dem` expired and review used OpenDota parsed match JSON only. */
   source_mode?: 'replay' | 'opendota_parsed_only';
   schema: string; match_id: number; hero: string; lang: 'en' | 'zh' | 'ru' | 'es';
@@ -208,6 +209,8 @@ export interface DeepReview {
   story?: ReviewStoryBeat[];
   /** Viewing order only. Clocks and events are resolved against the playback. */
   watch?: { ref: string; ally: string; enemy: string }[];
+  comparisons?: {case_id:string;snapshot:string;match_ref:string;at:number;after:boolean;
+    source?:{tier:'leaderboard'|'immortal'|'pro';match:number;at:number;role:number;release:string;action?:string}}[];
   team_lead_basis?: 'earned' | 'net_worth';
   /** Up front — concrete, replay-backed positives from this match. */
   highlights: ReviewHighlight[];

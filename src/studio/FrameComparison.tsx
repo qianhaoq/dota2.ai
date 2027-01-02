@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  eventIndex, fmt, mapLink, recentDeath, sampleAt, selectedEvent,
+  eventIndex, fmt, mapLink, recentDeath, readingAt, selectedEvent,
   type Lang, type Playback, type Shot,
 } from './playback';
 import { label, mapName } from './replayCopy';
@@ -37,31 +37,31 @@ function autoPair(b: Playback, shot: Shot): Pair {
   return me >= 0 && me !== focus ? [me, focus] : [focus, null];
 }
 
-/** Measurements use actual whole-second positions, never the interpolated map.
+/** Measurements use recorded positions, never the interpolated map.
  * Don't compare two lives, a missing sample or an ambiguous multi-body unit. */
 function endpoints(b: Playback, seat: number | null, time: number) {
   if (seat == null || !b.heroes[seat]?.singleBody) return null;
   const state = (at: number) => {
-    const p = sampleAt(b, seat, at);
-    if (!p || p[2] !== 1 || recentDeath(b, seat, at)) return null;
+    const {sample:p,time:sampled} = readingAt(b, seat, at);
+    if (!p || sampled==null || p[2] !== 1 || recentDeath(b, seat, at)) return null;
     const [, , , hp, max] = p;
     const pct = hp != null && max != null && max > 0 && hp >= 0 && Number.isFinite(hp) && Number.isFinite(max)
       ? Math.min(100, Math.round(hp / max * 100)) : null;
-    return { x: p[0], y: p[1], pct };
+    return { x: p[0], y: p[1], pct, sampled };
   };
   const now = state(time);
-  const before = Math.floor(time) - 1;
-  let sameLife = now != null && before >= b.from;
-  for (let j = eventIndex(b.events, time); sameLife && j >= 0 && b.events[j].t >= before; j--) {
+  const prior=time-1>=b.from ? state(time-1) : null;
+  let sameLife = now != null && prior != null;
+  for (let j = eventIndex(b.events, time); sameLife && j >= 0 && b.events[j].t >= prior!.sampled; j--) {
     const e = b.events[j];
     if (e.target === seat && (e.kind === 'death' || e.kind === 'revive')) sameLife = false;
   }
-  return { now, prior: sameLife ? state(before) : null };
+  return { now, prior: sameLife ? prior : null };
 }
 
 type Endpoint = NonNullable<ReturnType<typeof endpoints>>['now'];
 function distance(a?: Endpoint, z?: Endpoint) {
-  if (!a || !z || ![a.x,a.y,z.x,z.y].every(Number.isFinite)) return null;
+  if (!a || !z || a.sampled!==z.sampled || ![a.x,a.y,z.x,z.y].every(Number.isFinite)) return null;
   return Math.round(Math.hypot(a.x - z.x, a.y - z.y));
 }
 
@@ -71,7 +71,6 @@ export function FrameComparison({ b, shot, lang, step, pause }: {
   const [pin, setPin] = useState<{ pair: Pair; stop: number | null; at?: number } | null>(null);
   const t = (key: keyof typeof words) => words[key][{ en:0, zh:1, ru:2, es:3 }[lang]];
   const say = label(lang);
-  const tick = Math.floor(shot.time);
   // Manual picks persist for the current play. Stepping keeps the same pair
   // even if the next second contains a different cast or clears the chapter.
   const locked = pin && (pin.at == null ? pin.stop === shot.stop : pin.at === shot.time);
@@ -79,10 +78,15 @@ export function FrameComparison({ b, shot, lang, step, pause }: {
   const ends = pair.map(seat => endpoints(b, seat, shot.time));
   const value = distance(ends[0]?.now, ends[1]?.now);
   const old = value == null ? null : distance(ends[0]?.prior, ends[1]?.prior);
-  const prev = tick > b.from;
+  const ticks = (k:'now'|'prior') => {
+    const times=ends.flatMap(e=>e?.[k] ? [e[k].sampled] : []);
+    const at=times[0];
+    return at!=null && times.every(t=>t===at) ? fmt(at,!Number.isInteger(at)):null;
+  };
   const measure = (n: number) => n.toLocaleString(lang);
   const readout = value == null ? '—' : (old == null ? '' : measure(old) + ' → ') + measure(value) + ' ' + t('units');
-  const first = prev ? fmt(tick - 1) + ' → ' : '';
+  const prior=ticks('prior'), latest=ticks('now');
+  const first = prior && latest ? prior + ' → ' : '';
   const shift = (delta: number) => {
     const at = (Math.floor(shot.time * 10 + .00001) + delta * 10) / 10;
     if (at < b.from || at > b.to) return;
@@ -97,7 +101,7 @@ export function FrameComparison({ b, shot, lang, step, pause }: {
     const transition = i == null ? null : recentDeath(b, i, shot.time);
     const status = !unit ? '' : hp != null ? <>{oldHp != null && oldHp !== hp && <span className="rd-old-hp">{oldHp}→</span>}{hp}%</> :
       transition?.kind === 'revive' ? say('revive') :
-        transition?.kind === 'death' || (i != null && ends[slot] && sampleAt(b, i, shot.time)?.[2] === 0) ? say('fallen') : '—';
+        transition?.kind === 'death' || (i != null && ends[slot] && readingAt(b, i, shot.time).sample?.[2] === 0) ? say('fallen') : '—';
     return <div className="rd-compare-hero" data-side={unit?.side}>
       {unit && <InkPortrait hero={unit.hero} width={40} height={40}/>}
       <span>{name}</span>
@@ -117,7 +121,7 @@ export function FrameComparison({ b, shot, lang, step, pause }: {
     </div>;
   }
   const numbers = <>
-    <small>{first}{fmt(tick)}{locked && <i aria-hidden="true">↺</i>}</small>
+    <small>{first}{latest??'—'}{locked && <i aria-hidden="true">↺</i>}</small>
     <strong><span className="rd-heading-hidden">{t('distance')} </span>{readout}</strong>
   </>;
   return <div className="rd-compare-box"><div className="rd-compare" role="group" aria-label={t('compare')}>

@@ -602,6 +602,12 @@ try {
 
         const panel = page.getByTestId('dota2ai-dsh-panel');
         await panel.waitFor({ state: 'visible', timeout: 15_000 });
+        // The host loads the panel's stylesheet as text. A working route alone
+        // would not catch an omitted comparison, study or map stylesheet.
+        const styles = await page.locator('style[data-plugin="dota2ai"]').allTextContents();
+        for (const selector of ['.lc-trigger', '.lc-step', '.sp-points', '.mi-sheet']) {
+          assert.ok(styles.some(css => css.includes(selector)), 'installed panel styles include ' + selector);
+        }
         const searchInput = panel.locator('input, [role="textbox"]').first();
         await searchInput.waitFor({ state: 'visible', timeout: 10_000 });
         assert.equal(await panel.locator('.hm-ways').count(), 0, 'web install instructions hidden in DSH panel');

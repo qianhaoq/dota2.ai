@@ -7,7 +7,7 @@ WORKDIR /app
 # App code and extractor binary stay root-owned & read-only at runtime for USER node;
 # per-job temp work dirs are created under /tmp.
 COPY ${EXTRACTOR_PATH} /app/bin/dota-extract
-COPY lib/agent/tracePipeline.js lib/agent/traceBuild.js lib/agent/stores.js lib/agent/replayArchive.js lib/agent/sharedDailyCap.js ./lib/agent/
+COPY lib/agent/tracePipeline.js lib/agent/traceBuild.js lib/agent/traceAssembler.js lib/agent/stores.js lib/agent/replayArchive.js lib/agent/sharedDailyCap.js ./lib/agent/
 COPY lib/matchReview/replayIngest ./lib/matchReview/replayIngest
 COPY packages/review-engine/src/trace ./packages/review-engine/src/trace
 COPY scripts/trace-worker.mjs ./scripts/trace-worker.mjs
