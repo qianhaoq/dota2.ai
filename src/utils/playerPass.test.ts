@@ -9,7 +9,7 @@ import { runDeepReview } from '../../lib/agent/deepReview.js';
 import { createFailover } from '../../lib/agent/failover.js';
 import { createAgentService } from '../../lib/agent/service.js';
 import { linkHeroNames } from '../../packages/review-engine/src/trace/index.js';
-import { bindPlayers, checkedCue, playerDossier, recheckPlayers } from '../../lib/agent/review/players.js';
+import { bindPlayers, checkedCue, inspectPlayers, playerDossier, recheckPlayers } from '../../lib/agent/review/players.js';
 import { fillMissingPlayers, SUBMIT_PLAYERS } from '../../lib/agent/review/playerPass.js';
 import { tideStudy } from '../../scripts/tide-study.mjs';
 import { studyComplete } from '../../scripts/coach-study.mjs';
@@ -233,5 +233,86 @@ describe('personal replay cues on an admitted review',()=>{
       expect(cached.review.players).toEqual(ready.review.players);
       expect(complete).toHaveBeenCalledTimes(3);
     }finally{rmSync(dir,{recursive:true,force:true});}
+  });
+
+  it('accepts an exact clip clock on Axe in 9100904020 while failing closed on fabricated claims and off-roster heroes (any case)',async()=>{
+    const bmBytes = gunzipSync(readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url)));
+    const bmDossier = playerDossier(linkHeroNames(JSON.parse(bmBytes.toString())))!;
+    const axeRow = bmDossier.rows.find((r:any)=>r.hero==='axe')!;
+    // log:cast:1119 is Axe Culling Blade on Sven at 1668.4s (27:48), with Berserker's Call in nearby.
+    const cull = axeRow.clips.find((c:any)=>c[0]==='log:cast:1119')!;
+    expect(cull[1]).toBe(1668.4);
+
+    // Bug 1 regression: exact clip clock ("27:48") previously passed checkedCue() but failed verifyText() with kind:'time'.
+    const withClock = {
+      hero: 'axe',
+      ref: 'log:cast:1119',
+      text: "At 27:48 Axe chained Berserker's Call into Culling Blade on Sven — check whether allies could follow.",
+    };
+    expect(bindPlayers([withClock], bmDossier, 'en')).toHaveLength(1);
+    expect(recheckPlayers(bindPlayers([withClock], bmDossier, 'en'), bmDossier, 'en')).toHaveLength(1);
+
+    // Pre-horn negative clock check via clockToSeconds: -0:30 matches -30.4s, rejects +0:30 and -0:31.
+    const bmRoster = bmDossier.rows.map((r:any)=>r.hero);
+    expect(checkedCue('At -0:30 Axe contested the bounty rune.', 'en', -30.4, bmRoster)).toBe(true);
+    expect(checkedCue('At 0:30 Axe contested the bounty rune.', 'en', -30.4, bmRoster)).toBe(false);
+    expect(checkedCue('At -0:31 Axe contested the bounty rune.', 'en', -30.4, bmRoster)).toBe(false);
+
+    // Strict verification preserved (zero false-negatives): wrong clock, fabricated numbers, sight claims,
+    // off-roster heroes in ANY casing (lowercase or capitalized), handles, and bogus/cross-seat refs all fail closed.
+    const expectedRejections: [any, string, string][] = [
+      [{ hero: 'axe', ref: 'log:cast:1119', text: "At 27:49 Axe used Culling Blade on Sven." }, 'en', 'clock_mismatch'],
+      [{ hero: 'axe', ref: 'log:cast:1119', text: "At 22:11 Axe used Culling Blade on Sven." }, 'en', 'clock_mismatch'],
+      [{ hero: 'axe', ref: 'log:cast:1119', text: "Axe hit 3 heroes with Berserker's Call before Culling Blade." }, 'en', 'number'],
+      [{ hero: 'axe', ref: 'log:cast:1119', text: "Axe saw Sven low and cast Culling Blade." }, 'en', 'sight'],
+      [{ hero: 'axe', ref: 'log:cast:1119', text: "Axe blinked onto doom and cast Culling Blade on Sven." }, 'en', 'off_roster_hero'],
+      [{ hero: 'axe', ref: 'log:cast:1119', text: "Axe blinked into Tiny and cast Culling Blade on Sven." }, 'en', 'off_roster_hero'],
+      [{ hero: 'axe', ref: 'log:cast:1119', text: "Axe waited for Doom before Culling Blade on Sven." }, 'en', 'off_roster_hero'],
+      [{ hero: 'axe', ref: 'log:cast:1119', text: "Axe jumped dazzle before Culling Blade on Sven." }, 'en', 'off_roster_hero'],
+      [{ hero: 'axe', ref: 'log:cast:1119', text: "Axe esperó a muerta antes de usar Hoja Selectiva sobre Sven." }, 'es', 'off_roster_hero'],
+      [{ hero: 'axe', ref: 'log:cast:1119', text: "Axe copied ursa and blinked onto Sven." }, 'en', 'off_roster_hero'],
+      [{ hero: 'axe', ref: 'log:cast:1119', text: "Axe used Culling Blade (cast:axe:culling_blade:1) on Sven." }, 'en', 'handle_or_markup'],
+      [{ hero: 'axe', ref: 'log:cast:999999', text: "Axe cast Culling Blade on Sven." }, 'en', 'unknown_ref'],
+    ];
+    for (const [entry, lang, reason] of expectedRejections) {
+      const inspected = inspectPlayers([entry], bmDossier, lang);
+      expect(inspected.notes).toHaveLength(0);
+      expect(inspected.rejected).toEqual([{ hero: entry.hero, ref: entry.ref, reason }]);
+    }
+
+    // Bug 3 regression: fillMissingPlayers & stages.players surface structured rejection + unknown_hero + omission diagnostics.
+    const got: any = await fillMissingPlayers({
+      complete: async () => call([
+        { hero: 'axe', ref: 'log:cast:1119', text: "Axe blinked into Tiny and cast Culling Blade." },
+        { hero: 'necrophos', ref: 'log:cast:1', text: "Necrophos held Reaper's Scythe." },
+        { hero: 'phantom_assassin', ref: bmDossier.rows[1].clips[0][0], text: "Phantom Assassin committed early — review the entry order." },
+      ]),
+      dossier: bmDossier,
+      players: [],
+      lang: 'en',
+      signal: undefined,
+    });
+    expect(got?.status).toBe('partial');
+    expect(got?.notes.map((n:any)=>n.hero)).toEqual(['phantom_assassin']);
+    expect(got?.rejected).toContainEqual({ hero: 'axe', ref: 'log:cast:1119', reason: 'off_roster_hero' });
+    expect(got?.rejected).toContainEqual({ hero: 'necrophos', ref: 'log:cast:1', reason: 'unknown_hero' });
+    expect(got?.rejected).toContainEqual({ hero: 'sven', ref: null, reason: 'omitted' });
+    expect(got?.rejected?.length).toBe(10);
+
+    // stages.players surfaces rejected diagnostics on partial runs and omits the field on complete runs.
+    const partialRun = await run(
+      coach(x => ({ ...x, players: undefined })),
+      vi.fn(async () => call([raw[0], { ...raw[1], text: '他在高地看见了熊战士。' }])),
+    );
+    expect(partialRun.usage.stages.players).toMatchObject({ requested: 10, accepted: 1, status: 'partial' });
+    expect(partialRun.usage.stages.players.rejected).toContainEqual({ hero: raw[1].hero, ref: raw[1].ref, reason: 'sight' });
+    expect(partialRun.usage.stages.players.rejected).toContainEqual({ hero: raw[2].hero, ref: null, reason: 'omitted' });
+
+    const completeRun = await run(
+      coach(x => ({ ...x, players: undefined })),
+      vi.fn(async () => call(raw)),
+    );
+    expect(completeRun.usage.stages.players).toMatchObject({ requested: 10, accepted: 10, status: 'complete' });
+    expect(completeRun.usage.stages.players).not.toHaveProperty('rejected');
   });
 });
