@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { DEEP_REVIEW_PROMPT_VERSION, REPAIR_HELP, SUBMIT_REVIEW, TRANSLATE_SYSTEM, deepReviewSystem } from '../../lib/agent/deepReview.js';
+import { playerInstructions } from '../../lib/agent/review/players.js';
+import { STUDY_HINT } from '../../lib/agent/study/lookup.js';
 import { SUBMIT_REVIEW_WITH_SLOTS } from '../../lib/agent/review/schema.js';
 import { STRUCTURED_SLOT_PROMPT_ADDENDUM } from '../../lib/agent/review/slotRender.js';
 import { COMPACT_REPAIR_INSTRUCTION } from '../../lib/agent/review/compactRepair.js';
@@ -40,7 +42,7 @@ const stripTool = ({ name, description, input_schema }: { name: string; descript
  *
  * Changing any of these requires raising `DEEP_REVIEW_PROMPT_VERSION` and updating `PIN`.
  */
-const PIN = { version: 177, hash: 'a5c58f783f2355b56cac18054afba77cde5aac1e43316ed4fcfaecaae1893a08' };
+const PIN = { version: 182, hash: '2111fd105e5556970812cbf1a57b8b1880ca79457e8ad7a1eac5dd8611dc803d' };
 
 /**
  * Layer 2 — Independent Surface Change-Detection Pins (DECOUPLED from `DEEP_REVIEW_PROMPT_VERSION`).
@@ -60,7 +62,7 @@ const SURFACE_PINS = {
   playerCoachVersion: 6,
   playerCoach: '79575790595bac763d301cc7d289e2a5d7af41a8d56cd5f93d64cf054aa74289',
   coachPersona: '03fa8f4cbd390b6fda3520b81364d4d17733d8375e5fc16d09532d44b354c7a9',
-  externalToolDocs: '42402ca66228c50c52192acd5d68a81bb46961fe0449821f3ebb7d16214e94f3',
+  externalToolDocs: 'c35eb44d962d410c67fd34addbb6cf4730a81ef55314486c28b90c0eab7cc3cb',
 };
 
 function promptHash() {
@@ -86,6 +88,8 @@ function promptHash() {
       support: trendsPromptNote('support'),
     },
     playerHistoryNote: playerHistoryPromptNote(),
+    playerInstructions: playerInstructions({rows:[]}),
+    studyHint: STUDY_HINT,
     tools: AGENT_TOOLS.map(stripTool),
     degradedTools: DEGRADED_TOOL_SPECS.map(stripTool),
     webSearchTool: stripTool(WEB_SEARCH_TOOL),

@@ -1,13 +1,13 @@
 import type { CoachReport } from '../coach/types';
 import { inkTrendData, type TrendRow } from './inkTrendData';
 import {
-  activeControl, atTime, cooldownAt, distanceFromPlayer, eventIndex, recentDeath, sampleAt,
+  activeControl, atTime, cooldownAt, distanceFromPlayer, eventIndex, recentDeath, sampleAt, readingAt,
   type Playback, type ReplayEvent, type Unit,
 } from './playback';
 
 export type LessonGear = { key: string; level: number | null; cd: ReturnType<typeof cooldownAt> };
 export type LessonSeat = {
-  index: number; hero: string; side: Unit['side']; at: number;
+  index: number; hero: string; side: Unit['side']; at: number|null;
   reviving?: true; alive: boolean | null; hp: number | null; maxHp: number | null;
   mana: number | null; level: number | null; distance: number | null;
   controls: string[] | null; ultimates: LessonGear[] | null; items: LessonGear[] | null;
@@ -34,21 +34,20 @@ export function awaitingRevival(b:Playback,index:number,t:number) {
   return false;
 }
 
-/** The sampled state is at the last whole second. The log can also show
+/** Use the same observed sample as the scene. The log can also show
  * actions and deaths between then and the pause, never after it. A timer
  * describes a cooldown, not whether a cast was possible. */
 export function lessonFrame(b: Playback, t: number): LessonSeat[] {
   if (!Number.isFinite(t) || t < b.from || t > b.to) return [];
-  const at = Math.floor(t);
   const recent = b.events.slice(eventIndex(b.events, t - 7) + 1, eventIndex(b.events, t) + 1)
     .filter(e => e.t >= b.from && e.key && e.ref && (e.kind === 'cast' || e.kind === 'item'));
   return b.heroes.map((unit, index) => {
+    const {time:at,sample}=readingAt(b,index,t);
     const base = { index, hero: unit.hero, side: unit.side, at };
     // Without a unique body neither the recorded location nor a named
     // caster in the log identifies this player with certainty.
     if (!unit.singleBody) return { ...base, alive:null, hp:null, maxHp:null, mana:null, level:null,
       distance:null, controls:null, ultimates:null, items:null, actions:null };
-    const sample = sampleAt(b, index, t);
     const transition = recentDeath(b, index, t);
     const alive = transition ? (transition.kind === 'death' ? false : null) :
       sample?.[2] === 1 ? true : sample?.[2] === 0 ? false : null;

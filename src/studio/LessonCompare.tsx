@@ -96,7 +96,7 @@ export function LessonCompare({b,c,log,lang,open}:Props) {
             <small>{observed ? (pinned == null ? target : position)+' · '+observed : unknown}</small>
           </div>
           {frame[me] && <>
-            <small>{sample} <time>{fmt(frame[me].at)}</time></small>
+            <small>{sample} <time>{frame[me].at==null?'—':fmt(frame[me].at,frame[me].at%1!==0)}</time></small>
             {status(frame[me])}
             <div className="lc-gap">{distance} <b>{hero?.distance?.toLocaleString(lang) ?? '—'}</b></div>
             {hero && status(hero)}

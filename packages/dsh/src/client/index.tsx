@@ -17,6 +17,13 @@ import combatCss from '../../../../src/pve/combat.css';
 import mineCss from '../../../../src/pve/mine.css';
 import n5Css from '../../../../src/pve/n5.css';
 import studioCss from '../../../../src/studio/studio.css';
+import fieldCss from '../../../../src/studio/field.css';
+import casePanelCss from '../../../../src/studio/casePanel.css';
+import matchItemsCss from '../../../../src/studio/matchItems.css';
+import tenBoardCss from '../../../../src/studio/tenBoard.css';
+import mapToolsCss from '../../../../src/studio/mapTools.css';
+import studyProgressCss from '../../../../src/studio/studyProgress.css';
+import laneCompareCss from '../../../../src/studio/laneCompare.css';
 import deskCss from '../../../../src/studio/desk.css';
 import directorCss from '../../../../src/studio/director.css';
 import rolesCss from '../../../../src/studio/roles.css';
@@ -55,7 +62,7 @@ export const inject = [
 const PANEL_ID = 'dota2ai';
 // Every stylesheet a component of the app imports for itself: here those imports give text, not a style tag
 // (src/utils/dshCss.test.ts holds this list to the app's own imports).
-const COMBINED_CSS = [tokensCss, coachCss, cardsCss, heroCoachCss, agentCss, posterCss, posterHomeCss, patchCss, studioCss, deskCss, directorCss, rolesCss, inkPortraitCss, inkGalleryCss, inkTrendsCss, frameComparisonCss, inkOverviewCss, inkLessonCss, lessonCompareCss, deskNotesCss, inkHeroPickerCss, inkReviewWaitingCss, inkEntryCss, communityCss, statsCss, pveCss, practiceCss, combatCss, mineCss, n5Css, dshOverridesCss].join('\n');
+const COMBINED_CSS = [tokensCss, coachCss, cardsCss, heroCoachCss, agentCss, posterCss, posterHomeCss, patchCss, studioCss, deskCss, directorCss, fieldCss, casePanelCss, matchItemsCss, tenBoardCss, mapToolsCss, studyProgressCss, laneCompareCss, rolesCss, inkPortraitCss, inkGalleryCss, inkTrendsCss, frameComparisonCss, inkOverviewCss, inkLessonCss, lessonCompareCss, deskNotesCss, inkHeroPickerCss, inkReviewWaitingCss, inkEntryCss, communityCss, statsCss, pveCss, practiceCss, combatCss, mineCss, n5Css, dshOverridesCss].join('\n');
 
 export async function apply(ctx: any): Promise<void> {
   const unmountRemote = await ctx.remote.$mount(remoteInfo);

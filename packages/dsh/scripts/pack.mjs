@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { buildPlugin } from './build.mjs';
 import { renderCommandPins } from './commandPins.mjs';
 import { checkHostCompatibility } from './hostCompatibility.mjs';
+import { auditStudy } from '../../../scripts/hero-study-audit.mjs';
 
 const pkgDir = fileURLToPath(new URL('..', import.meta.url));
 const repo = resolve(pkgDir, '../..');
@@ -113,7 +114,7 @@ export const DSH_DATA_LAYOUT = Object.freeze([
     dest: 'data/kb',
   }),
   Object.freeze({
-    kind: 'dir',
+    kind: 'references',
     src: 'lib/data/reference/data',
     dest: 'data/reference/data',
   }),
@@ -147,6 +148,18 @@ export function stageDshData({ repoRoot = repo, stageDir }) {
       packagedPatchFiles = selectDshPatchSnapshots(readdirSync(srcPath), currentMajor);
       for (const file of packagedPatchFiles) {
         cpSync(join(srcPath, file), join(destPath, file));
+      }
+    } else if (entry.kind === 'references') {
+      // Never recursively bundle a private corpus, unfinished index, evaluation
+      // transcripts or a retired version that happens to be on the build host.
+      const study = join(srcPath,'study');
+      const { snapshot,coverage } = auditStudy({root:study});
+      mkdirSync(join(destPath,'study',snapshot),{recursive:true});
+      for(const file of readdirSync(srcPath,{withFileTypes:true})) {
+        if (file.isFile() && file.name.endsWith('.json')) cpSync(join(srcPath,file.name),join(destPath,file.name));
+      }
+      for (const name of ['current.json',snapshot+'/manifest.json',...coverage.map(r=>snapshot+'/'+r.id+'.json.gz')]) {
+        cpSync(join(study,name),join(destPath,'study',name));
       }
     } else if (entry.kind === 'dir') {
       cpSync(srcPath, destPath, { recursive: true });

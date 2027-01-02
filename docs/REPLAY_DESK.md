@@ -10,7 +10,10 @@ npm run build
 npm run preview:coach
 ```
 
-Open [the entry page](http://127.0.0.1:4180/?lang=zh&internal=1). The study server uses two recorded PvP traces and PvE fixtures, scripted commentary in four languages and the actual tools, verifier and web routes. No paid model, provider key or client application is needed. Only the sample commentary is scripted. It is outside the production bundle. The normal test server remains `npm run preview:mock`. For live inference configure the provider and storage as described in [the pipeline](AGENT_PIPELINE.md).
+Open [the entry page](http://127.0.0.1:4180/?lang=zh&internal=1). The study server uses four recorded PvP traces and PvE fixtures, scripted commentary in four languages and the actual tools, verifier and web routes. No paid model, provider key or client application is needed. Only the sample commentary is scripted. It is outside the production bundle. The normal test server remains `npm run preview:mock`. For live inference configure the provider and storage as described in [the pipeline](AGENT_PIPELINE.md).
+
+- Open [Tidehunter’s report](http://127.0.0.1:4180/r/9091400302?hero=tidehunter&lang=zh&internal=1). Compare incoming damage, then open his purchases. Two sentry orders at 30:04.4 and 30:04.6 must remain distinct. Expand Pudge, click 22:25.0 and open the five-second damage breakdown. The main review stays on Tidehunter.
+- Open [Beastmaster’s two Roars](http://127.0.0.1:4180/r/9184670298?hero=beastmaster&lang=zh&internal=1). Pause three seconds before the first command, then run to 20:15.7. Widen to the nearest measured teammate, switch to the tactical map and open the [separate reference game](HERO_STUDY.md). Scrub that example and check the local clock. At 26:44.8, check the selected hero’s boots and then rewind.
 
 - Paste `9100904020 我玩兽王`. Open the evidence at 25:06. The tower has fallen and the damage dealers are split. Look at the casts near 25:19, then compare who can follow at 33:27.
 - Open [27:27.4](http://127.0.0.1:4180/r/9100904020?lang=zh&hero=beastmaster&t=1647.4). The attack target and the player's perspective are independent. Check PA at 27:27.3, then step forward a tenth. Sven's Blink comes later. In 3D, drag to orbit, pinch to zoom or use the keyboard and zoom buttons.
@@ -68,9 +71,39 @@ In the expanded evidence, the fight shows the opener, the selected hero’s firs
 
 Open a spell in the event list to inspect its remaining cooldown one second before the cast. Expand the damage sources under a death to see direct hero damage when several heroes contributed. The last ten one-second buckets can include the death second. They exclude the previous life and do not describe a complete assist record. Missing data stays unreported.
 
+## Reading the ten players
+
+`TenBoard` starts with a single local cue, the two rosters and final equipment. The six slots preserve empty spaces and duplicates. Neutral items, enchantments, backpack, Shard and Scepter have separate fields where recorded. A gap in the underlying source must never be silently filled from a future observation. The team comparison uses one scale for outgoing hero damage and incoming damage. Net worth, cumulative income and unspent gold are different quantities. Personnel changes, opening panels, comparing cases and moving the replay do not start a model job.
+
+- The scoreboard can arrive without a replay. If only a trace is available, the projection labels direct damage and incomplete data. A missing accounting source is unknown. Whole-game incoming damage sums mutually exclusive source rows once. Unassigned units stay in the remainder. The by-skill breakdown is a separate view of the same damage.
+- Expand a hero to check ordered skills, a time-aligned net-worth plot, support purchases and ward placements. Estimated support cost uses exact-version prices. Timed orders, holdings, uses, ward placements and dewards have separate sources. Transferred items need not be used by their buyer. Two purchases with the same timestamp and distinct log indices remain separate.
+- A verified player cue travels with a matching local event from the report. Its link keeps `hero` for the primary review and uses `read_as` for the subject. A regular player note requires the exact same game, language, slot, actor or target, event reference and time. The earlier decision view hides the outcome. A changed event cannot borrow the previous cue. Previously published camera lessons keep their own edit identity.
+
+### Compare two lanes
+
+On [Beastmaster's page](http://127.0.0.1:4180/r/9184670298?hero=beastmaster&lang=zh&internal=1), expand his row and open the lane comparison. The [study rules](HERO_STUDY.md#comparing-a-lane-and-the-next-two-rotations) separate a retrospective question from a decision made during a fight.
+
+- Choose minute 6. Compare the income from that one minute with the running difference. The 05:35.7 death was credited to Puck. The 155 direct damage by Beastmaster in the indicated window is a separate fact. Only this game's timestamp links to its replay.
+- Expand the 10–20 minute comparison. In the current game the enemy mid tier one fell at 11:00.5. Beastmaster's recorded position just before that was in the lower river. His next item in the list appears at 11:26.7 and the first activation at 12:18.7. The next tower, at 13:09.8, fell in the top lane. Locations at structure events and minute-midpoint observations have different sampling times. Neither implies participation.
+- Switch the reference game. Check that the opponents, item order and timestamps change together. When the same opposing heroes are unavailable, teach the distinction between roles and matchups. The other game's results are background only.
+
+## Playback data
+
+The web and DSH handlers share `/api/agent/:matchId/playback`. Without a wire option the expanded object remains readable for old clients. The web client can request `wire=columns1` and reconstruct that shape before rendering. The overview contains the normal clock, optional inventory intervals and event indices. `segment=40` fetches the measured states for 20:00–20:30 when available, with a boundary sample for interpolation. The segment parameter is a zero-based 30-second index. The client cancels obsolete requests, validates the game, hero and time range and retains up to eight segments per board.
+
+Trace build 6 retains the extractor's additional samples for display. It does not promote derived positions into evidence. Real slots in a sample are separate from a name observed in a held interval. With old data the panel shows only established information. A gap inside a measured segment blocks interpolation. Crossing a teleport, a blink or death also breaks the path. Damage buckets are shown over completed seconds. The event cursor can still point to a tenth. A command does not prove a hit or a disable.
+
+### Lane fronts, measurements and wards
+
+Where the recording has observed creeps, a pair of arrows represents the two leading groups in each lane. The point is the center of the leading cluster. The accompanying two numbers are the counts for the **whole lane**, in the current side's order. An observed empty lane can show a zero. Missing observations have no marker. The recent last-hit log credits a hero and a time. It cannot supply a creep coordinate, infer the position of a wave or prove the player was standing nearby.
+
+Use the tactical map to measure two selected heroes at a common observed time. A missing position prevents a measurement. A live ward can be selected and the replay can be moved back to its placement. A purchase, a placement and a credited removal are separate records. The map makes no claim about what either team could see. Switching between this map and the 3D scene keeps the local playback clock.
+
 ## Camera
 
 Open [Sven's cast at 12:41.4](http://127.0.0.1:4180/r/9100904020?lang=zh&hero=beastmaster&t=761.4) and choose 3D. Sven and Axe are far from the selected player. The camera fits their recorded positions to the viewport and turns to put them side by side. The inset locates the shot on the map. At [21:58.7](http://127.0.0.1:4180/r/9100904020?lang=zh&hero=beastmaster&t=1318.7), select each of the simultaneous casts in the event list. The pair, arrow and caption should all switch together.
+
+With structured replay data, the live scene opens in 3D for a recorded action when no dedicated client clip takes priority. An arrow marks a command directed at a unit. A separate control label needs its own record. The wider support view uses a common measurement for both endpoints. A ruler to the target may have a different distance from a table measured from the caster. Distance does not establish reach, visibility or the time a teammate could arrive. Tap the inset to inspect the map and placed wards. A lost WebGL context keeps the selected player, event and time on the map.
 
 For a guided play the camera stays on the chosen location throughout the clip. Selecting a hero hands control back to the player. A death can anchor the camera on the last recorded location while the piece disappears. A faint piece marks a screen overlap. It says nothing about invisibility or team vision. A low plinth marks a recorded tower loss.
 

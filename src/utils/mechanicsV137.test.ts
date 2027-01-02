@@ -250,11 +250,13 @@ describe('PR A (Prompt v137): cross-patch filtered KB mechanics, dual-mode item 
   });
 
   it('Prompt v160 keeps next_game_focus and legacy chapters removed from SUBMIT_REVIEW and stays within all hard caps', () => {
-    expect(DEEP_REVIEW_PROMPT_VERSION).toBe(177);
+    expect(DEEP_REVIEW_PROMPT_VERSION).toBe(182);
     const props = SUBMIT_REVIEW.input_schema.properties as Record<string, any>;
     expect(props.next_game_focus).toBeUndefined();
     expect(props.chapters).toBeUndefined();
-    expect(Object.keys(props).sort()).toEqual(['blind_spots', 'draft_blueprint', 'findings', 'game_plan', 'highlights', 'story', 'verdict', 'watch']);
+    expect(Object.keys(props).sort()).toEqual(['blind_spots', 'comparisons', 'draft_blueprint', 'findings', 'game_plan', 'highlights', 'players', 'story', 'verdict', 'watch']);
+    expect(props.comparisons).toMatchObject({type:'array',maxItems:3});
+    expect(SUBMIT_REVIEW.input_schema.required).not.toContain('comparisons');
     expect(props.watch).toMatchObject({
       type: 'array', maxItems: 4,
       items: { type: 'object', required: ['ref', 'ally', 'enemy'], additionalProperties: false },
@@ -275,6 +277,9 @@ describe('PR A (Prompt v137): cross-patch filtered KB mechanics, dual-mode item 
     expect(toolsJson.length + en.length + submitJson.length).toBeLessThan(20_000);
     expect(toolsJson.length + zh.length + submitJson.length).toBeLessThan(20_000);
     expect(toolsJson.length + es.length + submitJson.length).toBeLessThan(20_000);
+    const ru = deepReviewSystem('ru');
+    expect(Buffer.byteLength(ru, 'utf8')).toBeLessThan(10_000);
+    expect(toolsJson.length + ru.length + submitJson.length).toBeLessThan(20_000);
 
     expect(en).not.toContain('next_game_focus');
     expect(zh).not.toContain('next_game_focus');

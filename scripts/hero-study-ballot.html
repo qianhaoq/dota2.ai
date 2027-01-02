@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline'">
+<title>高端局对照盲评 · dota2.ai</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f1;color:#142c26;font:15px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1070px;margin:auto;padding:20px 18px 50px}header,nav,.row,footer{display:flex;flex-wrap:wrap;align-items:center;gap:9px}
+header,footer,.row{justify-content:space-between}h1,h2,h3,p{margin:0}h1,h2{font:700 23px/1.4 Georgia,serif}h2{font-size:21px}
+button,select{font:inherit;padding:7px 13px;background:white;color:inherit;border:1px solid #8faba0;border-radius:5px;cursor:pointer}
+button:disabled{opacity:.42;cursor:default}button:focus-visible,select:focus-visible{outline:3px solid #b95418;outline-offset:2px}
+[aria-pressed=true],[id=save]{color:white;background:#086454;border-color:#086454}
+.no[aria-pressed=true]{background:#953216;border-color:#953216}
+small,.sub{color:#52665f;font-size:13px}p{margin-top:9px}header{border-bottom:1px solid #b3c5bb;padding:0 0 12px}
+#local,.card{margin:14px 0;border:1px solid #c0d0c5;padding:15px;border-radius:6px;background:white;min-width:0;overflow-wrap:anywhere}
+#local{border-left:4px solid #086454;background:#fbfff9}
+#options{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}
+.card{display:flex;flex-direction:column;margin:0}.card nav{margin-top:auto;padding-top:16px}.card button{flex:1}
+.card h3{font-size:15px}.action{color:#963514;margin:10px 0 0;font-size:17px}strong{font-weight:650}
+.bars{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:12px 0 0}
+.bars div{display:grid;gap:5px;font-size:13px}i{height:5px;background:#e8ede8}i b{display:block;height:100%;background:#086454}
+i .rival{background:#bc4220}details{margin:8px 0 0;font-size:13px}summary{cursor:pointer;font-weight:600}
+footer{margin:18px 0 0}#status{color:#075647;font-weight:600}progress{accent-color:#086454;width:96px;height:10px}
+@media(max-width:560px){main{padding:12px}h1{font-size:20px}button,select{padding:8px}nav{gap:6px}.sub{font-size:12px}#local{position:relative}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>高端局对照盲评</h1><nav><button id="back">上一题</button><select id="list" aria-label="跳到题目"></select><button id="next">下一题</button></nav></header>
+<p>这段操作值得教练拿来和本局比较吗？先看敌我距离、血量和控制，再看关键装备。条件相近、能讲清选择就选「可对照」。缺少关键条件或容易误导就选「不适用」。</p>
+<section id="local"></section>
+<section id="options" aria-label="候选片段"></section>
+<footer><div><progress id="meter"></progress> <span role="status" id="status"></span></div>
+<nav><button id="todo">下个未评</button><button id="save" disabled>导出评分</button></nav></footer>
+<p class="sub">位置来自开局记录推断。距离只按采样点计算，不代表视野。生命值取整数。破折号表示没有可核对的记录。候选已去重并隐藏来源和排序。评分仅保留在当前页面，关页前请导出。</p>
+<small id="snapshot"></small>
+</main>
+<script id="data" type="application/json"><!-- DATA --></script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const {cards,names,split,snapshot}=JSON.parse(el('data').textContent);
+const ratings=Object.fromEntries(cards.map(c=>[c.id,{}]));
+const total=cards.reduce((n,c)=>n+c.options.length,0);
+let index=0;
+const num=v=>v==null?'—':v.toLocaleString('zh-CN');
+const label=s=>s?names[s]||s.replaceAll('_',' '):'—';
+const clock=t=>Math.floor(t/60)+':'+(Math.round(t*10)%600/10).toFixed(1).padStart(4,'0');
+const region=s=>s?s.split('_').map(k=>({ally:'己方',enemy:'敌方',river:'河道',top:'上',mid:'中路',bot:'下',lane:'路',jungle:'野区',base:'基地'})[k]||k).join(''):'—';
+const statusName=k=>({out_of_game:'脱离战场',silenced:'沉默',stunned:'眩晕',debuff_immune:'减益免疫'})[k]||label(k);
+function put(parent,tag,value,cls){
+  const node=document.createElement(tag);
+  if(value!=null)node.textContent=value;
+  if(cls)node.className=cls;
+  parent.append(node);
+  return node;
+}
+const missing=c=>Object.keys(ratings[c.id]).length<c.options.length;
+function progress(){
+  const done=Object.values(ratings).reduce((n,r)=>n+Object.keys(r).length,0);
+  el('meter').max=total||1;
+  el('meter').value=done;
+  el('status').textContent='已评 '+done+' / '+total;
+  el('save').disabled=el('todo').disabled=false;
+  if(done<total)el('save').disabled=true;
+  else el('todo').disabled=true;
+  for(const [i,c] of cards.entries())el('list').options[i].textContent=(i+1)+' / '+cards.length+(missing(c)?'':' ✓');
+}
+function block(box,row,title,max){
+  const head=put(box,'div',null,'row');
+  put(head,row.action?'h3':'h2',title);
+  put(head,'strong',clock(row.at)+' · '+region(row.region));
+  const vitals=[row.level==null?null:row.level+' 级',row.hp==null?null:'生命 '+num(row.hp)+'%',...(row.control||[]).map(statusName),'净资产 '+num(row.net)+(row.netAt!=null?'（'+clock(row.netAt)+'）':'')];
+  put(box,'p',vitals.filter(Boolean).join(' · '));
+  if(row.scope==='economy')put(box,'p','多单位英雄，仅比较经济和持有物品。','sub');
+  else{
+    const bars=put(box,'div',null,'bars');
+    for(const k of ['ally','enemy']){
+      const bar=put(bars,'div',(k==='ally'?'最近队友 ':'最近对手 ')+num(row[k]));
+      const lane=put(bar,'i');
+      if(row[k]!=null)put(lane,'b',null,k==='enemy'?'rival':'').style.width=(row[k]/max*100)+'%';
+    }
+  }
+  put(box,'p','持有　'+(row.held?.map(label).join('、')||'—'),'sub');
+  if(row.prior?.length){
+    const d=put(box,'details');
+    put(d,'summary','出手前的记录');
+    for(const [at,side,key] of row.prior)put(d,'div',clock(at)+' · '+({me:'本人',ally:'队友',enemy:'对手'})[side]+' · '+label(key));
+  }
+  if(row.action){
+    put(box,'strong',label(row.action)+(row.target?' → '+label(row.target):''),'action');
+    if(row.next)put(box,'div','随后　'+label(row.next),'sub');
+  }
+}
+function draw(i){
+  index=i;
+  const c=cards[i];
+  el('list').selectedIndex=i;
+  el('back').disabled=i===0;
+  el('next').disabled=i+1===cards.length;
+  const max=Math.max(1,...[c.query,...c.options.map(x=>x[1])].flatMap(x=>[x.ally,x.enemy]));
+  el('local').replaceChildren();
+  block(el('local'),c.query,label(c.hero)+' · '+c.role+' 号位',max);
+  el('options').replaceChildren();
+  if(!c.options.length)put(el('options'),'p','没有候选，保留此题用于统计空结果。');
+  for(const [j,[id,r]] of c.options.entries()){
+    const part=put(el('options'),'article',null,'card');
+    block(part,r,'片段 '+(j+1),max);
+    const nav=put(part,'nav');
+    const mark=()=>Array.from(nav.children).forEach((b,k)=>b.setAttribute('aria-pressed',String(ratings[c.id][id]===1-k)));
+    for(const value of [1,0]){
+      const b=put(nav,'button',value?'可对照':'不适用',value?'yes':'no');
+      b.onclick=()=>{ratings[c.id][id]=value;mark();progress()};
+    }
+    mark();
+  }
+  progress();window.scrollTo(0,0);
+}
+for(const c of cards)put(el('list'),'option');
+el('snapshot').textContent=snapshot;
+el('back').onclick=()=>draw(index-1);
+el('next').onclick=()=>draw(index+1);
+el('list').onchange=e=>draw(e.target.selectedIndex);
+el('todo').onclick=()=>{for(let k=1;k<=cards.length;k++){const i=(index+k)%cards.length;if(missing(cards[i]))return draw(i)}};
+el('save').onclick=()=>{
+  if(cards.some(missing))return;
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({snapshot,split,ratings},null,2)],{type:'application/json'}));
+  a.download='ratings-'+snapshot+'.json';a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+draw(0);
+</script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+#hs-strip{margin-top:10px;padding:9px 0 2px;container:hp / inline-size}
+#hs-strip[open]{padding-bottom:8px}
+#hs-strip .hp-tabs{gap:4px;margin:6px 0}
+#hs-strip .hp-tabs button{flex:1 1 auto;text-align:center;padding:6px 2px}
+.hp-key{gap:5px;font-size:13px;margin-bottom:6px}
+.hp-row{display:grid;grid-template-columns:minmax(0,1.35fr) repeat(6,minmax(0,1fr));align-items:center;gap:3px;margin:3px 0;font-size:13px}
+.hp-row small{text-align:center}
+.hp-row small:first-child{text-align:left}
+.hp-row button{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:4px;border-radius:4px;line-height:1.1;background:#edf2f2;min-height:37px;height:100%;padding:4px 1px;border:1px solid #172b280e}
+.cp-cut .hp-row button{background:#fff}
+.hp-row button:is(:hover,[aria-pressed=true]){background:#e4f0dc;border-color:var(--green)}
+.hp-row button[aria-pressed=true]{box-shadow:inset 0 -3px 0 var(--green)}
+.hp-row button .hs-icon{width:19px}
+.hp-l{color:#07537f}.hp-d{color:#65428b}.hp-n{color:#8b5606}.hp-u,.hp-trade{color:var(--muted)}
+.hp-fell{color:var(--red)}
+.hp-note{margin-top:6px}
+#hs-slice:not(:empty){padding:10px 12px 4px;margin-top:10px;background:#fffefa;border:1px solid #cdd9cc;border-radius:4px}
+.hp-hd{justify-content:flex-start;gap:6px 12px;margin-bottom:6px;font-size:14px}
+.hp-hd button{margin-left:auto}
+.hp-events{display:flex;gap:3px 8px;flex-wrap:wrap;margin-bottom:7px}
+.hp-events button{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;max-width:100%;min-height:30px;line-height:1.25;font-weight:500;overflow-wrap:anywhere}
+.hp-events .hs-icon{width:21px}
+.hp-events time{font-size:12px;color:var(--ink);font-weight:600}
+.hp-farm button{background:#edf1ec;border-radius:3px;border:0;padding:4px 6px;margin:0}
+.hp-farm button:hover{background:#dbe7dd}
+#hs-slice details{font-size:13px;padding:7px 0}
+#hs-slice details summary{color:var(--ink);margin:0}
+#hs-slice details[open] summary{margin-bottom:4px}
+@container hp (max-width:570px){
+  .hp-row{grid-template-columns:5em repeat(6,minmax(0,1fr));gap:2px;font-size:12px}
+  .hp-key{font-size:12px}
+  .hp-row button{gap:2px;min-height:40px}
+  .hp-row small{font-size:11px}
+  .hp-row button .hs-icon{width:17px}
+  #hs-slice:not(:empty){padding:8px}
+  .hp-hd{gap:5px;font-size:13px}
+  .hp-events{gap:4px 5px}
+  .hp-events button{font-size:12px}
+  .hp-events time{font-size:11px}
+}

@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -2476,6 +2477,11 @@ describe('bundle', () => {
     try {
       const out = await buildPlugin({ outfile: join(dir, 'index.js') });
       const code = readFileSync(out, 'utf8');
+      const parser = await import(pathToFileURL(join(dir,'localParser.js')).href);
+      expect(parser.createTracePipeline).toBeTypeOf('function');
+      expect(await parser.parseLocalDemFile({matchId:1})).toEqual({ok:false,reason:'no_extractor'});
+      const assembler = await import(pathToFileURL(join(dir,'traceAssembler.js')).href);
+      expect(assembler.createTraceBuilder).toBeTypeOf('function');
       const bare = [...code.matchAll(/^import [^;]*? from "([^".][^"]*)";$/gm)].map((m) => m[1]).filter((s) => !s.startsWith('node:'));
       expect([...new Set(bare)].sort()).toEqual([
         '@deepseek-ai/dsh-llm',

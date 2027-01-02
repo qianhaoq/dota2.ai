@@ -5,6 +5,7 @@ import { ArrowRight, ChevronLeft, ChevronRight, CirclePlay, X } from '../coach/I
 import { renderInlineProse } from '../coach/CoachProse';
 import { InkPortrait } from './InkPortrait';
 import { LessonCompare } from './LessonCompare';
+import { CasePanel } from './CasePanel';
 import { LessonScene, type Cursor } from './LessonScene';
 import { chapterKeyPlays, chapterLog, controlWindows, linkedMoments, type Chapter, type LessonNote } from './lessonChapters';
 import { lessonTrends, awaitingRevival } from './lessonFrame';
@@ -132,6 +133,8 @@ function Page({b,c:original,lang,review,open,report}:Props & {c:Chapter}) {
     </div>
     {revealed && <div className="il-right">
       <Coach {...{b,lang,c,open,read}}/>
+      <CasePanel board={b} at={c.at} lang={lang} review={review} refs={c.notes.flatMap(n=>n.evidence.flatMap(e=>e.refs))}
+        pause={()=>update(s=>({...s,playing:false}))}/>
       {linked.length>0 && <div className="il-linked">
         <b>{w('linked')}</b>
         {[original,...linked].map((ch,i)=>{

@@ -23,6 +23,8 @@ import { fileURLToPath } from 'node:url';
 import { staticNotFound } from '../lib/staticNotFound.js';
 import { DSH_PLUGIN_VERSION } from '../lib/dshRelease.js';
 import { studyComplete } from './coach-study.mjs';
+import { ROAR_MATCH } from './roar-study.mjs';
+import { TIDE_MATCH } from './tide-study.mjs';
 import { createReplayClips } from '../lib/replayClips.js';
 import { createReplayFilms } from '../lib/replayFilms.js';
 import { createMockAgent } from './mock-agent.mjs';
@@ -48,7 +50,10 @@ const extraMatches = new Map([
 const study = process.env.COACH_STUDY === '1' || process.argv.includes('--coach-study');
 const extraTraces = new Map();
 if (study) {
+  extraTraces.set(TIDE_MATCH,readFileSync(path.join(ROOT,'packages/review-engine/test/fixtures/trace-'+TIDE_MATCH+'.json.gz')));
   const fixture=file=>readFileSync(path.join(ROOT,'evals/coach',file));
+  extraMatches.set(ROAR_MATCH,JSON.parse(fixture('match'+ROAR_MATCH+'.public.json').toString()));
+  extraTraces.set(ROAR_MATCH,fixture('trace-'+ROAR_MATCH+'.json.gz'));
   extraMatches.set(LANE_MATCH,JSON.parse(fixture('match'+LANE_MATCH+'.public.json').toString()));
   extraTraces.set(LANE_MATCH,fixture('trace-'+LANE_MATCH+'.json.gz'));
 }
@@ -87,13 +92,15 @@ app.post('/api/events', (_req, res) => {
 if (study) {
   // A cold link opens on the same verified material, including from a fresh browser.
   for (const lang of ['en','zh','ru','es']) {
+    await mockAgent.service.start(String(ROAR_MATCH),'beastmaster',lang);
+    await mockAgent.service.start(String(TIDE_MATCH),'tidehunter',lang);
     await mockAgent.service.start('9100904020', 'beastmaster', lang);
     await mockAgent.service.start('9100904020', 'sven', lang);
     await mockAgent.service.start(String(LANE_MATCH), 'night_stalker', lang);
     await mockAgent.service.start(String(LANE_MATCH), 'slark', lang);
     await mockAgent.service.start(String(LANE_MATCH), 'witch_doctor', lang);
   }
-  const studyHead = `<meta name="dota2ai:showcase" content="9100904020:beastmaster ${LANE_MATCH}:night_stalker"><style>
+  const studyHead = `<meta name="dota2ai:showcase" content="9100904020:beastmaster ${ROAR_MATCH}:beastmaster ${TIDE_MATCH}:tidehunter ${LANE_MATCH}:night_stalker"><style>
     .cx-brand::after {content:'Scripted demo';font:600 11px/1.35 system-ui;color:inherit;opacity:.85}
     .cx-brand:lang(zh)::after {content:'预录讲解'}
     .cx-brand:lang(ru)::after {content:'Демо'}

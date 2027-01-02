@@ -3,6 +3,7 @@ import { SafeImg } from '../coach/ui';
 import type { CoachReport, Player } from '../coach/types';
 import { itemIconUrl } from './dotaAssets';
 import { CrossedSwordsIcon, FactionCrest } from './DotaIcons';
+import { TenBoard,hasTen } from '../studio/TenBoard';
 
 type Lang = 'en' | 'zh' | 'ru' | 'es';
 type Bi = Record<Lang, string>;
@@ -314,6 +315,7 @@ export const MatchGoldCurve: React.FC<{
  */
 export const MatchBoard: React.FC<{ report: CoachReport; hero?: string | null; lang: Lang; /** The replay's own lead per minute: used when the match record has no gold curve. */ replayLead?: number[] | null; /** What that lead is: gold earned (summed from the replay's combat log) or net worth (the replay's graph). */ replayLeadIs?: 'gold' | 'net_worth'; /** Render the gold lead curve above the line-ups (set false when already displayed in #review-turn). */ showGoldCurve?: boolean; onAskHero?: (heroSlug: string, heroName: string) => void; onJumpTime?: (sec: number) => void }> = ({ report, hero = null, lang, replayLead = null, replayLeadIs = 'net_worth', showGoldCurve = true, onAskHero, onJumpTime }) => {
   const players = Array.isArray(report.players) ? report.players : [];
+  const detailed = hasTen(report) && players.some(p=>p.detail);
   const me = hero ? players.find((p) => p.hero?.slug === hero) ?? null : null;
   const sides: boolean[] = me && !me.radiant ? [false, true] : [true, false];
   const m = report.match ?? ({} as CoachReport['match']);
@@ -344,9 +346,10 @@ export const MatchBoard: React.FC<{ report: CoachReport; hero?: string | null; l
     </>
   );
   return (
-    <section className="ag-board" aria-label={T.scoreboard[lang]}>
-      <h2>{T.scoreboard[lang]}</h2>
-      {(winner != null || score || num(m.duration)) && (
+    <section className={detailed ? "ag-board tb-report" : "ag-board"} aria-label={T.scoreboard[lang]}>
+      {detailed ? <TenBoard report={report} hero={hero} lang={lang} ask={onAskHero}
+        jump={onJumpTime?(_,sec)=>onJumpTime(sec):undefined}/> : <h2>{T.scoreboard[lang]}</h2>}
+      {!detailed && (winner != null || score || num(m.duration)) && (
         <p className="ag-board-head">
           {winner != null && <b className={winner ? 'is-radiant' : 'is-dire'}><FactionCrest side={winner ? 'radiant' : 'dire'} size={15} /> {lang === 'es' ? `${T.won[lang]} de ${winner ? T.radiant[lang] : T.dire[lang]}` : `${winner ? T.radiant[lang] : T.dire[lang]} ${T.won[lang]}`}</b>}
           {score && <span className="ag-board-score"><span className="is-radiant">{score[0]}</span> <CrossedSwordsIcon size={12} /> <span className="is-dire">{score[1]}</span></span>}
@@ -355,7 +358,7 @@ export const MatchBoard: React.FC<{ report: CoachReport; hero?: string | null; l
         </p>
       )}
       {showGoldCurve && (adv.length > 2 ? <GoldCurve adv={adv} lang={lang} mine={me ? (me.radiant ? 'radiant' : 'dire') : null} title={fromReplay ? (replayLeadIs === 'gold' ? T.goldReplayEarned : T.goldReplay) : T.gold} onJumpTime={onJumpTime} /> : showHead && <p className="ag-gold-none">{T.goldNone[lang]}</p>)}
-      {sides.map((radiant) => {
+      {!detailed && sides.map((radiant) => {
         const team = teamOf(radiant);
         if (!team.length) return null;
         const totals = team.map(p=>p.net_worth);

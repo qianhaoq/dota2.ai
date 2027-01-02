@@ -37,6 +37,8 @@
     "@types/three": "^0.188.0",
     "@vitejs/plugin-react": "^4.7.0",
     "concurrently": "^9.2.5",
+    "esbuild": "0.25.12",
+    "fflate": "0.8.4",
     "glob": "^15.0.14",
     "jsdom": "^25.0.1",
     "protobufjs": "^8.8.1",
