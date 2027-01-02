@@ -185,6 +185,49 @@ describe('prod-quality: what the stored reviews say about themselves (#623 0.4)'
     expect(reviewRow(file, bundle({ review: undefined }))!.findings_without_advice).toBeNull();
   });
 
+  it('counts both spellings of full item analysis once per review, for the same hero only (#626)', () => {
+    const call = (args: Record<string, unknown>) => ({ name: 'item_analysis', args, ok: true });
+    const implicit = call({ hero: 'omniknight' });
+    const full = call({ mode: 'full', hero: 'omniknight' });
+    const logs = [
+      [implicit, full, full, implicit],
+      [full, { name: 'game_state' }, implicit],
+      [implicit, implicit, call({ hero: 'ursa', mode: 'full' })],
+      [full, full, { ...implicit, ok: false }],
+      [implicit, call({ hero: 'omniknight', mode: 'timeline' }), call({ hero: 'omniknight', mode: null })],
+      [implicit, call({ hero: 'omniknight', mode: 'full', extra: 1 }), { ...full, name: 'other' }],
+      [implicit],
+      [full],
+      [],
+    ];
+    const records = logs.map((log, i) => ({
+      file: `${i + 1}.ursa.ru.p187.review.json`, data: bundle({ tool_call_log: log, tool_calls: log.length }),
+    }));
+    expect(records.map(({ file, data }) => reviewRow(file, data)!.item_analysis_both_defaults))
+      .toEqual([true, true, false, false, false, false, false, false, false]);
+    const report = buildProdQualityReport(records);
+    expect(report.groups[0].item_analysis_both_defaults).toEqual({ known: 9, yes: 2, rate: 2 / 9 });
+    expect(formatProdQualityMarkdown(report)).toContain('with and without `mode: "full"` · 22% (2/9)');
+    expect(JSON.stringify(report)).not.toContain('omniknight');
+    // A discarded repair still ran the tool. Its call remains only in the full log.
+    expect(reviewRow(records[0].file, bundle({ tool_calls: 1, tool_call_log: [implicit, full] }))!.item_analysis_both_defaults).toBe(true);
+  });
+
+  it('excludes missing or incomplete logs and copied translation logs from item analysis rates', () => {
+    const file = '1.ursa.ru.p187.review.json';
+    const call = { name: 'item_analysis', args: { hero: 'ursa' }, ok: true };
+    const full = { ...call, args: { hero: 'ursa', mode: 'full' } };
+    const records = [
+      {}, { tool_call_log: null }, { tool_call_log: [] }, { tool_call_log: [null] },
+      { tool_call_log: [call, { ...full, ok: undefined }] },
+      { tool_call_log: [call, { ...full, args: {} }] },
+      { tool_call_log: [call, full], translated_from: 'en', tool_calls: 0 },
+    ].map((over) => ({ file, data: bundle({ tool_calls: 1, ...over }) }));
+    for (const { data } of records) expect(reviewRow(file, data)!.item_analysis_both_defaults).toBeNull();
+    const report = buildProdQualityReport(records);
+    expect(report.groups[0].item_analysis_both_defaults).toEqual({ known: 0, yes: 0, rate: null });
+  });
+
   it('names the tools whose answer was cut for length, and leaves a bundle without that list out', () => {
     const file = '9100904025.juggernaut.en.p161.review.json';
     const cut = bundle({ tool_stats: { answers: 15, largest: 40_158, cut: [{ tool: 'economy_and_tempo', hero: 'juggernaut', chars: 40_158 }, { tool: 'economy_and_tempo', chars: 39_000 }, 'fight_report', { chars: 5 }] } });
