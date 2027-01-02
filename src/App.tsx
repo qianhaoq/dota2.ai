@@ -16,6 +16,7 @@ const AgentMatchPage = lazy(() =>
 const PlayerHub = lazy(() =>
   import('./coach/PlayerHub').then((m) => ({ default: m.PlayerHub })),
 );
+const StudyPage = lazy(() => import('./study/StudyPage'));
 const PatchPage = lazy(() =>
   import('./patch/PatchPage').then((m) => ({ default: m.PatchPage })),
 );
@@ -201,6 +202,7 @@ export const AppRoutes: React.FC = () => {
         <Route path="/r/:matchId" element={<LazyRoute><AgentMatchPage /></LazyRoute>} />
         <Route path="/p/:accountId" element={<LazyRoute><PlayerHub /></LazyRoute>} />
         <Route path="/patch" element={<LazyRoute><PatchPage /></LazyRoute>} />
+        <Route path="/study" element={<LazyRoute><StudyPage /></LazyRoute>} />
         <Route path="/pve" element={<LazyRoute><MidwayPage /></LazyRoute>} />
         <Route path="/developers" element={<LazyRoute><DevelopersPage /></LazyRoute>} />
         <Route path="/community" element={<LazyRoute><CommunityPage /></LazyRoute>} />

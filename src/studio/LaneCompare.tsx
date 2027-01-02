@@ -11,7 +11,7 @@ import './laneCompare.css';
 type Side='ally'|'enemy'|null;
 type Period={start:number;end:number;earned:[number,number,number]|null;movements:[number,string|null][]|null;
   objectives?:[number,string,Side,Side,string|null][]|null};
-type Lane=Opening&{
+export type Lane=Opening&{
   lane:NonNullable<Opening['lane']>;until:number;periods:Period[]|null;bought:string[]|null;
   minutes?:number[][]|null;deaths?:[number,string|null,string][]|null;
   openingHeld:string[]|null;support:[number,string][]|null;placed:[number,string][]|null;
@@ -32,7 +32,7 @@ export function matchesLane(data:Data,game:string,hero:string){
       (!e.shared||e.shared.every(k=>[data.local,e.opening].every(s=>s.lane.enemy.some(a=>a[0]===k)))));
 }
 
-function Routes({stage,lang,hero,items,names,jump}:{
+export function Routes({stage,lang,hero,items,names,jump}:{
   stage:Period;lang:Lang;hero:string;items:Lane['items'];names:Data['names'];jump?:(at:number)=>void;
 }){
   const t=ten(lang),s=stage.earned,name=studyName(names),word=label(lang);
@@ -73,7 +73,7 @@ function Routes({stage,lang,hero,items,names,jump}:{
 const sum=(values:number[])=>values.reduce((a,b)=>a+b,0);
 const sourceNames=['creepMoney','neutralMoney','heroMoney','towerMoney','bossMoney','runeMoney','otherMoney'] as const;
 
-function MinuteComparison({pair,lang,names,jump,hero}:{
+export function MinuteComparison({pair,lang,names,jump,hero}:{
   pair:readonly [Lane,Lane];lang:Lang;names:Data['names'];jump?:(t:number)=>void;hero:string;
 }){
   const t=ten(lang),name=studyName(names);

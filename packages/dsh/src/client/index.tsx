@@ -40,6 +40,8 @@ import deskNotesCss from '../../../../src/agent/deskNotes.css';
 import inkEntryCss from '../../../../src/coach/inkEntry.css';
 import communityCss from '../../../../src/community/community.css';
 import statsCss from '../../../../src/stats/stats.css';
+import studyCss from '../../../../src/study/study.css';
+import studyFilmCss from '../../../../src/study/studyFilm.css';
 import dshOverridesCss from './dsh-overrides.css';
 import remoteInfo from '../typert.js';
 import { TOOL_NAMES } from '../toolNames.js';
@@ -62,7 +64,7 @@ export const inject = [
 const PANEL_ID = 'dota2ai';
 // Every stylesheet a component of the app imports for itself: here those imports give text, not a style tag
 // (src/utils/dshCss.test.ts holds this list to the app's own imports).
-const COMBINED_CSS = [tokensCss, coachCss, cardsCss, heroCoachCss, agentCss, posterCss, posterHomeCss, patchCss, studioCss, deskCss, directorCss, fieldCss, casePanelCss, matchItemsCss, tenBoardCss, mapToolsCss, studyProgressCss, laneCompareCss, rolesCss, inkPortraitCss, inkGalleryCss, inkTrendsCss, frameComparisonCss, inkOverviewCss, inkLessonCss, lessonCompareCss, deskNotesCss, inkHeroPickerCss, inkReviewWaitingCss, inkEntryCss, communityCss, statsCss, pveCss, practiceCss, combatCss, mineCss, n5Css, dshOverridesCss].join('\n');
+const COMBINED_CSS = [tokensCss, coachCss, cardsCss, heroCoachCss, agentCss, posterCss, posterHomeCss, patchCss, studioCss, deskCss, directorCss, fieldCss, casePanelCss, matchItemsCss, tenBoardCss, mapToolsCss, studyProgressCss, laneCompareCss, rolesCss, inkPortraitCss, inkGalleryCss, inkTrendsCss, frameComparisonCss, inkOverviewCss, inkLessonCss, lessonCompareCss, deskNotesCss, inkHeroPickerCss, inkReviewWaitingCss, inkEntryCss, communityCss, statsCss, studyCss, studyFilmCss, pveCss, practiceCss, combatCss, mineCss, n5Css, dshOverridesCss].join('\n');
 
 export async function apply(ctx: any): Promise<void> {
   const unmountRemote = await ctx.remote.$mount(remoteInfo);

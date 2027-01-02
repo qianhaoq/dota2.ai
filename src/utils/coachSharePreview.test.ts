@@ -147,6 +147,31 @@ describe('server-rendered page metadata', () => {
     return `http://127.0.0.1:${(server!.address() as AddressInfo).port}`;
   }
 
+  it('serves only a published study, varies compressed reads and never starts an upstream job', async () => {
+    let calls = 0;
+    const base = await start({match: async () => {calls++; return withNames()},review:async()=>{calls++;return {}}});
+    const path = base + '/api/agent/study/';
+    const zh = await fetch(path+'tidehunter?lang=zh',{headers:{'accept-encoding':'gzip'}});
+    expect(zh.status).toBe(200);
+    expect(zh.headers.get('content-encoding')).toBe('gzip');
+    expect(zh.headers.get('vary')).toContain('Accept-Encoding');
+    expect(zh.headers.get('cache-control')).toBe('public, max-age=300');
+    const data = await zh.json();
+    expect(data.names.tidehunter).toBe('潮汐猎人');
+    expect(data.reads).toEqual([9184640052,9184611878,9184600146]);
+    const en = await fetch(path+'tidehunter',{headers:{'accept-encoding':'identity'}});
+    expect(en.headers.get('content-encoding')).toBeNull();
+    expect((await en.json()).names.tidehunter).toBe('Tidehunter');
+    for (const bad of ['no_such_hero','%2Fetc','__proto__',
+      'tidehunter/plays/9184640052?snapshot=wrong','tidehunter/plays/9184640052',
+      'tidehunter/plays/1?snapshot='+data.snapshot,'tidehunter/plays/..%2F123?snapshot='+data.snapshot]) {
+      const result=await fetch(path+bad);
+      expect(result.status).toBe(404);
+      expect(await result.json()).toEqual({code:'study_unavailable'});
+    }
+    expect(calls).toBe(0);
+  });
+
   it('serves the app with this match in the preview', async () => {
     const base = await start();
     const res = await fetch(`${base}/r/9091400302?p=4&lang=zh&ref=team`);
@@ -280,7 +305,7 @@ describe('server-rendered page metadata', () => {
 
   it('links all language variants reciprocally without carrying tracking or arbitrary query data', async () => {
     const base = await start({ html: INDEX.replace('</head>', '<link rel="canonical" href="old" /><link rel="alternate" hreflang="en" href="old" /></head>') });
-    for (const path of ['/', '/community', '/patch', '/developers', '/stats']) {
+    for (const path of ['/', '/community', '/patch', '/study', '/developers', '/stats']) {
       const en = `https://dota2.ai${path}`;
       const variants = { en, zh: `${en}?lang=zh`, ru: `${en}?lang=ru`, es: `${en}?lang=es` };
       for (const [lang, url] of Object.entries(variants)) {
@@ -311,7 +336,7 @@ describe('server-rendered page metadata', () => {
     const xml = await sitemap.text();
     expect(xml).toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">');
     const urls = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, url]) => url);
-    const expected = ['/', '/community', '/patch', '/developers', '/stats'].flatMap(path =>
+    const expected = ['/', '/community', '/patch', '/study', '/developers', '/stats'].flatMap(path =>
       ['', '?lang=zh', '?lang=ru', '?lang=es'].map(search => `https://dota2.ai${path}${search}`));
     expect(urls.sort()).toEqual(expected.sort());
   });

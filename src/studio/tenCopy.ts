@@ -156,6 +156,7 @@ const copy = {
   immortal:['Immortal','冠绝一世','Титан','Inmortal'],
   pro:['Pro match','职业比赛','Профессиональная игра','Partida profesional'],
   position:['Pos.','号位','Поз.','Pos.'],
+  heroStudies:['Hero studies','英雄复盘库','Разборы героев','Estudios de héroes'],
   local:['This match','本局','Этот матч','Esta partida'],
   nearest:['Nearest ally','最近队友','Ближайший союзник','Aliado más cercano'],
   condition:['Status','状态','Состояние','Estado'],
