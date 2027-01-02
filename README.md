@@ -59,6 +59,8 @@ Compare the two lineups. What does each side need to do to win? Which enemy can 
 
 **Start with all ten heroes.** One coaching cue sits above the end-of-match loadouts. Compare damage dealt and taken on a shared scale. Open any hero for ability order, economy, support purchases, item activations and ward placements. A verified note takes you to that player's action. Browsing the board and changing the camera do not start another review.
 
+**Check the items against Ursa.** In [Tidehunter’s replay](https://dota2.ai/r/9091400302?hero=tidehunter&lang=en), choose Ghost Scepter for personal protection, Eul’s for dispelling Overpower or Heaven’s Halberd for disarming the attacker. Select a time to see the play. The page checks the match patch, actual casts and cooldowns. It cannot tell you which deaths a different purchase would have prevented. Open the price comparison and select a delivery time to see your gear. Full item prices do not tell us how much gold you had available.
+
 [Hero studies](https://dota2.ai/study?hero=tidehunter&lang=en) opens from any expanded scorecard row. Filter by lane opponent, compare two games in the same role or pause a featured example just before the decision. The 7.42a edition covers 128 heroes with three deep reads per hero. Controls and charts follow your language. The original Chinese notes expand on demand. The excerpts use one-second position samples around cited times.
 
 Open **Lane and rotations in this match** even if the library has no examples for that patch. Select a minute to see why the two groups earned different amounts. Expand personal income for five-minute totals. Tap an HP bar before a death or a spell to follow its caster. Meepo and Arc Warden get seat-level income only in this panel.

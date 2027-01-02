@@ -124,3 +124,6 @@
   .rd-desk .rd-head {flex-wrap:wrap}
   .rd-desk .rd-head .rd-id {max-width:100%;flex:1 0 157px}
 }
+.ink-action-gear{display:inline-flex;gap:3px;flex-wrap:wrap;max-width:100%;vertical-align:middle;margin:0 7px 3px 0}
+.ink-more-items>summary .ink-action-gear{margin-left:7px}
+.ink-more-items[open]>summary .ink-action-gear{display:none}
