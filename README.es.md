@@ -272,7 +272,9 @@ Canal dedicado de Grok Bot: al configurar `GROK_CHANNEL_SECRET` (cabecera `X-Dot
 
 ## Cómo se comprueban los hechos
 
-El agente de análisis (`v186`) empieza con `match_brief`, consulta la repetición y los datos del parche y elige las jugadas. La [verificación](lib/agent/review/verify.js) contrasta referencias, horas y cifras con las consultas de esa ejecución. Los datos sin respaldo pueden corregirse o descartarse. Las [pruebas](lib/agent/evidence.js) se recalculan a partir de la repetición. Los datos ausentes quedan como `null` o en `gaps`.
+El agente de análisis (`v187`) empieza con `match_brief`, consulta la repetición y los datos del parche y elige las jugadas. La [verificación](lib/agent/review/verify.js) contrasta referencias, horas y cifras con las consultas de esa ejecución. Los datos sin respaldo pueden corregirse o descartarse. Las [pruebas](lib/agent/evidence.js) se recalculan a partir de la repetición. Los datos ausentes quedan como `null` o en `gaps`.
+
+En la evidencia del equipamiento puedes ver cuántas veces te mató cada rival destacado antes de que tuvieras el objeto disponible. El segundo número corresponde al total de veces que ese rival te mató durante la partida.
 
 Cuando el entrenador elige un ejemplo, debajo del informe de los diez jugadores aparece el **tiempo de tu partida**. Salta a esa jugada y abre la comparación para ver el otro encuentro. El análisis distingue los usos totales de una habilidad de las muertes sin usarla y puede mostrar si el lanzamiento fue antes de la inmunidad rival o durante ella.
 
