@@ -295,6 +295,8 @@ When available, replay-tool summaries return `players` with local cues and times
 
 2. **23 Fact & Mechanics Lookup Tools (`lib/agent`)**: Tools return facts, patch-verified mechanics references, and explicit `gaps` — the AI model decides what mattered most (no hardcoded blame or fixed item rules). Whole-game orientation (`result`, `duration`, `lineups`, `top_fights`, `turning_fight`, `lanes_lost_indicator`, `buildings_lost`, `falling_stretch`) is pre-injected via `match_brief` on turn 1. Cross-patch filtering (`v137`) filters Mechanics KB entries per hero ability & item snapshot so older-patch matches (e.g. `7.41f`) keep valid Dota 2 counter mechanics without importing unrelated newer abilities.
 
+The opening reads action IDs for all ten heroes and up to four deaths before ten minutes. Each clip keeps its original event time. The full death report is computed when a tool or a reader asks for it.
+
 </details>
 
 <details>
