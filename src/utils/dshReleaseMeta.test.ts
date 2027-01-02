@@ -7,6 +7,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   DSH_BUNDLED_PATH_PATTERNS,
+  additionalReleaseHost,
   bumpPatch,
   checkReleaseFreshness,
   compareSemver,
@@ -315,6 +316,45 @@ describe('fetchNpmVersions & formatGithubOutput', () => {
     })).toBe(
       'version=0.2.6\ntag=dsh-v0.2.6\nalready_published=false\nprev_tag=dsh-v0.2.5\nstale=true\nstale_reason=older_than_latest_tag\ntarget_sha=def5678\nbundled_changes=\n',
     );
+  });
+});
+
+describe('DSH release after host adaptation', () => {
+  const policy = JSON.parse(readFileSync(join(repoRoot, '.github/dsh-compat.json'), 'utf8'));
+  const release = readFileSync(join(repoRoot, '.github/workflows/dsh-release.yml'), 'utf8');
+
+  it('keeps older profiles and adds the approved host exactly once', () => {
+    const pinned = '0.4.0-rc.2';
+    const historical = ['0.2.2-rc.5', '0.3.0-rc.1', pinned];
+    for (const baseline of historical) {
+      expect(additionalReleaseHost({ ...policy, baseline }, pinned)).toBe('');
+    }
+    expect(release).toContain('for version in 0.2.2-rc.5 0.3.0-rc.1 "$DSH_VERSION" "$extra"');
+    for (const baseline of ['0.4.0', '0.5.0-rc.1']) {
+      expect(additionalReleaseHost({ ...policy, baseline }, pinned)).toBe(baseline);
+    }
+    for (const baseline of ['latest', '0.5.0-alpha.1', '--help', '0.4.0 bad', null]) {
+      expect(() => additionalReleaseHost({ ...policy, baseline }, pinned)).toThrow(/Invalid DSH/);
+    }
+    expect(() => additionalReleaseHost({ ...policy, baselineIntegrity: '' }, pinned)).toThrow(/integrity/);
+    expect(hasBundledChanges(['.github/dsh-compat.json'])).toBe(false);
+    expect(hasBundledChanges(['packages/dsh/package.json'])).toBe(true);
+    expect(release).toContain('additionalReleaseHost(policy, process.env.DSH_VERSION)');
+    expect(release).toContain('test "$actual" = "$expected"');
+  });
+
+  it('alerts on publication and dispatch failure without executing plugin code or notifying on dry runs', () => {
+    const alerts = release.split(/^  release-alert:$/m)[1] ?? '';
+    const update = readFileSync(join(repoRoot, '.github/workflows/dsh-update.yml'), 'utf8');
+    const handoff = update.split(/^  release-check-alert:$/m)[1] ?? '';
+    expect(alerts).toContain("github.event_name != 'workflow_dispatch' || inputs.publish");
+    expect(alerts).toContain("needs.sync-commands.result == 'success'");
+    expect(handoff).toContain("needs.release-check.result == 'failure'");
+    for (const job of [alerts, handoff]) {
+      expect(job).toContain('issues: write');
+      expect(job).toMatch(/uses: qianhaoq\/devflow-gates\/scripts\/dsh-release\/alert@[a-f0-9]{40}/);
+      expect(job).not.toMatch(/secrets\.|checkout|contents: write|id-token:/);
+    }
   });
 });
 

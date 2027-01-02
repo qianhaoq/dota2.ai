@@ -45,6 +45,18 @@ export const DSH_BUNDLED_PATH_PATTERNS = Object.freeze([
   '.github/scripts/dsh-release-meta.mjs',
 ]);
 
+// Preserve the historical compatibility checks when the adapter advances.
+// Only verified stable/RC versions may be passed to the publishing runner.
+export function additionalReleaseHost(policy, recommended) {
+  const exact = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-rc\.(?:0|[1-9]\d*))?$/;
+  const { baseline, baselineIntegrity } = policy;
+  if (![baseline, recommended].every(v => typeof v === 'string' && exact.test(v))
+      || !/^sha512-[A-Za-z0-9+/]{86}==$/.test(baselineIntegrity)) {
+    throw new Error('Invalid DSH release host or integrity pin');
+  }
+  return ['0.2.2-rc.5', '0.3.0-rc.1', recommended].includes(baseline) ? '' : baseline;
+}
+
 /**
  * Return true if `filePath` matches a workflow path pattern (`dir/**` or exact path).
  * @param {string} filePath
