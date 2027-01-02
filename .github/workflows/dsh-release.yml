@@ -50,9 +50,16 @@ on:
         required: false
         type: boolean
         default: false
+      release_tag:
+        description: 'Optional existing dsh-v* tag at the main commit (with matching version and release notes)'
+        type: string
+        required: false
 
 concurrency:
-  group: dsh-release
+  # A dry run or a tag relay must never replace a pending production release.
+  group: >-
+    ${{ (github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && !inputs.publish))
+        && format('dsh-preview-{0}', github.run_id) || 'dsh-release' }}
   cancel-in-progress: false
 
 permissions:
@@ -63,9 +70,26 @@ env:
   PNPM_VERSION: 11.28.5     # DSH installs plugins with pnpm
 
 jobs:
+  # A tag cannot enter the main-only npm environment. Relay the tag name to
+  # the workflow on main. The release job verifies the commit before building.
+  relay-tag:
+    if: github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Request a release on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run dsh-release.yml --repo "$GITHUB_REPOSITORY" --ref main \
+            -f publish=true -f release_tag="$GITHUB_REF_NAME"
+
   release:
     if: >-
-      github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.deleted) ||
+      github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'repository_dispatch' &&
        github.actor == 'github-actions[bot]' && github.ref == 'refs/heads/main' &&
        vars.DSH_UPDATES_PAUSED != 'true') ||
@@ -81,13 +105,19 @@ jobs:
     outputs:
       published: ${{ steps.meta.outputs.should_publish }}
       version: ${{ steps.meta.outputs.version }}
+      already_published: ${{ steps.meta.outputs.already_published }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      digest: ${{ steps.checksums.outputs.digest }}
     permissions:
       contents: write
-      id-token: write
     steps:
+      - name: Require main for publication
+        if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref != 'refs/heads/main'
+        run: echo "::error::Select main to publish a DSH release." && exit 1
       - uses: actions/checkout@v4
         with:
-          ref: ${{ (github.event_name == 'workflow_run' || github.event_name == 'repository_dispatch') && 'main' || '' }}
+          # Match npm's provenance commit even if main advances while queued.
+          ref: ${{ github.sha }}
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
@@ -99,7 +129,9 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           REF_TYPE: ${{ github.ref_type }}
           DISPATCH_PUBLISH: ${{ inputs.publish }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           # Refresh remote tags & main ref so workflow reruns always see newer releases before allocating a version.
           git fetch --tags --force origin
           if [ "${EVENT_NAME}" = "push" ] && [ "${REF_TYPE}" = "branch" ]; then
@@ -114,9 +146,11 @@ jobs:
           fi
 
           meta_args=(version --pkg packages/dsh/package.json --out-github-output "$GITHUB_OUTPUT")
-          if [ "${EVENT_NAME}" = "push" ] && [ "${REF_TYPE}" = "tag" ]; then
-            test -s ".github/release-notes/${GITHUB_REF_NAME}.md" || { echo "missing or empty .github/release-notes/${GITHUB_REF_NAME}.md"; exit 1; }
-            meta_args+=(--tag "${GITHUB_REF_NAME}")
+          if [ -n "$RELEASE_TAG" ]; then
+            [[ "$RELEASE_TAG" =~ ^dsh-v[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.-]+)?$ ]]
+            test "$(git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}")" = "$(git rev-parse HEAD)"
+            test -s ".github/release-notes/$RELEASE_TAG.md" || { echo "missing or empty release notes"; exit 1; }
+            meta_args+=(--tag "$RELEASE_TAG")
           elif [ "${EVENT_NAME}" = "workflow_run" ] || [ "${EVENT_NAME}" = "push" ] || [ "${EVENT_NAME}" = "repository_dispatch" ]; then
             meta_args+=(--require-bundled-changes)
           elif [ "${would_publish}" != "true" ]; then
@@ -202,8 +236,24 @@ jobs:
           done
 
       - name: Checksums
+        id: checksums
         if: steps.meta.outputs.skip_build != 'true'
-        run: cd dist-dsh && sha256sum -c SHA256SUMS
+        working-directory: dist-dsh
+        run: |
+          sha256sum -c SHA256SUMS
+          files=(*.tgz)
+          test "${#files[@]}" = 1
+          echo "digest=$(sha256sum "${files[0]}" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        id: upload
+        if: steps.meta.outputs.should_publish == 'true'
+        with:
+          name: dsh-npm-${{ github.run_id }}-${{ github.run_attempt }}
+          path: dist-dsh/*.tgz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
 
       - name: Publish GitHub Release
         if: steps.meta.outputs.should_publish == 'true'
@@ -221,73 +271,90 @@ jobs:
               --notes-file "$RUNNER_TEMP/dsh-release-notes.md"
           fi
 
-      - name: Publish to npm
-        if: steps.meta.outputs.should_publish == 'true'
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-          VERSION: ${{ steps.meta.outputs.version }}
-          ALREADY_PUBLISHED: ${{ steps.meta.outputs.already_published }}
-        run: |
-          if [ "${ALREADY_PUBLISHED}" = "true" ]; then
-            echo "::notice::@qianhaoq/dsh-dota2ai@${VERSION} is already published on npm; skipping npm publish."
-            exit 0
-          fi
-          if [ -n "${NODE_AUTH_TOKEN}" ]; then
-            printf '%s\n' "//registry.npmjs.org/:_authToken=\${NODE_AUTH_TOKEN}" > "$RUNNER_TEMP/npmrc"
-            export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/npmrc"
-          else
-            echo "::notice::NPM_TOKEN secret is not set; attempting npm Trusted Publishing (OIDC)..."
-          fi
-          archives=(./dist-dsh/*.tgz)
-          test "${#archives[@]}" = 1 && test -s "${archives[0]}" || exit 1
-          tarball_path="${archives[0]}"
-          publish_log="$RUNNER_TEMP/npm-publish.log"
-          set +e
-          npm publish "$tarball_path" --access public --provenance >"${publish_log}" 2>&1
-          publish_rc=$?
-          set -e
-          cat "${publish_log}"
-
-          if [ "${publish_rc}" -ne 0 ]; then
-            if node .github/scripts/dsh-release-meta.mjs verify-published --version "${VERSION}" --tarball "${tarball_path}" --publish-log "${publish_log}"; then
-              echo "::notice::@qianhaoq/dsh-dota2ai@${VERSION} is already published on npm with matching dist.shasum; treating duplicate publish as idempotent success."
-            else
-              exit "${publish_rc}"
-            fi
-          fi
-
-          # Wait for npm staging / CDN propagation so concurrent queued runs do not misread stale metadata
-          # and guard against npm 11 first-publish 0.0.0-stage placeholder before downstream market probes run.
-          verified="false"
-          for attempt in $(seq 1 24); do
-            ver_ok=$(curl -fsSL -H "Cache-Control: no-cache" -H "Pragma: no-cache" "https://registry.npmjs.org/@qianhaoq%2fdsh-dota2ai/${VERSION}" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log(JSON.parse(s).version??'')}catch{console.log('')}})" 2>/dev/null || true)
-            latest=$(curl -fsSL -H "Cache-Control: no-cache" -H "Pragma: no-cache" "https://registry.npmjs.org/@qianhaoq%2fdsh-dota2ai" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log(JSON.parse(s)['dist-tags']?.latest??'')}catch{console.log('')}})" 2>/dev/null || true)
-            if [ "${latest}" = "${VERSION}" ] && [ "${ver_ok}" = "${VERSION}" ]; then
-              echo "Verified registry version=${ver_ok} dist-tags.latest=${latest}"
-              verified="true"
-              break
-            fi
-            if [ "${publish_rc}" -eq 0 ] && [ "${attempt}" = "2" ] && echo "${latest}" | grep -q "stage"; then
-              npm publish "$tarball_path" --access public --provenance || true
-            fi
-            sleep 5
-          done
-          if [ "${verified}" != "true" ] && [ "${publish_rc}" -ne 0 ]; then
-            echo "::notice::@qianhaoq/dsh-dota2ai@${VERSION} matched registry dist.shasum after duplicate publish; dist-tags.latest propagation still in progress."
-          fi
-          curl -fsSL -X PUT "https://registry.npmmirror.com/@qianhaoq/dsh-dota2ai/sync" > /dev/null || true
-
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'workflow_dispatch' && steps.meta.outputs.should_publish != 'true' && steps.meta.outputs.skip_build != 'true'
         with:
           name: dsh-plugin
           path: dist-dsh/
 
+  # Only this job can mint an npm credential. It runs the verifier from
+  # main, never installs dependencies, and publishes the tested bytes once.
+  publish-npm:
+    needs: release
+    if: needs.release.outputs.published == 'true' && github.ref == 'refs/heads/main'
+    environment: dsh-npm
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/scripts/dsh-release-meta.mjs
+            /lib/dshRelease.js
+            /package.json
+            /packages/dsh/package.json
+            /packages/dsh/scripts/commandPins.mjs
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Require the build artifact identifier
+        env:
+          ARTIFACT: ${{ needs.release.outputs.artifact }}
+        run: '[[ "$ARTIFACT" =~ ^[0-9]+$ ]]'
+      - uses: actions/download-artifact@v5
+        with:
+          artifact-ids: ${{ needs.release.outputs.artifact }}
+          merge-multiple: true
+          path: dist-dsh
+      - name: Publish to npm
+        env:
+          VERSION: ${{ needs.release.outputs.version }}
+          DIGEST: ${{ needs.release.outputs.digest }}
+          ALREADY_PUBLISHED: ${{ needs.release.outputs.already_published }}
+        run: |
+          set -euo pipefail
+          archives=(./dist-dsh/*.tgz)
+          test "${#archives[@]}" = 1
+          tarball_path="${archives[0]}"
+          test -s "$tarball_path" && test ! -L "$tarball_path" || exit 1
+          test "$(sha256sum "$tarball_path" | cut -d' ' -f1)" = "$DIGEST"
+          tar -xOf "$tarball_path" package/package.json | jq -e --arg v "$VERSION" '
+            .name == "@qianhaoq/dsh-dota2ai" and .version == $v and .scripts == null and
+            .repository.url == "git+https://github.com/qianhaoq/dota2.ai.git" and
+            (.publishConfig.registry == null or .publishConfig.registry == "https://registry.npmjs.org/")'
+          if [ "$ALREADY_PUBLISHED" != true ]; then
+            publish_log="$RUNNER_TEMP/npm-publish.log"
+            publish_rc=0
+            npm publish "$tarball_path" --access public --provenance --ignore-scripts \
+              --registry=https://registry.npmjs.org/ >"$publish_log" 2>&1 || publish_rc=$?
+            cat "$publish_log"
+            if [ "$publish_rc" -ne 0 ]; then
+              node .github/scripts/dsh-release-meta.mjs verify-published --version "${VERSION}" --tarball "${tarball_path}" --publish-log "${publish_log}" || exit "$publish_rc"
+            fi
+          fi
+          node .github/scripts/dsh-release-meta.mjs verify-delivery --version "$VERSION" --tarball "$tarball_path"
+
+  # Retrying a mirror outage must never publish again or block the command PR.
+  sync-mirror:
+    needs: publish-npm
+    permissions: {}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Request npmmirror sync
+        run: curl -fsS --retry 2 --max-time 30 -X PUT "https://registry.npmmirror.com/@qianhaoq/dsh-dota2ai/sync" > /dev/null
+
   # Work from a fresh protected main, never from a tag's checkout or build artifacts.
   # PIPELINE_TOKEN is scoped to the PR step so the push triggers the usual checks.
   sync-commands:
-    needs: release
-    if: needs.release.outputs.published == 'true'
+    needs: [release, publish-npm]
+    if: needs.release.outputs.published == 'true' && needs.publish-npm.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -345,11 +412,12 @@ jobs:
           fi
 
   release-alert:
-    needs: [release, sync-commands]
+    needs: [relay-tag, release, publish-npm, sync-mirror, sync-commands]
     if: >-
-      always() && needs.release.result != 'skipped' &&
-      (github.event_name != 'workflow_dispatch' || inputs.publish) &&
-      (needs.release.result != 'success' || needs.release.outputs.published == 'true')
+      always() && (needs.relay-tag.result == 'failure' ||
+      (needs.release.result != 'skipped' &&
+       (github.event_name != 'workflow_dispatch' || inputs.publish) &&
+       (needs.release.result != 'success' || needs.release.outputs.published == 'true')))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -357,4 +425,4 @@ jobs:
     steps:
       - uses: qianhaoq/devflow-gates/scripts/dsh-release/alert@e7931da8be9bfb6905cbfc6db23bf86497203d5e # devflow-gates#39
         with:
-          result: ${{ needs.release.result == 'success' && needs.sync-commands.result == 'success' && 'success' || 'failure' }}
+          result: ${{ needs.release.result == 'success' && needs.publish-npm.result == 'success' && needs.sync-mirror.result == 'success' && needs.sync-commands.result == 'success' && 'success' || 'failure' }}

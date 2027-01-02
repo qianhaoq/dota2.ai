@@ -110,6 +110,7 @@ describe('post-publish DSH command sync', () => {
     const yaml = readFileSync('.github/workflows/dsh-release.yml', 'utf8');
     expect(yaml).toContain('elif [ "${EVENT_NAME}" = "workflow_run" ] || [ "${EVENT_NAME}" = "push" ] || [ "${EVENT_NAME}" = "repository_dispatch" ]; then\n            meta_args+=(--require-bundled-changes)');
     expect(yaml).toContain("needs: release\n    if: needs.release.outputs.published == 'true'");
+    expect(yaml).toContain("sync-commands:\n    needs: [release, publish-npm]\n    if: needs.release.outputs.published == 'true' && needs.publish-npm.result == 'success'");
     expect(yaml).toContain('node packages/dsh/scripts/commandPins.mjs "$VERSION"');
     expect(yaml).toContain('gh pr create --base main --head "$BRANCH"');
     expect(yaml).toContain('gh pr edit "$pr"');

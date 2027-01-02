@@ -4,6 +4,7 @@
 // Usage:
 //   node .github/scripts/dsh-release-meta.mjs version [--tag <ref>] [--pkg packages/dsh/package.json] [--allow-registry-fallback] [--require-bundled-changes] [--out-github-output <file>]
 //   node .github/scripts/dsh-release-meta.mjs notes --version <v> [--prev-tag <t>] [--out <file>]
+//   node .github/scripts/dsh-release-meta.mjs verify-delivery --version <v> --tarball <path>
 //   node .github/scripts/dsh-release-meta.mjs verify-published --version <v> --tarball <path> [--pkg packages/dsh/package.json] [--registry <url>]
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -888,6 +889,50 @@ function parseFlags(argv, valueFlags, boolFlags = new Set()) {
   return parsed;
 }
 
+// npm may acknowledge a publish before its full index (used by DSH), the
+// exact version and the tarball agree. Retry reads only, never the write.
+export async function verifyDelivery(version, archive, {
+  request = fetch, wait = ms => new Promise(resolve => setTimeout(resolve, ms)), attempts = 60,
+} = {}) {
+  if (!parseSemver(version)) throw new Error('Invalid delivery version');
+  const name = DEFAULT_PACKAGE_NAME;
+  const base = 'https://registry.npmjs.org/';
+  const index = base + name.replace('/', '%2f');
+  const url = `${base}${name}/-/dsh-dota2ai-${version}.tgz`;
+  const hash = bytes => 'sha512-' + createHash('sha512').update(bytes).digest('base64');
+  const integrity = hash(archive);
+  async function read(target) {
+    const result = await request(target, { redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(30000) });
+    if (!result.ok) throw new Error(`npm read HTTP ${result.status}`);
+    return result;
+  }
+  for (let attempt = 1; ; attempt++) {
+    let data, exact, latest, bytes;
+    try {
+      data = await (await read(index)).json();
+      if (data['dist-tags']?.latest !== version || !data.versions?.[version]) {
+        throw new Error('Waiting for npm package index');
+      }
+      exact = await (await read(`${index}/${version}`)).json();
+      latest = await (await read(`${index}/latest`)).json();
+      if (latest.version !== version) throw new Error('Waiting for npm latest');
+      bytes = await (await read(url)).arrayBuffer();
+    } catch (error) {
+      if (attempt >= attempts) throw error;
+      await wait(15000);
+      continue;
+    }
+    for (const manifest of [data.versions[version], exact, latest]) {
+      if (manifest.name !== name || manifest.version !== version ||
+          manifest.dist?.tarball !== url || manifest.dist?.integrity !== integrity) {
+        throw new Error('Unexpected npm identity or integrity');
+      }
+    }
+    if (hash(new Uint8Array(bytes)) !== integrity) throw new Error('Published archive does not match build');
+    return { name, version, integrity };
+  }
+}
+
 async function runCli(argv) {
   const [subcommand, ...rest] = argv;
   if (subcommand === 'version') {
@@ -994,6 +1039,13 @@ async function runCli(argv) {
     return;
   }
 
+  if (subcommand === 'verify-delivery') {
+    const flags = parseFlags(rest, new Set(['version', 'tarball']));
+    const result = await verifyDelivery(flags.version, readFileSync(flags.tarball));
+    console.log('Verified npm latest, index and archive:', JSON.stringify(result));
+    return;
+  }
+
   if (subcommand === 'verify-published') {
     const flags = parseFlags(rest, new Set(['version', 'tarball', 'pkg', 'registry', 'publish-log', 'max-attempts', 'delay-ms']));
     const version = flags.version;
@@ -1046,7 +1098,7 @@ async function runCli(argv) {
     return;
   }
 
-  throw new Error(`Unknown subcommand "${subcommand ?? ''}". Expected "version", "notes", or "verify-published".`);
+  throw new Error(`Unknown subcommand "${subcommand ?? ''}". Expected "version", "notes", "verify-delivery", or "verify-published".`);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
