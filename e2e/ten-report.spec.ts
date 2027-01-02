@@ -465,3 +465,146 @@ test('a ground targeted cast before the death opens the actual caster, keeping t
   await expect(page.locator('.rd-perspective')).toContainText('潮汐猎人');
   await check();
 });
+
+test('a personal BKB clip shares its exact frame with an edited lesson and retains the original full reading', async({page})=>{
+  const done=readOnly(page);
+  const note={match_id:9100904020,slot:1,hero:'phantom_assassin',
+    text:'幻影刺客先开黑皇杖再幻影突袭兽王，这进场顺序值得重看。',
+    clips:[{ref:'log:item_use:526',at:1324.7,from:1319.7,to:1329.7}]};
+  const evidence=[{clock:'30:32',refs:['log:cast:1253'],fact:'幻影刺客跳向天怒法师。'}];
+  const review={match_id:9100904020,hero:'beastmaster',lang:'zh',
+    verdict:'先看幻影刺客跳向谁，再决定跟斧王还是回头保天怒法师，等她交完黑皇杖，队友就有机会接上控制，才有时间把大家带回河道，下一波再接团。',
+    findings:[{title:'回头保天怒法师',claim:'幻影刺客切进后排。',actions:[],evidence}],
+    highlights:[],blind_spots:[],players:[note]};
+  await page.route('**/api/agent/9100904020/review?*',route=>route.fulfill({json:{status:'ready',review}}));
+  await page.goto('/r/9100904020?internal=1&hero=beastmaster&lang=zh');
+  await expect(page.locator('.tb-cue h1')).toHaveText(review.findings[0].title);
+  await expect(page.locator('.tb-cue button')).toContainText('30:32');
+  const details=page.locator('.tb-reading');
+  await details.locator(':scope > summary').click();
+  await expect(details).toContainText(review.verdict);
+  const seat=page.locator('.tb-seat[data-hero=phantom_assassin]');
+  await seat.locator(':scope > summary').click();
+  await expect(seat.locator('.tb-detail>p')).toHaveText(note.text);
+  await seat.locator('.tb-moments button[data-picked]').click();
+  const chapter=page.locator('.rd-chapter');
+  await expect(transport(page)).toHaveValue('1324.7');
+  await expect(chapter.locator('h1')).toContainText('BKB 交完');
+  await expect(chapter.locator('.tb-personal')).toContainText(note.text);
+  await expect(chapter).toContainText('先报冷却');
+  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:undefined}));
+  await page.getByRole('button',{name:'复制这一刻的链接'}).first().click();
+  const url=new URL(await page.locator('input.rd-share').inputValue());
+  expect(Object.fromEntries(url.searchParams)).toMatchObject({hero:'beastmaster',t:'1324.7',event:note.clips[0].ref,read_as:note.hero});
+  await page.goto(url.pathname+url.search+'&internal=1');
+  await expect(chapter.locator('.tb-personal')).toContainText(note.text);
+  await expect(chapter.locator('h1')).toContainText('BKB 交完');
+  await done();
+});
+
+test('a cooldown count opens each recorded death, never an unrelated moment in the same chapter', async({page})=>{
+  const done=readOnly(page);
+  const review={match_id:9091400302,hero:'tidehunter',lang:'zh',
+    verdict:'看熊战士贴上来时潮汐还有哪些选择。',
+    findings:[{title:'先看海妖外壳',claim:'逐次对照最后一次施放和阵亡。',
+      actions:[],evidence:[{clock:'40:06',refs:['death:tidehunter:11'],fact:'潮汐猎人阵亡。'},
+        {refs:['audit:tidehunter:kraken_shell'],fact:'海妖外壳记录了五次施放。'}]}],
+    highlights:[],blind_spots:[]};
+  await page.route('**/api/agent/9091400302/review?*',route=>route.fulfill({json:{status:'ready',review}}));
+  const checks=page.locator('.rd-record [data-audit-clocks]');
+  const show=async()=>{
+    await page.goto(tide);
+    await page.locator('.tb-cue button').click();
+    await page.locator('.rd-source').click();
+    await page.locator('.rd-facts .rd-proof').nth(1).click();
+    await expect(checks).toBeVisible();
+  };
+  await show();
+  await expect(checks.locator('button')).toHaveCount(8);
+  await expect(checks).toContainText('45:20.3');
+  await expect(page.locator('.rd-record')).toContainText('还要看蓝量和控制');
+  await checks.locator('button').first().click();
+  await expect(transport(page)).toHaveValue('492.8');
+  await expect(page.locator('.rd-chapter h1')).toContainText('熊战士击杀潮汐猎人');
+  await page.route('**/api/agent/9091400302/evidence?*',async route=>{
+    if(new URL(route.request().url()).searchParams.get('ref')!=='audit:tidehunter:kraken_shell')return route.continue();
+    const response=await route.fetch(), json=await response.json();
+    const deaths=json.record.deaths_with_it_ready_and_not_cast;
+    deaths[0].ref=deaths[1].ref;
+    deaths[1].row+=1;
+    deaths[2].t-=0.1;
+    await route.fulfill({response,json});
+  });
+  await show();
+  await expect(checks.locator('button')).toHaveCount(5);
+  await expect(checks.locator('.ag-chip').first()).toContainText('8:12');
+  await expect(checks.locator('.ag-chip').first().locator('button')).toHaveCount(0);
+  await done();
+});
+
+test('each ability has its own cast timeline and player, including the opponent and a separate cooldown check',async({page})=>{
+  const done=readOnly(page);
+  const reads:string[]=[];
+  page.on('request',req=>{
+    const ref=new URL(req.url()).searchParams.get('ref');
+    if(ref?.startsWith('audit:'))reads.push(ref);
+  });
+  await page.goto(tide);
+  const me=page.locator('.tb-seat[data-me]');
+  const enemy=page.locator('.tb-seat[data-hero=ursa]');
+  const overview=async()=>page.locator('.rd-chapter button.rd-back').last().click();
+  const open=async(seat:typeof me)=>{
+    await seat.locator(':scope > summary').click();
+    await seat.locator('.tb-detail .tb-switch button').nth(2).click();
+  };
+  await open(me);
+  await expect(me.locator('.tb-spell[data-ability=tidehunter_ravage] b')).toHaveText('11');
+  const shell=me.locator('.tb-spell[data-ability=tidehunter_kraken_shell]');
+  await expect(shell.locator('b')).toHaveText('5');
+  await shell.click();
+  await expect(me.locator('.tb-instants button')).toHaveCount(5);
+  await me.locator('[data-ref="log:cast:926"]').click();
+  await expect(transport(page)).toHaveValue('1435.9');
+  await expect(page.locator('.rd-chapter h1')).toContainText('海妖外壳');
+  await overview();
+  expect(reads).toEqual([]);
+  await me.locator('.tb-audit').click();
+  const group=page.locator('[data-audit-clocks]');
+  await expect(group.locator('button')).toHaveCount(8);
+  expect(reads).toEqual(['audit:tidehunter:kraken_shell']);
+  await group.locator('button').last().click();
+  await expect(transport(page)).toHaveValue('2720.3');
+  await expect(page.locator('.rd-chapter h1')).toContainText('熊战士击杀潮汐猎人');
+  await overview();
+  await open(enemy);
+  const power=enemy.locator('.tb-spell[data-ability=ursa_overpower]');
+  await expect(power.locator('b')).toHaveText('176');
+  await power.click();
+  await expect(enemy.locator('.tb-instants button')).toHaveCount(176);
+  await enemy.locator('.tb-instants button').first().click();
+  await expect(page.locator('.rd-chapter h1')).toContainText('超强力量');
+  await expect(page.locator('.rf-current')).toHaveAttribute('title','英雄状态 · 熊战士');
+  await expect(page.locator('.rf-current')).toHaveText('拍拍采样03:02.0');
+  await expect(page.locator('.rf-current .rf-sampled')).toBeVisible();
+  await expect(transport(page)).toHaveValue('182.8');
+  await expect(transport(page)).toHaveAttribute('aria-valuetext','03:02.8');
+  await expect(page.locator('.rd-perspective')).toContainText('潮汐猎人');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBe(0);
+  await done();
+});
+
+test('the logged Ursa item comparison works without a written review or a model request',async({page})=>{
+  const done=readOnly(page);
+  await page.route('**/api/agent/9091400302/review?*',route=>route.fulfill({json:{status:'none'}}));
+  await page.goto(tide.replace('lang=zh','lang=ru'));
+  await expect(page.locator('.tb-seat')).toHaveCount(10);
+  const counters=page.locator('.cc-answers');
+  await expect(counters.locator('[data-defense]')).toHaveCount(3);
+  await expect(page.locator('.tb-cue h1')).toHaveCount(0);
+  await counters.locator('[data-defense=ghost]').click();
+  await counters.locator('.cc-cd [data-proof="log:death:110"]').click();
+  await expect(transport(page)).toHaveValue('2720.3');
+  await expect(page.locator('.rd-depth canvas')).toBeVisible();
+  await expect(page.locator('.cc-prices')).toHaveCount(0);
+  await done();
+});

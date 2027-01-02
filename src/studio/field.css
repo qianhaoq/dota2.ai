@@ -65,6 +65,8 @@
 .rf-roster button.enemy:is([aria-pressed=true],:hover){outline-color:var(--rd-red)}
 .rf-stats{display:grid;gap:10px;grid-template-columns:minmax(50px,1fr) minmax(0,2.65fr) minmax(136px,1.42fr)}
 .rd-desk .rd-stage .rf-current,.rd-desk .rd-stage .rf-damage>button{display:grid;text-align:left;justify-items:start;justify-content:start;gap:0;font-size:12px;width:100%;min-width:0}
+.rf-current .rf-sampled{display:block;font-size:10px;line-height:1.2;color:var(--rd-muted)}
+.rf-current small time{white-space:nowrap}
 .rf-current strong{width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rf-stats .tb-live[data-compact] .tb-loose .tb-item{max-width:35px;width:calc((100% - 26px)/7);flex-shrink:1}
 .rf-stats .tb-live{max-width:none}

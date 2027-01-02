@@ -179,7 +179,10 @@ export function FieldReadout({b,s,lang,select,inspect}:Frame & {select:(i:number
     <div className="rf-stats">
       <button type="button" className="rf-current" title={t('inspect')+' · '+name} onClick={()=>inspect(s.focus)}>
         <strong>{mapName(b,u.hero,lang)}</strong>
-        <small>{current.time!=null ? fmt(current.time,true):'—'}</small>
+        <small>{current.time!=null ? <>
+          {!s.playing && Math.abs(s.time-current.time)>=0.05 && <span className="rf-sampled">{t('sample')}</span>}
+          <time>{fmt(current.time,true)}</time>
+        </>:'—'}</small>
       </button>
       <div title={t('live')+' · '+(u.slots?t('recorded'):t('unplaced'))}>
         <LiveItems b={b} unit={u} time={s.time} lang={lang} compact/>

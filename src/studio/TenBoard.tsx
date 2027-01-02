@@ -10,6 +10,7 @@ import {atTime} from './playback';
 import {Face,Item} from './MatchItems';
 import {Metric,Spark,Bar} from './TenCharts';
 import {Detail,Moments} from './TenDetails';
+import {CastHistory,type OpenAudit} from './CastHistory';
 import {LaneCompare} from './LaneCompare';
 import {ten,val,supportKeys} from './tenCopy';
 import './tenBoard.css';
@@ -18,7 +19,7 @@ const LocalOpening=lazy(()=>import('../study/LocalOpening'));
 
 type Props={
   report:TenReport;lang:Lang;hero?:string|null;board?:Playback|null;review?:DeepReview|null;
-  jump?:Jump;onHero?:(key:string)=>void;ask?:(key:string,name:string)=>void;
+  jump?:Jump;openAudit?:OpenAudit;onHero?:(key:string)=>void;ask?:(key:string,name:string)=>void;
 };
 export function hasTen(report?:CoachReport|null):report is CoachReport {
   return !!report && report.players?.length===10 && report.players.every(p=>p.hero?.id!=null && typeof p.radiant==='boolean') &&
@@ -76,6 +77,7 @@ function PlayerPanel({row,all,view,opts,ceiling}:{row:Seat;all:Seat[];view:View;
     <Moments row={row} jump={jump} chosen={chosen}/>
     <div className="tb-switch" role="group" aria-label={name}>{views.slice(1).map(k=>
       <button type="button" key={k} aria-pressed={k===tab} onClick={()=>setLocal(k)}>{t(k)}</button>)}</div>
+    {tab==='skills'&&jump&&<CastHistory key={key} row={row} jump={jump} openAudit={site?undefined:opts.openAudit}/>}
     <Detail row={row} seats={all} view={tab} jump={jump} large ceiling={ceiling}/>
     {board&&board.to>600.5&&board.from<=0&&board.heroes[i]?.hero===key&&
       <details className="tb-opening" onToggle={e=>openLane(e.currentTarget.open)}>

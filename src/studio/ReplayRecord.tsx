@@ -10,6 +10,7 @@ import { label } from './replayCopy';
 type Props = {
   board: Playback; lang: Lang; item: EvidenceItem; context?: EvidenceQueryContext;
   onClose: () => void; cue: (t: number, ref?: string) => void;
+  openDeath?: (t: number, ref: string) => void;
 };
 
 // Only a deliberately selected death can request this record. Watching
@@ -58,7 +59,7 @@ export function PinnedDeath({board,lang,event,cite,desk}:Pick<Props,'board'|'lan
 
 /** On demand only. A cited sentence can combine records: a missing one
  * must not hide the others. Never use the sentence itself as a record. */
-export function ReplayRecord({ board, lang, item, context, onClose, cue }: Props) {
+export function ReplayRecord({ board, lang, item, context, onClose, cue, openDeath }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
   const t = label(lang);
@@ -84,7 +85,7 @@ export function ReplayRecord({ board, lang, item, context, onClose, cue }: Props
   }, [match_id, me, lang, item.refs, model, version, snapshot, localSnapshot, attempt]);
   const close = () => dialog.current?.close();
   const when = evidenceTime(item, board);
-  const clockLink = (clock: string, ref?: string, record?: { t?: number; row?: number; sample?: true }) => {
+  const clockLink = (clock: string, ref?: string, record?: { t?: number; row?: number; sample?: true; deathRef?: string }) => {
     const time = parseClock(clock);
     if (time == null || time < board.from || time > board.to) return clock;
     // Within a fight the parent citation identifies the first death, not
@@ -92,6 +93,18 @@ export function ReplayRecord({ board, lang, item, context, onClose, cue }: Props
     const hasTime = Number.isFinite(record?.t);
     const action = hasTime && (ref?.startsWith('timeline:') || ref?.startsWith('fights:'));
     const row = hasTime && Number.isSafeInteger(record?.row) && !ref?.startsWith('building:');
+    if (ref?.startsWith('audit:') && record && 'deathRef' in record) {
+      const hero = ref.split(':')[1];
+      const death = record.deathRef;
+      if (!hasTime || !death?.startsWith('death:'+hero+':')) return clock;
+      const matches = board.events.filter(e => e.kind === 'death' && e.t === record.t &&
+        Math.floor(e.t) === time && matchesEvent(e,death) && (record.row == null || record.row === e.row) &&
+        e.target != null && board.heroes[e.target]?.hero === hero);
+      if (matches.length !== 1) return clock;
+      const [event] = matches;
+      return <button type="button" className="rd-jump" title={pickLang(T.jumpClockTitle,lang).replace('{clock}',clock)}
+        onClick={()=>{ close(); (openDeath ?? cue)(event.t,event.ref); }}>{fmt(event.t,true)}</button>;
+    }
     const candidates = record?.sample ? [] : board.events.filter(e => (e.t === time || Math.floor(e.t) === time)
       && (!hasTime || e.t === record?.t)
       && (row && Number.isSafeInteger(e.row) ? e.row === record?.row : !action && matchesEvent(e,ref)));
