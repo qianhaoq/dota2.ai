@@ -228,6 +228,57 @@ function stunFollowUp(trace, caster, target, victim, t, bounds) {
   };
 }
 
+// Each death can be in several unrelated totals. Join by the same
+// observed row, never by two equal counts or by rounded clocks.
+function unusedDeathsByKiller(trace, h, entry, rows) {
+  if (!rows?.length || !uniqueUnit(trace, h) || !Number.isFinite(entry.mana)) return null;
+  for (const { killer, t } of rows) {
+    if (!killer || killer === 'none' || !Number.isFinite(t)) return null;
+    const cost = manaCost(entry, t - 12, t);
+    if (cost == null || (cost > 0 && mostMana(trace, h, t - 12, t) == null)) return null;
+  }
+  const counts = new Map();
+  for (const {killer} of rows) counts.set(killer, (counts.get(killer) ?? 0) + 1);
+  return Object.fromEntries(counts);
+}
+
+// Compare a targeted spell against the same opponent at distinct immunity
+// windows. Preserve the existing watched refs so opening evidence recomputes
+// that window independently. The record says nothing about intent or reach.
+function immunityExamples(trace, h, key, casts, ctx) {
+  const spell = trace.abilities[h][key];
+  if (!uniqueUnit(trace,h) || !Array.isArray(spell?.cd) || !Array.isArray(spell?.levels)) return null;
+  const targets = new Set(casts.filter(c => c.target_spell_immune === true &&
+    (c.target_stunned_seconds > 0 || c.stun_observation?.applied_at != null)).map(c => c.target));
+  const groups = [];
+  let remaining = 8;
+  for (const target of targets) {
+    if (!remaining) break;
+    const i = trace.heroes.findIndex(x => x.key === target);
+    if (i < 0 || !uniqueUnit(trace,i) || trace.heroes[i].team === trace.heroes[h].team) continue;
+    const all = immunityWindows(trace, {hero:target, watch_hero:trace.heroes[h].key, watch_ability:key}, ctx);
+    if (!('windows' in all) || !all.watching) continue;
+    const rows = [];
+    for (const w of all.windows) {
+      const x = w.watched;
+      if (!x || x.state === 'unknown' || !Number.isFinite(w.from)) continue;
+      const during = x.cast_on_this_hero_during;
+      const prior = x.state === 'on_cooldown' && x.last_cast?.seconds_before > 0 && x.cooldown_left > 0;
+      if (!during?.length && !prior) continue;
+      rows.push({ref:w.ref, hero:w.hero, from:w.from, clock:w.clock, modifier:w.modifier,
+        watched:{state:x.state, ...(prior ? {cooldown_left:x.cooldown_left, last_cast:x.last_cast}:{}),
+          ...(during?.length ? {cast_on_this_hero_during:during} : {})}});
+    }
+    if (!rows.length) continue;
+    // A watched window belongs to the immunity report. Its start and the
+    // ability cast can share a clock without being interchangeable evidence.
+    const examples = rows.sort((a,b) => a.from - b.from).slice(0, remaining);
+    groups.push({ref:all.ref, ref_scope:'summary', watching:all.watching, examples});
+    remaining -= examples.length;
+  }
+  return groups.length ? groups : null;
+}
+
 export function abilityAudit(trace, args = {}, ctx = {}) {
   const view = viewer(trace, ctx);
   const { h, npc, err } = needHero(trace, args.hero);
@@ -586,6 +637,8 @@ export function abilityAudit(trace, args = {}, ctx = {}) {
     seconds_alive_and_ready: readinessKnown ? idle : null,
     deaths_with_it_ready_and_not_cast_total: readinessKnown ? unusedRows.length : null,
     deaths_with_it_ready_and_not_cast: readinessKnown ? unusedRows : null,
+    ready_unused_deaths_by_killer: readinessKnown ? unusedDeathsByKiller(trace, h, entry, unusedRows) : null,
+    immunity_window_examples: immunityExamples(trace, h, key, onImmune, ctx),
     casts,
     note: 'casts_where lists neutral outcome filters, not mistake counts: peeling, zoning, forcing BKB, or stopping TP do not require killing the target within 12 s, and richer_enemy_within_1300 reports who was within 1300 by minute net-worth rank (not reachability or target priority). deaths_with_it_ready_and_not_cast means off-cooldown and affordable, not guaranteed castable — read spell_blocked_seconds_in_window, continuous_spell_block_to_death_seconds, and unblocked_seconds_from_first_damage (e.g. stun chains or Legion Commander Duel).',
     gaps: [

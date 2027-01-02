@@ -1,3 +1,9 @@
+.cs-index{display:flex;align-items:center;flex-wrap:wrap;gap:4px 18px;border-block-end:1px solid var(--rd-line);padding:6px 0}
+.cs-index strong{font-size:14px}
+.rd-desk .cs-index button{display:flex;align-items:baseline;gap:6px;min-height:40px;padding:9px 0;color:var(--rd-red);font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
+.cs-index time::before{content:"▸";margin-right:4px}
+.cs-index span{color:var(--rd-muted);font-size:12px;font-weight:500}
+.cs-index button:is(:focus-visible,:hover) time{text-decoration:underline}
 .cs-panel{margin:8px 0;font-size:13px;line-height:1.5;min-width:0;font-variant-numeric:tabular-nums}
 .cs-panel summary{cursor:pointer;width:fit-content;font-size:13px;color:var(--rd-ally);padding:6px 0;font-weight:700}
 .cs-panel summary span,.cs-panel small,.cs-panel time{font-size:12px;font-weight:500;color:var(--rd-muted)}

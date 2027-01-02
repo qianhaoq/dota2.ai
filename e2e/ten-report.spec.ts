@@ -85,6 +85,32 @@ test('ten end builds, independent support purchases and one exact Pudge clip',as
   await check();
 });
 
+test('the coach index opens the local clock and only loads the cited example on demand',async({page})=>{
+  const check=readOnly(page);
+  const sources:string[]=[];
+  page.on('request',r=>{
+    const url=new URL(r.url());
+    if(url.pathname.endsWith('/cases') && url.searchParams.has('case_id')) sources.push(url.searchParams.get('at')!);
+  });
+  await page.goto(tide);
+  await expect(page.locator('.tb-seat')).toHaveCount(10);
+  await expect(page.locator('.cs-index')).toHaveCount(0);
+  await page.goto(roar);
+  const links=page.locator('.cs-index button');
+  await expect(links).toHaveCount(2);
+  await expect(links.locator('time')).toHaveText(['20:15.7','22:40.1']);
+  await links.last().click();
+  await expect(transport(page)).toHaveValue('1360.1');
+  await expect(page.locator('.cs-index')).toHaveCount(0);
+  const source=page.locator('.cs-panel[data-cited]');
+  await expect(source).toHaveCount(1);
+  expect(sources).toEqual([]);
+  await source.locator(':scope>summary').click();
+  await expect(source.locator('.cs-body')).toBeVisible();
+  expect(sources).toEqual(['1360.1']);
+  await check();
+});
+
 test('pause, compare and switch views at the precise roar without giving away its result',async({page})=>{
   const check=readOnly(page);
   await page.goto(roar);
