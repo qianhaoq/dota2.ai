@@ -14,6 +14,18 @@ const match=()=>JSON.parse(readFileSync(new URL('../fixtures/coach/match90914003
 const board=readerScoreboard(match()) as unknown as CoachReport;
 const replay=playbackOf(read(),'tidehunter','zh') as Playback;
 describe('ten-player projections',()=>{
+  it('uses a suffix for time-local damage and positions only, even when it captures the Ancient',()=>{
+    const t=read(),from=1200;
+    const late={...t,t0:from,n:t.n-from,damage:t.damage.filter(([s]:number[])=>s>=from),
+      wards:t.wards.filter(([s]:number[])=>s>=from),item_uses:t.item_uses.filter(([s]:number[])=>s>=from)};
+    const b=playbackOf(late,'tidehunter','zh') as Playback;
+    expect(b).toMatchObject({from,end:'ancient',facts:{complete:false}});
+    expect(b.facts!.players).toHaveLength(10);
+    expect(b.facts!.hits!.filter(h=>h[2]===0).reduce((n,h)=>n+h[4],0)).toBe(50443);
+    expect(b.facts!.wards!.length).toBeGreaterThan(0);
+    for(const row of b.facts!.players) expect(row).toMatchObject({taken:null,placed:null,support:null});
+    expect(replay.facts?.complete).toBe(true);
+  });
   it('keeps unowned ward points on the map and withholds exact totals',()=>{
     const trace=read();
     const facts=(playbackOf({...trace,item_uses:undefined},'tidehunter','en') as Playback).facts!;

@@ -266,7 +266,7 @@ Dedicated Grok Bot channel: self-hosted/production deployments can set `GROK_CHA
 
 ## How the coach checks a claim
 
-The review agent (`v183`) starts with `match_brief`. It can query the match, compare it with patch data and decide which plays to explain. [Verification](lib/agent/review/verify.js) checks references, times and numbers against that run. Unsupported material can be repaired or removed. [Evidence](lib/agent/evidence.js) is recomputed from the replay. Missing data stays `null` or appears in `gaps`.
+The review agent (`v184`) starts with `match_brief`. It can query the match, compare it with patch data and decide which plays to explain. [Verification](lib/agent/review/verify.js) checks references, times and numbers against that run. Unsupported material can be repaired or removed. [Evidence](lib/agent/evidence.js) is recomputed from the replay. Missing data stays `null` or appears in `gaps`.
 
 The main review can include ten short, separately checked player notes. For comparisons, `match_baselines` with `kind=situations` searches a [frozen library](docs/HERO_STUDY.md) by patch, hero, role and recorded conditions before the action. Each hero has 10–20 games, including three complete trace studies. The coach can cite an example. Expand it to compare the two clocks. Other games cannot establish what happened here. Missing or incompatible data leaves the original replay available. Opening the cited game shows lane opponents, last hits at 5 and 10 minutes, the sources of the income gap, early ability levels and item activations observed before the decision.
 

@@ -31,6 +31,7 @@ export type ReplayEvent = {
   aliases?: string[]; fightFrom?:number; fightSeats?:number[]; fightCenter?:[number,number]; fightDeaths?:string[];
 };
 export type ReplayFacts = {
+  complete?:boolean;
   players: {
     id:number|null; hero:string; worth:(number|null)[]|null;
     buys:Purchase[]|null; support:SupportLedger|null; taken:Incoming|null;

@@ -113,7 +113,7 @@ export function seatsOf(report:TenReport,b:Playback|null,lang:Lang) {
     const wardTimes=[timeList('o',0),timeList('s',1)];
     const used=(k:string)=>{
       const present=actions?.filter(e=>e.kind==='item' && e.key==='item_'+k);
-      return p.detail?.used[k]??(present?.length ? present.length:null);
+      return p.detail?.used[k]??(game?.facts?.complete && present?.length ? present.length:null);
     };
     return {p,i,key,unit,name,f,itemName,ledger,disagrees,partial,used,wardTimes,placed,timeSpan,
       txt,lang,game,actions,taken,line:f?.worth??p.detail?.earned,curveTitle:f?.worth?txt('net'):txt('income')};

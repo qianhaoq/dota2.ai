@@ -15,6 +15,26 @@ const entries=(lang='zh')=>tideStudy(lang).review.players;
 const zh=bindPlayers(entries(),d,'zh');
 const signal=()=>new AbortController().signal;
 describe('actor-bound personal cues',()=>{
+  it('keeps recorded clips but withholds match statistics for a late start or a missing end',()=>{
+    const from=20*60;
+    const later=(r:any[])=>r[0]>=from;
+    const suffix={...t,t0:from,n:t.n-from,
+      states:t.states.map((state:Record<string,unknown>)=>Object.fromEntries(
+        Object.entries(state).map(([key,value])=>[key,Array.isArray(value)?value.slice(from):value]))),
+      damage:t.damage.filter(later),wards:t.wards.filter(later),item_uses:t.item_uses.filter(later),
+      purchases:t.purchases.filter(later),casts:t.casts.filter(later),deaths:t.deaths.filter(later)};
+    for(const record of [suffix,{...t,buildings:[]}]) {
+      const snapshot=playerDossier(record)!;
+      expect(snapshot.rows).toHaveLength(10);
+      expect(snapshot.rows[0].clips.length).toBeGreaterThan(0);
+      for (const row of snapshot.rows) {
+        expect(row).toMatchObject({direct:null,taken:null,bought:null,skills:null,placed:null});
+        for(const [,at] of row.clips) expect(at).toBeGreaterThanOrEqual(record.t0);
+      }
+    }
+    expect(d.rows[0].taken).toBe(67948);
+    expect(d.rows[0].direct).toBeGreaterThan(0);
+  });
   it('preserves the map without inventing placement counts when item uses are missing',()=>{
     for (const item_uses of [undefined,null,[]]) {
       const rows=playerDossier({...t,item_uses})!.rows;
