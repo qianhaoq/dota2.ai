@@ -100,6 +100,9 @@ describe('STRATZ rollout anchors (#738)', () => {
     { data: null, errors: [{ message: 'not a missing match' }] },
     { data: { ['m' + anchor]: null } },
     { data: { ['m' + anchor]: { id: anchor, startDateTime: 1 } }, errors: [{ message: 'partial result' }] },
+    ...[{ id: anchor }, { id: anchor, startDateTime: null }, { id: anchor + 1, startDateTime: 1_800_000_000 }].map(match => ({
+      data: Object.fromEntries(Array.from({ length: 20 }, (_, i) => ['m' + (anchor + i), i ? null : match])),
+    })),
   ])('does not treat an incomplete GraphQL response as an indexing delay %#', response => {
     const r = run(anchor, { releases: [] }, { response });
     expect(r.status).toBe(1);

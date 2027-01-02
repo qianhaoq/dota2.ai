@@ -45,7 +45,11 @@ async function startTimes(ids) {
     if (res.ok) {
       const json = await res.json();
       // Only a complete response with missing matches is evidence of an indexing gap.
-      if (json?.errors?.length || !json?.data || !ids.every((id) => Object.hasOwn(json.data, `m${id}`))) {
+      const complete = (id) => {
+        const match = json?.data?.[`m${id}`];
+        return match === null || ((match?.id === id || match?.id === String(id)) && Number.isFinite(match.startDateTime));
+      };
+      if (json?.errors?.length || !ids.every(complete)) {
         throw new Error('STRATZ returned an incomplete match response');
       }
       return ids.map((id) => ({ id, start: json.data[`m${id}`]?.startDateTime ?? null })).filter((x) => Number.isFinite(x.start));
