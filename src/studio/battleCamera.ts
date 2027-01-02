@@ -1,4 +1,5 @@
 import { defaultCamera, eventAt, limit, matchesEvent, positionAt, type Playback, type Shot } from './playback';
+import { followUp } from './sceneFacts';
 
 // A camera is a reading aid. Its pivots may look back to the last position
 // before a death. Unit markers and HP always use the current sample instead.
@@ -55,6 +56,13 @@ function pairAngle(points:Point[]) {
 /** Only deliberate seeks establish a shot. New casts in another lane do not
  * cut away in the middle of playback or when the user pauses or rotates. */
 export function battleCamera(b: Playback, s: Shot, aspect: number) {
+  const measured=s.measureRef && followUp(b,s);
+  if(measured && measured.active) {
+    const {points,actor,anchor,ally}=measured;
+    const pivots=[points[anchor]!,points[ally]!,points[actor]!];
+    return contain(pivots,{...s,camera:{...s.camera,zoom:1}},aspect,
+      s.camera.yaw+pairAngle(pivots.slice(0,2)));
+  }
   const hero = lastPosition(b,s.focus,s.time,12);
   const fallback = () => contain(hero ? [hero] : b.heroes.flatMap((_,i)=>{
     const p=positionAt(b,i,s.time);
@@ -76,6 +84,30 @@ export function battleCamera(b: Playback, s: Shot, aspect: number) {
   }
   if (!points.length) return fallback();
   const view = contain(points,s,aspect,s.camera.yaw+pairAngle(points));
+  // Three paced beats. Fade to the logged pair, then include the nearest
+  // support on each side. Fix the axis once so scrubbing is deterministic.
+  // A manual orbit always overrides this director.
+  if (s.directed && s.range && s.camera===defaultCamera && s.mode==='depth') {
+    const delta=s.time-at;
+    const u=limit((Math.abs(delta)-.45)/2.55,0,1), mix=u*u*(3-2*u);
+    if (!mix) return view;
+    const keyTime=limit(at+(delta<0?-3:3),s.range.from,s.range.to);
+    const wide=points.slice();
+    const players=b.heroes.flatMap((h,i)=>{
+      const p=positionAt(b,i,keyTime);
+      if(!p)return [];
+      const dist=Math.min(...points.map(([x,y])=>Math.hypot(p[0]-x,p[1]-y)));
+      return dist<=2600?[{p,dist,i,foe:h.side==='enemy'}]:[];
+    }).sort((a,b)=>a.dist-b.dist);
+    for (const foe of [false,true]) {
+      const side=players.filter(p=>p.foe===foe);
+      for (const {p} of side.filter(v=>v.i===event.actor || v.i===event.target || v.i===s.focus)) wide.push(p);
+      for (const {p} of side.slice(0,delta<0?2:3)) wide.push(p);
+    }
+    const context=contain(wide,s,aspect,view.yaw);
+    return {x:view.x+(context.x-view.x)*mix,z:view.z+(context.z-view.z)*mix,yaw:view.yaw,
+      distance:view.distance+(Math.max(view.distance*1.18,context.distance)-view.distance)*mix};
+  }
   if (s.range || Math.abs(s.time-at) <= 4) return view;
   // Ease back to the selected hero after a manually opened play.
   const u = limit((Math.abs(s.time-at)-4)/6,0,1);

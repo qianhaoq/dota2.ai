@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { buildPlugin } from './build.mjs';
 import { renderCommandPins } from './commandPins.mjs';
 import { checkHostCompatibility } from './hostCompatibility.mjs';
+import { auditStudy, readStudyFile } from '../../../scripts/hero-study-audit.mjs';
 
 const pkgDir = fileURLToPath(new URL('..', import.meta.url));
 const repo = resolve(pkgDir, '../..');
@@ -113,7 +114,7 @@ export const DSH_DATA_LAYOUT = Object.freeze([
     dest: 'data/kb',
   }),
   Object.freeze({
-    kind: 'dir',
+    kind: 'references',
     src: 'lib/data/reference/data',
     dest: 'data/reference/data',
   }),
@@ -123,6 +124,37 @@ export const DSH_DATA_LAYOUT = Object.freeze([
     dest: 'data/midway',
   }),
 ]);
+
+// Package the exact buffers that passed the publication audit. Reopening
+// source files after the checks lets a concurrent refresh mix revisions.
+// Subsequent stages in the same process recheck every file type and byte
+// digest. A new pointer, manifest or shard always needs a full audit.
+let approved;
+const digestFile=bytes=>createHash('sha256').update(bytes).digest('hex');
+function releaseFiles(root) {
+  const files=new Map();
+  if(approved?.root===root) {
+    for(const [name,hash] of approved.hashes) {
+      const bytes=readStudyFile(root,name);
+      if(digestFile(bytes)!==hash)break;
+      files.set(name,bytes);
+    }
+    if(files.size===approved.hashes.size)return files;
+    files.clear();
+  }
+  const {snapshot,coverage}=auditStudy({root,capture:files});
+  const names=['current.json',snapshot+'/manifest.json',...coverage.map(r=>snapshot+'/'+r.id+'.json.gz')];
+  const published=new Map(names.map(name=>[name,files.get(name)]));
+  approved={root,hashes:new Map(names.map(name=>[name,digestFile(published.get(name))]))};
+  return published;
+}
+
+export function stageStudy(root,out) {
+  const files=releaseFiles(root);
+  const {snapshot}=JSON.parse(files.get('current.json'));
+  mkdirSync(join(out,snapshot),{recursive:true});
+  for(const [name,bytes] of files)writeFileSync(join(out,name),bytes);
+}
 
 /**
  * Copy all DSH-packaged runtime JSON assets from `repoRoot` into `stageDir` according
@@ -147,6 +179,13 @@ export function stageDshData({ repoRoot = repo, stageDir }) {
       packagedPatchFiles = selectDshPatchSnapshots(readdirSync(srcPath), currentMajor);
       for (const file of packagedPatchFiles) {
         cpSync(join(srcPath, file), join(destPath, file));
+      }
+    } else if (entry.kind === 'references') {
+      // Never recursively bundle a private corpus, unfinished index, evaluation
+      // transcripts or a retired version that happens to be on the build host.
+      stageStudy(join(srcPath,'study'),join(destPath,'study'));
+      for(const file of readdirSync(srcPath,{withFileTypes:true})) {
+        if (file.isFile() && file.name.endsWith('.json')) cpSync(join(srcPath,file.name),join(destPath,file.name));
       }
     } else if (entry.kind === 'dir') {
       cpSync(srcPath, destPath, { recursive: true });

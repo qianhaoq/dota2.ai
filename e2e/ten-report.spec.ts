@@ -1,0 +1,290 @@
+import {test,expect,type Page} from '@playwright/test';
+
+test.use({baseURL:'http://127.0.0.1:4182',launchOptions:{args:['--enable-unsafe-swiftshader']}});
+
+const tide='/r/9091400302?internal=1&hero=tidehunter&lang=zh';
+const roar='/r/9184670298?internal=1&hero=beastmaster&lang=zh';
+function readOnly(page:Page) {
+  const writes:string[]=[],errors:string[]=[];
+  page.on('request',r=>{
+    if(new URL(r.url()).pathname.startsWith('/api/agent/') && r.method()!=='GET')writes.push(r.method()+' '+r.url());
+  });
+  page.on('pageerror',e=>errors.push(String(e)));
+  return async()=>{
+    expect(writes).toEqual([]);
+    expect(errors).toEqual([]);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(0);
+  };
+}
+const transport=(p:Page)=>p.locator('.rd-transport input[type=range]');
+
+test('ten end builds, independent support purchases and one exact Pudge clip',async({page})=>{
+  const check=readOnly(page);
+  await page.goto(tide);
+  await expect(page.locator('.tb-cue h1')).toHaveCount(1);
+  const rows=page.locator('.tb-seat');
+  await expect(rows).toHaveCount(10);
+  const me=page.locator('.tb-seat[data-me]');
+  const pudge=page.locator('.tb-seat[data-hero=pudge]');
+  await expect(me).toContainText('67,948');
+  await expect(pudge.locator('.tb-six [data-item=bracer]')).toHaveCount(2);
+  await expect(page.locator('.tb-seat[data-hero=warlock] .tb-six [data-empty]')).toHaveCount(2);
+  await expect(page.locator('.tb-team').first().locator('.tb-seat')).toHaveCount(5);
+  const aligned=await rows.locator('summary .tb-six').evaluateAll(sets=>sets.map(set=>{
+    const items=[...set.querySelectorAll('.tb-item:not([data-neutral])')];
+    return items.length===6 && new Set(items.map(x=>x.getBoundingClientRect().y)).size===1;
+  }));
+  expect(aligned).toEqual(Array(10).fill(true));
+  if(page.viewportSize()!.width>1000)await expect(rows.last().locator('summary')).toBeInViewport({ratio:.97});
+  for(const button of await page.locator('.tb-nav .tb-switch button').all()){
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed','true');
+    await check();
+  }
+  await page.locator('.tb-nav .tb-switch button').first().click();
+  await me.locator('summary').first().press('Enter');
+  await expect(me.locator('.tb-detail .tb-sources')).toContainText('32,183');
+  const tabs=me.locator('.tb-detail .tb-switch button');
+  await tabs.nth(1).click();
+  await expect(me.locator('.tb-detail .tb-progress').first()).toContainText('29:31');
+  await tabs.nth(2).click();
+  await expect(me.locator('.tb-levels [data-ult]')).toHaveCount(3);
+  await tabs.nth(3).click();
+  await expect(me.locator('.tb-ledger')).toContainText('30:04.4');
+  await expect(me.locator('.tb-ledger')).toContainText('30:04.6');
+  await tabs.nth(4).click();
+  await expect(me.locator('.tb-locations')).toContainText('30:16');
+  await me.locator('summary').first().press('Enter');
+  await pudge.locator('summary').first().click();
+  await pudge.locator('.tb-moments button').filter({hasText:'22:25.0'}).first().click();
+  await expect(transport(page)).toHaveValue('1345');
+  await expect(page.locator('.rf-current')).toContainText('帕吉');
+  await expect(page.locator('.rf-damage')).toContainText('1,011');
+  await expect(page.locator('.rf-damage')).toContainText('1,486');
+  await expect(page.locator('.rd-perspective')).toContainText('潮汐猎人');
+  const chapter=page.locator('.rd-chapter');
+  await expect(chapter.locator('h1')).toHaveText('帕吉击杀森海飞霞');
+  const cue='击杀森海飞霞后，帕吉往哪边撤能跟队友会合？';
+  await expect(chapter).toContainText(cue);
+  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:undefined}));
+  await page.getByRole('button',{name:'复制这一刻的链接'}).first().click();
+  const url=new URL(await page.locator('input.rd-share').inputValue());
+  expect(Object.fromEntries(url.searchParams)).toMatchObject({hero:'tidehunter',t:'1345',event:'log:death:47',read_as:'pudge'});
+  await page.goto(url.pathname+url.search+'&internal=1');
+  await expect(chapter).toContainText(cue);
+  await expect(page.locator('.rf-current')).toContainText('帕吉');
+  await page.locator('.rf-beats button').first().click();
+  await expect(chapter).not.toContainText(cue);
+  await expect(chapter).not.toContainText('帕吉击杀森海飞霞');
+  url.searchParams.set('read_as','ursa');
+  await page.goto(url.pathname+url.search+'&internal=1');
+  await expect(page.locator('.rf-current')).toHaveAttribute('title','英雄状态 · 潮汐猎人');
+  await expect(page.locator('.rf-current')).toHaveText('潮汐22:25.0');
+  await expect(transport(page)).toHaveValue('1345');
+  await expect(chapter).not.toContainText(cue);
+  await check();
+});
+
+test('pause, compare and switch views at the precise roar without giving away its result',async({page})=>{
+  const check=readOnly(page);
+  await page.goto(roar);
+  await expect(page.locator('.tb-seat[data-me] .tb-six [data-item=boots_of_bearing]')).toHaveCount(1);
+  await page.locator('.tb-cue button').click();
+  await expect(page.locator('.rd-depth canvas')).toBeVisible();
+  await expect(page.locator('.rd-compare-stamp')).toContainText('436');
+  await expect(page.locator('.rf-current')).toContainText('兽王');
+  const widen=page.locator('.rf-widen');
+  await expect(widen).toContainText('7,082');
+  await widen.click();
+  await expect(widen).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('.rd-tags [data-link="measured"]')).toContainText('裂魂人');
+  await expect(page.locator('.rf-current')).toContainText('兽王');
+  await expect(transport(page)).toHaveValue('1215.7');
+  await widen.click();
+  await expect(page.locator('.rd-tags [data-link="measured"]')).toHaveCount(0);
+  const first=page.locator('.rf-beats button').first();
+  await first.click();
+  await expect(widen).toHaveCount(0);
+  await expect(transport(page)).toHaveValue('1212.7');
+  await expect(page.locator('.rf-prior')).toContainText('8,544');
+  await expect(page.locator('.rd-chapter')).not.toContainText('醒来');
+  await expect(page.locator('.cs-panel')).toHaveCount(0);
+  await expect(page.locator('.rf-live .tb-live')).toBeInViewport();
+  await first.click();
+  await expect(transport(page)).toHaveValue('1215.7');
+  await expect(page.locator('.rf-command')).toContainText('原始咆哮');
+  await expect(page.locator('.rd-chapter')).toContainText('醒来');
+  await expect(page.locator('.rf-roster button')).toHaveCount(10);
+  // Replay inventory interval [1213.667,1219). Boots of Bearing enter
+  // the active slots at 1604.8, well after this roar.
+  const gear=page.locator('.rf-live .tb-live .tb-six .tb-item');
+  const worn=()=>gear.evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-item')));
+  const atRoar=['essence_distiller','magic_wand','consecrated_wraps','headdress','tranquil_boots','ward_dispenser','stonefeather_satchel'];
+  expect(await worn()).toEqual(atRoar);
+  const inventory=page.locator('button.rf-inventory');
+  await inventory.click();
+  await expect(page.locator('.rf-loadouts .tb-live')).toHaveCount(10);
+  await expect(page.locator('.rf-loadouts [data-current] [data-item=tranquil_boots]')).toHaveCount(1);
+  await expect(page.locator('.rf-loadouts time').first()).toHaveText('20:15.7');
+  await inventory.click();
+  await expect(page.locator('.rf-loadouts')).toHaveCount(0);
+  const cited=page.locator('.cs-panel[data-cited]');
+  await cited.locator('summary').first().click();
+  await expect(cited.locator('.cs-meta')).not.toContainText('9184670298');
+  const opening=cited.locator('.cs-earlier');
+  await opening.locator(':scope>summary').click();
+  const exchange=opening.locator('details.sp-open');
+  await expect(exchange.locator('summary')).toContainText('08:21.9');
+  await exchange.locator('summary').click();
+  await expect(exchange.locator('.sp-skirmish')).toBeVisible();
+  await expect(exchange.locator('.sp-skirmish button')).toHaveCount(0);
+  await expect(opening).toContainText('小小');
+  await expect(opening).toContainText('帕吉');
+  await expect(opening).toContainText('1,139');
+  await expect(opening).toContainText('10:30');
+  await expect(opening).not.toContainText('25:47');
+  await expect(transport(page)).toHaveValue('1215.7');
+  await opening.locator(':scope>summary').click();
+  await cited.locator('.cs-location summary').click();
+  const last=cited.locator('nav button').last();
+  await last.click();
+  await expect(last).toHaveAttribute('aria-pressed','true');
+  await expect(transport(page)).toHaveValue('1215.7');
+  await cited.locator('summary').first().click();
+  await page.locator('button.rd-inset').click();
+  await expect(page.locator('.rd-scene')).toHaveAttribute('data-mode','map');
+  await expect(page.locator('.rf-command')).toContainText('原始咆哮');
+  await page.locator('.rd-perspectives button').filter({hasText:'3D'}).click();
+  await expect(page.locator('.rd-depth canvas')).toBeVisible();
+  await page.locator('.rd-depth canvas').evaluate(el=>el.dispatchEvent(new Event('webglcontextlost')));
+  await expect(page.locator('.rd-scene')).toHaveAttribute('data-mode','map');
+  await expect(transport(page)).toHaveValue('1215.7');
+  await expect(page.locator('.rf-current')).toContainText('兽王');
+  async function jump(value:string) {
+    await page.locator('button.rd-clock').click();
+    const input=page.locator('.rd-clock-edit input');
+    await input.fill(value);
+    await input.press('Enter');
+  }
+  await jump('26:44.8');
+  await expect(transport(page)).toHaveValue('1604.8');
+  await expect(page.locator('.rf-live .tb-live [data-item=boots_of_bearing]')).toHaveCount(1);
+  await jump('20:15.7');
+  await expect(transport(page)).toHaveValue('1215.7');
+  expect(await worn()).toEqual(atRoar);
+  await check();
+});
+
+test('compact translated reports stay usable without the scoreboard or external artwork',async({page})=>{
+  const check=readOnly(page);
+  await page.setViewportSize({width:320,height:690});
+  await page.route('https://**/*',route=>route.abort());
+  await page.route('**/api/agent/*/scoreboard*',route=>route.fulfill({status:503,json:{status:'unavailable'}}));
+  for(const lang of ['en','ru','es','zh']) {
+    await page.goto(roar.replace('lang=zh','lang='+lang));
+    await expect(page.locator('.tb-seat')).toHaveCount(10);
+    await expect(page.locator('.tb')).toHaveAttribute('lang',lang);
+    await expect(page.locator('.tb-unconfirmed')).toBeVisible();
+    await expect(page.locator('.tb-seat[data-me] .tb-six [data-item=magic_wand]')).toHaveCount(1);
+    await check();
+  }
+});
+
+test('open a different lane example, jump only from the personal exchange back to this game',async({page})=>{
+  const check=readOnly(page);
+  await page.goto(roar);
+  const row=page.locator('.tb-seat[data-hero=beastmaster]');
+  await row.locator(':scope>summary').click();
+  await row.locator('.lc-trigger').click();
+  const slot=row.locator('dialog.lc');
+  await expect(slot.locator('.lc-head')).toContainText('9184568767');
+  await expect(slot.locator('.lc-head')).toContainText('9184670298');
+  await expect(slot.locator('.lc-buttons button')).toHaveCount(3);
+  await expect(slot.locator('.lc-sheet')).toContainText('2,078');
+  await expect(slot.locator('.lc-unequal')).toBeVisible();
+  const minutes=slot.locator('.lc-splits');
+  await minutes.locator('summary').click();
+  await minutes.locator('[data-minute="6"]').click();
+  await expect(minutes.locator('.lc-pair')).toContainText('05:00 – 06:00');
+  const local=minutes.locator('.lc-pair>div').first();
+  await expect(local).toContainText('+958');
+  await expect(local.locator('.lc-loss')).toContainText('05:35.7');
+  await expect(local.locator('.lc-loss')).toContainText('155');
+  await expect(minutes.locator('.lc-pair>div').last().locator('button')).toHaveCount(0);
+  await minutes.locator('[data-minute="7"]').click();
+  await expect(local.locator('.lc-loss').first()).toContainText('06:11.2');
+  expect(await slot.evaluate(e=>e.scrollWidth-e.clientWidth)).toBeLessThanOrEqual(0);
+  await slot.locator('.lc-buttons button').nth(1).click();
+  await expect(slot.locator('.lc-head')).toContainText('9184594087');
+  await slot.locator('.lc-fold>summary').first().click();
+  const fight=slot.locator('.lc-fold .sp-skirmish button');
+  await expect(fight.first()).toContainText('05:35.7');
+  await expect(slot.locator('.lc-fold[open] .lc-pair>div').nth(1).locator('button')).toHaveCount(0);
+  expect(await slot.evaluate(e=>e.scrollWidth-e.clientWidth)).toBeLessThanOrEqual(0);
+  await fight.first().click();
+  await expect(slot).toHaveCount(0);
+  await expect(transport(page)).toHaveValue('335.7');
+  await expect(page.locator('.rf-current')).toContainText('兽王');
+  await check();
+});
+
+test('compare a rotation, a tower loss and item timings without borrowing the other match clock',async({page})=>{
+  const check=readOnly(page);
+  await page.goto(roar);
+  const row=page.locator('.tb-seat[data-hero=beastmaster]');
+  await row.locator(':scope>summary').click();
+  await row.locator('.lc-trigger').click();
+  const mid=row.locator('dialog.lc .lc-mid');
+  await mid.locator('summary').click();
+  const first=mid.locator('.lc-pair').first();
+  const here=first.locator(':scope>div').first(),other=first.locator(':scope>div').last();
+  const tower=here.locator('[data-kind=objective]').first();
+  await expect(tower).toContainText('11:00.5');
+  await expect(tower).toContainText('对方 中路 一塔 被拆');
+  await expect(tower).toContainText('兽王');
+  await expect(here.locator('[data-kind=held]').first()).toContainText('11:26.7');
+  await expect(here.locator('[data-kind=use]').first()).toContainText('12:18.7');
+  await expect(other.locator('[data-kind=use]').first()).toContainText('10:33.8');
+  await expect(other.locator('button')).toHaveCount(0);
+  expect(await row.locator('dialog.lc').evaluate(e=>e.scrollWidth-e.clientWidth)).toBeLessThanOrEqual(0);
+  await tower.locator('button').click();
+  await expect(transport(page)).toHaveValue('660.5');
+  await expect(page.locator('.rf-current')).toContainText('兽王');
+  await check();
+});
+
+test('observed waves, two-hero ruler and ward placement share the replay clock',async({page})=>{
+  const check=readOnly(page);
+  await page.goto(roar);
+  await page.locator('.tb-cue button').click();
+  await page.locator('.rf-last summary').click();
+  await expect(page.locator('.rf-last')).toContainText('19:45.7');
+  await page.locator('.rf-last summary').click();
+  await page.locator('button.rd-inset').click();
+  await expect(page.locator('.rf-wave')).toHaveCount(6);
+  await page.locator('.rf-waves').click();
+  await expect(page.locator('.rf-wave')).toHaveCount(0);
+  await page.locator('.rf-waves').click();
+  await expect(page.locator('.rf-wave')).toHaveCount(6);
+  const inspect=async()=>{
+    const trigger=page.locator('.mi-open');
+    if(await trigger.isVisible()&&!await page.locator('.mi-tabs').isVisible())await trigger.click();
+  };
+  await inspect();
+  await expect(page.locator('.mi')).toContainText('20:15.5');
+  const nearest=page.locator('.mi .mi-row').first();
+  await expect(nearest).toContainText('436');
+  await nearest.click();
+  await expect(page.locator('.mi-ruler')).toHaveCount(1);
+  await expect(transport(page)).toHaveValue('1215.7');
+  await inspect();
+  await page.locator('.mi-tabs button').last().click();
+  await page.locator('.mi-post .mi-row').first().click();
+  await expect(page.locator('.mi-highlight')).toHaveCount(1);
+  const pin=page.locator('.rf-point[role=button][aria-label*="18:48.7"]');
+  await expect(pin).toHaveCount(1);
+  await pin.press('Enter');
+  await expect(transport(page)).toHaveValue('1128.7');
+  await expect(page.locator('.mi-highlight')).toHaveCount(1);
+  await check();
+});

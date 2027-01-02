@@ -1,0 +1,57 @@
+.sp-picks{display:flex;gap:6px 12px;align-items:center;flex-wrap:wrap;font-size:13px;margin-top:6px}
+.sp-picks a{font-weight:600;color:var(--green);border:1px solid #a5c2b6;padding:4px 8px;border-radius:4px}
+#sp-pair{container:studyPair / inline-size;scroll-margin-top:8px;max-width:960px;margin:12px auto}
+.sp-heading{padding:6px 0 10px}
+#sp-pair a{color:var(--green);font-weight:600}
+.sp-clock{display:flex;align-items:center;justify-content:center;gap:8px}
+.sp-clock button,#sp-now{text-align:center;min-width:55px;padding:5px 8px;border-radius:3px;font-weight:600;background:#dfebe3}
+.sp-clock button:disabled{opacity:.45;cursor:default}
+#sp-now{font-size:18px;background:#163932;color:#fff;min-width:86px}
+#sp-slider{accent-color:var(--green);display:block;padding:0;cursor:pointer;margin:6px 0;height:23px}
+.sp-jumps,.sp-game,.sp-dist,.sp-recent,.sp-unit span{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}
+.sp-jumps{font-size:13px;color:#295749;margin:-4px 0 5px}
+.sp-jumps button{padding:4px}
+#sp-deck,.sp-matches{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#sp-deck article{padding:12px 14px;border-radius:5px;border:1px solid #c4d6c9;background:white;display:flex;flex-direction:column;gap:9px}
+.sp-game{font-size:14px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+#sp-pair .sp-unit{display:grid;gap:3px;grid-template-columns:1fr auto}
+#sp-pair .sp-unit span{justify-content:start}
+.sp-hp{height:7px;border-radius:2px;background:#ecf1ed;grid-column:1/-1;overflow:hidden}
+.sp-hp i{background:#227762;height:100%}
+#sp-pair .sp-unit+.sp-unit{color:#a53717}
+.sp-unit+.sp-unit i{background:#c84b2d}
+.sp-dist,.sp-recent{font-size:13px;color:#42574f}
+.sp-items{display:flex;gap:3px;flex-wrap:wrap;align-items:center;overflow-wrap:anywhere}
+.sp-recent{font-weight:650;border-top:1px solid var(--line);padding-top:6px}
+.sp-actions{display:grid;gap:4px;font-size:13px;overflow-wrap:anywhere}
+#sp-pair .sp-actions a{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:6px;font-weight:500}
+.sp-actions .hs-icon{width:18px;vertical-align:middle;margin-right:4px}
+.sp-actions time{font-size:12px;color:var(--muted);font-weight:650}
+.sp-more{margin-top:auto;padding-top:6px;font-size:13px}
+.sp-note{margin-top:6px}
+.sp-matches label{display:flex;flex-wrap:wrap;gap:3px 6px;align-items:center;color:var(--muted);font-size:13px}
+.sp-matches select{min-width:0;flex:1;color:var(--ink);font:inherit;border:1px solid var(--line);padding:5px;background:white;border-radius:4px}
+.sp-matches{margin-bottom:8px}
+@container studyPair (max-width:620px){
+  .sp-clock{gap:5px}
+  .sp-clock button{min-width:0;flex:1;padding:7px 2px;font-size:13px}
+  #sp-now{font-size:16px;min-width:66px}
+  #sp-deck,.sp-matches{gap:6px}
+  #sp-deck article{padding:8px;gap:8px;font-size:13px}
+  .sp-game{font-size:12px}
+  .sp-unit small,.sp-recent small,.sp-actions small{font-size:11px}
+  #sp-pair .sp-unit{grid-template-columns:1fr;gap:1px}
+  #sp-pair .sp-unit span{justify-content:space-between;gap:2px}
+  .sp-dist,.sp-actions,.sp-recent{font-size:12px;gap:2px}
+  .sp-items{min-height:34px;align-content:start}
+  .sp-items .hs-icon{width:21px}
+  #sp-pair .sp-actions a{display:block;margin-bottom:4px}
+  .sp-actions time{font-size:11px;margin-right:5px}
+  .sp-jumps{font-size:12px}
+}
+@container studyPair (max-width:340px){
+  #sp-deck article{padding:7px 5px;font-size:12px}
+  .sp-game a{font-size:11px}
+  .sp-jumps button{padding-inline:0}
+  .sp-items .hs-icon{width:19px}
+}

@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Dota 2 · 高端局录像手册</title>
+<style>
+:root{font:14px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#152f29;background:#f4f6f1;
+--ink:#152f29;--muted:#566760;--line:#ced8ce;--green:#006556;--red:#ab381b;--orange:#bf5726;--sea:#2a758c}
+*{box-sizing:border-box}body,h1,h2,h3,p{margin:0}body{font-variant-numeric:tabular-nums}b,strong,th{font-weight:650}
+button,input,a{font:inherit;color:inherit}button,a{cursor:pointer}button{background:none;border:0;text-align:left;padding:0}
+button:hover,a:hover{background:#e2ece4}a{text-decoration:none}button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #bd5723;outline-offset:-2px}
+h1,h2,h3,.serif{font-family:Georgia,"Songti SC","Noto Serif SC",serif}h1{font-size:22px;display:flex;gap:10px;align-items:center}
+h1:before{content:"";display:block;width:10px;height:20px;background:var(--red);transform:skew(-18deg)}
+h2{font-size:clamp(29px,3vw,46px);line-height:1.2}h3{font-size:21px;letter-spacing:.015em}
+small,.muted{font-size:12px;color:var(--muted)}small{display:block}em{font-style:normal;color:var(--red)}
+header{background:#fafbf6;border-bottom:1px solid var(--line)}
+header>div,.shell{max-width:1460px;margin:auto;padding:0 28px}
+header>div{min-height:66px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+#counts{display:flex;gap:10px;align-items:center;font-size:13px;color:var(--muted)}#counts b{color:var(--ink);font-size:16px}
+.shell{display:grid;grid-template-columns:205px minmax(0,1fr);gap:30px}
+aside{height:calc(100dvh - 68px);min-height:270px;position:sticky;top:0;display:flex;flex-direction:column;padding:18px 0 6px;gap:9px}
+input{width:100%;border:1px solid #a4b6ae;border-radius:5px;padding:9px 11px;background:white}
+nav{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;padding-right:6px}
+nav a{display:flex;gap:8px;align-items:center;padding:5px 8px;margin-bottom:3px;border-radius:3px;border-left:3px solid transparent}
+nav a[aria-current=true]{border-color:var(--green);background:#dcebe2;color:var(--green);font-weight:700}
+nav small{margin-left:auto}img{width:38px;height:38px;object-fit:contain}main{min-width:0;padding:18px 0 42px}
+.intro{display:flex;align-items:center;gap:18px;padding-bottom:14px}.intro img{width:118px;height:118px}
+.intro h2 small{font:500 16px/1.6 Georgia;margin:3px 0}.intro p{line-height:1.9}
+.intro>div:last-child{margin-left:auto;width:32%;max-width:310px}.bar{display:flex;height:7px;width:100%;background:#e1e5de;overflow:hidden;border-radius:2px}
+.bar span{background:var(--green)}.bar span+span{background:var(--sea)}.bar span+span+span{background:#bc7726}
+.samples{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-top:6px}.samples b{font-size:17px}
+.question{padding:12px 16px;background:#e3ece3;border-left:3px solid var(--green);font-size:16px;line-height:1.7;margin:0 0 18px}
+.question b{color:var(--green);margin-right:12px}
+.row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 20px}
+.choices button{padding:14px 15px;display:flex;flex-direction:column;gap:7px;border-radius:5px;background:#fff;border:1px solid var(--line)}
+.choices button[aria-pressed=true]{border-color:var(--green);box-shadow:inset 0 3px var(--green);background:#f9fdf9}
+.choices button:hover{border-color:var(--green)}.choices button .row{width:100%}
+.choices time,.moment time{font-weight:700;color:var(--red)}.choices .act{font-size:15px;font-weight:600}
+.choices .muted{margin-top:auto}.win{color:var(--green);font-weight:700}.lose{color:var(--red);font-weight:700}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.tabs button{padding:5px 10px;border-radius:4px;background:#e4eae4;font-weight:600}
+.tabs button[aria-pressed=true]{background:var(--ink);color:white}
+section{margin:20px 0}.panel{padding:14px 18px;background:white;border:1px solid var(--line);border-radius:5px}
+.plot{display:grid;gap:5px;margin-top:10px}.plot button{min-width:0;border-bottom:3px solid transparent}
+.plot button[aria-pressed=true]{background:#f0f5ec;border-color:var(--green)}
+.plot .bars{height:83px;display:flex;align-items:flex-end;justify-content:center;gap:3px;border-bottom:1px solid var(--line)}
+.bars i{display:block;background:var(--orange);width:24%;max-width:26px}.bars i+i{background:var(--sea)}
+.plot button small{text-align:center;margin:3px 0}.plot button b{font-size:12px;display:block;text-align:center}
+.key{display:inline-block;width:9px;height:9px;background:var(--orange);margin:0 4px 0 10px}.key.blue{background:var(--sea)}
+.label{display:inline-block;font-weight:600;margin-right:6px}.labels{display:flex;flex-wrap:wrap;gap:4px 15px;line-height:2;margin:5px 0}
+.stat{display:grid;gap:8px;grid-template-columns:repeat(6,1fr);margin:12px 0}
+.stat span{border-left:1px solid var(--line);padding-left:10px;min-width:0}.stat b{font-size:18px}.stat small{color:var(--muted)}
+.detail{margin-top:14px}.detail+small{margin-top:8px}.moment{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+.moment .head{display:flex;gap:10px;align-items:center;font-size:16px;flex-wrap:wrap}
+.moment .head small{margin-left:auto}.moment p{margin:6px 0}.moment .follow{display:flex;gap:10px;flex-wrap:wrap}
+.link{color:var(--green);font-weight:650;border-bottom:1px dashed;display:inline-block;margin:6px 0}
+.detail .pane{display:grid;grid-template-columns:85px 1fr;gap:5px 12px;margin:5px 0}.pane>div{min-width:0;overflow-wrap:anywhere}.pane strong{color:var(--muted);font-weight:500}
+.slot{max-width:calc(100% - 8px);overflow-wrap:anywhere;display:inline-flex;gap:5px;align-items:baseline;margin:2px 8px 3px 0;background:#f3f6f1;padding:2px 6px;border-radius:3px}.slot time{flex-shrink:0;color:var(--green);font-size:12px}
+details{border-top:1px solid var(--line);padding:9px 0}summary{cursor:pointer;font-weight:650}details p{max-width:84ch;margin-top:6px}
+.scroll{overflow:auto;margin:9px 0}table{width:100%;border-collapse:collapse;text-align:right;font-size:13px}td,th{white-space:nowrap;padding:7px 8px;border-bottom:1px solid #dde5dd}
+th{color:var(--muted);font-size:12px}td:nth-child(1),th:nth-child(1){text-align:left}tr.on{background:#e3f1e6}
+footer{color:var(--muted);padding-top:15px;border-top:2px solid var(--ink);font-size:12px}footer p{margin-bottom:6px}
+@media(max-width:1080px){header>div,.shell{padding:0 16px}.shell{grid-template-columns:173px minmax(0,1fr);gap:18px}.intro{gap:10px}.intro img{width:90px;height:90px}.intro>div:last-child{width:35%}.panel{padding:12px}.choices button{padding:10px}.stat{grid-template-columns:repeat(3,1fr)}.plot{gap:1px}}
+@media(max-width:830px){.shell{display:block}header>div{padding:12px 16px}aside{height:auto;min-height:0;position:relative;padding:12px 0 0}nav{display:flex;overflow-x:auto;padding:0;flex:none;gap:4px}nav a{flex-shrink:0;padding:4px 9px 4px 3px}nav small{display:none}nav img{width:32px;height:32px}main{padding:10px 0}.intro{flex-wrap:wrap}.intro>div:last-child{width:100%;max-width:none}.intro>div:nth-child(2){flex:1}.intro img{width:80px;height:80px}.samples b{font-size:14px}}
+@media(max-width:600px){header>div,.shell{padding-left:11px;padding-right:11px}h1{font-size:20px}#counts{gap:7px;font-size:11px}#counts b{font-size:14px}.intro h2 small{font-size:14px}.choices{display:flex;flex-direction:column;gap:5px;margin:8px 0 14px}.choices button{gap:3px;padding:7px 9px}.choices button[aria-pressed=true]{box-shadow:inset 3px 0 var(--green)}.choices .act{font-size:14px}.choices button .row{font-size:13px}.choices button>.muted{display:none}.question{font-size:14px;padding:9px 12px;margin-bottom:12px}.plot{overflow-x:auto;grid-auto-columns:minmax(37px,1fr);grid-template-columns:none!important;grid-auto-flow:column}.stat b{font-size:16px}.stat small{font-size:11px}.panel{padding:10px}.detail .pane{grid-template-columns:60px 1fr;gap:6px;font-size:13px}.moment .head small{margin-left:0}.plot button b{font-size:11px}h3{font-size:19px}.row{gap:5px}section{margin:14px 0}.moment .head{font-size:14px}.tabs{gap:4px}.tabs button{padding:4px 7px}}
+/* CHAPTER CSS */
+/* SCORE CSS */
+/* STRIP CSS */
+/* PAIR CSS */
+</style>
+<!-- ICONS -->
+</head>
+<body>
+<header><div><h1>高端局录像手册</h1><div id="counts"></div></div></header>
+<div class="shell">
+<aside><input type="search" autocomplete="off" id="find" placeholder="英雄名或比赛号" aria-label="搜索中英文英雄名或比赛号"><nav id="heroes" aria-label="英雄列表"></nav></aside>
+<main id="panel"></main></div>
+<dialog id="freeze" aria-labelledby="freeze-heading"></dialog>
+<!-- RENDERER -->
+<script type="application/json" id="data"><!-- DATA --></script>
+<!-- REELS -->
+<script>
+'use strict'
+const get=id=>document.getElementById(id)
+const {heroes,names,snapshot,release,records,deep,games,scenes}=get('data').textContent.startsWith('{')
+  ?JSON.parse(get('data').textContent):StudyStage.unpack(get('data'))
+get('data').remove()
+const all=Object.values(heroes).sort((a,b)=>a.en.localeCompare(b.en,'en'))
+const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;")
+const HERO=key=>Object.hasOwn(heroes,key)?heroes[key]:null
+const actionsZh={
+  black_dragon_splash_attack:'黑龙溅射攻击',centaur_mount:'搭车',frogmen_arm_of_the_deep:'深海之臂',
+  frogmen_congregation_of_the_deep:'深海触须齐发',nyx_assassin_unburrow:'钻出地面',radigull_eggstremism:'爆炸鸟蛋',
+  spawnlord_master_freeze:'石化',spawnlord_master_stomp:'亵渎践踏',techies_focused_detonate:'引爆 M.A.D.',
+  visage_summon_familiars_stone_form:'佣兽石像形态',
+  dawnbreaker_converge:'与重锤汇合',puck_ethereal_jaunt:'幻象转移',batrider_sticky_napalm_application_damage:'黏性燃油伤害',
+  rubick_telekinesis_land:'隔空取物落点',monkey_king_primal_spring:'乾坤之跃',shredder_return_chakram:'收回锯齿飞轮',
+  tusk_launch_snowball:'发射雪球',primal_beast_onslaught_release:'发动突',shadow_demon_shadow_poison_release:'释放暗影剧毒',
+  techies_reactive_tazer_stop:'结束活性电击',phoenix_icarus_dive_stop:'停止凤凰冲击',kunkka_return:'返回标记',
+  visage_stone_form_self_cast:'召回石像形态',abyssal_underlord_portal_warp:'传送门穿行',hoodwink_sharpshooter_release:'狙击出手',
+  spectre_reality:'降临',monkey_king_primal_spring_early:'提前起跳',keeper_of_the_light_illuminate_end:'释放冲击波',
+  warlock_imp_explode:'小鬼爆炸',templar_assassin_trap:'引爆陷阱',elder_titan_move_spirit:'移动先祖之魂',
+  dazzle_nothl_projection_end:'结束虚无投影',phoenix_sun_ray_toggle_move:'烈日炙烤切换移动',wisp_tether_break:'断开羁绊',
+  phoenix_sun_ray_stop:'停止烈日炙烤',morphling_morph_replicate:'切换形态',ringmaster_tame_the_beasts_crack:'驯兽术挥鞭',
+  pangolier_gyroshell_stop:'结束地雷滚滚',bane_nightmare_end:'结束噩梦',bex_shriek_stop:'停止舒格斯尖啸',
+  life_stealer_consume:'吞噬',pangolier_rollup_stop:'结束卷土重来',polar_furbolg_ursa_warrior_thunder_clap:'雷霆一击',
+  monkey_king_untransform:'解除变身',naga_siren_reel_in:'收网',naga_siren_song_of_the_siren_cancel:'停止海妖之歌',
+  centaur_khan_war_stomp:'战争践踏',kez_shodo_sai_parry_cancel:'取消招架',ogre_magi_frost_armor:'寒冰护甲',
+  frogmen_tendrils_of_the_deep:'深海触须',item_recipe_bloodslinger:'图纸（血腥投带）',rattletrap_jetpack_toggle:'切换喷气背包',
+  ogre_seal_flop:'海豹翻滚',rubick_telekinesis_land_self:'隔空取物自身落点',satyr_hellcaller_shockwave:'冲击波',
+  crystal_maiden_freezing_field_stop:'结束极寒领域',black_dragon_fireball:'火球',
+  nevermore_shadowraze1:'近影压',nevermore_shadowraze2:'中影压',nevermore_shadowraze3:'远影压',
+  alchemist_unstable_concoction_throw:'投出不稳定化合物',phoenix_launch_fire_spirit:'发射烈火精灵',
+  elder_titan_return_spirit:'召回先祖之魂',tinker_keen_teleport:'传送',satyr_trickster_purge:'净化',
+  satyr_soulstealer_mana_burn:'法力燃烧',dark_troll_warlord_ensnare:'诱捕',ogre_bruiser_ogre_smash:'猛击',enraged_wildkin_tornado:'龙卷风',
+  harpy_storm_chain_lightning:'闪电链',ancient_apparition_ice_blast_release:'释放冰晶爆轰'
+}
+const name=key=>key==='special_bonus_attributes'?'属性加点':key?.startsWith('special_bonus_')?'<span title="'+esc(key)+'">天赋</span>':esc(HERO(key)?.name??actionsZh[key]??names[key]??key?.replaceAll('_',' ')??'—')
+const n=value=>Number.isFinite(value)?value.toLocaleString('zh-CN'):'—'
+function t(value,precise=false){
+  if(!Number.isFinite(value))return '—'
+  const v=Math.round(Math.abs(value)*10)
+  return (value<0?'−':'')+String(Math.floor(v/600)).padStart(2,'0')+':'+String(Math.floor(v/10)%60).padStart(2,'0')+(precise?'.'+v%10:'')
+}
+const pct=value=>value==null?'—':n(value)+'%'
+const tier=v=>({leaderboard:'上榜',immortal:'冠绝',pro:'职业赛'})[v]??'—'
+const result=r=>r.won?'<span class="win">胜</span>':'<span class="lose">负</span>'
+const role=r=>r.role?r.role+' 号位':'位置未知'
+const lane=r=>['不定','下路','中路','上路'][r.lane??0]
+const act=m=>name(m.key)+(m.target?' → '+name(m.target):'')
+const portrait=h=>h.portrait?'<img alt="" loading="lazy" src="data:image/webp;base64,'+h.portrait+'">':''
+const lead=h=>h.question?'<p class="question"><b>看录像时想一想</b>'+esc(h.question)+'</p>':''
+const zone=k=>esc(k?.replace(/^ally_/,'己方').replace(/^enemy_/,'对方').replace(/^river_/,'河道')
+  .replace('top_lane','上路').replace('bot_lane','下路').replace('mid','中路').replace('top_jungle','上野区').replace('bot_jungle','下野区').replace('base','基地')??'—')
+function objectiveName(key){
+  return key.replace('roshan','肉山').replace('fort','遗迹').replace('buyback','买活')
+    .replace('melee_rax','近战兵营').replace('range_rax','远程兵营').replace('tower4','门牙塔').replace(/tower(\d)/,'$1 塔')
+    .replace('_mid',' · 中路').replace('_top',' · 上路').replace('_bot',' · 下路')
+}
+function objective([at,key,owner]){
+  const action=objectiveName(key)
+  return '<span>'+seekLink(at)+' '+(({ally:'己方',enemy:'对方',me:'本人'})[owner]??'')+' '+esc(action)+'</span>'
+}
+const line=(title,v)=>'<strong>'+title+'</strong><div>'+v+'</div>'
+const seekLink=(s,caption=t(s,true))=>scenes?.whole&&Number.isFinite(s)&&s>=0&&s<=current.rows[selected].duration?
+  '<button data-cue="'+t(s,true)+'" class="cp-cue" aria-haspopup="dialog" title="定位 '+t(s,true)+'">'+caption+'</button>':caption
+const slot=([at,key])=>'<span class="slot"><time>'+seekLink(at)+'</time>'+withArt(key)+'</span>'
+const tags=rows=>rows?.map(slot).join('')||'—'
+const stat=(title,value)=>'<span><small>'+title+'</small><b>'+value+'</b></span>'
+const phaseAt=(r,at)=>r.stages.findIndex((s,i)=>at>=s.from&&(at<s.to||i===r.stages.length-1))
+let current,book=0,phase=0,clip='',selected=0
+const addressParts=()=>location.hash.slice(1).split('/')
+const findHero=()=>HERO(addressParts()[0])??HERO('warlock')??all[0]
+function mark(){
+  const r=current.rows[selected]
+  const base='#'+current.hero
+  const drill=stripPath()||(chapter==='lane'&&laneMinute!=null?'/m'+laneMinute:'')
+  try{history.replaceState(null,'',base+'/'+r.match+'/'+chapter+drill)}catch{}
+}
+function browse(){
+  const q=get('find').value.trim().toLowerCase()
+  const id=/^#?\d{4,}$/.test(q)?q.replace('#',''):null
+  const items=all.flatMap(h=>id?h.rows.filter(r=>String(r.match).includes(id)).map(r=>[h,r]):
+    [h.name,h.en.toLowerCase(),h.hero].some(s=>s.includes(q))?[[h,null]]:[])
+  get('heroes').innerHTML=items.map(([h,r])=>'<a href="#'+esc(h.hero)+(r?'/'+r.match+'/lane':'')+'" aria-current="'+
+    (h===current&&(!r||r===h.rows[selected]))+'">'+portrait(h)+'<span>'+esc(h.name)+(r?'<small>#'+r.match+'</small>':'')+'</span><small>'+
+    (r?h.reads.some(x=>x.match===r.match)?'深读':'':h.rows.length)+'</small></a>').join('')||'<p>没有匹配的英雄或比赛</p>'
+  if(!q)bringIntoView(get('heroes'),get('heroes').querySelector('[aria-current=true]'))
+}
+function bringIntoView(parent,node){
+  if(!node)return
+  const p=parent.getBoundingClientRect(),c=node.getBoundingClientRect()
+  if(c.left<p.left||c.right>p.right)parent.scrollLeft+=c.left-p.left-15
+  if(c.top<p.top||c.bottom>p.bottom)parent.scrollTop+=c.top-p.top-20
+}
+const locate=(r,ref)=>r.moments.find(m=>m.ref===ref)??r.moments.find(m=>m.ref===r.focus)??r.moments.find(m=>m.ref===r.alternatives?.[0]?.ref)??r.moments[0]
+const of=r=>current.rows.find(x=>x.match===r.match)
+function show(i,ref){
+  laneMinute=null
+  book=i
+  const r=current.reads[i],m=locate(r,ref)
+  selected=current.rows.indexOf(of(r))
+  phase=Math.max(phaseAt(r,m.at),0)
+  clip=m.ref
+  render()
+}
+function chooseHero(){
+  const fromPicker=get('hs-versus')?.open
+  const priorMinute=laneMinute
+  laneMinute=null
+  const previous=current?.rows[selected]
+  const prior=previous&&selectedDeath(previous)?.ref
+  const priorWindow=windowIndex
+  if(get('freeze').open)get('freeze').close()
+  current=findHero()
+  document.title=current.name+' · 高端局录像手册'
+  get('find').value=''
+  browse()
+  const [,id,tab,at,mode]=addressParts()
+  chapter=['lane','spell','mid','late'].includes(tab)?tab:'lane'
+  puncture=null;windowIndex=0
+  const slot=current.rows.findIndex(r=>String(r.match)===id)
+  if(slot<0)show(0)
+  else selectRecording(slot)
+  if(slot>=0&&String(previous?.match)===id){
+    const other=current.rows[slot]
+    const selectedLoss=prior==null?-1:other.development?.losses?.findIndex(e=>e.ref===prior)
+    if(selectedLoss>=0)puncture=selectedLoss
+    windowIndex=priorWindow
+    render()
+    get('notebook')?.scrollIntoView({block:'start'})
+  }else window.scrollTo(0,0)
+  if(id==='vs'){
+    openOpponents(tab,at,mode,addressParts().slice(5))
+    return
+  }
+  if(fromPicker&&slot>=0)get('notebook')?.scrollIntoView({block:'start'})
+  if(slot>=0&&chapter==='lane'&&/^m(?:10|\d)$/.test(at??'')){
+    inspectMinute(Number(at.slice(1)))
+    if(mode)showStrip((laneMinute-1)*60,mode)
+    const target=get('hs-strip')?.open?get('hs-strip'):get('cp-dive')
+    target?.scrollIntoView({block:'center'})
+  }else if(slot>=0&&chapter==='mid'&&/^p[12]\d$/.test(at??'')){
+    const start=Number(at.slice(1))*60
+    const w=current.rows[selected].development.after.findIndex(s=>s.from<=start&&s.to>start)
+    if(w>=0){
+      windowIndex=w
+      render()
+      showStrip(start,mode)
+      get('hs-strip')?.scrollIntoView({block:'center'})
+    }
+  }else if(slot>=0&&at==='ten'){
+    showTen(mode)
+  }else if(slot>=0&&at){
+    const drill=mode==='practice'?current.clinic?.cuts.findIndex(c=>String(c.match)===id&&c.clock===at):-1
+    if(drill>=0)openDrill(drill)
+    else openFreeze(at,undefined,/^seat-\d$/.test(mode)?Number(mode.at(-1)):undefined)
+  }else if(chapter==='lane'&&priorMinute!=null&&String(previous?.match)===id)inspectMinute(priorMinute)
+}
+const multiple=h=>h.hero==='meepo'||h.hero==='arc_warden'
+const conditions=m=>multiple(current)?'净资产 '+n(m.net)+(m.netAt==null?'':'　采样 '+t(m.netAt,true)):
+  m.sampled==null?'位置未能确认':'生命 '+pct(m.hp)+'　最近队友 '+n(m.ally)+'　最近对手 '+n(m.enemy)
+function selectRecording(i){
+  selected=i
+  const deep=current.reads.findIndex(x=>x.match===current.rows[i].match)
+  if(deep>=0)show(deep)
+  else render()
+}
+/* CHAPTER JS */
+/* SCORE JS */
+/* FRAME JS */
+/* STRIP JS */
+/* PAIR JS */
+function chart(r){
+  const max=Math.max(1,...r.stages.flatMap(s=>[s.direct??0,s.taken??0]))
+  const bar=x=>'<i style="height:'+((x??0)/max*100)+'%"></i>'
+  return '<div class="plot" style="grid-template-columns:repeat('+r.stages.length+',minmax(0,1fr))">'+r.stages.map((s,i)=>
+     '<button data-stage="'+i+'" aria-pressed="'+(phase===i)+'" aria-label="'+t(s.from)+' 至 '+t(s.to)+' 直接输出 '+n(s.direct)+'，总承伤 '+n(s.taken)+'">'+
+     '<div class="bars">'+bar(s.direct)+bar(s.taken)+'</div><small>'+t(s.to)+'</small><b>'+n(s.level)+' 级</b></button>').join('')+'</div>'
+}
+function moment(r,m) {
+  if(!m)return '<small>本段没有单独截取操作，阶段数据仍可查。</small>'
+  const next=m.actions?.map(([at,key,target])=>'<span>'+seekLink(at)+' '+act({key,target})+'</span>').join('')
+  const alternative=r.alternatives?.find(x=>x.ref===m.ref)
+  const i=alternative?current.reads.findIndex(other=>other.match===alternative.other):-1
+  const paired=i<0?'':'<button class="link" data-choice="'+i+'" data-ref="'+esc(alternative.alternative)+'">对照第 '+(i+1)+' 局 · '+act(locate(current.reads[i],alternative.alternative).move)+' ↗</button>'
+  const before=(m.sampled==null?'':'采样 '+t(m.sampled)+'　'+zone(m.region)+'　')+conditions(m)
+  return '<div class="moment"><div class="head"><time>'+seekLink(m.at,'▶ '+t(m.at,true))+'</time><b>'+act(m.move)+'</b><small>#'+r.match+' · '+esc(m.ref)+'</small></div>'+
+    '<p>'+before+'</p>'+(next?'<div class="follow"><b>随后</b>'+next+'</div>':'')+
+    '<p>'+t(m.from)+' 至 '+t(m.to)+'　直接输出 '+n(m.direct)+'　总承伤 '+n(m.taken)+
+    (m.postAt==null?'':'　'+t(m.postAt)+' 生命 '+pct(m.post))+(m.cd?'　记录冷却 '+n(m.cd[1])+' 秒':'')+'</p>'+paired+'</div>'
+}
+function stage(r){
+  const s=r.stages[phase],row=of(r)
+  const within=at=>(phase===0||at>=s.from)&&(at<s.to||phase===r.stages.length-1)
+  const events=r.moments.filter(m=>within(m.at)),m=events.find(v=>v.ref===clip)??events[0]
+  const skills=row.skills.filter(([at])=>within(at))
+  const held=row.held?.filter(([at])=>within(at))
+  const purchase=row.purchases?.filter(([at])=>within(at))
+  const wards=row.wards?.filter(([at])=>within(at)).map(([at,k])=>seekLink(at)+' '+(k==='s'?'真眼':k==='o'?'假眼':'守卫')).join('　')
+  const zoneText=s.regions?Object.entries(s.regions).slice(0,3).map(([k,v])=>zone(k)+' '+n(v)+' 秒').join('　'):'—'
+  const prefix='<div class="detail"><div class="row"><b>'+t(s.from)+' – '+t(s.to)+'</b><small>'+zoneText+'</small></div><div class="stat">'+
+     stat('直接输出',n(s.direct))+stat('总承伤',n(s.taken))+stat('净资产 '+(s.netAt!=null?t(s.netAt):''),n(s.net))+
+     stat('正补记录 ≥',n(s.lh))+stat('击杀 / 阵亡记录',s.kills.length+' / '+s.deaths.length)+stat('插眼记录',n(s.wards))+'</div>'
+  const items=line('加点',tags(skills))+line('首次持有',tags(held))+(purchase?.length?line('辅助购买',tags(purchase)):'')+(wards?line('放眼',wards):'')
+  const objectives=s.objectives?.map(objective).join('　')
+  const actions=events.length>1?'<div class="tabs">'+events.map(v=>'<button data-clip="'+esc(v.ref)+'" aria-pressed="'+(m===v)+'">'+t(v.at,true)+' '+name(v.move.key)+'</button>').join('')+'</div>':''
+  return prefix+'<div class="pane">'+items+(objectives?line('全队事件',objectives):'')+'</div>'+actions+moment(r,m)+'</div>'
+}
+function sampleList(h){
+  const r=h.rows[selected]
+  const labels=['比赛','对线英雄','来源','位置','胜负','K / D / A','时长','结算输出','总承伤','辅助购买','插眼记录']
+  const rows=h.rows.map((v,i)=>'<tr class="'+(i===selected?'on':'')+'"><td><button class="link" aria-pressed="'+(i===selected)+'" data-seat="'+i+'">#'+v.match+'</button> '+(h.reads.some(a=>a.match===v.match)?'<b>深读</b>':'')+'</td>'+
+    [v.laners?.map(name).join('、')||'—',tier(v.tier),role(v),result(v),v.kda.map(n).join(' / '),t(v.duration),n(v.stats.damage),n(v.stats.taken),n(v.purchases?.length),n(v.wards?.length)].map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')
+  return '<section><div class="row"><h3>全部 '+h.rows.length+' 局</h3><small>选比赛号看完整加点和装备记录</small></div>'+
+    '<div class="scroll"><table><thead><tr>'+labels.map(k=>'<th>'+k+'</th>').join('')+'</tr></thead><tbody>'+rows+'</tbody></table></div>'+
+    '<div class="panel"><b>#'+r.match+'　'+name(h.hero)+' · '+role(r)+' · '+lane(r)+'　'+tier(r.tier)+'</b>'+
+    '<small>比赛结束 '+new Date(r.ended*1000).toISOString().slice(0,16).replace('T',' ')+' UTC'+(r.tier==='leaderboard'?' · 赛后 '+n(r.checked-r.ended)+' 秒查到上榜记录':'')+'</small>'+
+    '<div class="detail"><div class="pane">'+line('加点',tags(r.skills))+line('首次持有',tags(r.held))+line('辅助购买',tags(r.purchases))+line('辅助使用',tags(r.uses))+
+    line('放眼',r.wards?.map(([at,k])=>seekLink(at)+' '+(k==='s'?'真眼':k==='o'?'假眼':'守卫')).join('　')||'—')+'</div></div></div></section>'
+}
+function render(){
+  const h=current,v=h.stats,r=h.reads[book]
+  const intro='<div class="intro">'+portrait(h)+'<div><h2>'+esc(h.name)+'<small>'+esc(h.en)+'</small></h2><p>'+
+    [1,2,3,4,5].filter(i=>v.roles[i]).map(i=>i+' 号位 '+v.roles[i]+' 局').join('　')+(v.roles.unknown?'　位置待定 '+v.roles.unknown+' 局':'')+'</p></div>'+
+    '<div><div class="bar">'+['leaderboard','immortal','pro'].map(k=>'<span style="width:'+100*v[k]/v.n+'%"></span>').join('')+'</div>'+
+    '<div class="samples">'+['leaderboard','immortal','pro'].map(k=>'<span>'+tier(k)+' <b>'+v[k]+'</b></span>').join('')+'</div></div></div>'
+  const view=h.rows[selected]
+  const studies='<section class="panel"><div class="row"><b>第 '+(book+1)+' 局　#'+r.match+'　'+role(of(r))+'</b><small>按段末时间选时段<i class="key"></i>直接输出<i class="key blue"></i>总承伤</small></div>'+
+    chart(r)+stage(r)+'<small>输出按英雄名下直接对敌方英雄的伤害统计。承伤包含各来源。操作后的伤害只计完整秒，不能归给单个技能。</small></section>'
+  get('panel').innerHTML=intro+opponentPicker(h)+'<div class="row"><h3>三局对照</h3><small>切换比赛看对线、加点与转线</small></div>'+
+    rehearsal(h)+titles(h)+compareGames(h,view)+showNotebook(view)+(chapter==='late'?lead(h)+studies:'')+
+    '<details><summary>这些记录怎么读</summary><p>每局从开局追踪到遗迹被摧毁。按五分钟分段，记录活着时的位置、经济、加点、装备、交战和团队目标。开局前的操作归入第一段。每局选取若干操作作对照，完整阶段和其他操作可逐段查看。</p>'+
+    '<p>位置根据开局十分钟的分路和资源分配估计。按 1–10 分钟存活、离开基地的采样推断常驻分路，单路占比至少 60%。对线结果只描述固定分路英雄的收入，差距占较高方收入不到 8% 记为接近，达到 25% 记为明显差距。游走者另看接触与当时动作。切到同场时只列也独立入选的视角。</p>'+
+    '<p>最近队友和对手按可定位的存活英雄计算，距离不代表能看见或能及时支援。分身无法区分时不推断位置。净资产标注实际读数时间，正补是最后一条记录的下限。</p>'+
+    '<p>上榜指在比赛结束后一小时内核对到个人公开榜单名次。冠绝指对局中有个人段位记录。职业赛另核联赛。三局选自天梯。它们用来比较具体选择，不能证明某种打法必胜。没有可靠记录时显示 —。</p>'+
+    '<p>少数野怪技能及次级操作用简短描述标注。首次持有按物品类型列一次，购买、使用、放置分别保留。加点排除天生和赠送的技能，联动升级只算一次。总表的结算输出取自赛后统计，可能包含召唤物。</p></details>'+
+    sampleList(h)+'<footer><p>版本 '+esc(release)+'　资料编号 '+esc(snapshot)+'</p><p>数据来自公开对局记录与录像轨迹。不同英雄可共用一局，每位英雄在同一场只计一次。所有研究数据保存在本文件中。</p></footer>'
+  bringIntoView(get('panel').querySelector('.plot'),get('panel').querySelector('.plot [aria-pressed=true]'))
+}
+get('counts').innerHTML=[['版本',release],['英雄',all.length],['比赛',games],['记录',records],['深读',deep]].map(([k,v])=>'<span>'+k+' <b>'+esc(v)+'</b></span>').join('')
+get('find').addEventListener('input',browse)
+get('find').addEventListener('keydown',e=>{
+  if(e.key!=='Enter')return
+  const first=get('heroes').querySelector('a')
+  if(first)first.click()
+})
+get('heroes').addEventListener('click',e=>{
+  if(e.target.closest('a')?.getAttribute('href')===location.hash)chooseHero()
+})
+get('panel').addEventListener('click',e=>{
+  const b=e.target.closest('button')
+  if(!b)return
+  const {choice,stage,clip:id,seat,ref,section,loss,route,cue}=b.dataset
+  if(stripClick(b)||pairClick(b))return
+  if(b.dataset.minute!==undefined){inspectMinute(Number(b.dataset.minute));return}
+  if(b.dataset.drill!==undefined){openDrill(Number(b.dataset.drill));return}
+  if(cue!==undefined){openFreeze(cue,undefined,b.dataset.view===undefined?undefined:Number(b.dataset.view));return}
+  const earlier=get('panel').querySelector('.scroll')?.scrollLeft
+  const target=b.getAttributeNames().filter(k=>k.startsWith('data-')).map(k=>'['+k+'="'+b.getAttribute(k)+'"]').join('')
+  const changed=choice!==undefined||seat!==undefined
+  const compare=document.querySelector('.cp-compare')?.open
+  if(changed){puncture=null;windowIndex=0;laneMinute=null}
+  if(choice!==undefined)show(Number(choice),ref)
+  else if(seat!==undefined){chapter='lane';selectRecording(Number(seat))}
+  else {
+    if(section!==undefined)chapter=section
+    if(loss!==undefined)puncture=Number(loss)
+    if(route!==undefined)windowIndex=Number(route)
+    if(stage!==undefined){phase=Number(stage);clip=''}
+    if(id!==undefined)clip=id
+    render()
+  }
+  mark()
+  if(compare&&get('panel').querySelector('.cp-compare'))get('panel').querySelector('.cp-compare').open=true
+  get('panel').querySelector('.scroll').scrollLeft=earlier
+  get('panel').querySelector(target)?.focus({preventScroll:true})
+  if(ref)get('panel').querySelector('.moment')?.scrollIntoView({block:'center'})
+  if(seat!==undefined)get('notebook')?.scrollIntoView({block:'start'})
+  if(choice!==undefined&&!ref&&innerWidth<690)get('notebook')?.scrollIntoView({block:'start'})
+})
+window.addEventListener('hashchange',chooseHero)
+chooseHero()
+</script>
+</body></html>

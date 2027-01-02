@@ -57,10 +57,10 @@ function actionLine(action: FindingAction, lang: Lang) {
 }
 
 type ReadingProps = { review: DeepReview; lang: Lang; jump?: (time: number, chapter?: number, source?: EvidenceItem, ref?: string) => void; pause?: Stop;
-  direction?: React.ReactNode; ink?: boolean;
+  direction?: React.ReactNode; ink?: boolean; summaryLine?:string;
   measurements?: ReturnType<typeof distanceReadback>[] };
 
-export function MatchReading({ review, lang, jump, pause, direction, ink, measurements=[] }: ReadingProps) {
+export function MatchReading({ review, lang, jump, pause, direction, ink, summaryLine, measurements=[] }: ReadingProps) {
   const t = label(lang);
   const { sentence: lead, local } = matchLead(review);
   const why = review.game_plan?.why;
@@ -99,9 +99,10 @@ export function MatchReading({ review, lang, jump, pause, direction, ink, measur
       </button>
     </div> : null;
   const summary = {en:'Coach’s reasoning',zh:'教练怎么判断的',ru:'Обоснование тренера',es:'Razonamiento del entrenador'};
-  return <div className="rd-opening">
-    <div className="rd-theme">{t(ink || local ? 'takeaway' : 'read')}</div>
-    <h1 data-length={width(lead) > 130 ? 'body' : width(lead) > 52 ? 'medium' : 'short'}>{prose(lead)}</h1>
+  return <div className={summaryLine ? 'tb-copy' : 'rd-opening'}>
+    {summaryLine ? (summaryLine!==lead && <p>{prose(lead)}</p>) : <>
+      <div className="rd-theme">{t(ink || local ? 'takeaway' : 'read')}</div>
+      <h1 data-length={width(lead) > 130 ? 'body' : width(lead) > 52 ? 'medium' : 'short'}>{prose(lead)}</h1></>}
     {explanation && !fold && <p className="rd-support">{prose(explanation)}</p>}
     {plan && <p className="rd-support ink-win"><b>{t('read')}</b> {prose(plan)}</p>}
     {watch}

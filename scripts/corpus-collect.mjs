@@ -783,6 +783,8 @@ async function defaultGcsCopy(localPath, remoteUrl) {
  *   workRoot?: string,
  *   paceMs?: number,
  *   maxDiscoveryPages?: number,
+ *   candidates?: any[],
+ *   qualifySeats?: (ctx: { rawMatch: any, compactMatch: any, openDotaGet: Function, quota: object }) => Promise<boolean>,
  *   maxDownloadBytes?: number,
  *   stratzToken?: string | null,
  *   signal?: AbortSignal,
@@ -951,8 +953,17 @@ export async function runCorpusCollect(options, deps = {}) {
     }
   };
 
-  if (source === 'pro' || source === 'mixed') await discoverFromEndpoint('pro');
-  if (!stoppedReason && (source === 'public' || source === 'mixed')) await discoverFromEndpoint('public');
+  // A targeted offline study may have already selected match IDs from Explorer.
+  // Treat these only as hints. Still resolve, check and download each match here.
+  if (deps.candidates) {
+    for (const row of deps.candidates) {
+      if (!['public', 'pro'].includes(row?.source) || (source !== 'mixed' && row.source !== source)) continue;
+      if (filterCandidateMatch(row, { source: row.source, days, minRank, patch, nowSec, seenIds }).ok) discovered.push(row);
+    }
+  } else {
+    if (source === 'pro' || source === 'mixed') await discoverFromEndpoint('pro');
+    if (!stoppedReason && (source === 'public' || source === 'mixed')) await discoverFromEndpoint('public');
+  }
 
   // Optional STRATZ prefilter on public candidates (never logs or exposes token).
   let filteredDiscovered = discovered;
@@ -1116,6 +1127,10 @@ export async function runCorpusCollect(options, deps = {}) {
       await recordSkip(matchId, cand.source, fullCheck.reason);
       continue;
     }
+    if (Number(rawMatch.match_id) !== matchId) {
+      await recordSkip(matchId, cand.source, 'wrong_match');
+      continue;
+    }
 
     // STRICT security invariant: resolve via replayUrl + validate with replayUrlIsFor (Valve/PW host + exact match_id).
     const url = replayUrl(rawMatch);
@@ -1126,6 +1141,17 @@ export async function runCorpusCollect(options, deps = {}) {
     if (!replayUrlIsFor(url, matchId)) {
       await recordSkip(matchId, cand.source, 'invalid_replay_url');
       continue;
+    }
+
+    // Project to anonymous evidence before persisting anything. Neither the
+    // match response nor a player lookup is written to the corpus.
+    const compactMatch = extractMatchMetadata(rawMatch, cand.source);
+    if (deps.qualifySeats) {
+      const ok = await deps.qualifySeats({ rawMatch, compactMatch, openDotaGet, quota });
+      if (!ok) {
+        skippedInRun.no_qualified_seats = (skippedInRun.no_qualified_seats ?? 0) + 1;
+        continue;
+      }
     }
 
     let workDir = null;
@@ -1186,8 +1212,6 @@ export async function runCorpusCollect(options, deps = {}) {
       const matchFileName = `${matchId}.json`;
       const traceOutPath = join(tracesDir, traceFileName);
       const matchOutPath = join(matchesDir, matchFileName);
-      const compactMatch = extractMatchMetadata(rawMatch, cand.source);
-
       await writeFileAtomic(traceOutPath, traceGzip);
       await writeFileAtomic(matchOutPath, `${JSON.stringify(compactMatch, null, 2)}\n`);
 

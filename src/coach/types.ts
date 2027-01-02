@@ -110,7 +110,21 @@ export interface Chapters {
   plan: { key: string; title: Bi; why: Bi; check: Bi }[];
 }
 
+// A string names the actual item. '' is an observed empty slot. An
+// unavailable slot (including an unmapped ID) is null.
+export type ItemSlot = string | null;
+export type Purchase = [number,string,number];
+export type Incoming = {total:number|null; enemy:number|null; other:number|null; sources:[number,number][]};
+export type SupportLedger = {orders:{key:string;times:number[];quantity:number|null;unit:number|null;estimate:number|null}[]; estimate:number|null};
+export type SeatFacts = {
+  gear:{main:ItemSlot[]; backpack:ItemSlot[]; neutral:ItemSlot; enchantment:ItemSlot; scepter:boolean|null; shard:boolean|null};
+  taken:Incoming|null; earned:(number|null)[]|null; healing:number|null; buys:Purchase[]|null;
+  support:SupportLedger|null; used:Record<string,number|null>;
+  reported?:{key:string;quantity:number;estimate:number|null}[]|null;
+  vision:{placed:(number|null)[]; killed:(number|null)[]; times:(number[]|null)[]};
+};
 export interface Player {
+  detail?: SeatFacts;
   slot: number;
   radiant: boolean;
   hero: HeroRef;
@@ -135,6 +149,7 @@ export interface Player {
 export type MatchType = 'ranked' | 'unranked' | 'turbo' | 'pve' | 'custom' | 'unknown';
 
 export interface CoachReport {
+  release?: string|null;
   schema: string;
   engine?: string;
   match: {

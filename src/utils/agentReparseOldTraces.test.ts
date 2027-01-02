@@ -61,7 +61,8 @@ describe('re-parsing older traces when the replay still exists (#365)', () => {
   });
 
   it('a trace built before smokes, runes, and talents were kept is outdated too (#405, PR-06, Trace v5)', () => {
-    expect(TRACE_BUILD_VERSION).toBe(5);
+    expect(TRACE_BUILD_VERSION).toBe(6);
+    expect(traceIsOutdated({ ...modernTrace, build: 5 })).toBe(true);
     expect(traceIsOutdated({ ...modernTrace, build: 2 })).toBe(true);
     expect(traceIsOutdated({ ...modernTrace, build: 3 })).toBe(true);
     expect(traceIsOutdated({ ...modernTrace, build: 4 })).toBe(true);

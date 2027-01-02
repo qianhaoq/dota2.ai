@@ -260,11 +260,12 @@ function buildFullV5Trace() {
 }
 
 describe('Phase 3.2: build.js Trace v5 full consumer & pre-v5 blanking', () => {
-  it('bumps TRACE_BUILD_VERSION to 5 and flags older v4 traces as outdated', () => {
-    expect(TRACE_BUILD_VERSION).toBe(5);
+  it('keeps v5 extractor fields and upgrades pre-frame traces to build 6', () => {
+    expect(TRACE_BUILD_VERSION).toBe(6);
     const v5 = buildFullV5Trace();
     expect(traceIsOutdated({ ...v5, build: 4 })).toBe(true);
-    expect(traceIsOutdated({ ...v5, build: 5 })).toBe(false);
+    expect(traceIsOutdated({ ...v5, build: 5 })).toBe(true);
+    expect(traceIsOutdated({ ...v5, build: 6 })).toBe(false);
   });
 
   it('parses and surfaces xp_sources, heals, defensive/break modifiers, unit_states, item_charges, backpack/stash, camps_stacked, buyback_cd, facet, glyphs, scans & ward dewarded flag', () => {

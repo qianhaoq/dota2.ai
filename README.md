@@ -57,13 +57,15 @@ Compare the two lineups. What does each side need to do to win? Which enemy can 
 
 [Why did PA jump Sky first?](https://dota2.ai/r/9100904020?hero=beastmaster&t=1832.9&film=phantom_assassin&lang=en) Switch between Beastmaster and PA on the same clock. This example has six individually annotated plays and eleven silent client recordings. The other matches show real footage when approved recordings are available. The map and 3D views use replay data. Switching cameras is free and does not establish who saw whom.
 
+**Start with all ten heroes.** One coaching cue sits above the end-of-match loadouts. Compare damage dealt and taken on a shared scale. Open any hero for ability order, economy, support purchases, item activations and ward placements. A verified note takes you to that player's action. Browsing the board and changing the camera do not start another review.
+
 <a id="evidence"></a>
 
 ## Replay evidence and privacy
 
 **Start with the clock.** The first hit, the positions used to group participants and the first death can be minutes apart. A TP is an order, a cast can miss, and a ready item may have been unusable under a disable. A coach’s suggestion is a judgment. Check the recorded state at the moment it depends on.
 
-The tactical map and 3D reconstruction share one clock. Positions are sampled once a second. Casts and effects follow the combat log. This is an observer view. It cannot tell what you saw. The site can cut a client clip on demand only when an approved, de-identified recording is aligned to this match. Select a cast in 3D to frame the caster and target. Pick a hero to follow them or try an [authorized local GLB](docs/REPLAY_DESK.md#local-models) in this tab.
+The tactical map and 3D reconstruction share one clock. The full map uses one-second samples. When the replay contains finer observations, the scene requests 30-second windows at roughly four samples per second. Pause before the play, watch the cast, then step through the outcome. Live equipment follows the clock. Older replays may show known items without slot numbers. Casts and effects follow the combat log. This is an observer view. It cannot tell what you saw. The site can cut a client clip on demand only when an approved, de-identified recording is aligned to this match. Select a cast in 3D to frame the caster and target. Pick a hero to follow them or try an [authorized local GLB](docs/REPLAY_DESK.md#local-models) in this tab.
 
 The movement path and heatmap stop when the Ancient falls. If the replay has no recorded ending within its samples, both stop at the last sample. When you switch tabs in the same report, the map remembers the hero, view and time window you applied.
 
@@ -264,7 +266,15 @@ Dedicated Grok Bot channel: self-hosted/production deployments can set `GROK_CHA
 
 ## How the coach checks a claim
 
-The review agent (`v177`) starts with `match_brief`. It can query the match, compare it with patch data and decide which plays to explain. [Verification](lib/agent/review/verify.js) checks references, times and numbers against that run. Unsupported material can be repaired or removed. [Evidence](lib/agent/evidence.js) is recomputed from the replay. Missing data stays `null` or appears in `gaps`.
+The review agent (`v184`) starts with `match_brief`. It can query the match, compare it with patch data and decide which plays to explain. [Verification](lib/agent/review/verify.js) checks references, times and numbers against that run. Unsupported material can be repaired or removed. [Evidence](lib/agent/evidence.js) is recomputed from the replay. Missing data stays `null` or appears in `gaps`.
+
+The main review can include ten short, separately checked player notes. For comparisons, `match_baselines` with `kind=situations` searches a [frozen library](docs/HERO_STUDY.md) by patch, hero, role and recorded conditions before the action. Each hero has 10–20 games, including three complete trace studies. The coach can cite an example. Expand it to compare the two clocks. Other games cannot establish what happened here. Missing or incompatible data leaves the original replay available. Opening the cited game shows lane opponents, last hits at 5 and 10 minutes, the sources of the income gap, early ability levels and item activations observed before the decision.
+
+The [Chinese study notes](docs/HERO_STUDY.md#offline-teaching-guide) line up three games at the same minute. In 37 games both sides have notes. Compare their skill choices, lane income and the first use of a new item.
+
+Expand a player and select “Compare the lane and first items”. Break down the income difference by minute, then follow rotations, towers and first item uses from 10 to 20 minutes. The post-match lookup `kind=lane_examples` can require a shared lane opponent with `against`. Only local times can move this replay. The map can measure between two heroes and revisit a ward placement. When wave data exists, arrows mark the leading groups and counts cover each entire lane.
+
+When available, replay-tool summaries return `players` with local cues and timestamps. `comparisons` are marked `background_only`. Their other-match clocks never move the local replay.
 
 <details>
 <summary><b>Replay data, patch references and verification</b></summary>

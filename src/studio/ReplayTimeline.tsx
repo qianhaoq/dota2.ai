@@ -1,8 +1,9 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { activeControl, atTime, cooldownAt, distanceFromPlayer, sequenceOf, eventAt, eventIndex, fmt, parseClock, healthRatio, impactAt, reading, selectedEvent, recentDeath, sampleAt, type Lang, type Playback, type Shot, type Stop } from './playback';
+import { activeControl, cooldownAt, distanceFromPlayer, sequenceOf, eventAt, eventIndex, fmt, parseClock, healthRatio, impactAt, reading, selectedEvent, recentDeath, readingAt, type Lang, type Playback, type Shot, type Stop } from './playback';
 import { label, eventText, type Label } from './replayCopy';
 import { ChevronLeft, ChevronRight, X } from '../coach/Icons';
 import { FrameComparison } from './FrameComparison';
+import { LiveItems, Skill } from './MatchItems';
 
 export function TransportIcon({ kind }: { kind: 'play' | 'pause' | 'rewind' | 'forward' }) {
   return <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="currentColor">
@@ -200,7 +201,7 @@ export function EventLine({ b, shot, lang, jump, pause, step=jump }: {
 }
 
 export function UnitPanel({ b, shot, lang, close, portrait, children }: { b: Playback; shot: Shot; lang: Lang; close:()=>void; portrait?:string; children?:React.ReactNode }) {
-  const t=label(lang), u=b.heroes[shot.focus], p=sampleAt(b,shot.focus,shot.time);
+  const t=label(lang), u=b.heroes[shot.focus], {time:sampleTime,sample:p}=readingAt(b,shot.focus,shot.time);
   const impact=impactAt(b,shot.focus,shot.time);
   const status=activeControl(u,shot.time);
   const transition=recentDeath(b,shot.focus,shot.time);
@@ -208,7 +209,6 @@ export function UnitPanel({ b, shot, lang, close, portrait, children }: { b: Pla
   const health=healthRatio(b,shot.focus,shot.time);
   const timer = (cd: ReturnType<typeof cooldownAt>) => cd == null ? t('cd') + ' ?' :
     cd.cooling ? [t('cd'), cd.seconds && cd.seconds + 's'].filter(Boolean).join(' ') : '';
-  const gear=u.items?.filter(x=>atTime(x.held,shot.time));
   const spells=u.abilities?.filter(x=>(x.levels.filter(([a])=>a<=shot.time).at(-1)?.[1] ?? 0)>0);
   return <section className="rd-unit-view" data-side={u.side} aria-label={b.names[u.hero]} tabIndex={0}>
     <header>
@@ -218,7 +218,7 @@ export function UnitPanel({ b, shot, lang, close, portrait, children }: { b: Pla
       <time>{fmt(shot.time,true)}</time>
       <button aria-label={t('close')} type="button" onClick={close}><X size={15}/></button>
     </header>
-    {p && !transition && <small>{t('sample')} · {fmt(Math.floor(shot.time))}
+    {p && !transition && <small>{t('sample')} · {sampleTime!=null && fmt(sampleTime,sampleTime%1!==0)}
       {distance!=null && <strong>{t('distance').replace('{hero}',b.names[b.me] ?? b.me)} {distance}</strong>}
     </small>}
     <p>{transition ? t(transition.kind === 'revive' ? 'revive' : 'fallen') : !p || p[2]==null ? t('unknown') : p[2]===0 ? t('fallen') : <>
@@ -227,21 +227,15 @@ export function UnitPanel({ b, shot, lang, close, portrait, children }: { b: Pla
     </p>
     {!transition && (impact ? <strong>{fmt(impact.t,true)} · {t(impact.kind)}</strong> :
       status?.map(k=><strong key={k}>{t(k as Label)} </strong>))}
+    <LiveItems unit={u} time={shot.time} lang={lang} b={b}/>
     {spells?.map(a=>{
       const cd=timer(cooldownAt(a.cd,shot.time));
       const level=a.levels.filter(([s])=>s<=shot.time).at(-1)?.[1];
       return <div key={a.key} className="rd-spell">
-        <span>{b.names[a.key]} · {level}</span>
+        <span><Skill name={b.names[a.key]} id={a.key} level={level} ultimate={a.ultimate}/> {b.names[a.key]}</span>
         {cd ? <strong>{cd}</strong> : a.ultimate && a.cd?.length ? <span className="rd-off-cd">{t('offCd')}</span> : null}
       </div>;
     })}
-    <div className="rd-gear" aria-label={t('equipment')}>
-      {gear?.map(a=>{
-        const cd=timer(cooldownAt(a.cd,shot.time));
-        return <span key={a.key}>{b.names[a.key]}{cd && ' · ' + cd}</span>;
-      })}
-      {gear==null && t('unknown')}
-    </div>
     {children}
   </section>;
 }

@@ -1,0 +1,182 @@
+/* All controls here inspect the same absolute game clock. */
+.rf-viewport{display:flex;flex-direction:column;grid-area:scene;min-width:0;position:relative}
+/* Preserve the film's intrinsic height inside the multiview column. */
+.rf-viewport>.rd-scene{flex:1 0 auto}
+.rf-viewport[data-controls]>.rd-scene{min-height:clamp(318px,min(42cqw,49svh),526px)}
+.rd-desk .rd-stage button.rd-inset{pointer-events:auto;display:block;border:1px solid var(--rd-line);background:color-mix(in srgb,var(--rd-paper) 87%,transparent);cursor:zoom-in}
+.rd-desk .rd-stage button.rd-inset:hover{border-color:var(--rd-ally)}
+.rd-inset svg{width:100%;display:block}
+.rf-viewport .rd-space{mask-image:none}
+.rf-viewport .rd-scene[data-mode=depth]{background:color-mix(in srgb,var(--rd-route) 7%,var(--rd-paper))}
+.rf-viewport .rd-scene .rd-note{background:color-mix(in srgb,var(--rd-paper) 83%,transparent);padding:2px 5px;border-radius:2px;font-size:10.5px}
+.rf-viewport .rd-perspectives{top:8px;right:8px;background:var(--rd-paper)}
+/* Inverting both foreground and background crosses grey on grey if the
+   global button transition runs. Switch the two colours atomically. */
+.rd-desk .rd-perspectives button,.rd-desk .rd-stage .rf-inventory,.rd-desk .tb-switch button{transition:none}
+.rd-desk .rd-perspectives button.rf-wards[aria-pressed=true]{background:color-mix(in srgb,var(--rd-ally) 10%,var(--rd-paper));color:color-mix(in srgb,var(--rd-ally) 70%,var(--rd-ink))}
+.rd-desk .rd-perspectives button.rf-wards{padding:5px;gap:4px}
+.rf-command{position:absolute;top:8px;left:8px;display:flex;align-items:center;gap:6px;z-index:2;font-size:12px;line-height:1.4;padding:4px 8px 4px 4px;pointer-events:none;max-width:43%;background:var(--rd-paper);border:1px solid var(--rd-line);border-radius:4px}
+.rf-command>span{min-width:0}
+.rf-command b,.rf-command small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rf-command small{font-size:10.5px;color:var(--rd-muted)}
+.rf-command .tb-item{width:38px}
+.rd-desk .rd-stage .rf-widen{
+  position:absolute;z-index:2;left:8px;top:55px;max-width:44%;display:flex;align-items:center;gap:6px;
+  padding:5px 8px 5px 4px;border:1px solid var(--rd-line);border-radius:5px;background:var(--rd-paper);
+  text-align:left;font-size:12px;line-height:1.35;color:var(--rd-ink);transition:none
+}
+.rd-desk .rd-stage .rf-widen:is(:hover,[aria-pressed=true]){border-color:var(--rd-ally)}
+.rf-widen img,.rf-widen .tb-missing-art{width:29px;height:29px;object-fit:cover;flex-shrink:0;border-radius:3px}
+.rf-widen span{min-width:0}
+.rf-widen b,.rf-widen small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rf-widen b{color:var(--rd-ally)}
+.rf-widen small{font-size:10.5px;color:var(--rd-muted)}
+.rd-desk .rd-stage .rd-tags button[data-link=measured]{box-shadow:0 0 0 2px #298bbe,0 2px 7px #381b1130}
+.rf-live{font-variant-numeric:tabular-nums;position:relative;display:grid;gap:7px;padding:9px 0 8px;border-top:1px solid var(--rd-line);font-size:12px;line-height:1.4}
+.rf-live small{color:var(--rd-muted);font-size:11px}
+.rf-players{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;align-items:center}
+.rd-desk .rd-stage .rf-inventory{width:auto;min-width:28px;padding:4px 6px;gap:5px;border:1px solid var(--rd-line);border-radius:4px;font-size:12px;font-weight:650}
+.rd-desk .rd-stage .rf-inventory[aria-expanded=true]{background:var(--rd-ink);color:var(--rd-paper)}
+.rf-loadouts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 19px;padding:7px 0;border-top:1px solid var(--rd-line)}
+.rf-loadouts>div{--team:var(--rd-ally);min-width:0}
+.rf-loadouts>div[data-enemy]{--team:var(--rd-red)}
+.rf-loadouts h3{font:700 12px/1.5 system-ui;color:var(--team);display:flex;justify-content:space-between;align-items:center;margin:0}
+.rf-loadouts time{font-size:11px;color:var(--rd-muted);font-weight:500}
+.rf-loadouts>div>div{display:grid;grid-template-columns:minmax(0,31%) minmax(0,1fr);gap:5px;align-items:center;padding:4px 0;border-bottom:1px solid var(--rd-line)}
+.rf-loadouts>div>div[data-current]{background:color-mix(in srgb,var(--team) 8%,transparent)}
+.rd-desk .rd-stage .rf-loadouts button{display:flex;gap:4px;justify-content:start;min-width:0;text-align:left}
+.rf-loadouts button img{width:30px;max-height:22px;border-radius:2px}
+.rf-loadouts button span{font-size:11px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rf-loadouts button small{display:block;font-size:10px;line-height:1.2}
+.rf-loadouts .tb-six,.rf-loadouts .tb-loose{gap:2px}
+.rf-loadouts .tb-loose .tb-item{flex-shrink:1}
+.rf-loadouts>small{grid-column:1/-1}
+.rf-roster,.rf-roster>div,.rf-stats,.rf-damage>button>span,.rf-sources>.rf-heading{display:flex;align-items:center}
+.rf-roster{gap:17px;justify-content:center}
+.rf-roster>div{gap:5px;min-width:0;flex:1}
+.rf-roster>div:first-child{justify-content:flex-end}
+.rd-desk .rd-stage .rf-roster button{position:relative;flex:1;max-width:55px;min-width:0;aspect-ratio:1.94;isolation:isolate;overflow:hidden;background:#373638;border-radius:3px;box-shadow:inset 0 -3px 0 #231c1a}
+.rf-roster button img{position:absolute;inset:0 0 3px;width:100%;height:calc(100% - 3px);object-fit:cover}
+.rf-roster button[data-out] img{filter:grayscale(1);opacity:.55}
+.rf-roster button[data-out]:after{content:"×";color:#fff;position:absolute;font-size:17px;line-height:1;text-shadow:0 1px 3px #000}
+.rf-roster button i{height:3px;position:absolute;left:0;bottom:0;background:#54c49f}
+.rf-roster button.enemy i{background:#ee7454}
+.rf-roster button:is([aria-pressed=true],:hover){outline:2px solid var(--rd-ally);outline-offset:1px}
+.rf-roster button.enemy:is([aria-pressed=true],:hover){outline-color:var(--rd-red)}
+.rf-stats{display:grid;gap:10px;grid-template-columns:minmax(50px,1fr) minmax(0,2.65fr) minmax(136px,1.42fr)}
+.rd-desk .rd-stage .rf-current,.rd-desk .rd-stage .rf-damage>button{display:grid;text-align:left;justify-items:start;justify-content:start;gap:0;font-size:12px;width:100%;min-width:0}
+.rf-current strong{width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rf-stats .tb-live[data-compact] .tb-loose .tb-item{max-width:35px;width:calc((100% - 26px)/7);flex-shrink:1}
+.rf-stats .tb-live{max-width:none}
+.rf-stats .tb-six{max-width:280px}
+.rf-damage{min-width:0;border-left:1px solid var(--rd-line);padding-left:10px}
+.rd-desk .rd-stage .rf-damage>button{font-size:11px;line-height:1.5}
+.rf-damage>button small:after{content:"⌄";padding-left:5px;color:var(--rd-red)}
+.rf-damage>button>span{gap:9px;white-space:nowrap}
+.rf-damage>button b{font-size:12px;font-weight:750;color:var(--rd-ally)}
+.rf-damage>button>span>span+span b{color:var(--rd-red)}
+.rf-sources{position:absolute;bottom:45px;right:0;z-index:4;min-width:min(100%,280px);max-width:100%;padding:8px 12px;background:var(--rd-paper);box-shadow:0 6px 28px #20180322;border:1px solid var(--rd-line);border-radius:5px}
+.rf-sources>.rf-heading{justify-content:space-between;gap:12px;margin-bottom:4px}
+.rf-sources>.rf-heading time{color:var(--rd-muted)}
+.rd-desk .rd-stage .rf-sources>.rf-heading button{width:26px;height:26px;font-size:18px}
+.rf-sources>div:not(.rf-heading){display:grid;grid-template-columns:1.2fr 1fr 44px;gap:8px;align-items:center;margin:4px 0}
+.rf-sources>div>div{height:6px;background:var(--rd-line)}
+.rf-sources>div i{display:block;height:100%;background:var(--rd-red)}
+.rf-sources>div strong{text-align:right}
+.rf-sources>footer{margin-top:8px;padding-top:6px;border-top:1px solid var(--rd-line)}
+.rf-beats{display:flex;gap:8px;margin:6px 0 17px}
+.rf-prior{font-size:14px;font-variant-numeric:tabular-nums;margin-bottom:16px}
+.rf-prior small{font-size:12px;color:var(--rd-muted);font-weight:500}
+.rf-prior>small{display:flex;justify-content:space-between;gap:5px}
+.rf-prior>div{--rf-team:var(--rd-ally);display:grid;grid-template-columns:42px minmax(0,1fr) minmax(42px,18%) minmax(65px,auto);align-items:center;gap:9px;padding:9px 0;border-bottom:1px solid var(--rd-line)}
+.rf-prior>div[data-enemy]{--rf-team:var(--rd-red)}
+.rf-prior img{width:100%;border-radius:2px}
+.rf-prior b{display:block;overflow-wrap:anywhere}
+.rf-prior span,.rf-prior strong{text-align:right}
+.rf-prior span{border-bottom:3px solid var(--rd-line);font-size:13px}
+.rf-prior i{display:block;height:3px;margin-bottom:-3px;background:var(--rf-team)}
+.rd-desk .rd-stage .rf-beats button{padding:5px;display:grid;justify-content:start;justify-items:start;gap:2px;flex:1;text-align:left;border-top:2px solid var(--rd-line);font-size:12px;font-weight:650}
+.rf-beats time{font-variant-numeric:tabular-nums;color:var(--rd-muted);font-weight:500}
+.rd-desk .rd-stage .rf-beats button[aria-pressed=true]{border-color:var(--rd-red);color:var(--rd-red);background:linear-gradient(180deg,color-mix(in srgb,var(--rd-red) 6%,transparent),transparent)}
+@container replay (min-width:761px){
+  .rd-desk .rd-stage:has(.rf-live){grid-template-columns:minmax(0,.78fr) minmax(0,1.22fr)}
+  .rd-desk .rd-stage:has(.rf-live) .rd-reading{gap:16px;padding:20px clamp(16px,2.4cqw,32px) 18px 0}
+  .rd-desk .rd-stage:has(.rf-live) .rd-chapter h1{font-size:clamp(23px,2.55cqw,36px);line-height:1.32;margin-bottom:14px}
+  .rd-stage:has(.rf-live) .rd-chapter p{font-size:15px;line-height:1.65}
+}
+@container replay (max-width:760px){
+  .rf-viewport[data-controls]>.rd-scene{min-height:0;flex:auto;height:clamp(252px,min(91cqw,38svh),400px)}
+  .rf-command{top:auto;bottom:6px;left:6px;max-width:65%}
+  .rd-desk .rd-stage .rf-widen{top:auto;bottom:50px;left:6px;max-width:54%;font-size:11px;padding:4px 6px}
+  .rf-widen img,.rf-widen .tb-missing-art{width:22px;height:24px}
+  .rd-desk .rd-stage .rf-widen[aria-pressed=false]{max-width:47%}
+  .rf-widen[aria-pressed=false] small{display:none}
+  .rf-viewport[data-controls] .rd-orbit{bottom:auto;top:11px;left:4px}
+  .rf-viewport .rd-perspectives{right:2px}
+  .rf-viewport .rd-perspectives button{padding-inline:6px;font-size:11px}
+  .rf-command .tb-skill{width:24px}
+  .rf-command b{font-size:11px}
+  .rf-viewport .rd-perspectives .rf-wards span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .rf-viewport .rd-scene:has(.rf-command) .rd-note{display:none}
+  .rf-beats{margin:5px 0 7px}
+}
+.rf-prompt,.rf-evidence,.rf-options{display:contents}
+@container replay (max-width:715px){
+  /* Keep the measured scene and its transport together on a phone. */
+  .rd-desk .rd-stage[data-guided]{grid-template-areas:'read' 'scene' 'transport' 'evidence' 'options' 'events' 'ask'}
+  .rd-desk .rd-stage[data-guided] .rd-chapter{display:contents}
+  .rd-stage[data-guided] .rf-prompt{grid-area:read;display:block;padding:6px 0}
+  .rd-stage[data-guided] .rf-evidence{grid-area:evidence;display:block;min-width:0}
+  .rd-stage[data-guided] .rf-options{grid-area:options;display:block;min-width:0}
+  .rd-desk .rd-stage[data-guided] .rd-kicker{margin-bottom:1px}
+  .rd-desk .rd-stage[data-guided] h1{font-size:clamp(19px,5.9cqw,25px);margin-bottom:7px}
+  .rd-desk .rd-stage[data-guided] .rf-prompt p{font-size:14px;line-height:1.48}
+  .rd-stage[data-guided] .rf-prior{display:grid;grid-template-columns:1fr 1fr;gap:5px 14px;font-size:13px;margin:0}
+  .rd-stage[data-guided] .rf-prior>small{grid-column:1/-1}
+  .rd-stage[data-guided] .rf-prior>div{grid-template-columns:31px minmax(0,1fr) auto;gap:0 5px;padding:0 0 4px}
+  .rd-stage[data-guided] .rf-prior img{grid-row:1/3}
+  .rd-stage[data-guided] .rf-prior>div>div{grid-column:2/4;display:flex;gap:4px;align-items:baseline}
+  .rd-stage[data-guided] .rf-prior span{font-size:11px;text-align:left}
+  .rd-stage[data-guided] .rf-prior small{font-size:11px}
+  .rd-stage[data-guided] .rf-evidence .rd-pair{margin-top:9px}
+}
+@container replay (max-width:550px) {
+  .rf-loadouts{grid-template-columns:minmax(0,1fr);max-height:40svh;overflow:auto}
+  .rf-loadouts>div>div{grid-template-columns:minmax(0,29%) minmax(0,1fr)}
+  .rf-players{gap:5px}
+  .rf-players .rf-inventory span{display:none}
+}
+@container replay (min-width:716px) and (max-width:960px) {
+  .rf-loadouts{grid-template-columns:minmax(0,1fr);max-height:34svh;overflow:auto}
+}
+@container replay (max-width:505px){
+  .rf-live{gap:6px;padding:7px 0}
+  .rf-roster{gap:10px}
+  .rf-roster>div{gap:4px}
+  .rd-desk .rd-stage .rf-roster button{aspect-ratio:1.3;min-height:24px}
+  .rf-stats{grid-template-columns:minmax(40px,.75fr) minmax(0,2.7fr) minmax(80px,1fr);gap:5px}
+  .rf-live small,.rd-desk .rd-stage .rf-damage>button{font-size:10px}
+  .rf-damage{padding-left:5px}
+  .rf-damage>button>span{gap:5px}
+  .rf-damage>button>span>span{display:grid}
+  .rf-damage>button b{font-size:11px}
+  .rf-damage>button small{display:none}
+  .rf-stats .tb-live .tb-six{gap:2px}
+  .rd-desk .rd-stage .rf-current,.rd-desk .rd-stage .rf-beats button{font-size:11px}
+}
+
+.rf-economy{position:relative;display:flex;align-items:center;gap:8px;color:var(--rd-muted);border-block:1px solid var(--rd-line);background:var(--rd-paper);padding:0 9px;font-size:12px;font-variant-numeric:tabular-nums}
+.rd-desk .rf-economy .rf-waves{font-size:inherit;display:flex;gap:12px;padding:6px 0;align-items:center;font-weight:500;min-width:0;flex-wrap:wrap;color:var(--rd-muted)}
+.rf-waves span{display:inline-flex;gap:3px;align-items:center}
+.rf-waves[aria-pressed=true] span:first-child,.rf-waves b{color:var(--rd-ally)}
+.rf-waves[aria-pressed=false] svg{opacity:.45}
+.rf-waves b+b{color:var(--rd-red)}
+.rf-last{margin-inline-start:auto;flex:none}
+.rf-last summary{font-size:inherit;cursor:pointer;padding:6px 0;font-weight:650;color:var(--rd-ink)}
+.rf-last>div{position:absolute;bottom:100%;inset-inline:0;z-index:5;border:1px solid var(--rd-line);background:var(--rd-paper);box-shadow:0 -5px 18px #17130919;padding:9px 12px;display:grid;gap:7px;color:var(--rd-ink);max-height:245px;overflow:auto}
+.rf-last small{color:var(--rd-muted);font-size:12px}
+.rf-last>div>div{display:flex;flex-wrap:wrap;gap:5px}
+.rd-desk .rf-last button{font-size:12px;padding:4px 6px;border:1px solid var(--rd-line);color:var(--rd-ally)}
+.rd-desk .rf-last button[data-type=d]{color:var(--rd-red)}
+.rd-desk .rf-last button[data-type=n]{color:var(--rd-ink)}
+@container(max-width:880px){.rf-economy{font-size:11px;gap:6px;padding:0 5px}.rd-desk .rf-economy .rf-waves{gap:3px 6px}.rf-waves span{gap:2px}}

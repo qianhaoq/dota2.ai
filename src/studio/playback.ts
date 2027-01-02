@@ -1,9 +1,12 @@
 import { modifierImpact } from '../../packages/review-engine/src/trace/modifierImpact.js';
 import { fightOrigin, namesDistance } from '../../lib/agent/review/fightDistance.js';
 import type { DeepReview, EvidenceItem } from '../agent/api';
+import type { Incoming,Purchase,SupportLedger } from '../coach/types';
 import { splitClockSegments } from '../agent/reviewShareCard';
 import { runtimeFetch } from '../runtime/dota2aiRuntime';
 import type { LocalRecording, LocalSource } from './localRecording';
+import { unpackPlayback } from '../../lib/agent/playbackColumns.js';
+import { observedFrame } from './motion';
 
 export type Lang = DeepReview['lang'];
 // A choice to show the clock alone survives sharing, including when there
@@ -12,9 +15,11 @@ export const CLOCK_ONLY = 'clock';
 export const replayRange = (b:Playback, t:number) => ({from:Math.max(b.from,t-5),to:Math.min(b.to,t+5)});
 export type Sample = [number, number, number | null, number | null, number | null, number | null, number | null];
 type Spans = [number,number,number?][] | null;
+export type Slot = [number,string,number|null];
 export type Unit = {
   hero: string; side: 'ally' | 'enemy' | 'me'; icon: string | null;
   singleBody?: true;
+  slots?: [number,number,Slot[]][];
   samples: (Sample | null)[]; controls: [number,number,string][] | null;
   items: { key: string; held: Spans; cd: Spans }[] | null;
   abilities: { key: string; levels: [number,number][]; ultimate: boolean; cd: Spans }[] | null;
@@ -25,8 +30,29 @@ export type ReplayEvent = {
   lane?: string; side?: string; ref: string; row?: number; cite?: string; pushFrom?: number;
   aliases?: string[]; fightFrom?:number; fightSeats?:number[]; fightCenter?:[number,number]; fightDeaths?:string[];
 };
+export type ReplayFacts = {
+  complete?:boolean;
+  players: {
+    id:number|null; hero:string; worth:(number|null)[]|null;
+    buys:Purchase[]|null; support:SupportLedger|null; taken:Incoming|null;
+    placed?:[number|null,number|null]|null;
+    skills:[number,string,number|null,number|null,'ultimate'|'innate'|'granted'|'linked'|'ability'|'talent'][]|null;
+  }[];
+  wards: [number,number|null,'ally'|'enemy','o'|'s',number,number,number|null,number][]|null;
+  hits: [number,number|null,number,string|null,number,number][]|null;
+};
+export type Wave = [number,number,number] | 0 | null;
+export type Harvest = [number,number,'l'|'n'|'d'|'u',number];
+
 export type Playback = {
+  /** Ally then enemy per lane, top to bottom. A 0 was observed empty. */
+  fronts?: (Wave[]|null)[];
+  farm?: Harvest[];
+  facts?: ReplayFacts;
+  study?:true;
+  mapOnly?:true;
   status: 'ok'; match_id: string; me: string; from: number; to: number; half: number;
+  segmentSeconds?: number;
   home?: 'southwest' | 'northeast';
   clip_windows?: [number,number][];
   local?: LocalRecording;
@@ -57,10 +83,10 @@ async function replayRetryTime(response: Response): Promise<number | null> {
 
 export async function fetchPlayback(id: string, hero: string, lang: Lang, signal: AbortSignal): Promise<Playback> {
   const response = await runtimeFetch('/api/agent/' + encodeURIComponent(id) + '/playback?' +
-    new URLSearchParams({ hero, lang }), { signal });
+    new URLSearchParams({ hero, lang, wire:'columns1' }), { signal });
   if (response.status === 429) throw new PlaybackBusy(await replayRetryTime(response));
   if (!response.ok) throw new Error('playback_unavailable');
-  const b: Playback = await response.json();
+  const b: Playback = unpackPlayback(await response.json());
   if (b.status !== 'ok' || b.match_id !== id || b.me !== hero || b.interval !== 1 ||
       !Number.isSafeInteger(b.from) || !Number.isFinite(b.to) || b.to <= b.from ||
       !Number.isFinite(b.half) || b.half <= 0 || !Array.isArray(b.heroes) ||
@@ -103,13 +129,22 @@ export const activeControl = (u: Unit, t: number) =>
   u.controls?.filter(([a,b])=> a<=t && b>t).map(row => row[2]) ?? null;
 export const sampleAt = (b: Playback, i: number, t: number) =>
   t >= b.from && t <= b.to ? b.heroes[i]?.samples[Math.floor(t) - b.from] ?? null : null;
+export function readingAt(b:Playback,i:number,t:number) {
+  const frame=observedFrame(b,i,t);
+  if (frame === undefined) return {time:Math.floor(t),sample:sampleAt(b,i,t)};
+  return {time:frame?.current[0] ?? null,sample:frame ? frame.current.slice(1) as Sample : null};
+}
+export const slotsAt = (u:Unit,t:number) => u.slots?.find(([a,z])=>a<=t && t<z)?.[2] ?? null;
 
 // The animation can interpolate between points. A measurement must use the
-// two recorded positions at the same second, even at a fractional log time.
+// two recorded positions at the same sample time, even at a fractional log time.
 export function distanceFromPlayer(b:Playback, focus:number, t:number) {
-  const me=b.heroes.findIndex(u=>u.side==='me');
+  return distanceBetween(b,b.heroes.findIndex(u=>u.side==='me'),focus,t);
+}
+export function distanceBetween(b:Playback,me:number,focus:number,t:number) {
   if (me===focus || !b.heroes[me]?.singleBody || !b.heroes[focus]?.singleBody) return null;
-  const a=sampleAt(b,me,t), c=sampleAt(b,focus,t);
+  const {sample:a,time}=readingAt(b,me,t), {sample:c,time:other}=readingAt(b,focus,t);
+  if (time==null || time!==other) return null;
   if (a?.[2]!==1 || c?.[2]!==1 || recentDeath(b,me,t) || recentDeath(b,focus,t) ||
       ![a[0],a[1],c[0],c[1]].every(Number.isFinite)) return null;
   return Math.round(Math.hypot(a[0]-c[0],a[1]-c[1]));
@@ -156,7 +191,41 @@ export function continuous(b: Playback, i: number, s: number) {
   return Boolean(a && c && a[2] === 1 && c[2] === 1 &&
     Math.hypot(a[0]-c[0],a[1]-c[1]) < 640 && !cuts(b).has(i + '/' + s));
 }
+/** One trajectory for the overview and the 3D camera. A dense segment
+ * must not be bridged with samples from the whole-second overview. */
+export function approach(b:Playback,i:number,t:number):[number,number][] {
+  const result:[number,number][]=[];
+  if(recentDeath(b,i,t) || cuts(b).has(i+'/'+Math.floor(t)))return result;
+  const row=observedFrame(b,i,t);
+  if(row===undefined) {
+    for(let k=Math.floor(t)-1;k>=Math.floor(t)-5 && continuous(b,i,k);k--){
+      const p=sampleAt(b,i,k)!;
+      result.push([p[0],p[1]]);
+    }
+    return result;
+  }
+  if(!row || row.current[3]!==1)return result;
+  let [time,x,y]=row.current;
+  if(time<t)result.push([x,y]);
+  while(result.length<24 && time>t-5) {
+    const prev=observedFrame(b,i,time-.001)?.current;
+    if(!prev || prev[3]!==1 || prev[0]<t-5 || prev[0]>=time || time-prev[0]>.4 ||
+       cuts(b).has(i+'/'+Math.floor(prev[0])) || Math.hypot(prev[1]-x,prev[2]-y)>640*(time-prev[0]))break;
+    [time,x,y]=prev;
+    result.push([x,y]);
+  }
+  return result;
+}
 export function positionAt(b: Playback,i: number,t: number): [number,number] | null {
+  const frame=observedFrame(b,i,t);
+  if (frame!==undefined) {
+    if (!frame || frame.current[3]!==1 || recentDeath(b,i,t)) return null;
+    const {current:[time,x,y],next}=frame;
+    if (!next || next[3]!==1 || next[0]-time>.4 || Math.hypot(next[1]-x,next[2]-y)>640*(next[0]-time) ||
+        cuts(b).has(i+'/'+Math.floor(time)) || cuts(b).has(i+'/'+Math.floor(next[0]))) return [x,y];
+    const k=(t-time)/(next[0]-time);
+    return [x+(next[1]-x)*k,y+(next[2]-y)*k];
+  }
   const s = Math.floor(t), p = sampleAt(b,i,t);
   if (!p || p[2] !== 1) return null;
   if (recentDeath(b,i,t)) return null;
@@ -230,9 +299,10 @@ export function eventAt(b: Playback, time: number, chosen?: string): ReplayEvent
 // caption, selection and target line. Playing and scrubbing use the live log.
 export const reading = (s: Shot) => !s.playing &&
   (s.overview || ((s.stop != null || s.eventRef === CLOCK_ONLY) && s.frameAt === s.time));
+const namedFrame=(s:Shot)=>reading(s) || !!(s.eventRef && s.frameAt===s.time);
 export function selectedEvent(b: Playback, s: Shot) {
   const e = eventAt(b,s.time,s.eventRef);
-  return reading(s) && (!e || e.t !== s.time || !matchesEvent(e,s.eventRef)) ? null : e;
+  return namedFrame(s) && (!e || e.t !== s.time || !matchesEvent(e,s.eventRef)) ? null : e;
 }
 
 /** A manually chosen log row owns the heading for its short replay. The
@@ -247,7 +317,7 @@ export function pinnedAction(b: Playback, s: Shot, includeGuided = false) {
 }
 
 export function mapLink(b: Playback, s: Shot) {
-  if (!reading(s)) return activeLink(b,s.time,s.eventRef);
+  if (!namedFrame(s)) return activeLink(b,s.time,s.eventRef);
   const e = selectedEvent(b,s);
   return e && targeted(e) ? e : null;
 }
@@ -272,7 +342,7 @@ export function recentDeath(b: Playback, i: number, t: number) {
 }
 
 export function healthRatio(b: Playback, i: number, time: number) {
-  const p = sampleAt(b, i, time);
+  const p = readingAt(b, i, time).sample;
   return p && p[2] === 1 && p[3] != null && p[4] != null && p[4] > 0 && !recentDeath(b,i,time)
     ? limit(p[3] / p[4], 0, 1) : null;
 }
@@ -586,6 +656,11 @@ export function clipFor(board: Playback, time:number, range?:Clip): Clip | null 
 export type Camera = { yaw: number; pitch: number; zoom: number };
 export const defaultCamera: Camera = { yaw: -.46, pitch: .79, zoom: 1 };
 export type Shot = {
+  pauseOn?:number;
+  directed?:boolean;
+  measureRef?:string;
+  wards?:boolean;
+  waves?:boolean;
   // The deliberate cue survives play, pause and theme changes. Playing a
   // different event later cannot select a different camera target by itself.
   frameAt?: number;
@@ -601,12 +676,21 @@ export type Shot = {
 export const advance = (shot: Shot, elapsedMs: number, end: number): Shot => {
   if (!shot.playing || elapsedMs <= 0) return shot;
   const time = Math.min(shot.time + elapsedMs / 1000 * shot.rate, end);
+  if (shot.pauseOn!=null && shot.pauseOn===shot.frameAt && shot.time<shot.pauseOn && time>=shot.pauseOn)
+    return {...shot,time:shot.pauseOn,playing:false,pauseOn:undefined};
   return { ...shot, time, playing: time < end };
 };
 /** Only a known row on the chosen tenth may disambiguate simultaneous plays. */
 export function exactEventRef(b:Playback, time:number, ref?:string) {
   const e=ref && eventAt(b,time,ref);
   return e && e.t===time && matchesEvent(e,ref) && e.ref.startsWith('log:') ? e.ref : undefined;
+}
+
+/** Player notes and shared perspectives must identify the same record.
+ * Neither a matching time alone nor a different player at that time works. */
+export function seatEvent(b:Playback,i:number,at?:number,ref?:string) {
+  if(!b.heroes[i] || !Number.isFinite(at) || !ref?.startsWith('log:'))return;
+  return b.events.find(e=>e.t===at && e.ref===ref && (e.actor===i || e.target===i));
 }
 
 // A translated board may no longer have the row. Only keep a short, local

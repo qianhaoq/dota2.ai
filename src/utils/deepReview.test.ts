@@ -892,7 +892,9 @@ describe('runDeepReview', () => {
 
   it('uses clean v154 submit_review schema (optional causal story beats, optional tempo_check, no legacy chapters/fix) and teaches summary vs child refs', () => {
     const props = SUBMIT_REVIEW.input_schema.properties as Record<string, any>;
-    expect(Object.keys(props).sort()).toEqual(['blind_spots', 'draft_blueprint', 'findings', 'game_plan', 'highlights', 'story', 'verdict', 'watch']);
+    expect(Object.keys(props).sort()).toEqual(['blind_spots', 'comparisons', 'draft_blueprint', 'findings', 'game_plan', 'highlights', 'players', 'story', 'verdict', 'watch']);
+    expect(props.comparisons.items).toMatchObject({additionalProperties:false, required:['match_ref','case_id']});
+    expect(deepReviewSystem('zh')).toContain('Cite the returned case_id in comparisons only');
     expect(Object.keys(props.game_plan.properties).sort()).toEqual(['evidence', 'main_reason', 'tempo_check', 'why']);
     expect(props.game_plan.required).toEqual(['main_reason', 'why']);
     const s = deepReviewSystem('en');

@@ -1,0 +1,19 @@
+.sp-points,.sp-damage,.sp-key{display:flex;flex-wrap:wrap;gap:5px 8px;align-items:center}
+.sp-points{gap:3px}.sp-points>span{display:grid;justify-items:center;gap:3px}
+.sp-points small{font-size:10px;font-variant-numeric:tabular-nums}
+.sp-points .tb-skill,.sp-cast .tb-skill{width:22px}
+.sp-trades,.sp-skirmish{display:grid;gap:8px;line-height:1.45;font-size:12px;overflow-wrap:anywhere}
+.sp-trades{grid-template-columns:repeat(auto-fit,minmax(min(148px,100%),1fr))}
+.sp-measure{height:5px;border-radius:2px;display:flex;overflow:hidden;background:color-mix(in srgb,var(--rd-ink) 7%,transparent);margin:4px 0}
+.sp-measure i:first-child,.sp-key span:first-child:before{background:var(--rd-ally)}
+.sp-measure i:nth-child(2),.sp-key span:nth-child(2):before{background:var(--rd-red)}
+.sp-key span{font-size:11px}.sp-key span:before{content:'';display:inline-block;height:6px;width:6px;margin-right:3px;border-radius:50%}
+.sp-damage{gap:3px 10px}.sp-damage b{color:var(--rd-red)}
+.sp-skirmish strong{font-size:13px}
+.sp-skirmish>button{justify-self:start;color:var(--rd-ally);padding-block:5px}
+.sp-skirmish small{display:block;color:var(--rd-muted);font-size:11px}
+.sp-cast{display:grid;grid-template-columns:53px 24px minmax(0,1fr);gap:5px;align-items:center}
+.sp-cast time{font-size:11px}.sp-cast .tb-item{width:24px}
+.sp-open{padding-block:6px}.sp-open>summary{cursor:pointer;color:var(--rd-ally)}
+.cs-earlier .sp-skirmish{padding-top:6px}
+.cs-earlier .sp-trades{padding:6px 2px}

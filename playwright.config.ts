@@ -34,10 +34,18 @@ export default defineConfig({
       use: { viewport: { width: 1280, height: 800 } },
     },
   ],
-  webServer: {
+  webServer: [{
     command: 'npm run build && node scripts/mock-review-server.mjs',
     url: 'http://localhost:4180/api/health',
     timeout: 240_000,
     reuseExistingServer: !process.env.CI,
-  },
+  }, {
+    // A separate, read-only showcase keeps the ordinary cold-start fixture
+    // tests independent of these pre-written, evidence-checked reviews.
+    command: 'node scripts/mock-review-server.mjs --coach-study',
+    env: { HOST: '127.0.0.1', PORT: '4182' },
+    url: 'http://127.0.0.1:4182/api/health',
+    timeout: 60_000,
+    reuseExistingServer: !process.env.CI,
+  }],
 });

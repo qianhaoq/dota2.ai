@@ -5,7 +5,6 @@ import { basename, isAbsolute, join, resolve } from 'node:path';
 import { PLAYER_TRENDS_TIMEOUT_MS, createAgentService } from '../../../lib/agent/service.js';
 import { createArchiveScheduler } from '../../../lib/agent/archiveScheduler.js';
 import { createDirReplayArchive, DEFAULT_DIR_MAX_BYTES_TOTAL } from '../../../lib/agent/replayArchive.js';
-import { parseLocalDemFile } from '../../../lib/agent/tracePipeline.js';
 import { createFileStore, createJsonStore, createTraceStore } from '../../../lib/agent/stores.js';
 import {
   MATCH_ID,
@@ -28,7 +27,7 @@ import {
   normalizeHistoryAccountId,
 } from '../../../lib/agent/playerHistory.js';
 import { replayReview, resolveHero } from '../../../lib/agent/replayTool.js';
-import { buildScoreboard } from '../../../lib/agent/scoreboard.js';
+import { readerScoreboard } from '../../../lib/agent/matchFacts.js';
 import { createWebSearch } from '../../../lib/agent/webSearch.js';
 import { createMidwayService } from '../../../lib/agent/midway/service.js';
 import { isMidwayMatch } from '../../../lib/agent/midway/identity.js';
@@ -50,7 +49,7 @@ import { normalizeMatchId } from '../../../packages/review-engine/src/parseMatch
 import { isMatchParsed, UNPARSED_MATCH_CACHE_TTL_MS } from '../../review-engine/src/matchParse.js';
 import { PATCH_NAMES } from '../../../lib/agent/patchData.js';
 import { createDshModelRegistry } from './llm.js';
-import { createDshTracePipeline, defaultSteamReplayDirs, findLocalSteamReplay } from './traceSource.js';
+import { createDshTracePipeline, defaultSteamReplayDirs, findLocalSteamReplay, localParser } from './traceSource.js';
 
 /** Strip nested `undefined` so every return/stream value satisfies Typert's lossless JSON check. */
 const cleanJson = (v) => (v === undefined ? null : JSON.parse(JSON.stringify(v)));
@@ -403,7 +402,7 @@ export function createDshService({
     if (!id) throw Object.assign(new Error('Invalid match ID'), { code: 'INVALID_INPUT', status: 400 });
     const rawCached = await matchDocs.get(`${id}.raw.json`);
     if (rawCached && Array.isArray(rawCached.players) && rawCached.players.length === 10 && Array.isArray(rawCached.players[0]?.gold_t)) {
-      return buildScoreboard(rawCached);
+      return readerScoreboard(rawCached);
     }
     try {
       return await fetchScoreboardRemote(id, signal, meta);
@@ -421,7 +420,7 @@ export function createDshService({
       });
       if (raw && Array.isArray(raw.players) && raw.players.length === 10) {
         log(`dsh scoreboard fallback=opendota match=${id}`);
-        return buildScoreboard(raw);
+        return readerScoreboard(raw);
       }
       throw remoteErr;
     }
@@ -552,6 +551,7 @@ export function createDshService({
       if (!candidate.ok) return { ok: false, reason: candidate.reason };
 
       const userOnStage = typeof opts.onStage === 'function' ? opts.onStage : null;
+      const {parseLocalDemFile}=await localParser();
       const res = await parseLocalDemFile({
         matchId: id,
         demPath: candidate.path,
@@ -1516,6 +1516,9 @@ export function createDshService({
         const file = './recordings/index.js';
         recordings ??= import(file).then(m => m.recordingService({ config, env, agent }));
         return (await recordings).request(match[1], parseBody(), caller, boundedSignal(12000));
+      }
+      if (m === 'GET' && (match = path.match(/^\/api\/agent\/([^/]+)\/cases$/))) {
+        return reply(await agentHandlers.cases(decodeURIComponent(match[1]),queryObj()));
       }
       if (m === 'GET' && (match = path.match(/^\/api\/agent\/([^/]+)\/playback$/))) {
         return reply(await agentHandlers.playback(decodeURIComponent(match[1]), queryObj()));

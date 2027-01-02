@@ -1,9 +1,11 @@
 /**
- * Optional, deterministic QA walk-through for two recorded games. Not a provider.
+ * Optional, deterministic QA walk-through for recorded games. Not a provider.
  * Run through the actual tool loop and verifier. The product never imports
  * these example judgments, nor do they enter the prompt or evaluation inputs.
  */
 import { laneStudy, LANE_MATCH } from './coach-lane-study.mjs';
+import { roarStudy,ROAR_MATCH } from './roar-study.mjs';
+import { tideStudy,TIDE_MATCH } from './tide-study.mjs';
 
 // Keep a follow-up inside its own evidence window even when two pauses are seconds apart.
 const calls = (hero,sections) => {
@@ -311,7 +313,9 @@ export async function studyComplete({system,messages,tools}) {
   const hero = /"player_hero":"([a-z0-9_]+)"/.exec(input)?.[1]??'beastmaster';
   const match=Number(/"match_id":"?(\d+)/.exec(input)?.[1]);
   const unavailable = {text:{zh:'这段没有预录讲解。可以在地图上点人，查当时的状态。',en:'No recorded commentary here. Select a hero on the map to inspect this moment.',ru:'Для этого момента нет комментария. Выберите героя на карте, чтобы проверить его состояние.',es:'No hay comentario grabado aquí. Elige un héroe en el mapa para ver su estado.'}[lang]};
-  const other=match===LANE_MATCH ? laneStudy(lang,hero) : null;
+  if (match===TIDE_MATCH && (!review || hero!=='tidehunter')) return unavailable;
+  if (match===ROAR_MATCH && (!review || hero!=='beastmaster')) return unavailable;
+  const other=match===ROAR_MATCH ? roarStudy(lang,messages) : match===LANE_MATCH ? laneStudy(lang,hero) : match===TIDE_MATCH ? tideStudy(lang):null;
   const data=other?.review ?? studyReview(lang,hero);
   if (!tools.length && system.includes('translator')) return {text:'{}'};
   if (review) return { toolCalls:messages.at(-1)?.role!=='tool' ? (other?.calls() ?? calls(hero)) : [{name:'submit_review',args:data,id:'show'}] };
