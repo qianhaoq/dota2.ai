@@ -186,13 +186,19 @@ function recompute(books,load) {
   return {games:byMatch.size,references};
 }
 
-export function auditStudy({root=publicationRoot,dirs=[],pilot=false}={}) {
+export function readStudyFile(root,path) {
+  const file=join(root,path);
+  assert(lstatSync(root).isDirectory() && lstatSync(file).isFile());
+  if(path.includes('/'))assert(lstatSync(join(root,path.split('/')[0])).isDirectory());
+  return readFileSync(file);
+}
+
+export function auditStudy({root=publicationRoot,dirs=[],pilot=false,capture}={}) {
   const ids=pilot?pilotIds:Object.keys(STATIC_HEROES).map(Number);
   const read=path=>{
-    const file=join(root,path);
-    assert(lstatSync(root).isDirectory() && lstatSync(file).isFile());
-    if(path.includes('/'))assert(lstatSync(join(root,path.split('/')[0])).isDirectory());
-    return readFileSync(file);
+    const bytes=readStudyFile(root,path);
+    capture?.set(path,bytes);
+    return bytes;
   };
   const pointer=JSON.parse(read('current.json'));
   assert.deepEqual(Object.keys(pointer),['snapshot']);
