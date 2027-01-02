@@ -229,9 +229,9 @@ const ReplayField=forwardRef<DeskHandle,Props>(function ReplayField({
   // share a timestamp with another event, so carry the exact log ref.
   const openStep=(step:OrderPick)=>{
     const {t:time,ref}=step.at;
-    if (readingOrder) player.cue(time,ref);
-    else goTo(time,ref);
-    patch({stop:null,range:null,focus:player.me,...(!readingOrder && !noDepth && {mode:'depth'})});
+    player.cue(time,ref,!readingOrder);
+    if (!readingOrder) intoView();
+    patch({stop:null,range:null,pauseOn:undefined,focus:player.me,...(!readingOrder && !noDepth && {mode:'depth'})});
     setOrder(step);
   };
   // Follow a cited pause without throwing away its explanation. A manual

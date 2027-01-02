@@ -361,8 +361,9 @@ export function useReplay(b: Playback, stops: Stop[], initial: number | null, qu
     watchAt({time:event.t,focus:b.me,eventRef:event.ref},undefined,group);
   }
   // Compare actions inside this beat without discarding its evidence panel.
-  function cue(time:number,eventRef?:string) {
+  function cue(time:number,eventRef?:string,saveFrame=false) {
     if (!Number.isFinite(time) || time<b.from || time>b.to) return;
+    if (saveFrame) remember();
     interrupt();
     setShot(s=>({...s,time,frameAt:time,eventRef,readAs:undefined,overview:false,playing:false,inspect:false,
       range:s.range && time>=s.range.from && time<=s.range.to ? s.range : null}));

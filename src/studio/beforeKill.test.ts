@@ -4,7 +4,8 @@ import {gunzipSync} from 'node:zlib';
 import {linkHeroNames} from '../../packages/review-engine/src/trace/index.js';
 import {playbackOf} from '../../lib/agent/playback.js';
 import {beforeKill,lastReadings} from './beforeKill';
-import type {Playback,ReplayEvent} from './playback';
+import {readingAt,type Playback,type ReplayEvent} from './playback';
+import {acceptMotion} from './motion';
 
 const t=linkHeroNames(JSON.parse(gunzipSync(readFileSync('packages/review-engine/test/fixtures/trace-9091400302.json.gz')).toString()));
 const b=playbackOf(t,'tidehunter','zh') as Playback;
@@ -61,6 +62,20 @@ describe('spells and items before a kill',()=>{
     expect(lastReadings(partial,end)).toBeNull();
     expect(lastReadings(withSeat(end.actor!),end)).toBeNull();
   });
+  it('keeps the chart on whole seconds after fine motion arrives and never fills a missing sample from it',()=>{
+    const board:Playback={...structuredClone(b),segmentSeconds:30};
+    const saved=lastReadings(board,end);
+    const loaded=acceptMotion(board,90,{status:'ok',match_id:b.match_id,me:b.me,segment:90,from:2700,
+      to:Math.min(b.to,2730),heroes:b.heroes.map((h,i)=>i===end.target||i===end.actor?{
+        hero:h.hero,samples:Array.from({length:24},(_,n)=>[2715.9+n/4,1,2,1,12,22,null,null]),
+      }:null)});
+    expect(loaded).toBe(true);
+    expect(readingAt(board,end.target!,2716)).toMatchObject({time:2715.9,sample:[1,2,1,12,22,null,null]});
+    expect(lastReadings(board,end)).toEqual(saved);
+    board.heroes[end.actor!].samples[2716]=null;
+    expect(lastReadings(board,end)![0]).toMatchObject({other:null,own:{hp:2911},distance:null});
+  });
+
   it('withholds the sequence on gaps, another seat or a window spanning different lives',()=>{
     for(const gaps of [['casts'],['deaths'],['item_uses'],undefined]){
       expect(beforeKill({...b,gaps} as Playback,end)).toBeNull();

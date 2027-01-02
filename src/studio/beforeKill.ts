@@ -1,4 +1,4 @@
-import {distanceBetween, eventIndex, healthRatio, readingAt, type Playback, type ReplayEvent} from './playback';
+import {distanceBetween, eventIndex, healthRatio, wholeReadingAt, type Playback, type ReplayEvent} from './playback';
 
 // A short log, never a causal chain. Include a third enemy's targeted
 // intervention and keep the killer's actions even when aimed elsewhere.
@@ -38,15 +38,14 @@ export function lastReadings(b:Playback, death:ReplayEvent) {
   const result=Array.from({length:5},(_,i)=>{
     const at=Math.ceil(t)-5+i;
     const hp=(seat:number)=>{
-      const {time,sample}=readingAt(b,seat,at);
-      if (time!==at || sample?.[3]==null || sample[3]<0 || !Number.isFinite(sample[3]) ||
+      const {sample}=wholeReadingAt(b,seat,at);
+      if (sample?.[3]==null || sample[3]<0 || !Number.isFinite(sample[3]) ||
           !Number.isFinite(sample[4])) return null;
-      const ratio=healthRatio(b,seat,at);
+      const ratio=healthRatio(b,seat,at,wholeReadingAt);
       return ratio==null ? null : {hp:sample[3],ratio};
     };
     const own=hp(me),other=hp(foe);
-    const distance=readingAt(b,me,at).time===at && readingAt(b,foe,at).time===at
-      ? distanceBetween(b,me,foe,at) : null;
+    const distance=distanceBetween(b,me,foe,at,wholeReadingAt);
     return {at,own,other,distance};
   });
   return result.some(s=>s.own || s.other || s.distance!=null) ? result : null;

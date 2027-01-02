@@ -657,6 +657,24 @@ test('each ability has its own cast timeline and player, including the opponent 
   await done();
 });
 
+test('back from a sequence restores the exact personal clip even inside its five-second range',async({page})=>{
+  const done=readOnly(page);
+  await page.goto(tide+'&t=2720.3&event=log%3Adeath%3A110&read_as=tidehunter');
+  const frame=page.locator('.cc-answers[data-frame]');
+  await frame.locator('[data-defense=ghost]').click();
+  await frame.locator('.cc-order summary').click();
+  await frame.locator('[data-step="log:cast:2071"]').click();
+  await expect(transport(page)).toHaveValue('2718.5');
+  await page.locator('.cc-stepper button').last().click();
+  await expect(page.locator('.rd-chapter h1')).toContainText('震撼大地');
+  await page.locator('.rd-chapter .rd-back').first().click();
+  await expect(transport(page)).toHaveValue('2720.3');
+  await expect(frame).toBeVisible();
+  await expect(page.locator('.cc-stepper')).toHaveCount(0);
+  await expect(page.locator('.rd-chapter h1')).toContainText('熊战士击杀潮汐猎人');
+  await done();
+});
+
 test('the logged Ursa item comparison works without a written review or a model request',async({page})=>{
   const done=readOnly(page);
   await page.route('**/api/agent/9091400302/review?*',route=>route.fulfill({json:{status:'none'}}));

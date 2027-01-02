@@ -138,6 +138,29 @@ describe('reading a replay while waiting for the scoreboard',()=>{
 });
 
 describe('the camera and the chosen log row',()=>{
+  it('returns from a sequence to the personal death clip, then to the report',()=>{
+    const film=playbackOf(trace,'beastmaster','zh') as Playback;
+    const death=film.events.find(e=>e.ref==='log:death:53')!;
+    const {result}=renderHook(()=>useReplay(film,[],null,'',{}));
+    act(()=>result.current.overview());
+    const origin=result.current.shot;
+    act(()=>result.current.inspectPlay(film.me,death.t,death));
+    const saved=result.current.shot;
+    expect(saved.readAs).toBe('beastmaster');
+    expect(saved.range!.from).toBeLessThan(1527.2);
+    const open=(t:number,ref:string,first:boolean)=>act(()=>{
+      result.current.cue(t,ref,first);
+      result.current.patch({range:null,stop:null});
+    });
+    open(1527.2,'log:death:51',true);
+    open(1530.6,'log:death:53',false);
+    expect(result.current.shot.range).toBeNull();
+    act(()=>result.current.back());
+    expect(result.current.shot).toEqual(saved);
+    act(()=>result.current.back());
+    expect(result.current.shot).toEqual(origin);
+  });
+
   it('keeps a dagger and a death at the very same tenth in their own chapters after a language switch',()=>{
     const film=playbackOf(trace,'beastmaster','zh') as Playback;
     const chapter=(title:string,clock:string,refs:string[])=>({
