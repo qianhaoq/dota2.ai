@@ -45,7 +45,13 @@ test('submitting a bare ID and playing story[1] keeps a single explanation and t
   await field.press('Enter');
   const desk=page.locator('.rd-desk'),movie=desk.locator('.rd-client-clip video');
   await expect(desk.locator('.rd-opening')).toContainText(story[1].title);
-  await desk.locator('.rd-reading .rd-primary').click();
+  const watch=desk.locator('.rd-reading .rd-primary');
+  // A reader can reach the play button at the bottom of the viewport.
+  // Centering it automatically can mask a scroll past the video when the report collapses.
+  if (test.info().project.name==='desktop-1280') {
+    await watch.evaluate(el=>el.scrollIntoView({block:'end',behavior:'instant'}));
+  }
+  await watch.click();
   await expect.poll(()=>movie.evaluate(v=>{
     const video=v as HTMLVideoElement;
     return video.paused || video.seeking ? 0 : video.currentTime;

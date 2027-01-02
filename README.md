@@ -30,7 +30,7 @@ Paste a match ID to see why the game went your way or slipped away. Revisit a tu
 
 1. Press `/` on the [home page](https://dota2.ai/?lang=en) and enter `9100904020 I played Beastmaster, why back off after the tower?` OpenDota, Dotabuff and STRATZ links work too. When a question needs your perspective, pick a seat if you haven’t named your hero. Mentioning PA as a target won't select her. A match ID alone works. A linked account gives your hero priority. Otherwise check the camera label to see whose perspective is selected.
 2. **Check the plan.** Read how your lineup can win, then browse good plays and changes separately. Open the original note or click a time next to the action. The coach may start at the turning fight. The notes below the timeline follow match order.
-3. **Check the call.** Choose **Watch the play**, then **Replay log**. Compare two heroes’ health and distance a second apart. Scrub through the available gold, XP, kill and death data. Open a portrait in the ink gallery or follow any of the ten heroes through their ults, kills and deaths.
+3. **Check the call.** Choose **Watch the play** to bring the replay into view. Open **Replay log** to check the events. Compare two heroes’ health and distance a second apart. Scrub through the available gold, XP, kill and death data. Open a portrait in the ink gallery or follow any of the ten heroes through their ults, kills and deaths.
 
 A new review on DeepSeek 4.1 Flash typically takes **2–3 minutes**. Allow about 45–60 seconds for the replay and 60–90 seconds for analysis. If a verified review for the current version exists in another language, the site can translate and check it again.
 
