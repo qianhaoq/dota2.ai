@@ -788,7 +788,31 @@ describe('.github/workflows/dsh-release.yml path coverage', () => {
     expect(hostRes.outputFiles[0].text).not.toContain('function parseLocalDemFile(');
     expect(hostRes.outputFiles[0].text).not.toContain('function createTraceBuilder(');
     expect(Object.values(hostRes.metafile.outputs)[0].inputs['packages/review-engine/src/trace/frames.js'].bytesInOutput).toBeLessThan(100);
-    for (const res of [hostRes, typertRes, clientRes, assemblerRes, parserRes]) {
+    const transportRes = await build({
+      entryPoints: [join(dshRoot, 'src/proxyFetch.js')],
+      bundle: true, write:false, metafile:true, platform:'node', format:'esm', target:'node24',
+    });
+    expect(transportRes.outputFiles[0].contents.byteLength).toBeLessThan(25_000);
+    expect(Object.keys(transportRes.metafile.inputs)).toEqual(['packages/dsh/src/proxyFetch.js']);
+    expect(Object.keys(hostRes.metafile.inputs)).not.toContain('packages/dsh/src/proxyFetch.js');
+    expect(hostRes.outputFiles[0].text).toContain('./proxyFetch.js');
+    const midwayRes = await build({
+      entryPoints: [join(dshRoot, 'src/midway.js')],
+      bundle: true, write: false, metafile: true, platform: 'node', format: 'esm', target: 'node24',
+    });
+    expect(midwayRes.outputFiles[0].contents.byteLength).toBeLessThan(340_000);
+    expect(Object.keys(midwayRes.metafile.inputs).filter((input) => input.endsWith('.json'))).toEqual([]);
+    expect(Object.keys(midwayRes.metafile.inputs)).toContain('lib/agent/midway/toolsCore.js');
+    expect(Object.keys(midwayRes.metafile.inputs)).not.toContain('lib/agent/review/verify.js');
+    expect(Object.keys(midwayRes.metafile.inputs)).not.toContain('lib/agent/verifiedRunner.js');
+    expect(Object.keys(midwayRes.metafile.inputs)).not.toContain('packages/review-engine/src/staticHeroes.js');
+    expect(Object.keys(hostRes.metafile.inputs)).not.toContain('packages/dsh/src/midway.js');
+    expect(Object.keys(hostRes.metafile.inputs)).not.toContain('lib/agent/midway/toolsCore.js');
+    expect(Object.keys(hostRes.metafile.inputs)).not.toContain('lib/agent/midway/advisorCore.js');
+    expect(Object.keys(hostRes.metafile.inputs)).not.toContain('lib/agent/midway/guideAgentCore.js');
+    expect(Object.values(hostRes.metafile.outputs)[0].inputs['packages/review-engine/src/trace/midway.js'].bytesInOutput).toBeLessThan(2_000);
+    expect(hostRes.outputFiles[0].text).toContain('./midway.js');
+    for (const res of [hostRes, typertRes, clientRes, assemblerRes, parserRes, transportRes, midwayRes]) {
       for (const input of Object.keys(res.metafile?.inputs ?? {})) {
         if (input.startsWith('node_modules/') || input.startsWith('<')) continue;
         bundledRepoFiles.add(input);

@@ -340,6 +340,18 @@ try {
             yield { type: 'finish', reason: { kind: 'tool-use' } };
             return;
           }
+          if (toolNames.includes('pve_breakthrough_plan')) {
+            if (last?.role === 'tool') {
+              yield { type: 'text-delta', index: 0, text: 'Start with Sniper using Training Scope and build Black King Bar for safety.' };
+              yield { type: 'usage', usage: { inputTokens: 80, outputTokens: 16 } };
+              yield { type: 'finish', reason: { kind: 'stop' } };
+              return;
+            }
+            for (const chunk of emitCalls([{ id: 'pve', name: 'pve_breakthrough_plan', args: { hero: 'sniper', points: 12 } }])) yield chunk;
+            yield { type: 'usage', usage: { inputTokens: 60, outputTokens: 14 } };
+            yield { type: 'finish', reason: { kind: 'tool-use' } };
+            return;
+          }
           // The patch advisor looks the hero up, then answers. Only a turn with a tool call carries a
           // turn_manifest: a text-only turn has nothing to replay, so the advisor signs none.
           if (toolNames.includes('hero_patch') && last?.role !== 'tool') {
@@ -384,6 +396,7 @@ try {
   new MockDefaultModel(ctx);
 
   if (live) process.env.DOTA2AI_INTERNAL = '1';
+  else process.env.MIDWAY_LIVE_DISABLED = '1';
   // Seed fixture trace + raw scoreboard into `$DSH_HOME/dota2ai` so deep review & ask run 100% locally offline.
   mkdirSync(join(home, 'dota2ai/traces'), { recursive: true });
   mkdirSync(join(home, 'dota2ai/matches'), { recursive: true });
@@ -480,6 +493,17 @@ try {
   assert.equal(localPatchAdvisor.isError, false, JSON.stringify(localPatchAdvisor));
   assert.ok(typeof localPatchAdvisor.value?.answer === 'string' && localPatchAdvisor.value.answer.includes('Beastmaster'), 'offline patch_advisor works via mock host llm');
 
+  // First-use check of the lazy-loaded Midway PvE sibling (`lib/midway.js`) completely offline.
+  const pveGuideMiss = await remoteSvc.request({ method: 'GET', url: '/api/pve/guide/sniper?lang=en' });
+  assert.equal(pveGuideMiss.status, 200);
+  assert.deepEqual(pveGuideMiss.body, { status: 'miss' }, 'lazy Midway sibling serves /api/pve/guide offline');
+  const localPveCoach = await call('dota2ai_pve_coach', { hero: 'sniper', points: 12, question: 'How do I start N5?', lang: 'en' });
+  assert.equal(localPveCoach.isError, false, JSON.stringify(localPveCoach));
+  assert.equal(localPveCoach.value?.status, 'ok');
+  assert.equal(localPveCoach.value?.hero, 'sniper');
+  assert.ok(typeof localPveCoach.value?.answer === 'string' && localPveCoach.value.answer.includes('Training Scope'), 'offline pve_coach works via lazy Midway sibling');
+  assert.ok(localPveCoach.value?.tool_calls?.some((t) => t.name === 'pve_breakthrough_plan'), 'offline pve_coach invokes Midway tools');
+
   // End-to-end local replay review + follow-up Q&A over seeded trace 9100904020 (runs real tools + verifyReview + packaged KB).
   const reviewDeadline = Date.now() + 20_000;
   let reviewRes = await call('dota2ai_replay_review', { match_id: AGENT_MATCH, hero: 'beastmaster', lang: 'en' });
@@ -562,6 +586,16 @@ try {
     });
     assert.equal(patchRpc.status, 200, 'dota2ai/request /api/patch inner status 200');
     assert.ok(patchRpc.body && typeof patchRpc.body === 'object' && Object.keys(patchRpc.body).length > 0, 'dota2ai/request /api/patch body non-empty');
+
+    const pveGuideRpc = await callWebRpc({
+      origin,
+      cookieHeader,
+      rpcId: 'verify-pve-guide',
+      method: 'dota2ai/request',
+      rpcArgs: { req: { url: '/api/pve/guide/sniper?lang=en' } },
+    });
+    assert.equal(pveGuideRpc.status, 200, 'dota2ai/request /api/pve/guide/sniper inner status 200');
+    assert.deepEqual(pveGuideRpc.body, { status: 'miss' }, 'lazy Midway sibling loads cleanly in dsh web RPC');
 
     const importRpc = await callWebRpc({
       origin,

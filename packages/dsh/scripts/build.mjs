@@ -46,10 +46,12 @@ export async function buildPlugin({ outdir = join(root, 'lib'), outfile, version
     logLevel: 'warning',
   });
 
-  // The extractor and the trace assembler are only needed for new local
-  // parses. Keep existing trace readers on the smaller host bundle.
+  // Keep local replay reads independent of parsing, network requests, and PvE.
+  // The host loads each sibling by its fixed relative name on first use.
   await build({
     entryPoints: {
+      proxyFetch: join(root, 'src/proxyFetch.js'),
+      midway: join(root, 'src/midway.js'),
       localParser: join(root, 'src/localParser.js'),
       traceAssembler: join(repoRoot, 'lib/agent/traceAssembler.js'),
     },

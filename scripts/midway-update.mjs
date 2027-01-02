@@ -361,7 +361,7 @@ async function main() {
     checkedOn = { from: was, to: was > day ? was : day };
     return "export const CHECKED_ON = '" + checkedOn.to + "';";
   });
-  await swap('lib/agent/midway/advisor.js', /export const MIDWAY_ADVISOR_VERSION = (\d+);/, (_, was) => {
+  await swap('lib/agent/midway/advisorCore.js', /export const MIDWAY_ADVISOR_VERSION = (\d+);/, (_, was) => {
     version = { from: Number(was), to: Number(was) + 1 };
     return 'export const MIDWAY_ADVISOR_VERSION = ' + version.to + ';';
   });
