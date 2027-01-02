@@ -44,15 +44,21 @@ async function startTimes(ids) {
     const res = await fetch('https://api.stratz.com/graphql', { method: 'POST', headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json', 'user-agent': 'STRATZ_API' }, body: JSON.stringify(body) });
     if (res.ok) {
       const json = await res.json();
-      return ids.map((id) => ({ id, start: json.data?.[`m${id}`]?.startDateTime ?? null })).filter((x) => Number.isFinite(x.start));
+      // Only a complete response with missing matches is evidence of an indexing gap.
+      if (json?.errors?.length || !json?.data || !ids.every((id) => Object.hasOwn(json.data, `m${id}`))) {
+        throw new Error('STRATZ returned an incomplete match response');
+      }
+      return ids.map((id) => ({ id, start: json.data[`m${id}`]?.startDateTime ?? null })).filter((x) => Number.isFinite(x.start));
     }
     await sleep(res.status === 429 ? 30_000 : 2000 * (attempt + 1));
   }
   throw new Error('STRATZ request failed');
 }
-/** A match at or just after `id`, with its start time. Around a rollout few ids are real matches: look further out. */
-async function near(id) {
-  for (const offset of [0, 20, 40, 60, 80, 200, 500, 1000, 2000, 5000, 10_000, 20_000, 50_000, 100_000, 200_000]) {
+// Rollout searches rely on near(id) never returning a match before id.
+const FORWARD = [0, 20, 40, 60, 80, 200, 500, 1000, 2000, 5000, 10_000, 20_000, 50_000, 100_000, 200_000];
+async function near(id, offsets = FORWARD) {
+  for (const offset of offsets) {
+    if (id + offset < 1) continue;
     const got = await startTimes(Array.from({ length: PROBE }, (_, i) => id + offset + i));
     if (got.length) return got[0];
   }
@@ -79,7 +85,11 @@ async function around(t, start) {
 }
 
 // Newest first: each search starts from the ids the newer one found, a few million back instead of from the anchor.
-let from = await near(ANCHOR);
+// Only the automatic starting point can move back. If STRATZ is behind OpenDota
+// by more than the usual lag, try 2× and 4× that lag before failing (#738).
+const initialOffsets = process.argv[2] ? FORWARD : [...FORWARD, -RECENT_LAG_IDS, -3 * RECENT_LAG_IDS];
+let from = await near(ANCHOR, initialOffsets);
+if (from.id < ANCHOR) console.log(`STRATZ has no match near ${ANCHOR}, starting from older match ${from.id}`);
 // The newest match searched from, with its start: any match id up to it started by then, so before every rollout
 // after that time — what a rollout whose ids are not found yet needs to place the games before it.
 const newest = from;
