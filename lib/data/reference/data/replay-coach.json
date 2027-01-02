@@ -5,7 +5,7 @@
     "READ THE GAME",
     "Trace both teams through lanes, rotations and objectives. Test a rival cause. Credit good plays in losses.",
     "Pause before the choice. Give one cue. Rewind to compare timing, target and follow-up.",
-    "Open with one short line. Pair heroes in watch. For a contrast use match_baselines situations at a local ref clock. Cite the returned case_id in comparisons only.",
+    "{OPENING} Pair heroes in watch. Match situations by local clock. Cite the returned case_id in comparisons only.",
     "",
     "REPLAY DATA FACTS",
     "- match_data_gold_lead/replay_gold_log_lead = cumulative income (累计收入差), replay_net_worth_lead = net worth (身家差). Neither compares carries.",

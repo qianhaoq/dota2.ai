@@ -438,6 +438,18 @@ export function deathContext(trace, args = {}, ctx = {}) {
     const gapClosers = initiationGapClosers(trace, h, npc, from, t, involvedEnemies, hasDamageLog, attackerItemRows, lastDeadSec, lastPriorDeathT);
     const previous = myRawDeaths.filter((o) => o !== d && o[0] < t && (classifyDeath(trace, o).revived_at ?? o[0]) >= Math.floor(from));
     const crossesPriorDeath = previous.length > 0;
+    const opening = crossesPriorDeath ? null : decisionSample(trace, h, from, ultimates);
+    // The combat log credits a seat. A summon may have earned the hit.
+    // Never turn a nearby hit into evidence of the player's click or intent.
+    let creepCredit = null;
+    if (opening && t >= 0 && t < 600 && Array.isArray(trace.creep_kills)) {
+      for (const r of trace.creep_kills) {
+        if (!Array.isArray(r) || r[1] !== npc || !Number.isFinite(r[0]) ||
+            r[0] < from || r[0] >= t || (creepCredit && r[0] < creepCredit.t)) continue;
+        const kind = r[2] === 'd' ? 'deny' : r[2] === 'n' ? 'neutral' : r[2] === 'l' ? 'lane' : null;
+        if (kind) creepCredit = { t:r[0], clock:clock(r[0]), kind, seconds_before:Math.round((t-r[0])*10)/10 };
+      }
+    }
     const budget = crossesPriorDeath ? null : afterLastCast(trace, h, t, myCasts, abilities, triggeredNames);
     const timers = crossesPriorDeath ? null : chargeCooldowns(trace, h, t, chargeItemsAtDeath, myItemUsesList, d[3]);
     const movementContext = deathMovementContext(trace, h, from, t, window, involvedEnemies, hasDamageLog, controlChain.spell_blocked_intervals, controlChain.first_spell_block_dt, crossesPriorDeath);
@@ -458,7 +470,8 @@ export function deathContext(trace, args = {}, ctx = {}) {
       snapshots,
       // Anchor a possible exit to the actual sampled second. The older
       // snapshots can use nearby samples. A prior life is not this decision.
-      opening_sample: crossesPriorDeath ? null : decisionSample(trace, h, from, ultimates),
+      opening_sample: opening,
+      ...(t >= 0 && t < 600 ? { last_creep_credit_in_window: creepCredit } : {}),
       ...(crossesPriorDeath ? { window_includes_prior_deaths: previous.map(o => clock(o[0])) } : {}),
       at_window_start: { abilities, items },
       enemy_context_at_window_start: enemyCtx,

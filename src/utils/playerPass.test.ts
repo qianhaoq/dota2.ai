@@ -9,7 +9,7 @@ import { runDeepReview } from '../../lib/agent/deepReview.js';
 import { createFailover } from '../../lib/agent/failover.js';
 import { createAgentService } from '../../lib/agent/service.js';
 import { linkHeroNames } from '../../packages/review-engine/src/trace/index.js';
-import { bindPlayers, playerDossier, recheckPlayers } from '../../lib/agent/review/players.js';
+import { bindPlayers, checkedCue, playerDossier, recheckPlayers } from '../../lib/agent/review/players.js';
 import { fillMissingPlayers, SUBMIT_PLAYERS } from '../../lib/agent/review/playerPass.js';
 import { tideStudy } from '../../scripts/tide-study.mjs';
 import { studyComplete } from '../../scripts/coach-study.mjs';
@@ -73,6 +73,48 @@ describe('opening lane decisions',()=>{
     }
     const opening=trace.states.map((s:any,i:number)=>i===0?{...s,alive:s.alive.map((v:any,n:number)=>n+trace.t0===249?null:v)}:s);
     expect(windows({...trace,states:opening})?.map((r:any)=>r.clock)).toEqual(['6:07','8:12']);
+  });
+});
+
+describe('match-local clip language and context',()=>{
+  it.each([['venomancer','剧毒术士'],['alchemist','炼金术士'],['silencer','沉默术士']])('checks the complete Chinese name of %s and later mentions independently',(slug,full)=>{
+    const roster=dossier.rows.map((r:any)=>r.hero);
+    roster[2]=slug;
+    expect(checkedCue(full+'先别进场。','zh',38,roster)).toBe(true);
+    expect(checkedCue(full+'先等术士交大。','zh',38,roster)).toBe(false);
+    expect(checkedCue('术士先等'+full+'出手。','zh',38,roster)).toBe(false);
+    expect(checkedCue(full+'先别进场。','zh',38,dossier.rows.map((r:any)=>r.hero))).toBe(false);
+  });
+  it('retains a real Venomancer cue in a match without Warlock',()=>{
+    const bytes = gunzipSync(readFileSync(new URL('../../packages/review-engine/test/fixtures/trace-9100904020.json.gz', import.meta.url)));
+    const seats = playerDossier(linkHeroNames(JSON.parse(bytes.toString())))!;
+    const row=seats.rows.find((r:any)=>r.hero==='venomancer')!;
+    const note={hero:row.hero,ref:row.clips[0][0],text:'剧毒术士插眼前，先想好撤退的路。'};
+    expect(bindPlayers([note],seats,'zh')).toHaveLength(1);
+    expect(bindPlayers([{...note,text:'剧毒术士等术士先手。'}],seats,'zh')).toHaveLength(0);
+  });
+  it('labels spells in the active language and confines earlier and later actions to the supplied seat and clip',async()=>{
+    let captured:any;
+    const complete=async (request:any)=>{captured=JSON.parse(request.messages[0].content);return call(raw);};
+    await fillMissingPlayers({complete,dossier,players:[],lang:'zh',signal:new AbortController().signal});
+    const first=captured.rows[0];
+    expect(first.names).toMatchObject({tidehunter:'潮汐猎人',tidehunter_ravage:'毁灭',item_blink:'闪烁匕首'});
+    let seen=0;
+    for (const seat of captured.rows) {
+      for (const [ref,other] of Object.entries(seat.nearby) as [string,any[][]][]) {
+        const clip=seat.clips.find((c:any)=>c[0]===ref);
+        expect(other.length).toBeLessThanOrEqual(2);
+        for (const [s,kind,,actor,target] of other) {
+          expect(Math.abs(s-clip[1])).toBeLessThanOrEqual(4);
+          expect(s).not.toEqual(clip[1]);
+          expect(['cast','death','item']).toContain(kind);
+          expect([actor,target]).toContain(seat.hero);
+          seen++;
+        }
+      }
+    }
+    expect(seen).toBeGreaterThan(0);
+    expect(captured.format).toContain('seconds');
   });
 });
 

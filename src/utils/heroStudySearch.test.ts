@@ -70,6 +70,27 @@ describe('the review loop and the public, recorded walkthrough',()=>{
       expect(library.resolve(c.snapshot,c.case_id,match_id)?.row.match).toEqual(c.source.match);
     }
   });
+  it.each([true,false])('binds an omitted selection from before repair only if the coach still wants it (omitted=%s)',async omitted=>{
+    let written=0;
+    const complete=async(request:Parameters<typeof studyComplete>[0])=>{
+      const answer:any=await studyComplete(request);
+      const final=answer.toolCalls?.find((c:any)=>c.name==='submit_review');
+      if(final) {
+        const clean={...final.args};
+        if(written++===0) clean.verdict='在 87:39 打出 9876543 点伤害。';
+        else if(omitted) delete clean.comparisons;
+        else clean.comparisons=[];
+        final.args=clean;
+      }
+      return answer;
+    };
+    const result:any=await runDeepReview({complete,trace,hero,lang:'zh'});
+    expect(result.status).toBe('ok');
+    expect(result.repair_rounds).toBe(1);
+    expect(result.review.verdict).not.toContain('9876543');
+    if(omitted) expect(result.review.comparisons.map((c:any)=>c.at)).toEqual([1215.7,1360.1]);
+    else expect(result.review.comparisons).toBeUndefined();
+  });
   it('keeps both local moments when there is no study snapshot',async()=>{
     try {
       vi.stubEnv('DOTA2AI_HERO_STUDY','0');

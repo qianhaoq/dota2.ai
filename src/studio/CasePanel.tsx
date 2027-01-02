@@ -2,7 +2,7 @@ import React,{useEffect,useState} from 'react';
 import type {DeepReview} from '../agent/api';
 import {runtimeFetch} from '../runtime/dota2aiRuntime';
 import {Item,Skill} from './MatchItems';
-import {fmt,type Lang,type Playback} from './playback';
+import {fmt,type Lang,type Playback,type Stop} from './playback';
 import {label,type Label} from './replayCopy';
 import {ten,val} from './tenCopy';
 import {CaseMap,type ExampleScene} from './CaseMap';
@@ -26,6 +26,33 @@ export function boundCases({board,review,refs,at,lang}:Props) {
   if(!review || String(review.match_id)!==board.match_id || review.hero!==board.me || review.lang!==lang)return [];
   return review.comparisons?.filter(c=>refs?.includes(c.match_ref) &&
     (c.at===at || (!c.after && Number.isInteger(c.at) && c.at===Math.floor(at))))??[];
+}
+
+/** Jump to the local command, not the clock in the comparison. Keep the
+ * study itself closed until requested. No new lookup on the report page. */
+export function CaseIndex({board,review,lang,stops,visit}:{
+  board:Playback;review:DeepReview;lang:Lang;stops:Stop[];visit:(index:number)=>void;
+}) {
+  if (!review.comparisons?.length || review.source_mode==='opendota_parsed_only') return null;
+  const seen=new Set<string>();
+  const links=stops.flatMap((s,index)=>{
+    if (!Number.isFinite(s.t) || s.t<board.from || s.t>board.to) return [];
+    const refs=s.evidence.flatMap(e=>e.refs);
+    return boundCases({board,review,lang,at:s.t,refs}).flatMap(c=>{
+      if (seen.has(c.case_id) || !c.source || !Number.isSafeInteger(c.source.match) ||
+          c.source.match===Number(board.match_id)) return [];
+      seen.add(c.case_id);
+      return [{index,at:s.t,c}];
+    });
+  }).sort((a,b)=>a.at-b.at);
+  if (!links.length) return null;
+  const t=ten(lang);
+  return <nav className="cs-index" aria-label={t('cited')}>
+    <strong>{t('cited')}</strong>
+    {links.map(({index,at,c})=><button key={c.case_id} type="button" data-local-play="" onClick={()=>visit(index)}>
+      <time>{fmt(at,true)}</time><span>{t(c.source!.tier)}</span>
+    </button>)}
+  </nav>;
 }
 
 export function matchesCase(payload:Answer,b:Playback,at:number,c?:Citation,hero=b.me) {

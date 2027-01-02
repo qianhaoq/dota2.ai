@@ -12,7 +12,7 @@ import { useReplay, type ReplayBookmark } from './useReplay';
 import { useMotion, observedFrame } from './motion';
 import { FieldReadout, WaveStrip, FieldCast, PlayBeats, PriorReadout } from './FieldReadout';
 import { beforeDecision } from './sceneFacts';
-import { CasePanel } from './CasePanel';
+import { CaseIndex, CasePanel } from './CasePanel';
 import { useGuidedReel } from './useGuidedReel';
 import { useFigures } from './useFigures';
 import { MatchNotes, MatchReading, openingPause, matchLead } from './MatchReading';
@@ -471,6 +471,7 @@ const ReplayField=forwardRef<DeskHandle,Props>(function ReplayField({
       launch={page=>{pauseHere();setBook({source:chapters,page});}}/>}
     {overview && review && <>
       <section className="ink-summary">
+        {!preparing && <CaseIndex board={b} review={review} lang={lang} stops={stops} visit={visit}/>}
         <LessonEntry chapters={chapters} lang={lang} start={entrance}
           launch={page=>{pauseHere();setBook({source:chapters,page});}}/>
         <details className="tb-reading" open={shortLine ? true:undefined}><summary>{captions('explained')}</summary>
