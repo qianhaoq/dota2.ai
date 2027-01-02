@@ -278,7 +278,7 @@ The review agent (`v186`) starts with `match_brief`. It can query the match, com
 
 A comparison chosen by the coach appears under the ten-player report at the time **in your game**. Jump to that decision and expand the comparison to load the other replay. Spell checks distinguish total uses from unused opportunities at death and can show which casts came before or during enemy immunity.
 
-When an admitted web review still lacks player cues after verification, the server can request only the missing heroes in one extra step. It has at most 30 seconds within the same deadline. Opening the scoreboard, switching clips or comparing a match makes no model call.
+When an admitted web review still lacks player cues after verification, the server can request only the missing heroes in one extra step. It has at most 30 seconds within the same deadline. Opening the scoreboard, switching clips or comparing a match makes no model call. The server reserves five seconds to save the primary review and stops waiting for missing notes if the extra step times out.
 
 The main review can include ten short, separately checked player notes. For comparisons, `match_baselines` with `kind=situations` searches a [frozen library](docs/HERO_STUDY.md) by patch, hero, role and recorded conditions before the action. Each hero has 10–20 games, including three complete trace studies. The coach can cite an example. Expand it to compare the two clocks. Other games cannot establish what happened here. Missing or incompatible data leaves the original replay available. Opening the cited game shows lane opponents, last hits at 5 and 10 minutes, the sources of the income gap, early ability levels and item activations observed before the decision.
 
