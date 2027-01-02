@@ -619,7 +619,7 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf, clockLink }: Ev
     const allStateHeroes = [...(r.my_team?.heroes ?? []), ...(r.enemy?.heroes ?? [])];
     const hasVerifiedExposure = allStateHeroes.some((h: any) => typeof h?.exposed_to_enemy === 'boolean');
     return (
-      <div className="ag-rec">
+      <div className="ag-rec ag-state-record">
         <p className="ag-rec-head"><b>{eventClock(r)}</b>{sideKnown && r.my_team_gold_lead != null && <> · {teamGold(r.my_team_gold_lead, lang, r.gold_sample)}</>}</p>
         <div className="ag-lane-scroll" tabIndex={0}>
           <table className="ag-lane">
@@ -633,9 +633,12 @@ export function renderCombatCard({ data, r, lang, t, N, doingOf, clockLink }: Ev
               {[['my_team', 'is-ally'], ['enemy', 'is-enemy']].flatMap(([k, cls]) => (r[k]?.heroes ?? []).map((h: any) => (
                 <tr key={h.hero} className={sideKnown ? cls : undefined}>
                   <th scope="row">{N(h.hero)}</th>
-                  <td>{h.alive === false ? `${t(T.doing.dead)}${h.respawn_in != null ? ` · ${t(T.respawn)} ${h.respawn_in}${t(T.sec)}` : ''}` : doingOf(h) || '–'}
-                    {h.observed_controls?.map((span: {kind:string;from:number;until:number}) =>
-                      T.controlKind[span.kind] && <span className="ag-chip is-warn" key={span.kind + span.from}>{t(T.controlKind[span.kind])}</span>)}
+                  <td className="ag-state-activity">
+                    {h.alive === false ? `${t(T.doing.dead)}${h.respawn_in != null ? ` · ${t(T.respawn)} ${h.respawn_in}${t(T.sec)}` : ''}` : doingOf(h) || '–'}
+                    {h.observed_controls?.length > 0 && <span className="ag-state-controls">
+                      {h.observed_controls.map((span: {kind:string;from:number;until:number}) =>
+                        T.controlKind[span.kind] && <span className="ag-chip is-warn" key={span.kind + span.from}>{t(T.controlKind[span.kind])}</span>)}
+                    </span>}
                   </td>
                   <td>{h.level ?? '–'}</td>
                   <td>{h.hp_pct != null ? `${h.hp_pct}%` : '–'}</td>

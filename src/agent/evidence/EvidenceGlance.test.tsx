@@ -281,6 +281,45 @@ describe('an upgrade used up on pickup is shown by its purchase (#707)', () => {
 });
 
 describe('EvidenceRecordView scroll containment', () => {
+  it('keeps observed controls in the activity cell without changing missing or zero values', () => {
+    const statuses = ['silenced', 'feared', 'command_restricted', 'rooted'].map(kind => ({kind, from: 1, until: 2}));
+    const state: EvidenceRecord = {
+      status: 'ok', ref: 'state:beastmaster:1825', kind: 'state',
+      names: {necrolyte:'Necrophos', sven:'Sven', axe:'Axe'},
+      record: {clock:'30:25', my_team:{heroes:[
+        {hero:'sven', hp_pct:0, observed_controls:statuses.slice(0,1)},
+        {hero:'axe', hp_pct:null},
+      ]}, enemy:{heroes:[{hero:'necrolyte', level:18, hp_pct:78, observed_controls:statuses}]}},
+    };
+    const {container, rerender} = render(<EvidenceRecordView data={state} lang="en" />);
+    const table = container.querySelector<HTMLTableElement>('.ag-lane-scroll[tabindex="0"] > table')!;
+    const [sven, axe, necro] = Array.from(table.tBodies[0].rows);
+    expect(sven.cells[1].querySelectorAll('.ag-chip')).toHaveLength(1);
+    expect(sven.cells[3].textContent).toBe('0%');
+    expect(axe.cells[1].querySelectorAll('.ag-chip')).toHaveLength(0);
+    expect(axe.cells[3].textContent).toBe('–');
+    expect(Array.from(necro.cells[1].querySelectorAll('.ag-chip'), c => c.textContent))
+      .toEqual(['silenced','feared','command restricted','rooted']);
+    expect(Array.from(necro.cells).slice(2,5).map(c => c.textContent)).toEqual(['18','78%','–']);
+    expect(table.rows[0].cells).toHaveLength(7);
+    const record = {...state.record, enemy:{heroes:[{hero:'necrolyte', exposed_to_enemy:false}]}};
+    rerender(<EvidenceRecordView data={{...state,record}} lang="en" />);
+    expect(table.rows[0].cells).toHaveLength(8);
+    expect(table.rows[3].cells[7].textContent).toBe('Not exposed');
+    expect(table.rows[1].cells[7].textContent).toBe('–');
+    expect(container.querySelector('.ag-state-record')).toBeTruthy();
+    // Economy / networth tables keep their own layout without state-table classes.
+    const farm: EvidenceRecord = {
+      status: 'ok', ref: 'farm:beastmaster:1825', kind: 'farm',
+      names: { beastmaster: 'Beastmaster', necrolyte: 'Necrophos' },
+      record: { clock: '30:25', money: 'replay_net_worth', gained: { beastmaster: 14200, necrolyte: 13800 } },
+    };
+    rerender(<EvidenceRecordView data={farm} lang="en" />);
+    expect(container.querySelector('.ag-state-record')).toBeNull();
+    expect(container.querySelector('.ag-state-activity')).toBeNull();
+    expect(container.querySelector('.ag-lane-scroll[tabindex="0"] > table.ag-lane')).toBeTruthy();
+  });
+
   it('wraps wide death snapshot and track tables inside .ag-lane-scroll so narrow cards never overflow', () => {
     const deathData: EvidenceRecord = {
       status: 'ok',
