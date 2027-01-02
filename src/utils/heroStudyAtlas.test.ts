@@ -1,5 +1,5 @@
 import {readFileSync} from 'node:fs';
-import {describe,expect,it} from 'vitest';
+import {beforeAll,describe,expect,it} from 'vitest';
 import {gzipSync} from 'node:zlib';
 import {createHash} from 'node:crypto';
 import {verifyReel,verifyReport} from '../../scripts/hero-study-archive.mjs';
@@ -7,7 +7,7 @@ import {checkedClinic,citedEvents,clocks} from '../../scripts/hero-study-cues.mj
 import {damageRows} from '../../lib/agent/study/progression.js';
 import {studyBoard,studyGroups} from '../studio/studyStage';
 import {freezePoint,removals} from '../../scripts/hero-study-frames.mjs';
-import {atlas,documentOf,opposingLaners} from '../../scripts/hero-study-atlas.mjs';
+import {atlas,documentOf,openAtlas,opposingLaners} from '../../scripts/hero-study-atlas.mjs';
 import {checkPublicFields,publicationRoot} from '../../scripts/hero-study-audit.mjs';
 import {STATIC_HEROES} from '../../packages/review-engine/src/staticHeroes.js';
 import {partition} from '../../scripts/hero-study-read.mjs';
@@ -15,8 +15,10 @@ import {partition} from '../../scripts/hero-study-read.mjs';
 const notes=JSON.parse(readFileSync(new URL('../../docs/research/hero-notes-7.42a.json',import.meta.url),'utf8'));
 
 describe('offline, version-bound study guide',()=>{
+  let source:ReturnType<typeof openAtlas>;
+  beforeAll(()=>{source=openAtlas(publicationRoot,notes);},5000);
   it('gives each hero three different full reads, each with an actual question and jump target',()=>{
-    const data=atlas(publicationRoot,notes,false);
+    const data=source.build(false);
     const heroes=Object.values(data.heroes) as any[];
     expect(data.release).toBe('7.42a');
     expect(data.snapshot).toBe(notes.snapshot);

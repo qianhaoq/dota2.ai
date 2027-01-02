@@ -1,12 +1,14 @@
 import {readFileSync} from 'node:fs';
-import {describe,expect,it} from 'vitest';
-import {atlas} from '../../scripts/hero-study-atlas.mjs';
+import {beforeAll,describe,expect,it} from 'vitest';
+import {openAtlas} from '../../scripts/hero-study-atlas.mjs';
 import {publicationRoot} from '../../scripts/hero-study-audit.mjs';
 import {catalogPage,catalogProjection,reciprocal} from '../../scripts/hero-study-catalog.mjs';
 
 const notes=JSON.parse(readFileSync(new URL('../../docs/research/hero-notes-7.42a.json',import.meta.url),'utf8'));
 
 describe('same replay from the other side of a lane',()=>{
+  let source:ReturnType<typeof openAtlas>;
+  beforeAll(()=>{source=openAtlas(publicationRoot,notes);},5000);
   it('requires both laners and each period including pre-horn, even when overall totals would agree',()=>{
     const zero=[0,0,0,0,0,0,0];
     const line=(v:number)=>[[v,0,0,0,0,0,0],...Array(10).fill(zero)];
@@ -25,7 +27,7 @@ describe('same replay from the other side of a lane',()=>{
   });
 
   it('links both audited seats, keeps missing matchups open and preserves the separate item clocks',()=>{
-    const data=atlas(publicationRoot,notes,false);
+    const data=source.build(false);
     const projected=catalogProjection(data);
     const rows=projected.heroes as any[];
     const samples=rows.flatMap(h=>h.examples);

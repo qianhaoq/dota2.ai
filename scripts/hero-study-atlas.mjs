@@ -33,8 +33,8 @@ export function opposingLaners(row) {
 
 function compactRow(r) {
   const {match,tier,checked,ended,role,lane,won,kda,duration,farm,skills,held,stats,purchases,wards,uses}=r;
-  const patch=patchForGame(match,{start_time:r.start,game_build:r.build});
-  const purchasePath=r.hero==='lone_druid'&&patch.exact?r.development?.orders?.filter(([,key])=>
+  const patch=r.hero==='lone_druid' ? patchForGame(match,{start_time:r.start,game_build:r.build}) : null;
+  const purchasePath=patch?.exact?r.development?.orders?.filter(([,key])=>
     !key.startsWith('recipe_')&&key!=='ward_dispenser'&&
     (['boots','blink'].includes(key)||patch.items?.[key]?.components?.length)):undefined;
   return {match,tier,checked,ended,role,purchasePath,lane,won,kda,duration,farm,stats,seat:r.seat,development:r.development,
@@ -46,19 +46,31 @@ function compactRow(r) {
 }
 
 export function atlas(root=publicationRoot,annotations,art=true,frameFile) {
+  return openAtlas(root,annotations,frameFile).build(art);
+}
+
+// Open the recording set once, then render one or more editions against that
+// same verified snapshot. The loader, not a caller, owns frame validation.
+export function openAtlas(root=publicationRoot,annotations,frameFile) {
   const db=studyLibrary(f=>readFileSync(join(root,f)),()=>true);
   const manifest=db.version();
   assert(manifest,'Missing or invalid study');
-  const {snapshot,release,records,deep,games,index}=manifest;
-  const scenes=annotations&&Object.values(annotations.heroes).some(h=>h.pages)?readFrames(frameFile):null;
+  const {snapshot,index}=manifest;
+  let scenes=null;
   if (annotations) {
     assert.equal(annotations.snapshot,snapshot,'Study notes must match the snapshot');
     assert.equal(Object.keys(annotations.heroes).length,Object.keys(index).length);
-    if(scenes){
+    if(Object.values(annotations.heroes).some(h=>h.pages)){
+      scenes=readFrames(frameFile);
       assert.equal(scenes.snapshot,snapshot);
       assert.equal(scenes.readings,Object.values(annotations.heroes).reduce((n,h)=>n+(h.pages?.length??0),0));
     }
   }
+  return {build:(art=true)=>renderAtlas(db,manifest,annotations,scenes,art)};
+}
+
+function renderAtlas(db,manifest,annotations,scenes,art) {
+  const {snapshot,release,records,deep,games,index}=manifest;
   const names=new Set(),heroes={};
   for(const g of Object.values(scenes?.games??{})){
     for(const list of [g.actions,g.damage])for(const [,,,k] of list??[])if(k)names.add(k);
